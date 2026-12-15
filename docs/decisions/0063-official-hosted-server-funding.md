@@ -1,6 +1,6 @@
 # ADR-0063: The official hosted server is free in v1, with per-user cost caps; payment comes later
 
-- **Status:** Proposed
+- **Status:** Proposed, on hold: deferred until there is demand ([ADR-0068](0068-local-and-self-hosted-only-for-now.md))
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
