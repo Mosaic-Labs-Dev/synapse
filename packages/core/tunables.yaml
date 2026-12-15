@@ -12,9 +12,9 @@
 # - Group A values (fixed by logic) are not here; they are plain code.
 #
 # Not yet listed, because their shape is decided with the code that uses them:
-# B3, B4, B5, C3, C4, C5, C12, C18, C20, C21, C23 to C26, C29 to C33.
+# B4, B5, C3, C4, C5, C12, C18, C20, C21, C23 to C26, C29 to C33.
 #
-# Types: number (optionally integer), number-list, range ({ low, high }).
+# Types: number (optionally integer), number-list, range ({ low, high }), number-map ({ name: number }, with fixed keys).
 
 B1:
   name: Starting uncertainty for an untested item
@@ -239,3 +239,128 @@ C67:
   type: number
   min: 0
   value: 1
+
+# --- Question selection (ADR-0051 to ADR-0053, ADR-0058, ADR-0065, ADR-0066) ---
+# Question formats: worded, multiple-choice, card, open-ended, drawing.
+# Lesson formats: text, text-image, video, worked-example, faded-worked-example.
+
+B3:
+  name: Expected minutes per question, per format (baseline)
+  description: Starting guess for one answer at difficulty 0 and speed factor 1 (ADR-0058). Re-fitted from the student's own times.
+  group: B
+  type: number-map
+  keys: [worded, multiple-choice, card, open-ended, drawing]
+  min: 0
+  value: { worded: 1.5, multiple-choice: 1.0, card: 0.5, open-ended: 3.0, drawing: 4.0 }
+
+B9:
+  name: Learning step from one practice question (delta)
+  description: Ability gained, in logits, from one question with feedback on an item not yet learned (Koedinger et al. 2023). Fitted per student.
+  group: B
+  type: number
+  min: 0
+  value: 0.1
+
+B17:
+  name: Teaching minutes for a never-taught item, per lesson format
+  description: Starting guess per format (ADR-0065). Fitted from the student's own time on lessons.
+  group: B
+  type: number-map
+  keys: [text, text-image, video, worked-example, faded-worked-example]
+  min: 0
+  value: { text: 4, text-image: 4, video: 6, worked-example: 5, faded-worked-example: 6 }
+
+B18:
+  name: Re-teach minutes after a wrong answer, per question format
+  description: Starting guess per format (ADR-0065). Fitted from the student's own time on feedback after wrong answers.
+  group: B
+  type: number-map
+  keys: [worded, multiple-choice, card, open-ended, drawing]
+  min: 0
+  value: { worded: 2, multiple-choice: 1.5, card: 1, open-ended: 2.5, drawing: 3 }
+
+B19:
+  name: Re-orientation minutes per map hop
+  description: Extra minutes per hop from the previous item (ADR-0065). Small guess; fitted from the student's own switch times.
+  group: B
+  type: number
+  min: 0
+  value: 0.5
+
+B20:
+  name: Ability gain from a text lesson on an untaught item
+  description: Anchor for B23, in logits. 3 x delta, a guess (ADR-0065, ADR-0066).
+  group: B
+  type: number
+  min: 0
+  value: 0.3
+
+B22:
+  name: Learning-gain multiplier on delta per question format
+  description: Prior means from ADR-0066. Fitted per student.
+  group: B
+  type: number-map
+  keys: [worded, multiple-choice, card, open-ended, drawing]
+  min: 0
+  value: { worded: 1.0, multiple-choice: 0.9, card: 1.0, open-ended: 1.1, drawing: 1.0 }
+
+B23:
+  name: Lesson-gain multiplier on B20 per lesson format
+  description: Prior means from ADR-0066. Fitted per student.
+  group: B
+  type: number-map
+  keys: [text, text-image, video, worked-example, faded-worked-example]
+  min: 0
+  value: { text: 1.0, text-image: 1.4, video: 1.6, worked-example: 1.3, faded-worked-example: 1.4 }
+
+C39:
+  name: Prerequisite guardrail
+  description: Skip an item whose prerequisites' combined chance right now is below this (ADR-0052). 0.05 is a guess.
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: 0.05
+
+C40:
+  name: Ability draws per pick
+  description: Thompson sampling draws per candidate per pick (ADR-0053).
+  group: C
+  type: number
+  integer: true
+  min: 1
+  value: 1
+
+C58:
+  name: Cap on map hops for re-orientation
+  description: Hops through prerequisite edges in either direction, capped; items with no path count as the cap (ADR-0065).
+  group: C
+  type: number
+  integer: true
+  min: 0
+  value: 3
+
+C59:
+  name: Difficulty slope on expected time (rho)
+  description: Expected minutes scale by exp(rho x difficulty) (ADR-0058). 0.1 is a guess for "small positive".
+  group: C
+  type: number
+  min: 0
+  value: 0.1
+
+C62:
+  name: Share of question gain from a wrong answer with feedback (c)
+  description: ADR-0066. 0.5 is a guess.
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: 0.5
+
+C63:
+  name: Lesson assistance factor a(P) = exp(intercept - slope x P)
+  description: Intercept and slope (ADR-0066, Tetzlaff et al. 2025 through C61).
+  group: C
+  type: number-list
+  length: 2
+  value: [0.25, 0.47]
