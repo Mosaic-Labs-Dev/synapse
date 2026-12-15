@@ -64,6 +64,8 @@ export const Edge = z.object({
    * Edges without a group are all required.
    */
   anyOfGroup: z.string().optional(),
+  /** The model was unsure about this link: kept, but flagged for review. */
+  ambiguous: z.boolean().optional(),
 });
 export type Edge = z.infer<typeof Edge>;
 

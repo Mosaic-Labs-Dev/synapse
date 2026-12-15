@@ -3,11 +3,12 @@ import { checkLinks, FakeLlm, proposeLinks, type Item, type ProposedLink } from 
 
 const item = (id: string): Item => ({ id, label: id, subtopic: "s" });
 const items = ["a", "b", "c", "d", "e"].map(item);
-const link = (from: string, to: string, confidence = 0.8): ProposedLink => ({
+const link = (from: string, to: string, confidence = 0.85, ambiguous = false): ProposedLink => ({
   from,
   to,
   confidence,
   source: "inferred",
+  ambiguous,
   reason: "",
 });
 
@@ -16,14 +17,14 @@ describe("checkLinks", () => {
     const result = checkLinks(items, [
       link("a", "zz"),
       link("a", "a"),
-      link("a", "b", 0.5),
-      link("a", "b", 0.9),
+      link("a", "b", 0.55),
+      link("a", "b", 0.95),
     ]);
     expect(result.rejected.map((r) => r.reason)).toEqual([
       "unknown item ID",
       "an item can't be its own prerequisite",
     ]);
-    expect(result.edges).toEqual([{ from: "a", to: "b", confidence: 0.9, source: "inferred" }]);
+    expect(result.edges).toEqual([{ from: "a", to: "b", confidence: 0.95, source: "inferred" }]);
   });
 
   it("turns a cycle into a learn-together group and keeps links in and out of it", () => {
@@ -42,6 +43,23 @@ describe("checkLinks", () => {
     const result = checkLinks(items, [link("a", "b"), link("b", "c"), link("a", "c")]);
     expect(result.edges.map((e) => `${e.from}>${e.to}`)).toEqual(["a>b", "b>c"]);
     expect(result.indirect.map((e) => `${e.from}>${e.to}`)).toEqual(["a>c"]);
+  });
+});
+
+describe("link confidence and ambiguity", () => {
+  it("keeps ambiguous links, flagged", () => {
+    const result = checkLinks(items, [link("a", "b", 0.65, true)]);
+    expect(result.edges).toEqual([
+      { from: "a", to: "b", confidence: 0.65, source: "inferred", ambiguous: true },
+    ]);
+  });
+
+  it("only accepts the fixed confidence levels", async () => {
+    const off = JSON.stringify({ links: [{ ...link("a", "b"), confidence: 0.9 }] });
+    const llm = new FakeLlm([off, off]);
+    await expect(
+      proposeLinks(llm, [{ fileName: "L1.pdf", items: [item("a"), item("b")] }]),
+    ).rejects.toThrow(/did not match/);
   });
 });
 

@@ -80,6 +80,7 @@ The groups:
 | <a id="c35"></a>C35 | Lecture chunk size for extraction | One lecture per request; the model splits it into sections by the lecture's own headings | Compare coverage and stability with smaller chunks on the test course. A double lecture (about 50 slides) gave 66 to 78 items per run | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 | <a id="c36"></a>C36 | How a part's marks are split across its items when there is no mark scheme | Equal shares | None per student; could weight primary items more | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 | <a id="c46"></a>C46 | Pages read to classify an uploaded file | 3 | Could be checked by comparing classification accuracy at 1, 3 and all pages on the test course. C37 to C45 are reserved by open PRs #20 and #28 | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
+| <a id="c47"></a>C47 | Confidence levels a model may give a prerequisite link | 0.95, 0.85, 0.75, 0.65, 0.55, each with a written meaning | Check against hand-checked links whether higher levels are right more often | [Graphify extraction spec](https://github.com/Graphify-Labs/graphify) (unverified as evidence; it reports models collapsing free ranges) | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 
 ## Values to log and hand-check during testing
 

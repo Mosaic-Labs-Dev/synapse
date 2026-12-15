@@ -18,13 +18,28 @@ export interface LectureItemSet {
   items: Item[];
 }
 
+/**
+ * The confidence levels a model may give a link. A fixed scale, because models
+ * asked for any number from 0 to 1 collapse it to a few high values: our first
+ * run gave 0.77 to 1 for every link. The scale and its wording follow
+ * graphify's extraction spec (https://github.com/Graphify-Labs/graphify).
+ */
+export const LINK_CONFIDENCE_LEVELS = [0.95, 0.85, 0.75, 0.65, 0.55] as const;
+
 export const ProposedLink = z.object({
   /** The prerequisite: you need `from` to do `to`. */
   from: z.string(),
   to: z.string(),
-  confidence: z.number().min(0).max(1),
+  confidence: z.union(
+    LINK_CONFIDENCE_LEVELS.map((level) => z.literal(level)) as [
+      z.ZodLiteral<0.95>,
+      ...z.ZodLiteral<number>[],
+    ],
+  ),
   /** "stated" if the lecture says so, "inferred" otherwise (ADR-0017). */
   source: z.enum(["stated", "inferred"]),
+  /** True when the model is unsure: the link is kept but flagged for review. */
+  ambiguous: z.boolean(),
   reason: z.string(),
 });
 export type ProposedLink = z.infer<typeof ProposedLink>;
@@ -37,8 +52,16 @@ Give direct prerequisites only. If A is needed for B only because A is needed fo
 link A to C and C to B, not A to B. Do not link items that are merely related or similar.
 Every link must point TO one of the target items. It can come FROM any listed item.
 Mark a link "stated" if the lecture clearly says it builds on the other item, "inferred" otherwise.
+Give each link exactly one of these confidence values:
+  0.95 the lecture states it, or B is built directly from A (A is a term or step in B)
+  0.85 strong: B cannot be explained without A, though the lecture doesn't say so
+  0.75 reasonable: B usually needs A, but a student could manage without it
+  0.65 weak: A helps with B
+  0.55 speculative: A and B are related and A comes first
+If you are unsure a link is real, still include it, with "ambiguous": true, rather than leaving it out.
 Reply with only a JSON object:
-{"links": [{"from": item id, "to": item id, "confidence": 0 to 1, "source": "stated" or "inferred", "reason": one short sentence}]}`;
+{"links": [{"from": item id, "to": item id, "confidence": one of 0.95, 0.85, 0.75, 0.65, 0.55,
+  "source": "stated" or "inferred", "ambiguous": true or false, "reason": one short sentence}]}`;
 
 const describe = (item: Item) => `${item.id} | ${item.label} | ${item.subtopic ?? ""}`;
 
@@ -103,6 +126,7 @@ export function checkLinks(items: Item[], proposed: ProposedLink[]): LinkCheck {
         to: link.to,
         confidence: link.confidence,
         source: link.source,
+        ...(link.ambiguous ? { ambiguous: true } : {}),
       });
     }
   }

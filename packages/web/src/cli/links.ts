@@ -34,7 +34,7 @@ const outDir = resolve(values.out ?? dirname(resolve(itemsPath)));
 const proposed = await proposeLinks(llm, lectures);
 const result = checkLinks(items, proposed);
 console.log(
-  `${proposed.length} links proposed: ${result.edges.length} kept, ${result.indirect.length} indirect, ` +
+  `${proposed.length} links proposed: ${result.edges.length} kept (${result.edges.filter((e) => e.ambiguous).length} ambiguous), ${result.indirect.length} indirect, ` +
     `${result.rejected.length} rejected, ${result.learnTogether.length} learn-together groups.`,
 );
 
@@ -45,18 +45,26 @@ const byId = new Map<string, Item>(items.map((i) => [i.id, i]));
 const lectureOf = new Map(lectures.flatMap((l) => l.items.map((i) => [i.id, short(l.fileName)])));
 const reasonOf = new Map(proposed.map((p) => [`${p.from}>${p.to}`, p.reason]));
 const row = (e: Edge, n?: number) =>
-  `| ${n ?? ""} | ${label(e.from)} | ${label(e.to)} | ${e.confidence} | ${e.source} | ${reasonOf.get(`${e.from}>${e.to}`) ?? ""} | | |`;
+  `| ${n ?? ""} | ${label(e.from)} | ${label(e.to)} | ${e.confidence}${e.ambiguous ? " (ambiguous)" : ""} | ${e.source} | ${reasonOf.get(`${e.from}>${e.to}`) ?? ""} | | |`;
 const header = [
   "| # | Prerequisite (you need this...) | Item (...to do this) | Confidence | Source | Model's reason | Correct? | Direct? |",
   "| --- | --- | --- | --- | --- | --- | --- | --- |",
 ];
 
 const sampleSize = Number(values.sample ?? 50);
-const sample = seededShuffle(result.edges, 7).slice(0, sampleSize);
+// Ambiguous links first, since those most need a human; then a random sample of the rest.
+const ambiguous = result.edges.filter((e) => e.ambiguous);
+const sample = [
+  ...ambiguous,
+  ...seededShuffle(
+    result.edges.filter((e) => !e.ambiguous),
+    7,
+  ),
+].slice(0, sampleSize);
 await writeFile(
   join(outDir, "links-handcheck.md"),
   [
-    `# Prerequisite links: random sample of ${sample.length} for hand-checking`,
+    `# Prerequisite links: ${sample.length} for hand-checking (ambiguous ones first, then a random sample)`,
     "",
     "For each row, mark **Correct?** y/n (does a student really need the first item to do the second?)",
     "and **Direct?** y/n (or is there an item in between?).",
