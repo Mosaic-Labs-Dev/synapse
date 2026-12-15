@@ -23,6 +23,7 @@ const reply = (fields: object) =>
     description: "lecture slides",
     year: null,
     number: 2,
+    numberEnd: null,
     confidence: 0.9,
     reason: "Titled as lecture 2.",
     ...fields,
@@ -79,6 +80,7 @@ describe("findGaps", () => {
     fileName: `${kind}-${number}`,
     kind,
     number,
+    numberEnd: null,
     title: "",
     description: "",
     year: null,
@@ -95,6 +97,16 @@ describe("findGaps", () => {
       "No past papers were found.",
       "Lecture 2 is missing.",
     ]);
+  });
+
+  it("counts a double lecture as covering both numbers", () => {
+    const gaps = findGaps([
+      file("syllabus"),
+      file("past-paper"),
+      { ...file("lecture", 1), numberEnd: 2 },
+      { ...file("lecture", 3), numberEnd: 4 },
+    ]);
+    expect(gaps).toEqual([]);
   });
 
   it("flags two files with the same lecture number", () => {

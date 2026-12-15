@@ -71,7 +71,7 @@ function toMarkdown(rows: ClassifiedFile[], gapList: typeof gaps, failed: typeof
     "| --- | --- | --- | --- | --- | --- | --- |",
     ...rows.map(
       (r) =>
-        `| ${cell(r.fileName)} | ${r.kind} | ${cell(r.year)} | ${cell(r.number)} | ${r.confidence} | ${r.pagesWithText}/${r.pageCount} | ${cell(r.description)} |`,
+        `| ${cell(r.fileName)} | ${r.kind} | ${cell(r.year)} | ${cell(r.number)}${r.numberEnd ? `-${r.numberEnd}` : ""} | ${r.confidence} | ${r.pagesWithText}/${r.pageCount} | ${cell(r.description)} |`,
     ),
     "",
     "Gaps:",
