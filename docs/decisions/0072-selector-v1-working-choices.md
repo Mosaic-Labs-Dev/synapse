@@ -5,7 +5,7 @@
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
 - **Superseded by:** None
-- **Parameters:** [B3](../parameters.md#b3), [B17](../parameters.md#b17), [B18](../parameters.md#b18), [B19](../parameters.md#b19), [C39](../parameters.md#c39), [C59](../parameters.md#c59)
+- **Parameters:** [B3](../parameters.md#b3), [B13](../parameters.md#b13), [B14](../parameters.md#b14), [B15](../parameters.md#b15), [B16](../parameters.md#b16), [B17](../parameters.md#b17), [B18](../parameters.md#b18), [B19](../parameters.md#b19), [C39](../parameters.md#c39), [C59](../parameters.md#c59), [C60](../parameters.md#c60)
 
 ## Context
 
@@ -26,6 +26,14 @@ We will build the selector in `packages/core/src/selector/score.ts` as pure func
 - **Focus ([ADR-0060](0060-detect-fatigue-from-own-baseline.md))** enters as two multipliers the pacing code supplies: one on learning gains, one on the chance of a right answer.
 - **Starting values** for the times and slopes are guesses (B3, B17, B18, B19, C59), set so the code can run; the simulator and each student's own data replace them.
 - **Switches** for each rule the simulator compares: sampling or point estimates, projection version 0 or 1, prerequisite credit on or off, teaching and switching costs on or off, and per-format gains on or off.
+
+### Pacing (`packages/core/src/selector/pacing.ts`)
+
+- **Focus** falls as exp(−minutes ÷ τ_work) while working and recovers towards 1 as 1 − (lost) × exp(−minutes ÷ τ_rest) in a break ([B14](../parameters.md#b14), [B15](../parameters.md#b15)). Lost focus lowers the gain by its full share and the chance right by half ([B16](../parameters.md#b16)). All guesses.
+- **Break or carry on** compares the learning over one default stretch ([C52](../parameters.md#c52), 25 + 5 minutes), counting the break minutes, with learning per minute proportional to the gain multiplier.
+- **Expected study time** counts each day from tomorrow to the day before the exam at the usual minutes ([B13](../parameters.md#b13), 45 a day, a guess) times the ramp ([C60](../parameters.md#c60)).
+- **Worth of a minute ([A7](../parameters.md#a7))** ranks each item's best candidate and takes the score where the expected minutes run out; 0 if everything fits. This ignores later reviews of the same item, a simplification.
+- For now the planner predicts focus from time alone; reading it from answers ([C50](../parameters.md#c50), [C51](../parameters.md#c51)) is later work.
 
 ## Alternatives considered
 

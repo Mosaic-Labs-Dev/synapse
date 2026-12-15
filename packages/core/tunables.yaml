@@ -364,3 +364,58 @@ C63:
   type: number-list
   length: 2
   value: [0.25, 0.47]
+
+# --- Pacing and focus (ADR-0054, ADR-0060) ---
+
+B13:
+  name: Usual study minutes per weekday
+  description: Sunday first. 45 a day is a guess until fitted from the student's own sessions, skipped days included (ADR-0054).
+  group: B
+  type: number-list
+  length: 7
+  min: 0
+  value: [45, 45, 45, 45, 45, 45, 45]
+
+B14:
+  name: Focus fall while working (time constant, minutes)
+  description: Focus = exp(-minutes / tau_work). 100 gives about 0.75 after 28 minutes, the onset in Randles et al. (2017). Guess; fitted per student (ADR-0060).
+  group: B
+  type: number
+  min: 0
+  value: 100
+
+B15:
+  name: Focus recovery in a break (time constant, minutes)
+  description: Lost focus recovers by 1 - exp(-minutes / tau_rest). 5 gives most recovery within 5 to 10 minutes. Guess (ADR-0060).
+  group: B
+  type: number
+  min: 0
+  value: 5
+
+B16:
+  name: Effect of lost focus on learning gain and on accuracy
+  description: Multipliers are 1 - effect x (1 - focus), for gain then accuracy. Guess (ADR-0060).
+  group: B
+  type: number-list
+  length: 2
+  min: 0
+  max: 1
+  value: [1.0, 0.5]
+
+C52:
+  name: Default work and break minutes before the focus model is fitted
+  description: Minutes of work, then minutes of break (Biwer et al. 2023, 24/6). Team judgement.
+  group: C
+  type: number-list
+  length: 2
+  min: 0
+  value: [25, 5]
+
+C60:
+  name: Default study-time ramp before an exam
+  description: Size a and time scale tau in days for 1 + a x exp(-days to exam / tau). Guess (ADR-0054).
+  group: C
+  type: number-list
+  length: 2
+  min: 0
+  value: [1, 7]
