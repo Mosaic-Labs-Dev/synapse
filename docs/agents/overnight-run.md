@@ -19,10 +19,41 @@ morning: scripts/overnight-report.sh ─▶ review, merge, decide research issue
 
 ## 2. Order and dependencies
 
+Nothing merges overnight, so work that depends on other work is **stacked**: built on top of its blocker's branch instead of on `main`.
+
 - Build the dependency graph from the `Blocked by #N` lines (and GitHub's "blocked by" relationships if set).
-- Work in layers: an issue is ready when every blocker is merged, or has a ready PR in this run (see stacking below).
-- Within a layer: `P0`, `critical-path`, `P1`, `P2`; then issues that unblock the most others; then the lowest number.
-- **Stacking:** if issue B is blocked by A and A has a ready PR but isn't merged, B's branch starts from A's branch and B's PR targets A's branch. When A is squash-merged and its branch deleted, GitHub retargets B's PR to `main`. The morning review reads stacks bottom up.
+- Within what's ready: `P0`, `critical-path`, `P1`, `P2`; then issues that unblock the most others; then the lowest number.
+
+### Which base each issue gets
+
+| The issue's blockers | Branch from | PR targets |
+|---|---|---|
+| None, or all merged | fresh `main` | `main` |
+| Exactly one still open, and its PR is **ready** (CI green, red team clean) | the blocker's branch | the blocker's branch |
+| One still open, its PR not ready yet | wait | |
+| Two or more still open | wait (a branch can only sit on one other) | |
+
+A chain looks like this. Issue 12 has no blockers, 13 is blocked by 12, 14 by 13, and 15 has no blockers:
+
+```
+main ── PR for #12 (base main) ── PR for #13 (base: #12's branch) ── PR for #14 (base: #13's branch)
+main ── PR for #15 (base main)
+```
+
+- Each stacked PR shows only its own change, because its base is the branch below it.
+- The PR body says `Stacked on #<PR below>` as its first line, so the chain can be read from any PR in it.
+- If the PR below changes after a stacked PR started (say, a red-team fix), the worker on the stacked PR merges the lower branch into its own branch and re-runs `npm run check`. No rebases or force-pushes.
+- A stacked PR is only ready if every PR below it is ready. If a lower PR gets stuck as a draft, everything above it stays a draft too, and the morning report says which PR the stack is stuck on.
+
+### Merging stacks in the morning
+
+Merge from the bottom of each stack up, one PR at a time:
+
+1. Squash-merge the bottom PR into `main`. Its branch is deleted, and GitHub retargets the next PR in the stack to `main`.
+2. On that next PR, press **Update branch** (or merge `main` into it). The squash commit and the original commits contain the same change, so this is normally clean, and afterwards the diff shows only that PR's own change again.
+3. Wait for its CI, then squash-merge it. Repeat up the stack.
+
+Independent PRs (base `main`) can be merged in any order.
 
 ## 3. Parallelism
 

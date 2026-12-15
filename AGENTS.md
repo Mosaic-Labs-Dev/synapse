@@ -25,7 +25,7 @@ Synapse is an open-source AI tutor that prepares a student for a specific exam. 
 
 The full version is [docs/agents/issue-loop.md](docs/agents/issue-loop.md). In short:
 
-1. **Claim.** Only work on an issue assigned to the person you work for, with no open `Blocked by #N`. One issue at a time.
+1. **Claim.** Only work on an issue assigned to the person you work for whose blockers (`Blocked by #N`) are merged, or that you can stack on one ready blocker PR ([overnight-run.md](docs/agents/overnight-run.md#which-base-each-issue-gets)). One issue at a time.
 2. **Read first.** The issue, every ADR it links, every ADR for its area, and the rows in `docs/parameters.md` it touches. If the issue contradicts an accepted ADR, stop and hand off.
 3. **Plan.** Write a short plan as the first comment on your draft PR: files to change, tests to add, values involved and where each comes from.
 4. **Build** on a branch from fresh `main`, in the shared core unless the work is genuinely about one platform.
@@ -82,7 +82,7 @@ This is the rule most likely to be broken, so it comes first among the design ru
   | `area:docs` / `area:infra` | `docs` / `infra` | Docs, ADRs; CI, build, repo setup |
 
 - `research-needed`: a value or claim must be researched from data and literature before anyone decides it.
-- Branch: `<type>/<issue>-<short-name>` from fresh `main`. One issue per branch and per PR, about 1 to 3 hours of work. Split anything bigger.
+- Branch: `<type>/<issue>-<short-name>` from fresh `main`, or from the blocker's branch when stacking. One issue per branch and per PR, about 1 to 3 hours of work. Split anything bigger.
 - Commits and PR titles: Conventional Commits, `<type>(<scope>): <imperative summary, lower case, no full stop>`. Types: `feat` `fix` `docs` `refactor` `perf` `test` `build` `ci` `chore` `revert`.
 - PR body: fill in the template, `Closes #N` (or `No issue: <reason>` for small docs or config changes). Open as a draft after the first push. Squash-merge only, CI green.
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Morning summary of an unattended agent run (docs/agents/overnight-run.md).
-# Lists each issue in the milestone with its pull request, checks and last report,
+# Lists each issue in the milestone with its pull request, the branch it targets
+# (main, or the branch below it in a stack) and its last report,
 # then the issues opened during the run. Read-only: it changes nothing.
 # Usage: scripts/overnight-report.sh <milestone-title> [owner/repo]
 set -euo pipefail
@@ -19,16 +20,18 @@ STARTED="$(gh api "repos/$REPO/milestones?state=all&per_page=100" --jq ".[] | se
 
 echo "## Issues"
 echo
-echo "| Issue | Size | State | PR | PR state | Last report |"
-echo "|---|---|---|---|---|---|"
+echo "| Issue | Size | State | PR | PR state | Base | Last report |"
+echo "|---|---|---|---|---|---|---|"
 gh issue list -R "$REPO" --milestone "$MILESTONE" --state all --limit 200 \
   --json number,title,state,labels --jq '.[] | [.number, .title, .state, ([.labels[].name | select(startswith("size:"))] | join(","))] | @tsv' |
 while IFS=$'\t' read -r num title state size; do
   # The newest pull request that mentions the issue (agents write "Closes #N" in the body).
   pr="$(gh api "repos/$REPO/issues/$num/timeline?per_page=100" --jq '[.[] | select(.event == "cross-referenced" and .source.issue.pull_request != null) | .source.issue] | last // empty | "\(.number)\t\(if .pull_request.merged_at then "merged" elif .draft then "draft" elif .state == "closed" then "closed" else "ready" end)"')"
   pr_num="${pr%%$'\t'*}"; pr_state="${pr#*$'\t'}"
+  # Stacked PRs target the branch of the PR below them instead of main.
+  base=""; [ -n "$pr_num" ] && base="$(gh api "repos/$REPO/pulls/$pr_num" --jq .base.ref)"
   last="$(gh api "repos/$REPO/issues/$num/comments?per_page=100" --jq '[.[] | select(.body | startswith("Status:"))] | last | .body // "" | split("\n") | map(select(startswith("Status:") or startswith("Time:"))) | join(" / ")')"
-  echo "| #$num $title | ${size:--} | $state | ${pr_num:+#$pr_num} | ${pr_state:-none} | $last |"
+  echo "| #$num $title | ${size:--} | $state | ${pr_num:+#$pr_num} | ${pr_state:-none} | ${base:--} | $last |"
 done
 
 echo
