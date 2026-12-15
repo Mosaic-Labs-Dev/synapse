@@ -39,7 +39,7 @@ The syllabus sets the **topic outline** and the **scope** (what can be examined)
 
 1. If the student uploaded a syllabus, use it.
 2. If not, search online and have the student confirm it ([ADR-0023](0023-find-missing-syllabus-online.md)).
-3. If that fails too, **infer a syllabus** from the lecture titles and headings and recent past papers. The student confirms it, and it is marked **"inferred"**.
+3. If that fails too, **build the syllabus from the bottom up**: items, then subtopics, then topics. Items are clustered into emergent topics using their prerequisite links and subtopics (Louvain community detection, [C49](../parameters.md#c49); [Blondel et al. 2008](https://doi.org/10.1088/1742-5468/2008/10/P10008)). Topics are ordered by where their items appear in the course, and the LLM only names them. The student confirms the result, and it is marked **"inferred"** (decided by V on 2026-12-15, when the Electronics B test course came without a syllabus). Past-paper coverage can refine it once step 6 exists.
 
 An inferred syllabus is weaker at spotting topics that have been **dropped** from the course, because old past papers still cover them. The syllabus gate on item weight ([A4](../parameters.md#a4)) is less reliable as a result.
 

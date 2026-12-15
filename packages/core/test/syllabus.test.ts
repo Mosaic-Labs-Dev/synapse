@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   FakeLlm,
-  inferSyllabus,
+  findSyllabusOnline,
   LlmOutputError,
   NotImplementedError,
   readSyllabus,
@@ -51,7 +51,7 @@ describe("readSyllabus", () => {
     await expect(readSyllabus(new FakeLlm([dup]), doc)).rejects.toThrow(/same ID/);
   });
 
-  it("leaves the fallbacks as linked stubs", async () => {
-    await expect(inferSyllabus(new FakeLlm(), [], [])).rejects.toThrow(NotImplementedError);
+  it("leaves the online search as a linked stub", async () => {
+    await expect(findSyllabusOnline(new FakeLlm(), "Micro")).rejects.toThrow(NotImplementedError);
   });
 });
