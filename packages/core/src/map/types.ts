@@ -1,0 +1,63 @@
+// The Map: a prerequisite web of testable items (ADR-0009).
+//
+// Shapes are defined as zod schemas so the same definition gives us both the
+// TypeScript type and a runtime check when data is read back from storage.
+
+import { z } from "zod";
+
+/** Stable ID of an item. IDs never change once created (ADR-0008). */
+export const ItemId = z.string().min(1);
+export type ItemId = z.infer<typeof ItemId>;
+
+/** What kind of knowledge an item is (ADR-0009). */
+export const ItemKind = z.enum(["fact", "method", "application"]);
+export type ItemKind = z.infer<typeof ItemKind>;
+
+/** One testable item in the map. */
+export const Item = z.object({
+  id: ItemId,
+  /** Short human-readable name, such as "Marginal product of labour". */
+  label: z.string().min(1),
+  kind: ItemKind,
+  /** Topic the item belongs to, used by the IRT topic layer (ADR-0010). */
+  topicId: z.string().optional(),
+  /** The passage in the student's upload the item was extracted from. */
+  sourceQuote: z.string().optional(),
+  /** One question that tests only this item; enforces the granularity rule (ADR-0009). */
+  exampleQuestion: z.string().optional(),
+});
+export type Item = z.infer<typeof Item>;
+
+/**
+ * Whether a prerequisite link was stated in the source or inferred by the model.
+ * Inferred is the default and is not penalised; stated links get a boost (ADR-0017).
+ */
+export const EdgeSource = z.enum(["stated", "inferred"]);
+export type EdgeSource = z.infer<typeof EdgeSource>;
+
+/** A direct prerequisite: you need `from` to do `to` (ADR-0009). */
+export const Edge = z.object({
+  from: ItemId,
+  to: ItemId,
+  /** How sure we are the link is real, from 0 to 1. */
+  confidence: z.number().min(0).max(1),
+  source: EdgeSource,
+  /**
+   * Edges into the same `to` item that share an `anyOfGroup` are alternatives:
+   * the student needs one of them, not all (the "either-or groups" in ADR-0009).
+   * Edges without a group are all required.
+   */
+  anyOfGroup: z.string().optional(),
+});
+export type Edge = z.infer<typeof Edge>;
+
+/** The whole map for one student. */
+export const CourseMap = z.object({
+  items: z.array(Item),
+  edges: z.array(Edge),
+});
+export type CourseMap = z.infer<typeof CourseMap>;
+
+export function emptyMap(): CourseMap {
+  return { items: [], edges: [] };
+}

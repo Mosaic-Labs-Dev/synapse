@@ -12,8 +12,9 @@ Synapse is an open-source AI tutor that prepares a student for a specific exam. 
 
 ## Repository layout
 
-<!-- Update this section as the skeleton lands. -->
-- `mcp-server/`: MCP server and widget (planned; layout to be reworked with the design)
+- `packages/core/`: the shared core library: map, learner record, question queue, tunables (`tunables.yaml`), the LLM interface and the learning logic. Knows nothing about any front end.
+- `packages/web/`: minimal web app for development and playtesting
+- `packages/mcp/`: MCP server and MCP Apps widget
 - `docs/`: guides, including `SPRINT-HABITS.md`
 - `docs/decisions/`: one Architecture Decision Record (ADR) per design decision, with an index that tells the story
 - `docs/parameters.md`: register of every value in the design, and whether it is learned or a guess

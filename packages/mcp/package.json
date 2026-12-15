@@ -1,0 +1,19 @@
+{
+  "name": "@synapse/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Synapse MCP server and MCP Apps widget, wrapping @synapse/core.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b",
+    "dev": "tsx --conditions=development --env-file-if-exists=../../.env src/main.ts",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@synapse/core": "^0.0.0",
+    "zod": "^4.6.7"
+  }
+}
