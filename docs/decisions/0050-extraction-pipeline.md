@@ -101,7 +101,7 @@ There are still no prerequisite cycles in the map ([A2](../parameters.md#a2)). "
 
 ### Step 6: past papers and supervision sheets
 
-- **Split each paper into questions and parts**, with the marks for each part.
+- **Split each paper into questions and parts**, with the marks for each part. Each question's share of the paper comes from the rubric (for example "answer four, equally weighted"), and printed part marks split it. Where parts carry no marks, as on the labour economics papers, they share the question equally ([C68](../parameters.md#c68)). Sections with a choice ("answer two of three") are recorded, for weighting later.
 - **Tag each part** with the items it needs:
   - there is **no cap** on the number of items per part (this changes [C9](../parameters.md#c9));
   - the **primary** items, the ones the part is mainly testing, are marked as such.

@@ -31,7 +31,7 @@ if (!syllabusPath || lectures.length === 0) {
   );
   process.exit(1);
 }
-const { llm, missingKey } = llmFromEnv();
+const { llm, missingKey, model } = llmFromEnv();
 if (!llm) {
   console.error(`${missingKey} is not set. Add it to .env (see .env.example).`);
   process.exit(1);
@@ -48,6 +48,7 @@ const results: LectureItems[] = await Promise.all(
       .update(await readFile(resolve(path)))
       .update(syllabusText)
       .update(LECTURE_ITEMS_SYSTEM)
+      .update(model)
       .digest("hex");
     const cachePath = join(outDir, "cache", `items-${hash}.json`);
     if (!values.fresh && existsSync(cachePath)) {

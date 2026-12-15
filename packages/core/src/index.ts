@@ -23,6 +23,7 @@ export * from "./extraction/lecture-items.js";
 export * from "./extraction/links.js";
 export * from "./extraction/merge.js";
 export * from "./extraction/emergent-syllabus.js";
+export * from "./extraction/past-papers.js";
 export { extractMap } from "./extraction/extract.js";
 export { updateAbility } from "./model/irt.js";
 export { reviewFsrs } from "./model/fsrs.js";
