@@ -15,12 +15,16 @@
   },
   "files": [
     "dist",
-    "tunables.yaml"
+    "tunables.yaml",
+    "migrations"
   ],
   "scripts": {
     "build": "tsc -b"
   },
   "dependencies": {
+    "graphology": "^0.26.0",
+    "graphology-communities-louvain": "^2.0.2",
+    "graphology-types": "^0.24.8",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   }

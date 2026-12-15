@@ -1,11 +1,11 @@
-# ADR-0070: Update ability by exact Bayes, kept as a mean and an uncertainty
+# ADR-0071: Update ability by exact Bayes, kept as a mean and an uncertainty
 
 - **Status:** Proposed
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
 - **Superseded by:** None
-- **Parameters:** [B1](../parameters.md#b1), [C13](../parameters.md#c13), [C67](../parameters.md#c67)
+- **Parameters:** [B1](../parameters.md#b1), [C13](../parameters.md#c13), [C69](../parameters.md#c69)
 
 ## Context
 
@@ -15,7 +15,7 @@
 
 - **We will compute the exact posterior after each answer and keep its mean and standard deviation.** The prior is normal with the stored mean and uncertainty. We multiply it by the answer's likelihood on a fixed grid of 81 points from −6 to +6 standard deviations, then store the posterior's mean and standard deviation. This is moment matching (assumed-density filtering), the method behind TrueSkill, and the same idea as Glicko's rating deviation.
 - **The guessing floor ([A1](../parameters.md#a1)) is in the likelihood**, so a correct multiple-choice answer moves ability less than a correct free-text answer.
-- **Partial credit ([C67](../parameters.md#c67)):** a score s counts as s of a correct answer and 1 − s of a wrong one. Judgement, **unverified**.
+- **Partial credit ([C69](../parameters.md#c69)):** a score s counts as s of a correct answer and 1 − s of a wrong one. Judgement, **unverified**.
 - **Starting values:** every item starts at 0 ([A9](../parameters.md#a9)) with uncertainty 1.5 logits ([B1](../parameters.md#b1), a guess); discrimination is fixed at 1.0 ([C13](../parameters.md#c13), a guess). The simulator tunes both.
 - **This is belief only.** Learning from the question (the δ step, [B9](../parameters.md#b9)) is a separate step, as [ADR-0051](0051-score-by-change-in-exam-day-marks.md) requires.
 - **Open:** the topic layer ([B2](../parameters.md#b2)) and sharing along prerequisite edges ([C1](../parameters.md#c1)) are left to issue #59.

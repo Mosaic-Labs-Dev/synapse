@@ -1,0 +1,117 @@
+// The tutor loop in chat: show one question, save the answer the student
+// gives in the chat box (typed, spoken or photographed), save a note, and read
+// it all back in later chats. Taken from the tutor screen prototype's server
+// (#52). Everything is saved in the SQLite store (ADR-0069).
+
+import type { McpServer } from "@modelcontextprotocol/server";
+import type { TutorLog } from "@synapse/core";
+import { z } from "zod";
+
+/** Sent to the chat model when it connects, so it uses these tools for quizzing. */
+export const TUTOR_INSTRUCTIONS =
+  "Synapse is the learner's tutor. Whenever the user asks to be quizzed, tested, revised or " +
+  "tutored on any subject, use these tools instead of searching memory or past chats. " +
+  "Loop: (1) in a new chat, call get_learner_record; (2) call ask_question with exactly ONE " +
+  "question and show the learner that question; they answer in the chat box (typing, voice or " +
+  "a photo); (3) when the learner replies, give at most two sentences of feedback, then call " +
+  "ask_question with the next question AND their answer as previousAnswer (and a one-line " +
+  "note as note), which saves it.";
+
+export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: string): void {
+  server.registerTool(
+    "ask_question",
+    {
+      title: "Ask the learner one question",
+      description:
+        "Quiz or tutor the learner: records ONE question and returns it to show. Use whenever the " +
+        "user says quiz me, test me, ask me a question, revise or tutor me. The learner answers in " +
+        "the normal chat box (typed, by voice, or a photo of their working). Pass their answer to " +
+        "the previous question as previousAnswer: that is how it gets saved. In a new chat, call " +
+        "get_learner_record first.",
+      inputSchema: z.object({
+        question: z.string().describe("The single question to ask"),
+        previousAnswer: z
+          .string()
+          .optional()
+          .describe(
+            "The learner's answer to the question you asked before this one, exactly as they gave " +
+              "it (for a photo, describe what they wrote). It is saved before the new question.",
+          ),
+        note: z
+          .string()
+          .optional()
+          .describe("One short sentence on what the learner has mastered or is missing"),
+      }),
+    },
+    async ({ question, previousAnswer, note }) => {
+      // Saving rides on the next question, so it doesn't depend on the model
+      // remembering a separate record_answer call (ChatGPT skipped it in testing).
+      const previous = log.lastQuestion(learnerId);
+      if (previousAnswer && previous) log.addAnswer(learnerId, previous.prompt, previousAnswer);
+      if (note) log.addNote(learnerId, note);
+      log.addQuestion(learnerId, question);
+      return {
+        content: [
+          {
+            type: "text",
+            text:
+              `Question to show the learner: "${question}". When they answer, give brief feedback, ` +
+              "then call ask_question again with their answer as previousAnswer.",
+          },
+        ],
+        structuredContent: { question },
+      };
+    },
+  );
+
+  server.registerTool(
+    "record_answer",
+    {
+      title: "Save the learner's answer",
+      description:
+        "Save the learner's answer to a question. Use this for the last answer of a session; " +
+        "otherwise pass the answer to ask_question as previousAnswer.",
+      inputSchema: z.object({ question: z.string(), answer: z.string() }),
+    },
+    async ({ question, answer }) => {
+      const saved = log.addAnswer(learnerId, question, answer);
+      return { content: [{ type: "text", text: saved ? "Answer saved." : "Already saved." }] };
+    },
+  );
+
+  server.registerTool(
+    "save_learner_note",
+    {
+      title: "Save a note about the learner",
+      description:
+        "Save what the learner has mastered or is missing, in one short sentence, so later chats " +
+        "can pick up where this one left off.",
+      inputSchema: z.object({ note: z.string() }),
+    },
+    async ({ note }) => {
+      log.addNote(learnerId, note);
+      return { content: [{ type: "text", text: "Note saved." }] };
+    },
+  );
+
+  server.registerTool(
+    "get_learner_record",
+    {
+      title: "Read the learner record",
+      description:
+        "Read the learner's saved progress from earlier chats: past answers and tutor notes. Call " +
+        "this at the start of every quiz, revision or tutoring chat, before ask_question, and " +
+        "when the user asks to continue or what they have covered.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      const answers = log.answers(learnerId);
+      const notes = log.notes(learnerId);
+      const text =
+        answers.length === 0 && notes.length === 0
+          ? "The learner record is empty: this is a new learner."
+          : JSON.stringify({ answers, notes }, null, 2);
+      return { content: [{ type: "text", text }] };
+    },
+  );
+}

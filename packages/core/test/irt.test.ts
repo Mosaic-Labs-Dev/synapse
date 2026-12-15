@@ -32,7 +32,7 @@ const REFERENCE: [number, number, QuestionParams, number, number, number][] = [
   [-1, 1.5, freeText(1), 0.6, -0.27034004514372134, 1.2942463659937242],
 ];
 
-describe("IRT ability update (ADR-0070)", () => {
+describe("IRT ability update (ADR-0071)", () => {
   it("matches brute-force Bayes", () => {
     for (const [mean, uncertainty, q, score, postMean, postSd] of REFERENCE) {
       const post = updateAbilityWith({ mean, uncertainty }, q, score);

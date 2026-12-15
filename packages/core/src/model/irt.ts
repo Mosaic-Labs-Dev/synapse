@@ -1,5 +1,5 @@
 // Ability per item: the IRT chance of a correct answer, and the Bayesian
-// update after each answer (ADR-0010, ADR-0011, ADR-0070).
+// update after each answer (ADR-0010, ADR-0011, ADR-0071).
 
 import type { Ability } from "../learner/types.js";
 import type { Question } from "../queue/types.js";
@@ -69,10 +69,10 @@ export function expectedChanceCorrect(ability: Ability, q: QuestionParams): numb
 }
 
 /**
- * Bayesian update of one ability after one marked answer (ADR-0070).
+ * Bayesian update of one ability after one marked answer (ADR-0071).
  *
  * `score` is the share of the marks earned, from 0 to 1. A partial score s
- * counts as s of a correct answer and 1 - s of a wrong one (C67).
+ * counts as s of a correct answer and 1 - s of a wrong one (C69).
  *
  * The exact posterior isn't normal, so we keep its mean and standard
  * deviation (moment matching, as in Glicko and TrueSkill). This only updates
@@ -107,7 +107,7 @@ export function updateAbilityWith(prior: Ability, q: QuestionParams, score: numb
 
 /**
  * Updates the ability estimate and uncertainty for one item after a marked
- * answer (ADR-0010, ADR-0011, ADR-0070). `score` is the share of the item's
+ * answer (ADR-0010, ADR-0011, ADR-0071). `score` is the share of the item's
  * marks earned, from 0 to 1. For a question on several items, call this once
  * per rubric part with that part's score.
  *
