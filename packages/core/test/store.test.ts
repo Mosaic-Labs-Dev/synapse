@@ -14,8 +14,12 @@ import {
 function sampleData(): StudentData {
   const data = emptyStudentData("student-1");
   data.map.items.push(
-    { id: "mpl", label: "Marginal product of labour", kind: "fact" },
-    { id: "labour-demand", label: "Derive labour demand", kind: "method", topicId: "demand" },
+    {
+      id: "mpl",
+      label: "Marginal product of labour",
+      source: { fileName: "week1.pdf", pages: [3] },
+    },
+    { id: "labour-demand", label: "Derive labour demand", topicId: "demand" },
   );
   data.map.edges.push({ from: "mpl", to: "labour-demand", confidence: 0.8, source: "stated" });
   data.learner.abilities["mpl"] = { mean: 0.3, uncertainty: 1.1 };

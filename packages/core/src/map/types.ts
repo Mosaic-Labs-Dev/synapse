@@ -9,20 +9,30 @@ import { z } from "zod";
 export const ItemId = z.string().min(1);
 export type ItemId = z.infer<typeof ItemId>;
 
-/** What kind of knowledge an item is (ADR-0009). */
-export const ItemKind = z.enum(["fact", "method", "application"]);
-export type ItemKind = z.infer<typeof ItemKind>;
+/**
+ * Where an item came from: the file and the pages it was extracted from
+ * (ADR-0050 step 2).
+ */
+export const SourcePointer = z.object({
+  fileName: z.string().min(1),
+  /** Page numbers, counting from 1. */
+  pages: z.array(z.number().int().positive()).min(1),
+});
+export type SourcePointer = z.infer<typeof SourcePointer>;
 
 /** One testable item in the map. */
 export const Item = z.object({
   id: ItemId,
   /** Short human-readable name, such as "Marginal product of labour". */
   label: z.string().min(1),
-  kind: ItemKind,
+  // No item type (fact, method or application): ADR-0050 step 2 replaces that
+  // part of ADR-0009, since the selector picks the question format.
   /** Topic the item belongs to, used by the IRT topic layer (ADR-0010). */
   topicId: z.string().optional(),
   /** The passage in the student's upload the item was extracted from. */
   sourceQuote: z.string().optional(),
+  /** The file and pages the item was extracted from. */
+  source: SourcePointer.optional(),
   /** One question that tests only this item; enforces the granularity rule (ADR-0009). */
   exampleQuestion: z.string().optional(),
 });
