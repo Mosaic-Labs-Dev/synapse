@@ -25,12 +25,13 @@ Extraction runs in the steps below. **The student never sees the map and never h
 
 ### Step 0: sort the files
 
-- The student drops everything into one folder. The model **classifies each file** as lecture, supervision, past paper, syllabus or other. It also reads off details such as the **year** of a past paper ([ADR-0021](0021-item-weight-sources-year-aware.md)) and the **lecture number**.
+- The student drops everything into one folder. The model **classifies each file** as lecture, supervision, past paper, **mark scheme or answers**, syllabus or other. A mark scheme or set of answers is linked to its paper by **year**, so step 6 can split marks by it. It also reads off details such as the **year** of a past paper ([ADR-0021](0021-item-weight-sources-year-aware.md)) and the **lecture number**.
 - A **confirmation screen** shows one row per file, with dropdowns to fix the type and details.
   - It **flags files the model is unsure about** ([C34](../parameters.md#c34)).
   - It **flags gaps**, for example "no syllabus" or "lecture 6 missing".
 - Each past paper row has the **"save for timed revision"** tickbox from [ADR-0044](0044-reserve-past-papers-use-isomorphs.md). It is ticked by default for the most recent few ([C30](../parameters.md#c30)).
 - **In testing, score classification first.** Every later step depends on it.
+- **Why a mark-scheme type:** the first run on the test course sorted four "study aid" files, which are abridged answers to the 2022 to 2025 papers, as "other". There was no type for them, though step 6 needs mark schemes (#29, decided by V on 2026-12-15).
 
 ### Step 1: the syllabus
 

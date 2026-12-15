@@ -1,12 +1,7 @@
 import type { LlmClient } from "../llm/llm.js";
 import type { CourseMap } from "../map/types.js";
 import { NotImplementedError } from "../not-implemented.js";
-
-/** One uploaded document, before we know what kind it is. */
-export interface UploadedDocument {
-  name: string;
-  text: string;
-}
+import type { UploadedDocument } from "./document.js";
 
 /**
  * Turns uploaded documents into map items and prerequisite edges, merged into
