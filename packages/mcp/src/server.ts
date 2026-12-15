@@ -10,6 +10,7 @@ import {
 } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/server";
 import { loadOrCreate, type Store, type Tunables } from "@synapse/core";
+import { registerTutorTools, TUTOR_INSTRUCTIONS } from "./tutor-tools.js";
 
 /** What every request's server needs. Created once in main.ts and shared. */
 export interface Deps {
@@ -25,7 +26,12 @@ const WIDGET_PATH = fileURLToPath(new URL("../widget/app.html", import.meta.url)
 const LOCAL_STUDENT_ID = "local";
 
 export function createServer({ store, tunables }: Deps): McpServer {
-  const server = new McpServer({ name: "synapse", version: "0.0.0" });
+  const server = new McpServer(
+    { name: "synapse", version: "0.0.0" },
+    { instructions: TUTOR_INSTRUCTIONS },
+  );
+
+  registerTutorTools(server, store, LOCAL_STUDENT_ID, WIDGET_URI);
 
   // A stub tool that shows the widget and reports what is stored, so we can
   // check the whole path from the chat client to core and back.

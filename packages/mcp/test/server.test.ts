@@ -37,14 +37,56 @@ describe("MCP server", async () => {
 
   it("lists the status tool, linked to the widget", async () => {
     const { tools } = await call(handler, "tools/list");
-    expect(tools.map((t: { name: string }) => t.name)).toEqual(["synapse_status"]);
-    expect(tools[0]._meta.ui.resourceUri).toBe("ui://synapse/app.html");
+    expect(tools.map((t: { name: string }) => t.name).sort()).toEqual([
+      "ask_question",
+      "get_learner_record",
+      "record_answer",
+      "save_learner_note",
+      "synapse_status",
+    ]);
+    const ask = tools.find((t: { name: string }) => t.name === "ask_question");
+    expect(ask._meta.ui.resourceUri).toBe("ui://synapse/app.html");
   });
 
   it("serves the widget as an MCP App resource", async () => {
     const { contents } = await call(handler, "resources/read", { uri: "ui://synapse/app.html" });
     expect(contents[0].mimeType).toBe("text/html;profile=mcp-app");
     expect(contents[0].text).toContain("<h1>Synapse</h1>");
+  });
+
+  it("saves answers and notes to the learner record and reads them back", async () => {
+    const empty = await call(handler, "tools/call", { name: "get_learner_record", arguments: {} });
+    expect(empty.content[0].text).toMatch(/new learner/);
+    await call(handler, "tools/call", {
+      name: "record_answer",
+      arguments: { question: "What is RMS?", answer: "Root mean square" },
+    });
+    await call(handler, "tools/call", {
+      name: "save_learner_note",
+      arguments: { note: "Knows the RMS definition." },
+    });
+    const saved = await deps.store.load("local");
+    expect(saved!.learner.answerLog).toMatchObject([{ question: "What is RMS?" }]);
+    expect(saved!.learner.tutorNotes).toMatchObject([{ note: "Knows the RMS definition." }]);
+    const record = await call(handler, "tools/call", { name: "get_learner_record", arguments: {} });
+    expect(record.content[0].text).toContain("Root mean square");
+  });
+
+  it("tells the chat model to use the tutor tools", async () => {
+    const init = await call(handler, "initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "test", version: "1" },
+    });
+    expect(init.instructions).toMatch(/instead of searching memory/);
+  });
+
+  it("shows one question", async () => {
+    const result = await call(handler, "tools/call", {
+      name: "ask_question",
+      arguments: { question: "What does a diode do?" },
+    });
+    expect(result.structuredContent).toEqual({ question: "What does a diode do?", progress: null });
   });
 
   it("reports status from core", async () => {
