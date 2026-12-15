@@ -11,7 +11,7 @@ One shared core with two front ends ([ADR-0049](docs/decisions/0049-typescript-m
 | Package | What it is |
 | --- | --- |
 | [`packages/core`](packages/core) | The learning logic as a plain library: the map, the learner record, the question queue, the tunables and the LLM interface. Knows nothing about any front end. |
-| [`packages/web`](packages/web) | A minimal web app for development and playtesting. Uses your own Anthropic API key. |
+| [`packages/web`](packages/web) | A minimal web app for development and playtesting. Uses your own OpenAI or Anthropic API key. |
 | [`packages/mcp`](packages/mcp) | The MCP server and its MCP Apps widget, for Claude and ChatGPT. |
 
 Inside core:
@@ -28,7 +28,7 @@ You need Node 24 (`nvm use` reads `.nvmrc`). In WSL, keep the clone under `~/cod
 
 ```bash
 npm install
-cp .env.example .env   # then add your ANTHROPIC_API_KEY for the web app
+cp .env.example .env   # then add your OPENAI_API_KEY (or ANTHROPIC_API_KEY) for the web app
 npm run check          # lint, typecheck, test and build
 ```
 
@@ -39,6 +39,8 @@ npm run dev:web
 ```
 
 Open http://localhost:3000. It restarts when you change a file. Without an API key it still runs, without LLM features.
+
+The web app talks to OpenAI by default. Set `SYNAPSE_LLM_PROVIDER=anthropic` to use Anthropic instead, and `SYNAPSE_MODEL` to pick a model. To check your key and model work, run `npm run smoke:llm`. It sends one tiny request and prints the reply, never the key.
 
 ### Run the MCP server
 

@@ -3,17 +3,19 @@
 import { serve } from "@hono/node-server";
 import { JsonFileStore, loadTunables } from "@synapse/core";
 import { createApp } from "./app.js";
-import { AnthropicLlm } from "./llm-anthropic.js";
+import { llmFromEnv } from "./llm-provider.js";
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
-if (!apiKey) {
-  console.warn("ANTHROPIC_API_KEY is not set: running without LLM features. See .env.example.");
+const { provider, llm, missingKey } = llmFromEnv();
+if (!llm) {
+  console.warn(`${missingKey} is not set: running without LLM features. See .env.example.`);
+} else {
+  console.log(`LLM provider: ${provider}`);
 }
 
 const app = createApp({
   store: new JsonFileStore(process.env.SYNAPSE_DATA_DIR ?? ".data"),
   tunables: await loadTunables(),
-  llm: apiKey ? new AnthropicLlm(apiKey, process.env.SYNAPSE_MODEL || undefined) : null,
+  llm,
 });
 
 const port = Number(process.env.WEB_PORT ?? 3000);

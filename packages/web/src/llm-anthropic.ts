@@ -5,14 +5,14 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { LlmClient, LlmRequest, LlmResponse } from "@synapse/core";
 
 /** Used when SYNAPSE_MODEL is not set. */
-export const DEFAULT_MODEL = "claude-opus-5-5";
+export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
 
 export class AnthropicLlm implements LlmClient {
   private readonly client: Anthropic;
 
   constructor(
     apiKey: string,
-    private readonly model: string = DEFAULT_MODEL,
+    private readonly model: string = DEFAULT_ANTHROPIC_MODEL,
   ) {
     this.client = new Anthropic({ apiKey });
   }

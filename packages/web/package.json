@@ -7,12 +7,14 @@
   "scripts": {
     "build": "tsc -b",
     "dev": "tsx watch --conditions=development --env-file-if-exists=../../.env src/main.ts",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "smoke:llm": "tsx --conditions=development --env-file-if-exists=../../.env src/smoke-llm.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
     "@hono/node-server": "^2.1.13",
     "@synapse/core": "^0.0.0",
-    "hono": "^4.13.27"
+    "hono": "^4.13.27",
+    "openai": "^7.74.1"
   }
 }
