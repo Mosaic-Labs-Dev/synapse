@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { FakeLlm, itemSharesFrom, partsFrom, readPastPaper, type Item } from "../src/index.js";
+
+// Synthetic text only.
+const question = (
+  number: string,
+  share: number,
+  parts: { label: string; marks: number | null }[],
+) => ({ number, share, parts: parts.map((p) => ({ ...p, text: `ask ${p.label}` })) });
+
+describe("partsFrom", () => {
+  it("splits a question's share by printed marks", () => {
+    const parts = partsFrom({
+      sections: [],
+      questions: [
+        question("1", 0.25, [
+          { label: "a", marks: 5 },
+          { label: "b", marks: 15 },
+        ]),
+      ],
+    });
+    expect(parts.map((p) => [p.id, p.share])).toEqual([
+      ["Q1(a)", 0.0625],
+      ["Q1(b)", 0.1875],
+    ]);
+  });
+
+  it("strips brackets the model put around labels", () => {
+    const parts = partsFrom({
+      sections: [],
+      questions: [
+        question("3", 0.5, [
+          { label: "(a)", marks: null },
+          { label: "b(ii)", marks: null },
+        ]),
+      ],
+    });
+    expect(parts.map((p) => p.id)).toEqual(["Q3(a)", "Q3(b)(ii)"]);
+  });
+
+  it("splits equally when no marks are printed (C50)", () => {
+    const parts = partsFrom({
+      sections: [],
+      questions: [
+        question("2", 0.3, [
+          { label: "a", marks: null },
+          { label: "b", marks: 4 },
+          { label: "c", marks: null },
+        ]),
+      ],
+    });
+    for (const p of parts) expect(p.share).toBeCloseTo(0.1);
+  });
+});
+
+describe("itemSharesFrom", () => {
+  it("gives a part's share to its primary items only, split equally (C36)", () => {
+    const parts = [
+      { id: "Q1(a)", question: "1", label: "a", text: "", share: 0.2 },
+      { id: "Q1(b)", question: "1", label: "b", text: "", share: 0.1 },
+    ];
+    const shares = itemSharesFrom(parts, [
+      { partId: "Q1(a)", primary: ["x", "y"], secondary: ["z"] },
+      { partId: "Q1(b)", primary: ["x"], secondary: [] },
+    ]);
+    expect(shares.x).toBeCloseTo(0.2);
+    expect(shares.y).toBeCloseTo(0.1);
+    expect(shares.z).toBeUndefined();
+  });
+});
+
+describe("readPastPaper", () => {
+  const items: Item[] = [
+    { id: "diode", label: "Diode" },
+    { id: "rms", label: "RMS" },
+  ];
+
+  it("reads the structure, tags parts, drops unknown items and flags unmapped parts", async () => {
+    const llm = new FakeLlm([
+      JSON.stringify({
+        sections: [{ name: "A", choose: null, questionNumbers: ["1"] }],
+        questions: [
+          question("1", 1, [
+            { label: "a", marks: 10 },
+            { label: "b", marks: 10 },
+          ]),
+        ],
+      }),
+      JSON.stringify({
+        parts: [
+          { partId: "Q1(a)", primary: ["rms", "nope"], secondary: ["diode"] },
+          { partId: "Q1(b)", primary: [], secondary: [] },
+        ],
+      }),
+    ]);
+    const result = await readPastPaper(llm, { name: "2024.pdf", pages: ["Q1"] }, 2024, items);
+    expect(result.tags[0]).toEqual({ partId: "Q1(a)", primary: ["rms"], secondary: ["diode"] });
+    expect(result.rejectedTags).toEqual([{ partId: "Q1(a)", itemId: "nope" }]);
+    expect(result.unmapped).toEqual(["Q1(b)"]);
+    expect(result.itemShares).toEqual({ rms: 0.5 });
+  });
+});
