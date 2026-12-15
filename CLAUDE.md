@@ -52,6 +52,11 @@ Synapse is an open-source AI tutor that prepares a student for a specific exam. 
 - Never leave `main` broken. If a merge breaks it, fixing it is `P0`.
 - Don't change labels, branch protection or repo settings without being asked.
 
+### Build once for both apps
+- The standalone desktop app and the MCP app must share as much as possible ([ADR-0064](docs/decisions/0064-share-everything-thin-platform-adapters.md)). Learning logic, extraction, the learner record and storage go in the shared core; question and teaching screens go in the shared UI components.
+- Each platform is a thin adapter: the MCP app adds MCP tools and the batch-and-wake cycle; the standalone app adds a window shell, its own model loop with the student's key, and settings.
+- A feature built for one app goes in the shared code unless it is genuinely about one platform. If it can't be shared, say why in the PR.
+
 ### Decisions and hard-coded values
 - Any new design decision needs an ADR in `docs/decisions/` (copy `0000-template.md`), **in the same PR**.
 - Any new or changed hard-coded value needs a row in `docs/parameters.md`, **in the same PR**. Prefer values learned from the student's own data; where that isn't possible, say so in the row.

@@ -36,7 +36,7 @@ Read these in order to see how the design got to where it is.
 
 **Where does it run?** Claude and ChatGPT, with Gemini only through the standalone app ([ADR-0036](0036-target-platforms.md)). The app runs continuously while the AI works in bursts, woken when the question batch runs low ([ADR-0037](0037-runtime-model-bursts.md), Proposed, untested).
 
-**How do we build it?** Start from a thin end-to-end loop, test it on real use and iterate, with no scope cut ([ADR-0029](0029-iterate-from-thin-loop.md)). Expect records here to be superseded as testing teaches us more. Every tunable value lives in one file that an MCP tool can read and adjust ([ADR-0047](0047-tunables-file-and-mcp-tool.md)), with guardrails proposed in [ADR-0048](0048-tunables-guardrails.md). The code is one shared core with a web app for playtesting and the MCP app as front ends ([ADR-0049](0049-typescript-monorepo-shared-core.md), Proposed).
+**How do we build it?** Start from a thin end-to-end loop, test it on real use and iterate, with no scope cut ([ADR-0029](0029-iterate-from-thin-loop.md)). Expect records here to be superseded as testing teaches us more. Every tunable value lives in one file that an MCP tool can read and adjust ([ADR-0047](0047-tunables-file-and-mcp-tool.md)), with guardrails proposed in [ADR-0048](0048-tunables-guardrails.md). The code is one shared core with a web app for playtesting and the MCP app as front ends ([ADR-0049](0049-typescript-monorepo-shared-core.md), Proposed). The standalone app and the MCP app share one core and one set of UI components, with only thin platform adapters on top ([ADR-0064](0064-share-everything-thin-platform-adapters.md)).
 
 ## Index
 
@@ -95,6 +95,7 @@ Read these in order to see how the design got to where it is.
 | [0061](0061-student-sign-in.md) | On the official hosted server, students sign in with their own Synapse account, not their AI provider's identity | Accepted |
 | [0062](0062-local-by-default-hosted-option.md) | Run locally by default; a hosted server for clients that can't reach a local one | Accepted |
 | [0063](0063-official-hosted-server-funding.md) | The official hosted server is free within a per-user cost cap, then charges only what it costs | Accepted |
+| [0064](0064-share-everything-thin-platform-adapters.md) | The standalone app and the MCP app share everything except thin platform adapters | Accepted |
 
 ## Statuses
 

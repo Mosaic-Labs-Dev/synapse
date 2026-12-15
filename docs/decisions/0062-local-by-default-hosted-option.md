@@ -34,7 +34,7 @@ Five ways to run Synapse. The first two are local, and local is the default: any
 - Data from local users without sync, and from self-hosters, never reaches us. The controller duties in [ADR-0006](0006-per-student-data-only.md) apply to the official hosted server and the sync server.
 - An access key sent in a request header works with Claude's custom connectors. ChatGPT's docs list only "no auth" and OAuth, so a key-protected self-hosted server may not work with ChatGPT; self-hosters who need ChatGPT may have to add OAuth. Check this when writing the guide.
 - More targets to build and test: the standalone desktop app, the local MCP server, the official hosted server and the sync server. All of them share one core ([ADR-0049](0049-typescript-monorepo-shared-core.md)).
-- The standalone desktop app is **new scope**, but smaller than a separate UI. Its question and teaching screens come from **one shared UI component library** that the MCP app widget also uses. The standalone app adds only a shell, its own loop that calls the model, and settings. How it is packaged is not decided.
+- The standalone desktop app is **new scope**, but smaller than a separate UI. Its question and teaching screens come from **one shared UI component library** that the MCP app widget also uses ([ADR-0064](0064-share-everything-thin-platform-adapters.md)). The standalone app adds only a shell, its own loop that calls the model, and settings. How it is packaged is not decided.
 - A student who uses both a desktop client and claude.ai or ChatGPT needs their record in both places. Whether the sync server and the official hosted server share one store is not settled.
 
 ## Sources
