@@ -140,7 +140,7 @@ export async function inferSyllabus(
   edges: Edge[],
   tunables: Tunables,
 ): Promise<EmergentSyllabus> {
-  const resolution = tunables.number("C49");
+  const resolution = tunables.number("C67");
   const lectureIndex = new Map<string, number>();
   lectures.forEach((l, k) => l.items.forEach((i) => lectureIndex.set(i.id, k)));
 
