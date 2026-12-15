@@ -13,22 +13,27 @@
 
 ## Decision
 
-- **Default: local.** Anyone who downloads the repo runs Synapse locally: a local MCP server, local storage, and **no sign-in**. Desktop clients that can reach a local server, such as Claude Desktop and Claude Code, connect to it.
-- **Option: self-hosted.** A setup guide shows how to host your own MCP server, protected by a **simple private access key** rather than full sign-in.
-- **Option: official hosted server.** We run one for clients that **can't reach a local server**, such as claude.ai on the web or mobile, and ChatGPT. It syncs across devices. How it is paid for is [ADR-0063](0063-official-hosted-server-funding.md).
-- **Only the official hosted server uses sign-in**, through our own account ([ADR-0061](0061-student-sign-in.md)), because it serves many people and caps cost per user.
+Four ways to run Synapse:
+
+| Who | How it runs | Sign-in | Who pays |
+|---|---|---|---|
+| **Desktop users** (Claude Desktop, Claude Code): **the default** | Fully local: a local MCP server and local storage. Anyone who downloads the repo gets this. | None | AI usage is on their own plan; nothing runs on our servers |
+| **Desktop users who want sync** (optional add-on) | Still local, plus a **lightweight sync server** that stores only learner records, so they follow the student across devices | Yes ([ADR-0061](0061-student-sign-in.md)) | Cheap to run because it stores records only; how it is paid for is not settled |
+| **claude.ai web or mobile, and ChatGPT** | The **official hosted MCP server**, because these clients can't reach a server on the student's machine | Yes ([ADR-0061](0061-student-sign-in.md)) | Free at launch within a per-user cost cap, then a small fee that only covers costs ([ADR-0063](0063-official-hosted-server-funding.md)) |
+| **Self-hosters** | Their own MCP server, using a setup guide | A simple **private access key**, not full sign-in | Themselves |
 
 ## Alternatives considered
 
 - **Hosted by default, local as a setting ([ADR-0007](0007-remote-mcp-server-with-local-option.md)):** easiest for students who never touch the repo, but makes everyone depend on our servers and hold an account with us, even when their client could run Synapse locally.
 - **Local only:** no accounts or hosting, but no web, mobile or ChatGPT, and no sync.
+- **Sync through the official hosted server for desktop users too:** one server instead of two, but desktop users would send all their study traffic to us when they only need their records synced.
 
 ## Consequences
 
-- Local and self-hosted users' data never reaches us. The controller duties in [ADR-0006](0006-per-student-data-only.md) apply only to the official hosted server.
+- Data from local users without sync, and from self-hosters, never reaches us. The controller duties in [ADR-0006](0006-per-student-data-only.md) apply to the official hosted server and the sync server.
 - An access key sent in a request header works with Claude's custom connectors. ChatGPT's docs list only "no auth" and OAuth, so a key-protected self-hosted server may not work with ChatGPT; self-hosters who need ChatGPT may have to add OAuth. Check this when writing the guide.
 - Two deployment targets to test, with the same tools in both (unchanged from ADR-0007).
-- Local and hosted records are separate. Moving a record between them needs export and import.
+- A student who uses both a desktop client and claude.ai or ChatGPT needs their record in both places. Whether the sync server and the official hosted server share one store is not settled.
 
 ## Sources
 

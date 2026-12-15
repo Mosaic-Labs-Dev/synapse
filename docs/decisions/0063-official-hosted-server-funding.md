@@ -17,7 +17,7 @@ Synapse runs locally by default, and a hosted server is offered for clients that
 - **A cost cap per user** ([C55](../parameters.md#c55)) covers everything that user costs us: LLM tokens, video rendering and hosting. The cap is set in money, so it can be judged from how many tokens the user has used.
 - **If demand outgrows the funding** ([C57](../parameters.md#c57)), switch to a **small fee** ([C56](../parameters.md#c56)) that **only covers costs**. It is not a profit.
 - **Per-user caps need to know who the user is,** so the official hosted server keeps the sign-in from [ADR-0061](0061-student-sign-in.md).
-- Local and self-hosted servers have no cap and no fee; their users pay their own costs.
+- Local and self-hosted servers have no cap and no fee; their users pay their own costs. How the optional sync server for desktop users is paid for is not settled; it is cheap because it stores learner records only ([ADR-0062](0062-local-by-default-hosted-option.md)).
 
 ## Alternatives considered
 

@@ -15,8 +15,8 @@ The question is whose identity that sign-in uses: the student's Claude or ChatGP
 
 ## Decision
 
-- **Only the official hosted server needs sign-in.** The local default has none, and a self-hosted server uses a private access key ([ADR-0062](0062-local-by-default-hosted-option.md)).
-- On the official hosted server, students sign in through **OAuth, with our own model-agnostic account** (for example Google sign-in or an email link). We **don't** use their Claude or ChatGPT identity.
+- **Sign-in is needed only for the official hosted server and the optional sync server.** The local default has none, and a self-hosted server uses a private access key ([ADR-0062](0062-local-by-default-hosted-option.md)).
+- On those servers, students sign in through **OAuth, with our own model-agnostic account** (for example Google sign-in or an email link). We **don't** use their Claude or ChatGPT identity.
 - Sign-in happens **once per AI account**. After that, the client keeps the session alive with refresh tokens ([C53](../parameters.md#c53), [C54](../parameters.md#c54)).
 - **The same Synapse account works across every client that uses the hosted server**, such as claude.ai and ChatGPT, so one learner record follows the student ([ADR-0036](0036-target-platforms.md)).
 - **We store an account ID and study data only, plus the email address when the student signs in by email link.** The email is kept so they can recover their account, and it is **deleted with the account**. Students can **export** their data and **delete** their account.
