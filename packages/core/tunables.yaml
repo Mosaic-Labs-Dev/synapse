@@ -34,7 +34,7 @@ B2:
 
 B6:
   name: FSRS forgetting weights
-  description: The 21 FSRS weights, from py-fsrs v6.3.4 DEFAULT_PARAMETERS; the last is the decay. Re-fit per student with the FSRS optimiser once there are enough reviews. py-fsrs also bounds each weight separately; that check belongs with the scheduler (#7).
+  description: The 21 FSRS weights, from py-fsrs v6.3.4 DEFAULT_PARAMETERS; the last is the decay. Re-fit per student with the FSRS optimiser once there are enough reviews. Checked against py-fsrs's per-weight bounds when the model is built (packages/core/src/model/fsrs.ts).
   group: B
   type: number-list
   length: 21
