@@ -1,6 +1,6 @@
 # ADR-0065: Expected time counts teaching, re-teaching and switching topic, so related questions chain
 
-- **Status:** Proposed
+- **Status:** Accepted as the first version, pending validation in the simulator ([ADR-0055](0055-simulate-before-shipping-selection-rules.md))
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None (adds terms to [ADR-0058](0058-expected-time-per-question.md))
@@ -24,7 +24,7 @@ Without these, the score treats a question on a never-taught topic as being as c
 - **Teaching time ([B17](../parameters.md#b17)).** If the item has never been taught to this student, the expected cost includes the time of a lesson in the chosen teaching format. It starts as a guess per format. It is then fitted from this student's own time spent on lessons, using the same log-scale update as the speed factor in [ADR-0058](0058-expected-time-per-question.md).
 - **Re-teach time ([B18](../parameters.md#b18)).** A wrong answer is followed by feedback or a short re-teach. The expected cost adds P(wrong) × re-teach time. P(wrong) = 1 − P(right now), where P(right now) comes from the same ability and recall estimates the score uses ([ADR-0051](0051-score-by-change-in-exam-day-marks.md)). Re-teach time starts as a guess per format and is fitted from the student's own time on feedback after wrong answers.
 - **Re-orientation time ([B19](../parameters.md#b19)), a smaller extra term.** This is extra time when the item is far on the map from the previous question. It is minutes per hop × map distance, with distance counted as described in [C58](../parameters.md#c58). It is fitted from this student's own data: the extra time, beyond the prediction, on the first question after a switch, against the distance of that switch. The first question of a session has no previous item, so it gets no re-orientation cost.
-- **A lesson's learning gain ([B20](../parameters.md#b20)).** If teaching time counts as a cost, the lesson's effect must count as a gain. A question on an untaught item that comes with a lesson raises ability by a lesson gain instead of the learning step δ ([B9](../parameters.md#b9)). It starts as a guess and is fitted per student from how their answers change after lessons.
+- **A lesson's learning gain ([B20](../parameters.md#b20)).** If teaching time counts as a cost, the lesson's effect must count as a gain. A question on an untaught item that comes with a lesson raises ability by a lesson gain instead of the learning step δ ([B9](../parameters.md#b9)). Its starting value per teaching format comes from research ([ADR-0066](0066-prior-learning-gain-per-format.md), Proposed), and it is fitted per student from how their answers change after lessons.
 - **Each cost is counted once.** The lesson's minutes go in the teaching term, so re-orientation covers only the time to get back into a topic.
 - **What emerges, with no extra rule:**
   - Untaught items cost more minutes, so they are picked only when the marks they carry justify the teaching time.
@@ -60,7 +60,7 @@ Other assumed values were answer time 1.5 min, lesson 5 min, re-teach 2 min, 0.5
 
 - With answer time only, sampling sends the student to the untaught far item about one pick in five even when it carries no more marks.
 - With the new costs, that pull goes away. The far item then wins only when it carries clearly more marks, or when a lesson teaches enough to pay for its minutes.
-- So the outcome depends strongly on the lesson gain (B20). This is the honest trade-off, not a flaw, but B20 has no evidence yet. These numbers illustrate the effect with guessed values; they are not a result. The simulator ([ADR-0055](0055-simulate-before-shipping-selection-rules.md)) must repeat the check with fitted student models.
+- So the outcome depends strongly on the lesson gain (B20). This is the honest trade-off, not a flaw, and B20 rests on a guessed anchor; [ADR-0066](0066-prior-learning-gain-per-format.md) sets research-based multipliers per format. These numbers illustrate the effect with guessed values; they are not a result. The simulator ([ADR-0055](0055-simulate-before-shipping-selection-rules.md)) must repeat the check with fitted student models.
 
 ## Alternatives considered
 
