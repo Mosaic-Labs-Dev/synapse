@@ -8,6 +8,7 @@
     "build": "tsc -b",
     "dev": "tsx watch --conditions=development --env-file-if-exists=../../.env src/main.ts",
     "start": "node dist/main.js",
+    "extract:syllabus": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/syllabus.ts",
     "extract:classify": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/classify.ts",
     "smoke:llm": "tsx --conditions=development --env-file-if-exists=../../.env src/smoke-llm.ts"
   },
