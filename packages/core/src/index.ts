@@ -23,5 +23,5 @@ export * from "./extraction/lecture-items.js";
 export * from "./extraction/links.js";
 export { extractMap } from "./extraction/extract.js";
 export { updateAbility } from "./model/irt.js";
-export { reviewFsrs } from "./model/fsrs.js";
+export { Fsrs, InvalidFsrsWeightsError, recallOn, reviewFsrs, type Grade } from "./model/fsrs.js";
 export { selectNext, type Framing, type Selection } from "./selector/select.js";
