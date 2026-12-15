@@ -79,6 +79,8 @@ The groups:
 | <a id="c34"></a>C34 | Classification confidence below which an uploaded file is flagged for the student | TBD | Could be learned per student from how often they correct each kind of file | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 | <a id="c35"></a>C35 | Lecture chunk size for extraction | TBD | Compare coverage at different sizes on the test course | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 | <a id="c36"></a>C36 | How a part's marks are split across its items when there is no mark scheme | Equal shares | None per student; could weight primary items more | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
+| <a id="c53"></a>C53 | Access token lifetime on our MCP server | TBD | Security trade-off, not learnable: shorter is safer, longer means fewer refreshes | Team judgement | TBD | [0061](decisions/0061-student-sign-in.md) |
+| <a id="c54"></a>C54 | Refresh token lifetime (how long before a student must sign in again) | TBD | Security trade-off; could be checked against how often students are asked to sign in again in testing | Team judgement | TBD | [0061](decisions/0061-student-sign-in.md) |
 
 ## Values to log and hand-check during testing
 
