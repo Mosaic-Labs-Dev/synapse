@@ -18,9 +18,9 @@ Read these in order to see how the design got to where it is.
 
 **How does it work?** A map of examinable items built from uploads, a loop that picks an item and a way to present it, evaluates the answer and updates, and a calendar planned to the exam date ([ADR-0008](0008-architecture-map-loop-calendar.md)). The map is a web of prerequisites between small, testable items, built by an LLM and checked by code ([ADR-0009](0009-map-prerequisite-web.md)).
 
-**Building the map.** Inferred links are the default, and links the lecturer states get a boost ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)). Items are merged cautiously ([ADR-0018](0018-merge-cautiously.md)); near-duplicates may get a "similar to" link instead ([ADR-0019](0019-similar-to-edges.md), Proposed). Embeddings shortlist candidates and the LLM judges ([ADR-0026](0026-embeddings-shortlist-then-llm-judge.md), Proposed). Students don't edit the map ([ADR-0020](0020-no-student-map-editing.md)).
+**Building the map.** Inferred links are the default, and links the lecturer states get a boost ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)). Items are merged cautiously ([ADR-0018](0018-merge-cautiously.md)); near-duplicates may get a "similar to" link instead ([ADR-0019](0019-similar-to-edges.md), Proposed). Embeddings shortlist candidates and the LLM judges ([ADR-0026](0026-embeddings-shortlist-then-llm-judge.md), Proposed). Questions are generated from chosen items so their tags are known ([ADR-0027](0027-generate-questions-from-chosen-items.md), Proposed). Students don't edit the map ([ADR-0020](0020-no-student-map-editing.md)).
 
-**What is worth the most marks?** Weights come from past papers, then practice or supervision questions, then the syllabus, then lecture emphasis, with recent papers counting more and topics off the current syllabus excluded ([ADR-0021](0021-item-weight-sources-year-aware.md)). A formula for combining them is proposed ([ADR-0022](0022-item-weight-formula.md)). If the syllabus is missing, the model finds it online and the student confirms it ([ADR-0023](0023-find-missing-syllabus-online.md)).
+**What is worth the most marks?** Weights come from past papers, then practice or supervision questions, then the syllabus, then lecture emphasis, with recent papers counting more and topics off the current syllabus excluded ([ADR-0021](0021-item-weight-sources-year-aware.md)). A formula for combining them is proposed ([ADR-0022](0022-item-weight-formula.md)). If the syllabus is missing, the model finds it online and the student confirms it ([ADR-0023](0023-find-missing-syllabus-online.md)). Missing past papers can be searched for too, with safeguards ([ADR-0028](0028-search-for-missing-past-papers.md), Proposed).
 
 **How do we know what the student knows?** Item response theory gives a continuous ability per item and a difficulty per question, with FSRS for forgetting ([ADR-0010](0010-student-model-irt.md)). We propose storing an uncertainty alongside each estimate ([ADR-0011](0011-uncertainty-tracking.md), Proposed). Each answer updates nearby items in the background, never the whole graph ([ADR-0024](0024-local-background-propagation.md)), fading over 1 to 2 hops ([ADR-0025](0025-propagation-decay-by-hops.md), Proposed).
 
@@ -58,6 +58,8 @@ Read these in order to see how the design got to where it is.
 | [0024](0024-local-background-propagation.md) | Answers update nearby items only, in the background | Accepted |
 | [0025](0025-propagation-decay-by-hops.md) | Propagation fades over 1 to 2 hops | Proposed |
 | [0026](0026-embeddings-shortlist-then-llm-judge.md) | Embeddings shortlist candidates; the LLM judges | Proposed |
+| [0027](0027-generate-questions-from-chosen-items.md) | Generate questions from chosen items, so their tags are known | Proposed |
+| [0028](0028-search-for-missing-past-papers.md) | Search for missing past papers, with safeguards | Proposed |
 
 ## Statuses
 
@@ -68,7 +70,7 @@ Read these in order to see how the design got to where it is.
 
 ## Adding or changing a decision
 
-1. Copy [0000-template.md](0000-template.md) to the next number, for example `0027-short-title.md`.
+1. Copy [0000-template.md](0000-template.md) to the next number, for example `0029-short-title.md`.
 2. Fill it in. Keep it to about one screen. Cite sources with a DOI or link, and mark anything you couldn't check as **unverified**.
 3. If it sets or changes a value, add or update the row in the [parameter register](../parameters.md).
 4. If it replaces an earlier ADR, set the old ADR's status to "Superseded by" with a link. Don't edit the old decision itself.

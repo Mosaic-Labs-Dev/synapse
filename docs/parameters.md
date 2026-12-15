@@ -4,7 +4,9 @@ Every value the Synapse design depends on, and where it comes from.
 
 Our aim is for values to **emerge from each student's own data**. Where that isn't possible yet, this page says so plainly, so anyone can see what is a guess and suggest something better. The reasoning behind each value is in the linked [decision record](decisions/README.md).
 
-Values fall into three groups:
+Values fall into three groups. IDs are never reused, so a gap in the numbering means a value was removed.
+
+The groups:
 
 - **A. Fixed by logic.** Maths or a structural rule. Fine to hard-code.
 - **B. Default, then learned per student.** Starts from a default and is re-tuned from the student's own answers.
@@ -60,8 +62,8 @@ Values fall into three groups:
 | <a id="c19"></a>C19 | Boost for prerequisite links the lecture states clearly | TBD | Could be checked by whether stated links hold up in the student's answers more often than inferred ones | Team judgement | TBD | [0017](decisions/0017-inferred-links-default-stated-links-boosted.md) |
 | <a id="c20"></a>C20 | When two items are merged | Only when the judge says "same" | Measure wrong merges on a hand-checked sample | Team judgement | Accepted | [0018](decisions/0018-merge-cautiously.md) |
 | <a id="c21"></a>C21 | Propagation: fade per hop and hop limit | Fade TBD; limit 1 to 2 hops | Per student only, so slow and noisy; could be tuned by simulation | Team judgement | Proposed | [0025](decisions/0025-propagation-decay-by-hops.md) |
-| <a id="c22"></a>C22 | Discount for a syllabus found online rather than uploaded | TBD, "a bit lower" | None | Team judgement | TBD | [0023](decisions/0023-find-missing-syllabus-online.md) |
 | <a id="c23"></a>C23 | Weight given to a topic's trend across past-paper years | TBD | None per student | Team judgement | TBD | [0021](decisions/0021-item-weight-sources-year-aware.md) |
+| <a id="c24"></a>C24 | How well a found past paper must fit the student's map to be accepted | TBD (share of its questions that match map items) | Could be checked against papers the student uploads themselves | Team judgement | Proposed | [0028](decisions/0028-search-for-missing-past-papers.md) |
 
 ## Values to log and hand-check during testing
 

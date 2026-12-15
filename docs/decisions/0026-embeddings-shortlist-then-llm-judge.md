@@ -18,7 +18,7 @@ Two steps:
 2. The **LLM judges each pair** as **same**, **similar** or **different**. Only "same" merges; "similar" gets a similar-to edge ([ADR-0019](0019-similar-to-edges.md)).
 
 Other uses of the same embeddings:
-- **Tagging questions to items:** shortlist the closest items, then the LLM confirms.
+- **Tagging questions to items:** shortlist the items a question is closest to, including prerequisites and similar items it may also cover, then the LLM confirms which ones it actually needs. An answer then updates every confirmed item.
 - **Finding source passages:** pull the student's own lecture slides when teaching or giving feedback, so explanations use their course's wording.
 - **Interleaving:** items with close vectors are the ones students mix up, so they are good pairs to practise side by side.
 - **Avoiding repeat questions:** spot new questions that nearly duplicate ones already seen.
