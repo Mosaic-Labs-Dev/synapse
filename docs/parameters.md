@@ -51,6 +51,7 @@ The groups:
 | <a id="b18"></a>B18 | Feedback or re-teach time after a wrong answer, per format | TBD guess per format | Fitted from the student's own time on feedback after wrong answers | Team judgement | TBD | [0065](decisions/0065-teaching-and-switching-cost-time.md) |
 | <a id="b19"></a>B19 | Re-orientation minutes per map hop when switching from the previous item | TBD small guess | Fitted from extra time, beyond the prediction, on the first question after a switch, against switch distance | Team judgement; size **unverified** | TBD | [0065](decisions/0065-teaching-and-switching-cost-time.md) |
 | <a id="b20"></a>B20 | Ability gain from a lesson on an untaught item | TBD guess (a few times the learning step δ, B9) | Fitted per student from how answers change after lessons | Team judgement, **unverified**; a quick calculation in ADR-0065 shows that how often untaught items are picked depends strongly on it | TBD | [0065](decisions/0065-teaching-and-switching-cost-time.md) |
+| <a id="b21"></a>B21 | How much study time rises as the exam nears: size a and time scale τ in 1 + a × exp(−days to exam ÷ τ) | The default shape in C60 | Fitted from the student's own session minutes against days to the exam, held close to the default until there is run-up data | Rising study time before tests: Mawhinney et al. (1971); the form is team judgement | TBD | [0054](decisions/0054-worth-of-a-minute-and-stop-rule.md) |
 
 ## C. Hard-coded guesses
 
@@ -104,6 +105,7 @@ The groups:
 | <a id="c52"></a>C52 | Default break pattern before the focus model is fitted | About 25 minutes' work, then a 5-minute break (guess) | Replaced by planned breaks from the fitted focus model | Biwer et al. (2023), where a 24/6 pattern beat self-chosen breaks; the exact values are team judgement | Proposed | [0060](decisions/0060-detect-fatigue-from-own-baseline.md) |
 | <a id="c58"></a>C58 | How map distance between two items is counted for re-orientation | Hops through prerequisite and "similar to" edges in either direction, capped at 3; items with no path count as 3 | The cap and edge types are a guess; the simulator and logged switch times could test them | Team judgement | TBD | [0065](decisions/0065-teaching-and-switching-cost-time.md) |
 | <a id="c59"></a>C59 | How much longer harder questions take: slope ρ in exp(ρ × difficulty) | TBD, "small positive" | Re-fitted from the student's own times once there are enough answers. Across tests the difficulty and time link varies from −.33 to .65, so no fixed value is safe | van der Linden (2009) for the varying link; the starting value is team judgement | TBD | [0058](decisions/0058-expected-time-per-question.md) |
+| <a id="c60"></a>C60 | Default ramp in study time before an exam | a = 1, τ = 7 days (about double the usual time in the last few days) (guess) | Replaced by B21 once the student has sessions in the run-up to an exam | Team judgement | TBD | [0054](decisions/0054-worth-of-a-minute-and-stop-rule.md) |
 
 ## Values to log and hand-check during testing
 
