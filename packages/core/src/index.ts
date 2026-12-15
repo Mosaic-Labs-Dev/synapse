@@ -14,6 +14,7 @@ export * from "./tunables/tunables.js";
 export type { LlmClient, LlmMessage, LlmRequest, LlmResponse } from "./llm/llm.js";
 export { FakeLlm } from "./llm/fake-llm.js";
 export { completeJson, extractJson, LlmOutputError } from "./llm/json.js";
+export { MeteredLlm } from "./llm/metered.js";
 
 export { NotImplementedError } from "./not-implemented.js";
 export type { UploadedDocument } from "./extraction/document.js";

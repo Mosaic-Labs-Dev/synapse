@@ -12,7 +12,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { loadTunables, mergeLectureItems, type LectureItems } from "@synapse/core";
+import { loadTunables, mergeLectureItems, MeteredLlm, type LectureItems } from "@synapse/core";
 import { embedderFromEnv } from "../embedder-openai.js";
 import { llmFromEnv } from "../llm-provider.js";
 
@@ -25,11 +25,12 @@ if (!itemsPath) {
   console.error("Usage: npm run extract:merge -- <items.json> [--out <folder>] [--force]");
   process.exit(1);
 }
-const { llm, missingKey } = llmFromEnv();
-if (!llm) {
+const { llm: rawLlm, missingKey } = llmFromEnv();
+if (!rawLlm) {
   console.error(`${missingKey} is not set. Add it to .env (see .env.example).`);
   process.exit(1);
 }
+const llm = new MeteredLlm(rawLlm);
 const embedder = embedderFromEnv();
 if (!embedder) console.warn("No OPENAI_API_KEY for embeddings: merging on labels only.");
 
@@ -76,6 +77,9 @@ await writeFile(
     ),
     "",
   ].join("\n"),
+);
+console.log(
+  `${llm.calls} LLM calls: ${llm.inputTokens} input and ${llm.outputTokens} output tokens.`,
 );
 console.log(`Wrote results to ${outDir}`);
 

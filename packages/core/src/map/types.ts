@@ -41,6 +41,8 @@ export const Item = z.object({
   source: SourcePointer.optional(),
   /** One question that tests only this item; enforces the granularity rule (ADR-0009). */
   exampleQuestion: z.string().optional(),
+  /** A few words on what the item tests, when extracted without a question (#55). */
+  tests: z.string().optional(),
 });
 export type Item = z.infer<typeof Item>;
 

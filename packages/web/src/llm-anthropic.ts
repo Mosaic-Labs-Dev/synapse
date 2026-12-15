@@ -30,6 +30,12 @@ export class AnthropicLlm implements LlmClient {
     const text = response.content
       .map((block) => (block.type === "text" ? block.text : ""))
       .join("");
-    return { text };
+    return {
+      text,
+      usage: {
+        inputTokens: response.usage.input_tokens,
+        outputTokens: response.usage.output_tokens,
+      },
+    };
   }
 }

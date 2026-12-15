@@ -30,7 +30,10 @@ const ExtractedItem = z.object({
   subtopic: z.string().min(1),
   pages: z.array(z.number().int().positive()).min(1),
   sourceQuote: z.string().min(1),
-  exampleQuestion: z.string().min(1),
+  /** One question testing only this item (style "question"). */
+  exampleQuestion: z.string().min(1).optional(),
+  /** A few words on what the item tests (style "tests"). */
+  tests: z.string().min(1).optional(),
   /** ID of the syllabus topic it belongs to, or null. */
   topicId: z.string().nullable(),
 });
@@ -58,8 +61,30 @@ export interface LectureItems {
   uncoveredSections: string[];
 }
 
+/**
+ * How each item proves it is one testable idea (#55):
+ * - "question": one example question that tests only the item (the default);
+ * - "tests": a few words on what it tests, which is cheaper;
+ * - "none": nothing extra.
+ */
+export type ItemCheckStyle = "question" | "tests" | "none";
+
+const CHECK_WORDING: Record<ItemCheckStyle, { ask: string; field: string }> = {
+  question: {
+    ask: "Each item comes with one example question that tests only that item,",
+    field: '"exampleQuestion": string, ',
+  },
+  tests: {
+    ask: 'Each item comes with "tests": a few words on the one thing it tests (not a full question),',
+    field: '"tests": a few words, ',
+  },
+  none: { ask: "For each item give", field: "" },
+};
+
 /** The instructions for step 2. Exported so caches can tell when they change. */
-export const LECTURE_ITEMS_SYSTEM = `You turn one lecture into testable items for an exam tutor.
+export function lectureItemsSystem(style: ItemCheckStyle = "question"): string {
+  const { ask, field } = CHECK_WORDING[style];
+  return `You turn one lecture into testable items for an exam tutor.
 
 Items must be atomic: one idea that one short question can test on its own, such as one
 definition, one assumption, one step or result of a model, one prediction, or one empirical
@@ -70,28 +95,33 @@ of the coefficient, how it enters the employer's hiring decision, the wage gap i
 why competition may erode it.
 
 Group items under subtopics (the named ideas of the lecture), and subtopics under the lecture's
-sections (its own headings, with page ranges). Each item comes with one example question that
-tests only that item, the pages it comes from, and a short quote copied exactly from those pages.
+sections (its own headings, with page ranges). ${ask} the pages it comes from, and a short quote
+copied exactly from those pages.
 Skip title pages, outlines, reading lists and administrative slides.
 
 Reply with only a JSON object:
 {"sections": [{"title": string, "firstPage": number, "lastPage": number}],
  "items": [{"slug": short-lowercase-hyphenated, "label": short name, "section": index into sections,
             "subtopic": the subtopic's name, "pages": [numbers], "sourceQuote": exact text from those pages,
-            "exampleQuestion": string, "topicId": one of the topic ids given, or null}]}`;
+            ${field}"topicId": one of the topic ids given, or null}]}`;
+}
+
+/** The default instructions. */
+export const LECTURE_ITEMS_SYSTEM = lectureItemsSystem("question");
 
 /** Extracts the items of one lecture and checks them. */
 export async function extractLectureItems(
   llm: LlmClient,
   lecture: UploadedDocument,
   topics: SyllabusTopic[],
+  style: ItemCheckStyle = "question",
 ): Promise<LectureItems> {
   const topicList = topics.map((t) => `- ${t.id}: ${t.title}`).join("\n");
   const text = lecture.pages.map((page, i) => `--- page ${i + 1} ---\n${page}`).join("\n");
   const extraction = await completeJson(
     llm,
     {
-      system: LECTURE_ITEMS_SYSTEM,
+      system: lectureItemsSystem(style),
       messages: [
         {
           role: "user",
@@ -125,7 +155,8 @@ export function checkLectureItems(
       label: extracted.label,
       subtopic: extracted.subtopic,
       sourceQuote: extracted.sourceQuote,
-      exampleQuestion: extracted.exampleQuestion,
+      ...(extracted.exampleQuestion ? { exampleQuestion: extracted.exampleQuestion } : {}),
+      ...(extracted.tests ? { tests: extracted.tests } : {}),
       source: { fileName: lecture.name, pages: pages.length ? pages : [1] },
       ...(extracted.topicId && topicIds.has(extracted.topicId)
         ? { topicId: extracted.topicId }

@@ -19,6 +19,8 @@ export interface LlmRequest {
 
 export interface LlmResponse {
   text: string;
+  /** Tokens used, when the provider reports them. Output includes any reasoning. */
+  usage?: { inputTokens: number; outputTokens: number };
 }
 
 export interface LlmClient {

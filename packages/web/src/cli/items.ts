@@ -13,7 +13,9 @@ import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   extractLectureItems,
-  LECTURE_ITEMS_SYSTEM,
+  lectureItemsSystem,
+  MeteredLlm,
+  type ItemCheckStyle,
   type LectureItems,
   type Syllabus,
 } from "@synapse/core";
@@ -22,7 +24,12 @@ import { readPdf } from "../pdf.js";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { out: { type: "string" }, fresh: { type: "boolean" } },
+  options: {
+    out: { type: "string" },
+    fresh: { type: "boolean" },
+    // "question" (default), "tests" or "none": see #55.
+    style: { type: "string" },
+  },
 });
 const [syllabusPath, ...lectures] = positionals;
 if (!syllabusPath || lectures.length === 0) {
@@ -31,12 +38,14 @@ if (!syllabusPath || lectures.length === 0) {
   );
   process.exit(1);
 }
-const { llm, missingKey, model } = llmFromEnv();
-if (!llm) {
+const { llm: rawLlm, missingKey, model } = llmFromEnv();
+const style = (values.style ?? "question") as ItemCheckStyle;
+if (!rawLlm) {
   console.error(`${missingKey} is not set. Add it to .env (see .env.example).`);
   process.exit(1);
 }
 
+const llm = new MeteredLlm(rawLlm);
 const syllabusText = await readFile(resolve(syllabusPath), "utf8");
 const syllabus = JSON.parse(syllabusText) as Syllabus;
 const outDir = resolve(values.out ?? dirname(resolve(syllabusPath)));
@@ -47,7 +56,7 @@ const results: LectureItems[] = await Promise.all(
     const hash = createHash("sha256")
       .update(await readFile(resolve(path)))
       .update(syllabusText)
-      .update(LECTURE_ITEMS_SYSTEM)
+      .update(lectureItemsSystem(style))
       .update(model)
       .digest("hex");
     const cachePath = join(outDir, "cache", `items-${hash}.json`);
@@ -56,7 +65,12 @@ const results: LectureItems[] = await Promise.all(
       console.log(`${cached.fileName}: unchanged, using cached items`);
       return cached;
     }
-    const result = await extractLectureItems(llm, await readPdf(resolve(path)), syllabus.topics);
+    const result = await extractLectureItems(
+      llm,
+      await readPdf(resolve(path)),
+      syllabus.topics,
+      style,
+    );
     await writeFile(cachePath, JSON.stringify(result));
     console.log(
       `${result.fileName}: ${result.items.length} items, ${result.ungrounded.length} ungrounded, ` +
@@ -68,6 +82,9 @@ const results: LectureItems[] = await Promise.all(
 
 await writeFile(join(outDir, "items.json"), JSON.stringify(results, null, 2));
 await writeFile(join(outDir, "items.md"), results.map(toMarkdown).join("\n"));
+console.log(
+  `${llm.calls} LLM calls: ${llm.inputTokens} input and ${llm.outputTokens} output tokens.`,
+);
 console.log(`Wrote results to ${outDir}`);
 
 function toMarkdown(r: LectureItems): string {
