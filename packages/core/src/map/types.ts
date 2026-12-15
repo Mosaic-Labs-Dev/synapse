@@ -29,6 +29,12 @@ export const Item = z.object({
   // part of ADR-0009, since the selector picks the question format.
   /** Topic the item belongs to, used by the IRT topic layer (ADR-0010). */
   topicId: z.string().optional(),
+  /**
+   * The named idea the item is part of, such as "the discrimination coefficient".
+   * Items are atomic; a subtopic groups the items that test different parts of
+   * one idea (ADR-0050 step 2).
+   */
+  subtopic: z.string().optional(),
   /** The passage in the student's upload the item was extracted from. */
   sourceQuote: z.string().optional(),
   /** The file and pages the item was extracted from. */

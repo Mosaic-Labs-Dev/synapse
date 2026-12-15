@@ -56,7 +56,7 @@ function toMarkdown(r: LectureItems): string {
       const item = byId.get(id)!;
       const flag = r.ungrounded.includes(id) ? " **(quote not found on cited pages)**" : "";
       lines.push(
-        `- **${item.label}**${flag} (p. ${item.source?.pages.join(", ")})`,
+        `- **${item.label}**${flag} (subtopic: ${item.subtopic}; p. ${item.source?.pages.join(", ")})`,
         `  - Quote: "${item.sourceQuote}"`,
         `  - Example question: ${item.exampleQuestion}`,
       );

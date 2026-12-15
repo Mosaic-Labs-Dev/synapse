@@ -26,6 +26,8 @@ const ExtractedItem = z.object({
   label: z.string().min(1),
   /** Index into `sections`. */
   section: z.number().int().nonnegative(),
+  /** The subtopic the item belongs to: a named idea that has several items in it. */
+  subtopic: z.string().min(1),
   pages: z.array(z.number().int().positive()).min(1),
   sourceQuote: z.string().min(1),
   exampleQuestion: z.string().min(1),
@@ -57,16 +59,24 @@ export interface LectureItems {
 }
 
 const SYSTEM = `You turn one lecture into testable items for an exam tutor.
-An item is fine-grained enough when anything that depends on it needs all of it: stop splitting
-when a piece can no longer be tested on its own. Each item comes with one example question that
-tests only that item.
-First list the lecture's sections (its own headings, with page ranges). Then list the items.
-For each item give the pages it comes from and a short quote copied exactly from those pages.
+
+Items must be atomic: one idea that one short question can test on its own, such as one
+definition, one assumption, one step or result of a model, one prediction, or one empirical
+finding with its method. The test: if you can think of several questions about it that each
+check something different, it is a subtopic, not an item, so split it into those separate items.
+For example, "the discrimination coefficient" is a subtopic. Its items include the definition
+of the coefficient, how it enters the employer's hiring decision, the wage gap it implies, and
+why competition may erode it.
+
+Group items under subtopics (the named ideas of the lecture), and subtopics under the lecture's
+sections (its own headings, with page ranges). Each item comes with one example question that
+tests only that item, the pages it comes from, and a short quote copied exactly from those pages.
 Skip title pages, outlines, reading lists and administrative slides.
+
 Reply with only a JSON object:
 {"sections": [{"title": string, "firstPage": number, "lastPage": number}],
  "items": [{"slug": short-lowercase-hyphenated, "label": short name, "section": index into sections,
-            "pages": [numbers], "sourceQuote": exact text from those pages,
+            "subtopic": the subtopic's name, "pages": [numbers], "sourceQuote": exact text from those pages,
             "exampleQuestion": string, "topicId": one of the topic ids given, or null}]}`;
 
 /** Extracts the items of one lecture and checks them. */
@@ -112,6 +122,7 @@ export function checkLectureItems(
     items.push({
       id,
       label: extracted.label,
+      subtopic: extracted.subtopic,
       sourceQuote: extracted.sourceQuote,
       exampleQuestion: extracted.exampleQuestion,
       source: { fileName: lecture.name, pages: pages.length ? pages : [1] },

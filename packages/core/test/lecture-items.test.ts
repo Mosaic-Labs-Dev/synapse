@@ -15,6 +15,7 @@ const item = (slug: string, section: number, pages: number[], quote: string) => 
   slug,
   label: slug,
   section,
+  subtopic: "demand",
   pages,
   sourceQuote: quote,
   exampleQuestion: "Why?",
