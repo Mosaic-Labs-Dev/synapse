@@ -1,5 +1,5 @@
-// Embeddings for the merge shortlist, through the OpenAI API, for development.
-// ADR-0026 plans a small open-source model on our own server instead.
+// OpenAI embeddings. No longer used by the pipeline, which runs a local model
+// (embedder-local.ts, #57); kept so extract:embedder-compare can compare them.
 
 import OpenAI from "openai";
 import type { Embedder } from "@synapse/core";
@@ -28,9 +28,4 @@ export class OpenAiEmbedder implements Embedder {
     }
     return vectors;
   }
-}
-
-/** An embedder when an OpenAI key is set, else null (merging then uses labels only). */
-export function embedderFromEnv(env: NodeJS.ProcessEnv = process.env): Embedder | null {
-  return env.OPENAI_API_KEY ? new OpenAiEmbedder(env.OPENAI_API_KEY) : null;
 }
