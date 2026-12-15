@@ -62,7 +62,7 @@ An inferred syllabus is weaker at spotting topics that have been **dropped** fro
 **Checks in testing only:**
 
 - **Stability:** run extraction twice on the same files and compare the items.
-- **Hand-check:** V checks a sample of items and links by hand.
+- **Hand-check:** a maintainer checks a sample of items and links by hand.
 
 **Items are never split automatically from answer data.** A student failing part of an item looks the same as a student forgetting it, so answer data can't tell us an item is too coarse.
 
@@ -98,7 +98,7 @@ There are still no prerequisite cycles in the map ([A2](../parameters.md#a2)). "
 - **Tag each part** with the items it needs:
   - there is **no cap** on the number of items per part (this changes [C9](../parameters.md#c9));
   - the **primary** items, the ones the part is mainly testing, are marked as such.
-- **Split a part's marks across its tagged items.** Follow the mark scheme if there is one; otherwise split equally ([C36](../parameters.md#c36)).
+- **Give a part's marks to its primary items.** Follow the mark scheme if there is one; otherwise split the marks equally across the primary items ([C36](../parameters.md#c36)). The other tagged items get no marks directly. They earn value as prerequisites, through the marks they help unlock (proposed in [PR 20](https://github.com/Mosaic-Labs-Dev/synapse/pull/20)), so counting them here as well would count them twice.
 - Ideas needed across many questions **accumulate weight** from all of them ([ADR-0021](0021-item-weight-sources-year-aware.md)).
 - **Parts that map to no item are flagged.** This is the coverage check from step 2.
 - Papers **saved for timed revision** are tagged and weighted like any other, but their questions are **never shown** ([ADR-0044](0044-reserve-past-papers-use-isomorphs.md)).
@@ -112,7 +112,7 @@ There are still no prerequisite cycles in the map ([A2](../parameters.md#a2)). "
 
 ## Testing and build order
 
-Decided by V on 2026-12-15:
+Decided on 2026-12-15:
 
 - **Where extraction runs in testing:** through the API in the web app, with a developer's key. This is faster to iterate on. The product still runs extraction on the student's own model ([ADR-0016](0016-extraction-on-students-own-model.md)).
 - **Batch, then lecture by lecture.** Test both modes:
@@ -121,7 +121,7 @@ Decided by V on 2026-12-15:
 
   Students are likely to follow the same order: they upload what they have, then add each new lecture as the term goes on.
 - **Build order:**
-  1. **File classification** and the confirmation screen's data (step 0). Test it first, against V's own sorting of the test course.
+  1. **File classification** and the confirmation screen's data (step 0). Test it first, against a hand sorting of the test course.
   2. **The syllabus**, or an inferred one (step 1).
   3. **Lectures to items** (step 2), with the grounding and coverage checks, on a few lectures. Hand-check the items.
   4. **Prerequisite links and validation in code** (steps 4 and 5), including the cycle rule.
@@ -130,7 +130,7 @@ Decided by V on 2026-12-15:
 
 ## Open questions
 
-- **Primary items:** should a part's primary items get a bigger share of its marks than the others when there is no mark scheme? This ADR splits equally for now ([C36](../parameters.md#c36)).
+None.
 
 ## Alternatives considered
 
@@ -138,6 +138,8 @@ Decided by V on 2026-12-15:
 - **Type items at extraction (ADR-0009):** gives the selector a hint, but the right question format depends on the student's state, not the item.
 - **Break cycles by dropping the weakest edge (ADR-0009):** simple, but it throws away a real dependency and imposes an arbitrary order. Mutual dependence usually means the items are too coarse, or are learned together.
 - **Cap tags at 1 to 3 per question (C9):** keeps marks concentrated, but real exam parts often need more items, and a cap would drop real dependencies. Marking primary items keeps the focus without losing them.
+- **Split a part's marks equally across all its tagged items:** simple, but it spreads marks thinly over supporting items that already earn value as prerequisites, and hides the skill the part is mainly testing.
+- **Give primary items a bigger share, such as 2 to 1:** keeps some direct weight on supporting items, but the ratio would be a new guess with nothing behind it.
 - **Split items from answer data:** would adapt the map to the student, but forgetting confounds the signal (step 2).
 - **Let students edit the map:** already rejected in [ADR-0020](0020-no-student-map-editing.md).
 
@@ -152,14 +154,16 @@ Decided by V on 2026-12-15:
   - add a primary flag and a mark share per tag.
 - **Needs the student's model to read images,** for slides with diagrams. Check this works in Claude and ChatGPT ([ADR-0036](0036-target-platforms.md)).
 - **An inferred syllabus is weaker at spotting dropped topics,** so weights may favour topics no longer examined. Marking it "inferred" lets us measure this.
-- **Uncapped tags spread each part's marks thinner.** Watch whether this hides the main skill a part tests. The primary flag is there to recover it.
+- **Only primary items carry a part's marks,** so uncapped tags don't spread marks thinly. The primary flag now matters more: an item wrongly left unflagged gets no direct marks. Hand-check the flags in testing.
+- **Depends on prerequisites carrying value** ([PR 20](https://github.com/Mosaic-Labs-Dev/synapse/pull/20)). If that is not accepted, revisit this split, because supporting items would then get no value from past papers at all.
 
 ## Register changes
 
-Added to the [parameter register](../parameters.md) in the same PR: A5 and A6 (coverage rules), C34 (classification flag threshold), C35 (lecture chunk size) and C36 (equal mark split). C9 is changed to no cap, with primary items marked.
+Added to the [parameter register](../parameters.md) in the same PR: A5 and A6 (coverage rules), C34 (classification flag threshold), C35 (lecture chunk size) and C36 (marks split across primary items). C9 is changed to no cap, with primary items marked.
 
 ## Sources
 
 - Yang, Yang et al. (2024). Graphusion. https://arxiv.org/abs/2407.10794 (LLMs are better at listing concepts than linking them, so links get the strictest checks)
 - Tamboli, Maddala et al. (2026). Curriculum Brain. https://arxiv.org/abs/2610.05860 (agent loops produce mutual-prerequisite pairs, so cycles must be handled in code)
-- The file sorting, cycle rule, uncapped tagging and coverage checks: team judgement from V's walkthrough on 2026-12-15, no source.
+- The file sorting, cycle rule, uncapped tagging and coverage checks: team judgement from a design walkthrough on 2026-12-15, no source.
+- Giving a part's marks to its primary items only ([C36](../parameters.md#c36)): team judgement from 2026-12-15, no source. **Unverified**: we found no study of how to split marks across the skills a question tests. The reason is internal to this design, to avoid counting supporting items twice once prerequisites carry value (proposed as ADR-0052 in [PR 20](https://github.com/Mosaic-Labs-Dev/synapse/pull/20)).

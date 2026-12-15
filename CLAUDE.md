@@ -1,8 +1,6 @@
 # CLAUDE.md
 
-> Draft: this file will be rewritten as the product and codebase settle.
-
-Guidance for Claude (and other coding agents) working in this repository. Humans: see [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/SPRINT-HABITS.md](docs/SPRINT-HABITS.md); this file follows them and never overrides them.
+Guidance for Claude (and other coding agents) working in this repository. Humans: see [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/WORKFLOW.md](docs/WORKFLOW.md); this file follows them and never overrides them.
 
 ## What Synapse is
 
@@ -15,7 +13,7 @@ Synapse is an open-source AI tutor that prepares a student for a specific exam. 
 - `packages/core/`: the shared core library: map, learner record, question queue, tunables (`tunables.yaml`), the LLM interface and the learning logic. Knows nothing about any front end.
 - `packages/web/`: minimal web app for development and playtesting
 - `packages/mcp/`: MCP server and MCP Apps widget
-- `docs/`: guides, including `SPRINT-HABITS.md`
+- `docs/`: guides, including `WORKFLOW.md`
 - `docs/decisions/`: one Architecture Decision Record (ADR) per design decision, with an index that tells the story
 - `docs/parameters.md`: register of every value in the design, and whether it is learned or a guess
 - `scripts/`: repo setup (`setup-labels.sh`, `setup-repo-settings.sh`)
@@ -24,10 +22,10 @@ Synapse is an open-source AI tutor that prepares a student for a specific exam. 
 ## How to work here
 
 ### Issues first
-- Anything over ~30 minutes, or that someone else might pick up, needs an issue. Tiny changes (typos, docs, config, dependency bumps) can skip it.
+- Anything over ~30 minutes, or that someone else might pick up, needs an issue. Docs fixes and small changes (typos, config, dependency bumps) skip it and go straight to a PR with `No issue: <reason>`.
 - Only work on an issue that is assigned to the person you're working for. Never start an issue assigned to someone else.
-- Pick work in priority order: `P0`, then `P1`/`critical-path`, then `P2`. `P3` is post-sprint backlog.
-- When opening an issue, use the matching form and label it accurately: one `type:`, one `area:`, a `size:`, `sev:` for bugs, and `critical-path` if it blocks the demo or someone else. Split any `size:L` before starting.
+- Pick work in priority order: `P0`, then `P1`/`critical-path`, then `P2`. `P3` is backlog.
+- When opening an issue, use the matching form and label it accurately: one `type:`, one `area:`, a `size:`, `sev:` for bugs, and `critical-path` if it blocks other planned work. Split any `size:L` before starting.
 
 ### Branches
 - Branch from a freshly pulled `main`: `<type>/<issue-number>-<short-description>`, e.g. `feat/12-concept-graph`.
@@ -64,4 +62,9 @@ Synapse is an open-source AI tutor that prepares a student for a specific exam. 
 - Line endings are LF (`.gitattributes`). In WSL, keep clones under `~/code/`, not `/mnt/c/`.
 - Update the README or docs in the same PR when behaviour changes.
 - Prefer small, readable modules over clever abstractions; this is open source and will be read by newcomers.
-<!-- Add build, test and lint commands here once the skeleton exists. -->
+
+## Commands
+
+- `npm run check`: lint, typecheck, test and build (what CI runs). Run it before opening a PR.
+- `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`: the parts on their own. `npm run format` fixes formatting.
+- `npm run dev:web` and `npm run dev:mcp`: run the web app and the MCP server locally (see the README).
