@@ -1,0 +1,47 @@
+name: Decision review
+description: Revisit a decision, even one that's already implemented.
+title: "Review: "
+labels: ["type:decision-review", "status:needs-triage"]
+body:
+  - type: textarea
+    id: decision
+    attributes:
+      label: Decision
+      description: What was decided, and where (link the issue, PR or doc).
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why revisit it
+      description: What's changed or what we may have got wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: alternative
+    attributes:
+      label: Proposed alternative
+      description: What you'd do instead, and roughly what switching would cost.
+  - type: dropdown
+    id: critical-path
+    attributes:
+      label: Does this block the critical path?
+      description: Yes if work should pause until this is settled.
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Tutor skill
+        - MCP server
+        - Widget / UI
+        - Docs
+        - Infra / CI
+        - Not sure
+    validations:
+      required: true
