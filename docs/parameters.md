@@ -50,6 +50,7 @@ The groups:
 | <a id="b17"></a>B17 | Teaching time for an item never taught before, per teaching format | TBD guess per format | Fitted from the student's own time spent on lessons (log-scale update, as for B10) | Team judgement | TBD | [0065](decisions/0065-teaching-and-switching-cost-time.md) |
 | <a id="b18"></a>B18 | Feedback or re-teach time after a wrong answer, per format | TBD guess per format | Fitted from the student's own time on feedback after wrong answers | Team judgement | TBD | [0065](decisions/0065-teaching-and-switching-cost-time.md) |
 | <a id="b19"></a>B19 | Re-orientation minutes per map hop when switching from the previous item | TBD small guess | Fitted from extra time, beyond the prediction, on the first question after a switch, against switch distance | Team judgement; size **unverified** | TBD | [0065](decisions/0065-teaching-and-switching-cost-time.md) |
+| <a id="b20"></a>B20 | Ability gain from a lesson on an untaught item | TBD guess (a few times the learning step δ, B9) | Fitted per student from how answers change after lessons | Team judgement, **unverified**; a quick calculation in ADR-0065 shows that how often untaught items are picked depends strongly on it | TBD | [0065](decisions/0065-teaching-and-switching-cost-time.md) |
 
 ## C. Hard-coded guesses
 

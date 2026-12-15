@@ -5,7 +5,7 @@
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None (adds terms to [ADR-0058](0058-expected-time-per-question.md))
 - **Superseded by:** None
-- **Parameters:** new rows [B17](../parameters.md#b17), [B18](../parameters.md#b18), [B19](../parameters.md#b19), [C58](../parameters.md#c58)
+- **Parameters:** new rows [B17](../parameters.md#b17), [B18](../parameters.md#b18), [B19](../parameters.md#b19), [B20](../parameters.md#b20), [C58](../parameters.md#c58)
 
 ## Context
 
@@ -24,6 +24,7 @@ Without these, the score treats a question on a never-taught topic as being as c
 - **Teaching time ([B17](../parameters.md#b17)).** If the item has never been taught to this student, the expected cost includes the time of a lesson in the chosen teaching format. It starts as a guess per format. It is then fitted from this student's own time spent on lessons, using the same log-scale update as the speed factor in [ADR-0058](0058-expected-time-per-question.md).
 - **Re-teach time ([B18](../parameters.md#b18)).** A wrong answer is followed by feedback or a short re-teach. The expected cost adds P(wrong) × re-teach time. P(wrong) = 1 − P(right now), where P(right now) comes from the same ability and recall estimates the score uses ([ADR-0051](0051-score-by-change-in-exam-day-marks.md)). Re-teach time starts as a guess per format and is fitted from the student's own time on feedback after wrong answers.
 - **Re-orientation time ([B19](../parameters.md#b19)), a smaller extra term.** This is extra time when the item is far on the map from the previous question. It is minutes per hop × map distance, with distance counted as described in [C58](../parameters.md#c58). It is fitted from this student's own data: the extra time, beyond the prediction, on the first question after a switch, against the distance of that switch. The first question of a session has no previous item, so it gets no re-orientation cost.
+- **A lesson's learning gain ([B20](../parameters.md#b20)).** If teaching time counts as a cost, the lesson's effect must count as a gain. A question on an untaught item that comes with a lesson raises ability by a lesson gain instead of the learning step δ ([B9](../parameters.md#b9)). It starts as a guess and is fitted per student from how their answers change after lessons.
 - **Each cost is counted once.** The lesson's minutes go in the teaching term, so re-orientation covers only the time to get back into a topic.
 - **What emerges, with no extra rule:**
   - Untaught items cost more minutes, so they are picked only when the marks they carry justify the teaching time.
@@ -41,6 +42,25 @@ This cost does not penalise that kind of mixing:
 - Spacing already makes an immediate repeat of the same item worth little ([ADR-0051](0051-score-by-change-in-exam-day-marks.md), same-day repeats). So the selector still moves between nearby items rather than drilling one.
 
 The score does not yet credit the benefit of telling similar items apart. If the simulator shows the selector blocking too much, the next step is a gain term for "similar to" pairs, in a new ADR.
+
+### Check against the pull of sampling
+
+A quick calculation compared two items, using guesses for every value:
+- a nearby, partly learned item: ability estimate 0.3 logits, uncertainty 0.5;
+- an untaught item 3 hops away: ability estimate −1, uncertainty 1.5.
+
+Other assumed values were answer time 1.5 min, lesson 5 min, re-teach 2 min, 0.5 min per hop, δ = 0.1, and the same recall to the exam for both items. The table shows how often the untaught far item wins one sampled pick:
+
+| Marks on far item ÷ near item | Answer time only | With these costs, lesson gain = δ | Lesson gain = 3δ | Lesson gain = 5δ |
+|---|---|---|---|---|
+| 1 | 21% | 0% | 11% | 62% |
+| 2 | 70% | 0.1% | 68% | 85% |
+| 3 | 82% | 11% | 81% | 91% |
+| 5 | 91% | 59% | 90% | 96% |
+
+- With answer time only, sampling sends the student to the untaught far item about one pick in five even when it carries no more marks.
+- With the new costs, that pull goes away. The far item then wins only when it carries clearly more marks, or when a lesson teaches enough to pay for its minutes.
+- So the outcome depends strongly on the lesson gain (B20). This is the honest trade-off, not a flaw, but B20 has no evidence yet. These numbers illustrate the effect with guessed values; they are not a result. The simulator ([ADR-0055](0055-simulate-before-shipping-selection-rules.md)) must repeat the check with fitted student models.
 
 ## Alternatives considered
 

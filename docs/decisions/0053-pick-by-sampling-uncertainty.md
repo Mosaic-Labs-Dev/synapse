@@ -1,6 +1,6 @@
 # ADR-0053: Pick by sampling from uncertainty (Thompson sampling)
 
-- **Status:** Proposed
+- **Status:** Accepted as the first version, pending validation in the simulator ([ADR-0055](0055-simulate-before-shipping-selection-rules.md))
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
@@ -11,7 +11,7 @@
 
 We store an estimate and an uncertainty for each ability ([ADR-0011](0011-uncertainty-tracking.md), Proposed). Untested items are meant to be reached by the selector, because uncertainty on a mark-carrying item is worth resolving ([ADR-0038](0038-untested-items-stay-uncertain.md)). If the score in [ADR-0051](0051-score-by-change-in-exam-day-marks.md) used only the estimates, that wouldn't happen. An item wrongly estimated as known, or as hopeless, would never be asked, so the error would never be corrected.
 
-## Decision (proposed)
+## Decision
 
 - **For each pick, we will draw one plausible ability for every candidate item from its estimate and uncertainty ([C40](../parameters.md#c40)), score the candidates with those draws, and ask the best one.**
 - Items we are sure about score the same draw after draw. Uncertain items sometimes score high and get asked, roughly in proportion to the chance that asking them is the best move.
