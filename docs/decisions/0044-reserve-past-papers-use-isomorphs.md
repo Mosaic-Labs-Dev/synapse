@@ -13,7 +13,7 @@ Past papers are the strongest source of item weights ([ADR-0021](0021-item-weigh
 
 ## Decision (proposed)
 
-**Reserve past-paper questions.** Use them for weighting and tagging, but don't ask them directly. Practise with **isomorphs** instead: new questions with the same structure, skills and difficulty, in a new setting with new numbers.
+**Reserve past-paper questions** that the student marks for timed conditions (see the toggle below). Use them for weighting and tagging, but don't ask them directly. Practise with **isomorphs** instead: new questions with the same structure, skills and difficulty, in a new setting with new numbers.
 
 **Isomorph check.** Each isomorph is checked against its original:
 - **the same item tags**;
@@ -22,7 +22,11 @@ Past papers are the strongest source of item weights ([ADR-0021](0021-item-weigh
 
 **Timed papers feed the loop.** When a student sits a reserved paper, they upload their answers, or at least their marks per question. This is real exam format under real conditions, so it gives a **strong update** to the tagged items ([C33](../parameters.md#c33)). The scheduler can **plan when each paper is sat** ([ADR-0008](0008-architecture-map-loop-calendar.md)).
 
-**Student control.** By default the **most recent few papers are reserved** ([C30](../parameters.md#c30)). Students can choose to use older papers, or ones they have already done, directly.
+**Student control: a "save for timed conditions" toggle.** When the student uploads files at onboarding (or later), each past paper gets a toggle:
+- **On:** the paper's **exact questions are never shown in practice**. Isomorphs of them are still used.
+- **Off:** its questions can be used directly, for example for very old papers or ones the student has already done.
+
+The toggle starts **on for the most recent few papers** ([C30](../parameters.md#c30)); this default is a guess.
 
 ## Alternatives considered
 
@@ -40,4 +44,4 @@ Past papers are the strongest source of item weights ([ADR-0021](0021-item-weigh
 - Simon & Hayes (1976). The understanding process: problem isomorphs. *Cognitive Psychology*, 8(2), 165–190. https://doi.org/10.1016/0010-0285(76)90022-0 (problems with the same structure can differ a lot in difficulty depending on how they are presented, which is why isomorphs need a difficulty check)
 - Morris, Bransford & Franks (1977), transfer-appropriate processing: practice under exam-like conditions matches the test. https://doi.org/10.1016/S0022-5371(77)80016-9
 - Roediger & Karpicke (2006), retrieval practice. https://doi.org/10.1111/j.1467-9280.2006.01693.x
-- Reserving papers and the default number: team judgement, no source.
+- The toggle and its default: team judgement, no source.
