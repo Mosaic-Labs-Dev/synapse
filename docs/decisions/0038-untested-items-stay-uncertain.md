@@ -9,7 +9,7 @@
 
 ## Context
 
-Answers nudge neighbouring items through prerequisite and similar-to links ([ADR-0019](0019-similar-to-edges.md), [ADR-0024](0024-local-background-propagation.md)). That could make an item look known without ever being tested. With fine-grained items ([ADR-0009](0009-map-prerequisite-web.md)) there will be a lot to cover.
+Answers nudge neighbouring items through prerequisite links and the topic layer ([ADR-0010](0010-student-model-irt.md), [ADR-0024](0024-local-background-propagation.md)). That could make an item look known without ever being tested. With fine-grained items ([ADR-0009](0009-map-prerequisite-web.md)) there will be a lot to cover.
 
 ## Decision
 
