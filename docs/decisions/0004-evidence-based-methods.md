@@ -22,7 +22,7 @@ We drop the earlier methods, including the hard Feynman gate, and build on techn
 - **Interleaving:** mix problem types, so the student learns to pick the right method.
 - **Self-explanation** stays, but as **one tool** the selector can choose ("explain why this step works"), not a gate.
 
-Every one of these makes the student produce something, which keeps design principle 1.
+Students attempt before they are shown the answer, except when teaching is the best next step, as with worked examples for new or shaky material.
 
 ## Alternatives considered
 

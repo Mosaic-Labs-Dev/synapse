@@ -12,7 +12,7 @@ Synapse is an open-source AI tutor that runs a student's learning for them. It i
 - **The MCP app** (`area:mcp-server`, `area:widget`): an MCP server exposing the tutor's tools, plus a widget UI that renders the tutor screen inside an AI chat client that supports MCP apps (Claude and ChatGPT).
 
 Design principles that settle disputes:
-1. Every feature must make the student **produce** something (predict, explain, apply), never just receive an answer.
+1. Students **attempt before they are shown** (predict, explain, apply), except when teaching is the best next step. Worked examples for new or shaky material are the clearest case ([ADR-0004](docs/decisions/0004-evidence-based-methods.md), [ADR-0008](docs/decisions/0008-architecture-map-loop-calendar.md)).
 2. Transfer to new problems is the win condition, not recall.
 3. Optimise expected exam-day marks per minute of study ([ADR-0003](docs/decisions/0003-objective-exam-marks-per-minute.md)), using methods with robust evidence ([ADR-0004](docs/decisions/0004-evidence-based-methods.md)). The Feynman gate is no longer a gate; self-explanation is one tool among several.
 4. Keep scope narrow: one subject and one exam format done properly beats breadth.
