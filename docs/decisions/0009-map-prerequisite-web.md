@@ -4,7 +4,7 @@
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
-- **Superseded by:** None
+- **Superseded by:** None. Typing items at extraction and breaking cycles by dropping the weakest edge would be replaced by [ADR-0050](0050-extraction-pipeline.md) if it is accepted (Proposed).
 - **Refined by:** [ADR-0016](0016-extraction-on-students-own-model.md) to [ADR-0028](0028-search-for-missing-past-papers.md) (how the map is built, merged and weighted)
 - **Parameters:** [A2](../parameters.md#a2), [A3](../parameters.md#a3), [C1](../parameters.md#c1), [C3](../parameters.md#c3), [C7](../parameters.md#c7), [C8](../parameters.md#c8), [C9](../parameters.md#c9), [C10](../parameters.md#c10), [C11](../parameters.md#c11), [C12](../parameters.md#c12)
 
