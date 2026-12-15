@@ -1,10 +1,10 @@
 # ADR-0016: Extraction runs on the student's own model, never at our cost
 
-- **Status:** Accepted (partly superseded by [ADR-0063](0063-official-hosted-server-funding.md))
+- **Status:** Accepted
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
-- **Superseded by:** [ADR-0063](0063-official-hosted-server-funding.md), in part: on the official hosted server we may pay for some LLM work, up to a per-user cap
+- **Superseded by:** None
 - **Parameters:** None
 
 ## Context

@@ -20,7 +20,7 @@ Five ways to run Synapse. The first two are local, and local is the default: any
 | **Standalone desktop app** (local) | An **installable desktop app with its own tutor screens**, running fully locally with local storage. It calls the model directly with the **student's own API key** (bring your own key) | None | The student's own API key ([ADR-0016](0016-extraction-on-students-own-model.md)); nothing runs on our servers |
 | **Claude Desktop or Claude Code** (local) | A **local MCP server**, added as a local connector, with local storage | None | AI usage is on the student's own plan; nothing runs on our servers |
 | **Local users who want sync** (optional add-on to either local route) | Still local, plus a **lightweight sync server** that stores only learner records, so they follow the student across devices | Yes ([ADR-0061](0061-student-sign-in.md)) | Cheap to run because it stores records only; how it is paid for is not settled |
-| **claude.ai web or mobile, and ChatGPT** | The **official hosted MCP server**, because these clients can't reach a server on the student's machine | Yes ([ADR-0061](0061-student-sign-in.md)) | Free at launch within a per-user cost cap, then a small fee that only covers costs ([ADR-0063](0063-official-hosted-server-funding.md)) |
+| **claude.ai web or mobile, and ChatGPT** | The **official hosted MCP server**, because these clients can't reach a server on the student's machine | Yes ([ADR-0061](0061-student-sign-in.md)) | Free in v1 with per-user cost caps; how it is funded after that is open ([ADR-0063](0063-official-hosted-server-funding.md), Proposed) |
 | **Self-hosters** | Their own MCP server, using a setup guide | A simple **private access key**, not full sign-in | Themselves |
 
 ## Alternatives considered

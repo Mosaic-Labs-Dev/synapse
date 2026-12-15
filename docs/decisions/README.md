@@ -14,7 +14,7 @@ Read these in order to see how the design got to where it is.
 
 **Which methods?** Retrieval practice, spacing, immediate feedback, worked examples that fade, interleaving, and self-explanation as one tool among them ([ADR-0004](0004-evidence-based-methods.md)). Spacing only works if students return, so we optimise for return, not session length ([ADR-0005](0005-engagement-return-not-length.md)).
 
-**Whose data, where, and who pays?** We learn from each student's own data only, with no pooling ([ADR-0006](0006-per-student-data-only.md)). Synapse runs locally by default, either as a standalone desktop app using the student's own API key or as a local server for Claude Desktop and Claude Code, with an optional sync server that stores only learner records. People can self-host a server with a private access key, and we run an official hosted server for clients that can't reach a local one, such as claude.ai and ChatGPT ([ADR-0062](0062-local-by-default-hosted-option.md), superseding [ADR-0007](0007-remote-mcp-server-with-local-option.md)). The official server is free within a per-user cost cap, then charges a fee that only covers costs ([ADR-0063](0063-official-hosted-server-funding.md)). LLM work runs on the student's own model or API key, never at our cost ([ADR-0016](0016-extraction-on-students-own-model.md)). On the official hosted server and the sync server, students sign in once with their own Synapse account, not their Claude or ChatGPT identity ([ADR-0061](0061-student-sign-in.md)).
+**Whose data, where, and who pays?** We learn from each student's own data only, with no pooling ([ADR-0006](0006-per-student-data-only.md)). Synapse runs locally by default, either as a standalone desktop app using the student's own API key or as a local server for Claude Desktop and Claude Code, with an optional sync server that stores only learner records. People can self-host a server with a private access key, and we run an official hosted server for clients that can't reach a local one, such as claude.ai and ChatGPT ([ADR-0062](0062-local-by-default-hosted-option.md), superseding [ADR-0007](0007-remote-mcp-server-with-local-option.md)). The official server is free in v1 with per-user cost caps; how it is funded after that is open ([ADR-0063](0063-official-hosted-server-funding.md), Proposed). LLM work runs on the student's own model or API key, never at our cost ([ADR-0016](0016-extraction-on-students-own-model.md)). On the official hosted server and the sync server, students sign in once with their own Synapse account, not their Claude or ChatGPT identity ([ADR-0061](0061-student-sign-in.md)).
 
 **How does it work?** A map of examinable items built from uploads, a loop that picks an item and a way to present it, evaluates the answer and updates, and a calendar planned to the exam date ([ADR-0008](0008-architecture-map-loop-calendar.md)). The map is a web of prerequisites between small, testable items, built by an LLM and checked by code ([ADR-0009](0009-map-prerequisite-web.md)).
 
@@ -57,7 +57,7 @@ Read these in order to see how the design got to where it is.
 | [0013](0013-imported-context-weak-prior.md) | Imported chat history is a weak prior, not evidence of mastery | Accepted |
 | [0014](0014-confidence-signals.md) | Read confidence from correctness and response time, not a self-report question | Accepted |
 | [0015](0015-optional-guessing-toggle.md) | Optional one-tap "I'm guessing" toggle | Proposed |
-| [0016](0016-extraction-on-students-own-model.md) | Extraction runs on the student's own model, never at our cost | Accepted, partly superseded by 0063 |
+| [0016](0016-extraction-on-students-own-model.md) | Extraction runs on the student's own model, never at our cost | Accepted |
 | [0017](0017-inferred-links-default-stated-links-boosted.md) | Prerequisite links are inferred by default; links the lecturer states get a boost | Accepted |
 | [0018](0018-merge-cautiously.md) | Merge items cautiously | Accepted |
 | [0019](0019-similar-to-edges.md) | "Similar to" edges, and merging later when items behave as one | Proposed |
@@ -94,7 +94,7 @@ Read these in order to see how the design got to where it is.
 | [0050](0050-extraction-pipeline.md) | How extraction turns a folder of course files into the map | Proposed |
 | [0061](0061-student-sign-in.md) | On the official hosted server, students sign in with their own Synapse account, not their AI provider's identity | Accepted |
 | [0062](0062-local-by-default-hosted-option.md) | Run locally by default; a hosted server for clients that can't reach a local one | Accepted |
-| [0063](0063-official-hosted-server-funding.md) | The official hosted server is free within a per-user cost cap, then charges only what it costs | Accepted |
+| [0063](0063-official-hosted-server-funding.md) | The official hosted server is free in v1, with per-user cost caps; payment comes later | Proposed |
 | [0064](0064-share-everything-thin-platform-adapters.md) | The standalone app and the MCP app share everything except thin platform adapters | Accepted |
 
 ## Statuses
