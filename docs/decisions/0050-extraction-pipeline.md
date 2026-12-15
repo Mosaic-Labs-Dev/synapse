@@ -110,12 +110,27 @@ There are still no prerequisite cycles in the map ([A2](../parameters.md#a2)). "
   - the map as a readable file;
   - a **review list** for hand-checking: flagged files, flagged gaps, unmapped parts, merge decisions and cycle resolutions.
 
+## Testing and build order
+
+Decided by V on 2026-12-15:
+
+- **Where extraction runs in testing:** through the API in the web app, with a developer's key. This is faster to iterate on. The product still runs extraction on the student's own model ([ADR-0016](0016-extraction-on-students-own-model.md)).
+- **Batch, then lecture by lecture.** Test both modes:
+  1. First, process every file at once.
+  2. Then feed lectures one at a time, which tests merging (step 3).
+
+  Students are likely to follow the same order: they upload what they have, then add each new lecture as the term goes on.
+- **Build order:**
+  1. **File classification** and the confirmation screen's data (step 0). Test it first, against V's own sorting of the test course.
+  2. **The syllabus**, or an inferred one (step 1).
+  3. **Lectures to items** (step 2), with the grounding and coverage checks, on a few lectures. Hand-check the items.
+  4. **Prerequisite links and validation in code** (steps 4 and 5), including the cycle rule.
+  5. **Past papers** (step 6): splitting into questions, tagging and weights.
+  6. **Merging lecture by lecture** (step 3).
+
 ## Open questions
 
-- **Where to run extraction in testing:** through the API in the web app, or in chat? The product runs it on the student's own model ([ADR-0016](0016-extraction-on-students-own-model.md)), but the web app is faster to iterate on.
-- **Batch or one lecture at a time:** batching all files is simpler, but feeding lectures one by one also tests merging (step 3), which is what happens during a real term.
-- **Suggested build order:** steps 0 to 2 on a few lectures, hand-check the items, then add links (steps 4 and 5), then past papers (step 6), then merging (step 3).
-- **Primary items:** should a part's primary items get a bigger share of its marks than the others when there is no mark scheme? This ADR splits equally for now.
+- **Primary items:** should a part's primary items get a bigger share of its marks than the others when there is no mark scheme? This ADR splits equally for now (C36).
 
 ## Alternatives considered
 
