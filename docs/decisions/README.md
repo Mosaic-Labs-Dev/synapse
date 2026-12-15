@@ -20,7 +20,7 @@ Read these in order to see how the design got to where it is.
 
 **Building the map.** Inferred links are the default, and links the lecturer states get a boost ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)). Items are merged cautiously ([ADR-0018](0018-merge-cautiously.md)); near-duplicates may get a "similar to" link instead, which passes a weak nudge of understanding between them ([ADR-0019](0019-similar-to-edges.md), Proposed). Embeddings shortlist candidates and the LLM judges ([ADR-0026](0026-embeddings-shortlist-then-llm-judge.md), Proposed). Questions are generated from chosen items so their tags are known ([ADR-0027](0027-generate-questions-from-chosen-items.md)). Students don't edit the map ([ADR-0020](0020-no-student-map-editing.md)).
 
-**What is worth the most marks?** Weights come from past papers, then practice or supervision questions, then the syllabus, then lecture emphasis, with recent papers counting more and topics off the current syllabus excluded ([ADR-0021](0021-item-weight-sources-year-aware.md)). A formula for combining them is proposed ([ADR-0022](0022-item-weight-formula.md)). If the syllabus is missing, the model finds it online and the student confirms it ([ADR-0023](0023-find-missing-syllabus-online.md)). Missing past papers can be searched for too, with safeguards ([ADR-0028](0028-search-for-missing-past-papers.md), Proposed).
+**What is worth the most marks?** Weights come from past papers, then practice or supervision questions, then the syllabus, then lecture emphasis, with recent papers counting more and topics off the current syllabus excluded ([ADR-0021](0021-item-weight-sources-year-aware.md)). The first formula for combining them ([ADR-0022](0022-item-weight-formula.md)) is replaced by a proposed Bayesian update: the syllabus sets a prior over topic shares, and past papers update it, with no yearly decay and a reduced weight for papers from before the current syllabus ([ADR-0059](0059-topic-weights-bayesian-update.md)). If the syllabus is missing, the model finds it online and the student confirms it ([ADR-0023](0023-find-missing-syllabus-online.md)). Missing past papers can be searched for too, with safeguards ([ADR-0028](0028-search-for-missing-past-papers.md), Proposed).
 
 **What is a question worth, and how is it shown?** Marks at stake are the chance an item appears times its marks, with a floor so no syllabus item is worth zero ([ADR-0030](0030-marks-at-stake.md)). Formats go beyond plain text to anything the model can build with code, and a video always leads into a question ([ADR-0031](0031-rich-formats.md)). Heavy content is prepared in the background ahead of time, so nobody waits ([ADR-0032](0032-heavy-formats-prepared-ahead.md)). Students choose how rich lessons should be at onboarding ([ADR-0033](0033-onboarding-lesson-richness.md)). Widgets come before video ([ADR-0034](0034-widgets-before-video.md), Proposed), and expensive formats are used only where they are worth it ([ADR-0035](0035-expensive-formats-where-worth-it.md), Proposed).
 
@@ -63,7 +63,7 @@ Read these in order to see how the design got to where it is.
 | [0019](0019-similar-to-edges.md) | "Similar to" edges, and merging later when items behave as one | Proposed |
 | [0020](0020-no-student-map-editing.md) | Students do not edit the map | Accepted |
 | [0021](0021-item-weight-sources-year-aware.md) | Item weights come from ranked sources and are year-aware | Accepted |
-| [0022](0022-item-weight-formula.md) | Item weight formula | Proposed |
+| [0022](0022-item-weight-formula.md) | Item weight formula | Superseded by [0059](0059-topic-weights-bayesian-update.md) |
 | [0023](0023-find-missing-syllabus-online.md) | Find a missing syllabus online, with the student's confirmation | Accepted |
 | [0024](0024-local-background-propagation.md) | Answers update nearby items only, in the background | Accepted |
 | [0025](0025-propagation-decay-by-hops.md) | Propagation fades over 1 to 2 hops | Proposed |
@@ -92,6 +92,7 @@ Read these in order to see how the design got to where it is.
 | [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
 | [0049](0049-typescript-monorepo-shared-core.md) | One TypeScript core with a web front end and an MCP front end | Proposed |
 | [0050](0050-extraction-pipeline.md) | How extraction turns a folder of course files into the map | Proposed |
+| [0059](0059-topic-weights-bayesian-update.md) | Topic weights: a syllabus prior updated by past papers | Proposed |
 
 ## Statuses
 
