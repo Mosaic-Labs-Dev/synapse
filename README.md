@@ -90,3 +90,7 @@ tunables.get("C13"); // throws TunableNotSetError: still TBD in the register
 ```
 
 A value of `null` means the register says TBD. To set one, change the file and the register row in the same PR.
+
+## License
+
+[MIT](LICENSE)
