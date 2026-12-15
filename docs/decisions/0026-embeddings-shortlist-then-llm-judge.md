@@ -15,7 +15,7 @@ Merging ([ADR-0018](0018-merge-cautiously.md)) needs to find existing items clos
 
 Two steps:
 1. A **small open-source embedding model on our server shortlists** nearby items ([C8](../parameters.md#c8)). Chat plans don't expose embeddings, so we run it ourselves; the cost is small.
-2. The **LLM judges each pair** as **same**, **similar** or **different**. Only "same" merges; "similar" gets a similar-to edge ([ADR-0019](0019-similar-to-edges.md)).
+2. The **LLM judges each pair** as **same**, **similar** or **different**. Only "same" merges; "similar" stays as two separate, unlinked items, since "similar to" links were dropped for v1 ([ADR-0019](0019-similar-to-edges.md), Rejected).
 
 Other uses of the same embeddings:
 - **Tagging questions to items:** shortlist the items a question is closest to, including prerequisites and similar items it may also cover, then the LLM confirms which ones it actually needs. An answer then updates every confirmed item.

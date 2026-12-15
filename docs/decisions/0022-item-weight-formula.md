@@ -1,10 +1,10 @@
 # ADR-0022: Item weight formula
 
-- **Status:** Proposed
+- **Status:** Superseded by [ADR-0059](0059-topic-weights-bayesian-update.md)
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
-- **Superseded by:** None
+- **Superseded by:** [ADR-0059](0059-topic-weights-bayesian-update.md)
 - **Parameters:** [A4](../parameters.md#a4), [C11](../parameters.md#c11), [C18](../parameters.md#c18)
 
 ## Context

@@ -4,7 +4,7 @@
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
-- **Superseded by:** None
+- **Superseded by:** in part, [ADR-0059](0059-topic-weights-bayesian-update.md) (marks at stake become expected marks from the topic-weight model; the floor is dropped)
 - **Parameters:** [C10](../parameters.md#c10)
 
 ## Context
