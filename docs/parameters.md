@@ -35,7 +35,7 @@ The groups:
 | <a id="b4"></a>B4 | What counts as "too fast" (rapid guess) | TBD | Judged against the student's own normal pace for that format | Wise & Kong (2005); van der Linden (2007) | TBD | [0014](decisions/0014-confidence-signals.md) |
 | <a id="b5"></a>B5 | Fatigue signal and when to end a session | TBD | From how this student's accuracy and speed drift within sessions | Team judgement | TBD | [0005](decisions/0005-engagement-return-not-length.md), [0008](decisions/0008-architecture-map-loop-calendar.md) |
 | <a id="b6"></a>B6 | FSRS forgetting weights | `py-fsrs` v6.3.4 `DEFAULT_PARAMETERS`: 21 weights, the last (decay) = 0.1542 | Re-fit with the FSRS optimiser on this student's own review history once there are enough reviews (threshold TBD) | [py-fsrs v6.3.4](https://github.com/open-spaced-repetition/py-fsrs/blob/v6.3.4/fsrs/scheduler.py) | Accepted (defaults) | [0010](decisions/0010-student-model-irt.md), [0011](decisions/0011-uncertainty-tracking.md) |
-| <a id="b7"></a>B7 | Target retention for scheduling | 0.9 (FSRS default `desired_retention`) | Should not stay fixed: under the objective, the right retention for each item comes from its mark weight and the exam date | [py-fsrs v6.3.4](https://github.com/open-spaced-repetition/py-fsrs/blob/v6.3.4/fsrs/scheduler.py) | Proposed (placeholder) | [0003](decisions/0003-objective-exam-marks-per-minute.md), [0010](decisions/0010-student-model-irt.md) |
+| <a id="b7"></a>B7 | Target retention for scheduling | 0.9 (FSRS default `desired_retention`) | Should not stay fixed: under the objective, the right retention for each item comes from its mark weight and the exam date | [py-fsrs v6.3.4](https://github.com/open-spaced-repetition/py-fsrs/blob/v6.3.4/fsrs/scheduler.py) | Proposed (placeholder) | [0003](decisions/0003-objective-exam-marks-per-minute.md), [0010](decisions/0010-student-model-irt.md), [0046](decisions/0046-no-exam-date-long-term-retention.md) |
 | <a id="b8"></a>B8 | Nudge to "similar to" items after an answer | TBD, weak; their uncertainty stays high | Learned per student from how well one similar item predicts the other for them | Team judgement | Proposed | [0019](decisions/0019-similar-to-edges.md) |
 
 ## C. Hard-coded guesses
@@ -80,5 +80,8 @@ The groups:
 The group C values most likely to be confidently wrong: **C1** (prerequisite strength), **C2** (imported history weight), **C3** (mark weights without past papers), **C4** (LLM difficulty), **C5** (LLM partial credit), **C10** (syllabus floor), **C18** (source weights) and **C21** (propagation fade). Log them on every use, and check a sample by hand.
 
 ## Changing this register
+
+These values are meant to live in one tunables file that code reads from and an MCP tool can adjust ([ADR-0047](decisions/0047-tunables-file-and-mcp-tool.md)), with the guardrails proposed in [ADR-0048](decisions/0048-tunables-guardrails.md). Until that file exists, this page is the reference.
+
 
 Add or change a row in the **same PR** as the code or decision that uses the value. Link the ADR. If you move a value from C to B or A, say in the PR what data now drives it. Full citations for the sources above are in the linked ADRs.

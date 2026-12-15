@@ -10,7 +10,7 @@ Read these in order to see how the design got to where it is.
 
 **Starting point.** Earlier notes and designs were dropped, and the design is being rebuilt from first principles ([ADR-0002](0002-rebuild-from-first-principles.md)). Every decision is written down from here on ([ADR-0001](0001-record-decisions-and-parameters.md)).
 
-**What are we optimising?** Students come to pass a specific exam on a specific date with limited time. So the one objective is *expected exam-day marks per minute of study* ([ADR-0003](0003-objective-exam-marks-per-minute.md)). "Understand deeply" versus "cram" falls out of that objective rather than being two modes.
+**What are we optimising?** Students come to pass a specific exam on a specific date with limited time. So the one objective is *expected exam-day marks per minute of study* ([ADR-0003](0003-objective-exam-marks-per-minute.md)). "Understand deeply" versus "cram" falls out of that objective rather than being two modes. The exam date is optional ([ADR-0045](0045-exam-date-optional.md)); without one, we propose aiming for steady long-term retention, re-targeting when a date is added ([ADR-0046](0046-no-exam-date-long-term-retention.md), Proposed).
 
 **Which methods?** Retrieval practice, spacing, immediate feedback, worked examples that fade, interleaving, and self-explanation as one tool among them ([ADR-0004](0004-evidence-based-methods.md)). Spacing only works if students return, so we optimise for return, not session length ([ADR-0005](0005-engagement-return-not-length.md)).
 
@@ -36,7 +36,7 @@ Read these in order to see how the design got to where it is.
 
 **Where does it run?** Claude and ChatGPT, with Gemini only through the standalone app ([ADR-0036](0036-target-platforms.md)). The app runs continuously while the AI works in bursts, woken when the question batch runs low ([ADR-0037](0037-runtime-model-bursts.md), Proposed, untested).
 
-**How do we build it?** Start from a thin end-to-end loop, test it on real use and iterate, with no scope cut ([ADR-0029](0029-iterate-from-thin-loop.md)). Expect records here to be superseded as testing teaches us more.
+**How do we build it?** Start from a thin end-to-end loop, test it on real use and iterate, with no scope cut ([ADR-0029](0029-iterate-from-thin-loop.md)). Expect records here to be superseded as testing teaches us more. Every tunable value lives in one file that an MCP tool can read and adjust ([ADR-0047](0047-tunables-file-and-mcp-tool.md)), with guardrails proposed in [ADR-0048](0048-tunables-guardrails.md).
 
 ## Index
 
@@ -86,6 +86,10 @@ Read these in order to see how the design got to where it is.
 | [0042](0042-misconception-distractors.md) | Design each multiple-choice distractor around a misconception | Proposed |
 | [0043](0043-scale-updates-by-marking-confidence.md) | Scale each update by how confident the marking is | Proposed |
 | [0044](0044-reserve-past-papers-use-isomorphs.md) | Reserve past papers for timed practice; drill with isomorphs | Proposed |
+| [0045](0045-exam-date-optional.md) | The exam date is optional | Accepted |
+| [0046](0046-no-exam-date-long-term-retention.md) | Without an exam date, aim for steady long-term retention | Proposed |
+| [0047](0047-tunables-file-and-mcp-tool.md) | Tunables live in one file, adjustable through an MCP tool | Accepted |
+| [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
 
 ## Statuses
 
@@ -96,7 +100,7 @@ Read these in order to see how the design got to where it is.
 
 ## Adding or changing a decision
 
-1. Copy [0000-template.md](0000-template.md) to the next number, for example `0045-short-title.md`.
+1. Copy [0000-template.md](0000-template.md) to the next number, for example `0049-short-title.md`.
 2. Fill it in. Keep it to about one screen. Cite sources with a DOI or link, and mark anything you couldn't check as **unverified**.
 3. If it sets or changes a value, add or update the row in the [parameter register](../parameters.md).
 4. If it replaces an earlier ADR, set the old ADR's status to "Superseded by" with a link. Don't edit the old decision itself.

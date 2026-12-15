@@ -5,6 +5,7 @@
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
 - **Superseded by:** None
+- **Refined by:** [ADR-0045](0045-exam-date-optional.md) (the exam date is optional) and [ADR-0046](0046-no-exam-date-long-term-retention.md) (Proposed: the objective without one)
 - **Parameters:** [B3](../parameters.md#b3), [B7](../parameters.md#b7), [C3](../parameters.md#c3)
 
 ## Context
