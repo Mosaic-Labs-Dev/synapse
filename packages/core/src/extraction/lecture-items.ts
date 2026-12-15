@@ -58,7 +58,8 @@ export interface LectureItems {
   uncoveredSections: string[];
 }
 
-const SYSTEM = `You turn one lecture into testable items for an exam tutor.
+/** The instructions for step 2. Exported so caches can tell when they change. */
+export const LECTURE_ITEMS_SYSTEM = `You turn one lecture into testable items for an exam tutor.
 
 Items must be atomic: one idea that one short question can test on its own, such as one
 definition, one assumption, one step or result of a model, one prediction, or one empirical
@@ -90,7 +91,7 @@ export async function extractLectureItems(
   const extraction = await completeJson(
     llm,
     {
-      system: SYSTEM,
+      system: LECTURE_ITEMS_SYSTEM,
       messages: [
         {
           role: "user",

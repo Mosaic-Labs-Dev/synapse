@@ -26,6 +26,7 @@
     "extract:syllabus": "npm run extract:syllabus -w @synapse/web --",
     "extract:items": "npm run extract:items -w @synapse/web --",
     "extract:links": "npm run extract:links -w @synapse/web --",
+    "extract:merge": "npm run extract:merge -w @synapse/web --",
     "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
