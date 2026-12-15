@@ -1,26 +1,20 @@
 // Extraction step 1, fallback: when no syllabus is uploaded, build one from
 // the bottom up (ADR-0050, decided by V on 2026-12-15).
 //
-// Items -> subtopics -> topics -> syllabus:
-// 1. Build a graph of the items. Prerequisite links join items, weighted by
-//    confidence, and items in the same subtopic of the same lecture are joined
-//    too, so the extraction's own grouping counts.
-// 2. Find communities with Louvain (graphology-communities-louvain). Each
-//    community is an emergent topic. Graphify clusters its graphs the same way
-//    with Leiden, a refinement of Louvain (https://github.com/Graphify-Labs/graphify).
-// 3. Order topics by where their items appear in the course, in code.
-// 4. The LLM only names and summarises each topic.
-// The package is CommonJS, so under Node's ESM its default export arrives as
-// the module object; type the function we use by hand.
-type Louvain = (
-  graph: UndirectedGraph,
-  options: { getEdgeWeight: string; resolution: number; rng: () => number },
-) => Record<string, number>;
-const louvain = ((louvainModule as unknown as { default?: Louvain }).default ??
-  louvainModule) as unknown as Louvain;
-
-// The result is marked "inferred": weaker at spotting topics dropped from the
-// exam, and for the student to confirm.
+// Lecture -> topic, then items -> sections -> subtopics:
+// 1. Each lecture starts as one topic. On labour economics, whose real syllabus
+//    we know, clustering items with no lecture structure gave 25 groups for its
+//    4 topics (one per lecture), so the lecture is the strongest signal (V's
+//    suggestion). The LLM may give neighbouring lectures the same title when
+//    they are one topic; cross-lecture link counts are its evidence.
+// 2. Within a lecture, items are clustered into sections with Louvain
+//    (graphology-communities-louvain): prerequisite links weighted by
+//    confidence, plus chains joining items of the same subtopic and
+//    neighbouring items in the lecture. Graphify clusters with Leiden, a
+//    refinement of Louvain (https://github.com/Graphify-Labs/graphify).
+// 3. Below sections sit the subtopics the extraction already named.
+// The LLM only names things. The result is marked "inferred", for the student
+// to confirm.
 
 import { UndirectedGraph } from "graphology";
 import louvainModule from "graphology-communities-louvain";
@@ -32,17 +26,21 @@ import type { Tunables } from "../tunables/tunables.js";
 import type { LectureItemSet } from "./links.js";
 import type { Syllabus, SyllabusTopic } from "./syllabus.js";
 
-export interface EmergentSyllabus {
-  syllabus: Syllabus;
-  /** Topic ID for every item. */
-  itemTopics: Record<string, string>;
-}
+// The package is CommonJS, so under Node's ESM its default export arrives as
+// the module object; type the function we use by hand.
+type Louvain = (
+  graph: UndirectedGraph,
+  options: { getEdgeWeight: string; resolution: number; rng: () => number },
+) => Record<string, number>;
+const louvain = ((louvainModule as unknown as { default?: Louvain }).default ??
+  louvainModule) as unknown as Louvain;
 
-/** Groups items into emergent topics, in course order. Exported for testing. */
+/** Groups items into clusters, in course order. Exported for testing. */
 export function clusterItems(
   lectures: LectureItemSet[],
   edges: Edge[],
   resolution: number,
+  lectureOrderWeight = 1,
 ): { items: Item[]; lectures: string[] }[] {
   const graph = new UndirectedGraph();
   const position = new Map<string, number>();
@@ -71,6 +69,16 @@ export function clusterItems(
     }
     for (const group of bySubtopic.values()) {
       for (let i = 1; i < group.length; i++) addWeight(group[i - 1]!.id, group[i]!.id, 1);
+    }
+  }
+
+  // Lecture structure: neighbouring items in a lecture usually belong to the same
+  // topic, so chain them. Links can still pull a topic across lectures.
+  if (lectureOrderWeight > 0) {
+    for (const lecture of lectures) {
+      for (let i = 1; i < lecture.items.length; i++) {
+        addWeight(lecture.items[i - 1]!.id, lecture.items[i]!.id, lectureOrderWeight);
+      }
     }
   }
 
@@ -107,12 +115,23 @@ const Naming = z.object({
   ),
 });
 
-const SYSTEM = `You name the topics of a course whose syllabus is missing. The topics were found by
-grouping the course's testable items. For each numbered group, give a short topic title in the
-course's own terms and a one-sentence summary of what it covers. Also give the course a title.
-Do not merge, split or reorder groups.
+const SYSTEM = `You name the topics of a course whose syllabus is missing. Each numbered lecture
+is one topic; its sections and subtopics are listed. Give each lecture a short topic title in the
+course's own terms and a one-sentence summary. If two NEIGHBOURING lectures teach one topic, give
+them exactly the same title and they will be joined; the number of prerequisite links between
+lectures is shown as evidence. Also give the course a title.
 Reply with only a JSON object:
-{"courseTitle": string, "topics": [{"index": group number, "title": string, "summary": string}]}`;
+{"courseTitle": string, "topics": [{"index": lecture number, "title": string, "summary": string}]}`;
+
+export interface EmergentSyllabus {
+  syllabus: Syllabus;
+  /** Topic ID for every item. */
+  itemTopics: Record<string, string>;
+  /** Each topic's sections, as lists of item IDs, from clustering. */
+  sections: Record<string, string[][]>;
+  /** Prerequisite links between each pair of neighbouring lectures. */
+  crossLectureLinks: { from: string; to: string; count: number }[];
+}
 
 /** Builds an inferred syllabus from extracted items and their links. */
 export async function inferSyllabus(
@@ -121,27 +140,68 @@ export async function inferSyllabus(
   edges: Edge[],
   tunables: Tunables,
 ): Promise<EmergentSyllabus> {
-  const groups = clusterItems(lectures, edges, tunables.number("C49"));
-  const content = groups
-    .map((g, index) => {
-      const subtopics = [...new Set(g.items.map((i) => i.subtopic ?? i.label))];
-      return `Group ${index} (${g.items.length} items; subtopics: ${subtopics.join("; ")})`;
+  const resolution = tunables.number("C49");
+  const lectureIndex = new Map<string, number>();
+  lectures.forEach((l, k) => l.items.forEach((i) => lectureIndex.set(i.id, k)));
+
+  const sectionsPerLecture = lectures.map((lecture, k) => {
+    const inside = edges.filter(
+      (e) => lectureIndex.get(e.from) === k && lectureIndex.get(e.to) === k,
+    );
+    return clusterItems([lecture], inside, resolution);
+  });
+  const crossLectureLinks = lectures.slice(1).map((lecture, k) => ({
+    from: lectures[k]!.fileName,
+    to: lecture.fileName,
+    count: edges.filter((e) => {
+      const pair = [lectureIndex.get(e.from), lectureIndex.get(e.to)].sort();
+      return pair[0] === k && pair[1] === k + 1;
+    }).length,
+  }));
+
+  const content = lectures
+    .map((lecture, k) => {
+      const sections = sectionsPerLecture[k]!.map(
+        (g) => `  - section: ${[...new Set(g.items.map((i) => i.subtopic ?? i.label))].join("; ")}`,
+      );
+      const link =
+        k > 0 ? `\n  (${crossLectureLinks[k - 1]!.count} links with lecture ${k - 1})` : "";
+      return `Lecture ${k}: ${lecture.fileName} (${lecture.items.length} items)${link}\n${sections.join("\n")}`;
     })
-    .join("\n");
+    .join("\n\n");
   const naming = await completeJson(
     llm,
     { system: SYSTEM, messages: [{ role: "user", content }], maxTokens: 16000 },
     Naming,
   );
 
+  // Neighbouring lectures with the same title become one topic.
   const usedIds = new Set<string>();
   const itemTopics: Record<string, string> = {};
-  const topics: SyllabusTopic[] = groups.map((group, index) => {
-    const named = naming.topics.find((t) => t.index === index);
-    const title = named?.title ?? `Topic ${index + 1}`;
-    const id = uniqueSlug(title, usedIds);
-    for (const item of group.items) itemTopics[item.id] = id;
-    return { id, title, summary: named?.summary ?? "", lectures: group.lectures };
+  const sections: Record<string, string[][]> = {};
+  const topics: SyllabusTopic[] = [];
+  lectures.forEach((lecture, k) => {
+    const named = naming.topics.find((t) => t.index === k);
+    const title = named?.title ?? lecture.fileName;
+    const previous = topics.at(-1);
+    let topic: SyllabusTopic;
+    if (previous && previous.title === title) {
+      topic = previous;
+      topic.lectures.push(lecture.fileName);
+    } else {
+      topic = {
+        id: uniqueSlug(title, usedIds),
+        title,
+        summary: named?.summary ?? "",
+        lectures: [lecture.fileName],
+      };
+      topics.push(topic);
+    }
+    for (const item of lecture.items) itemTopics[item.id] = topic.id;
+    sections[topic.id] = [
+      ...(sections[topic.id] ?? []),
+      ...sectionsPerLecture[k]!.map((g) => g.items.map((i) => i.id)),
+    ];
   });
 
   return {
@@ -154,6 +214,8 @@ export async function inferSyllabus(
       fileName: null,
     },
     itemTopics,
+    sections,
+    crossLectureLinks,
   };
 }
 

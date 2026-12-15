@@ -65,8 +65,25 @@ describe("inferSyllabus", () => {
       "amplifiers",
     ]);
     expect(result.itemTopics).toMatchObject({ a: "diodes-and-rectifiers", z: "amplifiers" });
-    expect(llm.requests[0]!.messages[0]!.content).toContain(
-      "Group 0 (3 items; subtopics: diodes; rectifiers)",
-    );
+    const sent = llm.requests[0]!.messages[0]!.content;
+    expect(sent).toContain("Lecture 0: L1.pdf (3 items)");
+    expect(sent).toContain("(1 links with lecture 0)");
+    expect(result.crossLectureLinks).toEqual([{ from: "L1.pdf", to: "L2.pdf", count: 1 }]);
+  });
+
+  it("joins neighbouring lectures the LLM gives the same title", async () => {
+    const llm = new FakeLlm([
+      JSON.stringify({
+        courseTitle: "Electronics",
+        topics: [
+          { index: 0, title: "Circuits", summary: "s" },
+          { index: 1, title: "Circuits", summary: "s" },
+        ],
+      }),
+    ]);
+    const result = await inferSyllabus(llm, lectures, edges, await loadTunables());
+    expect(result.syllabus.topics).toHaveLength(1);
+    expect(result.syllabus.topics[0]!.lectures).toEqual(["L1.pdf", "L2.pdf"]);
+    expect(result.itemTopics.x).toBe("circuits");
   });
 });

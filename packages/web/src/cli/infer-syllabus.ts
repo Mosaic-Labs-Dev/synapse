@@ -32,26 +32,40 @@ const lectures = (JSON.parse(await readFile(resolve(itemsPath), "utf8")) as Lect
 );
 const { edges } = JSON.parse(await readFile(resolve(linksPath), "utf8")) as { edges: Edge[] };
 const outDir = resolve(values.out ?? dirname(resolve(itemsPath)));
-const { syllabus, itemTopics } = await inferSyllabus(llm, lectures, edges, await loadTunables());
+const { syllabus, itemTopics, sections, crossLectureLinks } = await inferSyllabus(
+  llm,
+  lectures,
+  edges,
+  await loadTunables(),
+);
 
 await mkdir(outDir, { recursive: true });
 await writeFile(
   join(outDir, "inferred-syllabus.json"),
-  JSON.stringify({ syllabus, itemTopics }, null, 2),
+  JSON.stringify({ syllabus, itemTopics, sections, crossLectureLinks }, null, 2),
 );
-const items = lectures.flatMap((l) => l.items);
+const byId = new Map(lectures.flatMap((l) => l.items).map((i) => [i.id, i]));
 const lines = [`# ${syllabus.courseTitle} (inferred syllabus: please confirm)`, ""];
 for (const topic of syllabus.topics) {
-  const inTopic = items.filter((i) => itemTopics[i.id] === topic.id);
-  const subtopics = [...new Set(inTopic.map((i) => i.subtopic ?? i.label))];
+  const topicSections = sections[topic.id] ?? [];
+  const count = topicSections.reduce((n, s) => n + s.length, 0);
   lines.push(
-    `## ${topic.title} (${inTopic.length} items; ${topic.lectures.join(", ")})`,
+    `## ${topic.title} (${count} items; ${topic.lectures.join(", ")})`,
     "",
     topic.summary,
     "",
-    ...subtopics.map((s) => `- ${s}`),
-    "",
   );
+  topicSections.forEach((ids, n) => {
+    const subtopics = [...new Set(ids.map((id) => byId.get(id)?.subtopic ?? id))];
+    lines.push(`- Section ${n + 1} (${ids.length} items): ${subtopics.join("; ")}`);
+  });
+  lines.push("");
 }
+lines.push(
+  "## Links between neighbouring lectures",
+  "",
+  ...crossLectureLinks.map((c) => `- ${c.from} and ${c.to}: ${c.count}`),
+  "",
+);
 await writeFile(join(outDir, "inferred-syllabus.md"), lines.join("\n"));
 console.log(`${syllabus.topics.length} topics. Wrote results to ${outDir}`);
