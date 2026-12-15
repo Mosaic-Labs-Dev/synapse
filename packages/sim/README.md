@@ -14,6 +14,6 @@ npm run sim -- run --map path/to/course-map-for-review.md --papers path/to/full-
 npm run sim -- report results.jsonl > report.md
 ```
 
-Options: `--models`, `--policies` (comma-separated, default all), `--breaks fixed|focus-model|none`, `--stop-rule` (student follows stop suggestions), `--sweep '{"lessonGain": 1}'` with `--sweep-name` to change a true value for a guess sweep, `--seed`.
+Options: `--world evidence|run-001` (true-world values: `evidence`, the default, sets them from published data with sources in `src/students.ts`; `run-001` reproduces the first run's guesses), `--end-on-win` (end each session on a likely-right question, ADR-0005), `--models`, `--policies` (comma-separated, default all), `--breaks fixed|focus-model|none`, `--stop-rule` (student follows stop suggestions), `--sweep '{"lessonGain": 1}'` with `--sweep-name` to change a true value for a guess sweep, `--seed`.
 
 What the simulator can't test, because every simulated student shares it, is listed in the scope document linked from issue #66.

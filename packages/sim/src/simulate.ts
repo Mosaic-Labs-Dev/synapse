@@ -35,6 +35,11 @@ export interface RunConfig {
   breaks: BreakRule;
   /** Whether the student stops when the app suggests it (ADR-0054). */
   followStopRule: boolean;
+  /**
+   * End each session on a win (ADR-0005): if the last answer was wrong, ask
+   * one more question, the one the student is most likely to get right.
+   */
+  endOnWin: boolean;
   start: Date;
   examDate: Date;
   /** The course as the selector sees it: extracted links, estimated marks and difficulty. */
@@ -182,6 +187,22 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
       if (beliefs.get(pick.itemId)!.memory && !pick.lessonFormat) result.reviews++;
     }
 
+    if (config.endOnWin && asked > 0 && !lastCorrect) {
+      const now = new Date(dayStart.getTime() + (9 * 60 + used) * MINUTE);
+      const easiest = scoreCandidates(context(now, previous, believedFocus))
+        .filter((c) => !c.lessonFormat)
+        .sort((a, b) => b.chanceRightNow - a.chanceRightNow)[0];
+      if (easiest) {
+        const outcome = answer(easiest, now, trueFocus, previous);
+        calibrationTotal += Math.abs(easiest.chanceRightNow - outcome.trueChance);
+        used += outcome.minutes;
+        learnFromAnswer(easiest, outcome, now);
+        lastCorrect = outcome.correct;
+        result.questions++;
+        if (beliefs.get(easiest.itemId)!.memory) result.reviews++;
+      }
+    }
+
     if (asked > 0) {
       result.sessions++;
       if (lastCorrect) result.sessionsEndingOnWin++;
@@ -248,10 +269,20 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     // A lesson first, if any (ADR-0065, ADR-0066).
     let minutes = 0;
     if (pick.lessonFormat) {
-      const before = ability(student.theta.get(id)!) * recall;
-      const a = Math.exp(p.assistance.intercept - p.assistance.slope * before);
-      const gain = p.lessonGain * p.lessonGainMultiplier[pick.lessonFormat] * a * effects.gain;
-      student.theta.set(id, student.theta.get(id)! + gain);
+      const theta = student.theta.get(id)!;
+      let gain: number;
+      if (p.lessonTargetLogit !== undefined) {
+        // Evidence world: a text lesson brings first-try odds up to the
+        // student's post-instruction level (Koedinger et al. 2023). Students
+        // already above it gain nothing, so expertise reversal falls out.
+        const target = difficulty + p.lessonTargetLogit / s.discrimination;
+        gain = Math.max(0, target - theta) * p.lessonGainMultiplier[pick.lessonFormat];
+      } else {
+        const before = ability(theta) * recall;
+        const a = Math.exp(p.assistance.intercept - p.assistance.slope * before);
+        gain = p.lessonGain * p.lessonGainMultiplier[pick.lessonFormat] * a;
+      }
+      student.theta.set(id, theta + gain * effects.gain);
       student.taught.add(id);
       minutes += s.lessonMinutes[pick.lessonFormat] * p.speed;
     }
