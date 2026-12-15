@@ -14,7 +14,7 @@ Read these in order to see how the design got to where it is.
 
 **Which methods?** Retrieval practice, spacing, immediate feedback, worked examples that fade, interleaving, and self-explanation as one tool among them ([ADR-0004](0004-evidence-based-methods.md)). Spacing only works if students return, so we optimise for return, not session length ([ADR-0005](0005-engagement-return-not-length.md)).
 
-**Whose data, where, and who pays?** We learn from each student's own data only, with no pooling ([ADR-0006](0006-per-student-data-only.md)). Data lives on a remote MCP server that syncs across devices, with a local option ([ADR-0007](0007-remote-mcp-server-with-local-option.md)). LLM work runs on the student's own model or API key, never at our cost ([ADR-0016](0016-extraction-on-students-own-model.md)). Students sign in once with their own Synapse account, not their Claude or ChatGPT identity, so one record follows them across apps ([ADR-0061](0061-student-sign-in.md)).
+**Whose data, where, and who pays?** We learn from each student's own data only, with no pooling ([ADR-0006](0006-per-student-data-only.md)). Synapse runs locally by default, with a hosted server for clients that can't reach a local one, such as claude.ai and ChatGPT ([ADR-0062](0062-local-by-default-hosted-option.md), superseding [ADR-0007](0007-remote-mcp-server-with-local-option.md)). LLM work runs on the student's own model or API key, never at our cost ([ADR-0016](0016-extraction-on-students-own-model.md)). On the hosted server, students sign in once with their own Synapse account, not their Claude or ChatGPT identity ([ADR-0061](0061-student-sign-in.md)).
 
 **How does it work?** A map of examinable items built from uploads, a loop that picks an item and a way to present it, evaluates the answer and updates, and a calendar planned to the exam date ([ADR-0008](0008-architecture-map-loop-calendar.md)). The map is a web of prerequisites between small, testable items, built by an LLM and checked by code ([ADR-0009](0009-map-prerequisite-web.md)).
 
@@ -48,7 +48,7 @@ Read these in order to see how the design got to where it is.
 | [0004](0004-evidence-based-methods.md) | Build on robust learning-science methods | Accepted |
 | [0005](0005-engagement-return-not-length.md) | Optimise for students coming back, not session length | Accepted |
 | [0006](0006-per-student-data-only.md) | Learn from each student's own data only, with no pooling | Accepted |
-| [0007](0007-remote-mcp-server-with-local-option.md) | Remote MCP server with sync by default, local server as an option | Accepted |
+| [0007](0007-remote-mcp-server-with-local-option.md) | Remote MCP server with sync by default, local server as an option | Superseded by 0062 |
 | [0008](0008-architecture-map-loop-calendar.md) | Architecture: a living map, a select-evaluate-update loop, and an auto-planned calendar | Accepted |
 | [0009](0009-map-prerequisite-web.md) | The Map is a prerequisite web of testable items | Accepted |
 | [0010](0010-student-model-irt.md) | Student model: item response theory per item, with FSRS for forgetting | Accepted |
@@ -92,7 +92,8 @@ Read these in order to see how the design got to where it is.
 | [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
 | [0049](0049-typescript-monorepo-shared-core.md) | One TypeScript core with a web front end and an MCP front end | Proposed |
 | [0050](0050-extraction-pipeline.md) | How extraction turns a folder of course files into the map | Proposed |
-| [0061](0061-student-sign-in.md) | Students sign in with their own Synapse account, not their AI provider's identity | Accepted |
+| [0061](0061-student-sign-in.md) | On the hosted server, students sign in with their own Synapse account, not their AI provider's identity | Accepted |
+| [0062](0062-local-by-default-hosted-option.md) | Run locally by default; a hosted server for clients that can't reach a local one | Accepted |
 
 ## Statuses
 

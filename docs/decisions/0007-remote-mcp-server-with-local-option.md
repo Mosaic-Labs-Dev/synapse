@@ -1,10 +1,10 @@
 # ADR-0007: Remote MCP server with sync by default, local server as an option
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0062](0062-local-by-default-hosted-option.md)
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
-- **Superseded by:** None
+- **Superseded by:** [ADR-0062](0062-local-by-default-hosted-option.md) (local by default; hosted only for clients that can't reach a local server)
 - **Parameters:** None
 
 ## Context

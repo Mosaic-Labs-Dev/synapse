@@ -1,4 +1,4 @@
-# ADR-0061: Students sign in with their own Synapse account, not their AI provider's identity
+# ADR-0061: On the hosted server, students sign in with their own Synapse account, not their AI provider's identity
 
 - **Status:** Accepted
 - **Date:** 2026-12-15
@@ -9,16 +9,17 @@
 
 ## Context
 
-The remote MCP server ([ADR-0007](0007-remote-mcp-server-with-local-option.md)) needs to know which student is calling, so each student gets their own map and learner record. Claude and ChatGPT both connect to remote MCP servers using MCP authorization, which is OAuth 2.1: the student signs in once on a page the server controls, and the client then sends a token with each request.
+Synapse runs locally by default, with no sign-in. A hosted MCP server is offered for clients that can't reach a local one ([ADR-0062](0062-local-by-default-hosted-option.md)). The hosted server needs to know which student is calling, so each student gets their own map and learner record. Claude and ChatGPT both connect to remote MCP servers using MCP authorization, which is OAuth 2.1: the student signs in once on a page the server controls, and the client then sends a token with each request.
 
 The question is whose identity that sign-in uses: the student's Claude or ChatGPT account, or an account of our own.
 
 ## Decision
 
-- Students sign in to our MCP server through **OAuth, with our own model-agnostic account** (for example Google sign-in or an email link). We **don't** use their Claude or ChatGPT identity.
+- **Only the hosted server needs sign-in.** The local default has none ([ADR-0062](0062-local-by-default-hosted-option.md)).
+- On the hosted server, students sign in through **OAuth, with our own model-agnostic account** (for example Google sign-in or an email link). We **don't** use their Claude or ChatGPT identity.
 - Sign-in happens **once per AI account**. After that, the client keeps the session alive with refresh tokens ([C53](../parameters.md#c53), [C54](../parameters.md#c54)).
-- **The same Synapse account works across Claude, ChatGPT, the web app and future clients**, so one learner record follows the student wherever they study ([ADR-0036](0036-target-platforms.md)).
-- **We store an account ID and study data only.** Students can **export** their data and **delete** their account.
+- **The same Synapse account works across every client that uses the hosted server**, such as claude.ai and ChatGPT, so one learner record follows the student ([ADR-0036](0036-target-platforms.md)).
+- **We store an account ID and study data only, plus the email address when the student signs in by email link.** The email is kept so they can recover their account, and it is **deleted with the account**. Students can **export** their data and **delete** their account.
 - **The company is the data controller** for this data, and publishes a short privacy policy ([ADR-0006](0006-per-student-data-only.md)).
 
 **Known limit:** the client stores the sign-in per AI account. If several people share one Claude or ChatGPT account, they share one Synapse login and one learner record, and the server can't tell them apart.
@@ -34,8 +35,7 @@ The question is whose identity that sign-in uses: the student's Claude or ChatGP
 ## Consequences
 
 - We need an OAuth authorization server in front of the MCP server, or a hosted one. Per the MCP spec this means protected resource metadata, client registration (client ID metadata documents or dynamic registration) and PKCE. Which provider to use is still open.
-- The skeleton's fixed student ID and localhost-only host checks must be replaced before remote deployment (issue #12).
-- **Open:** email-link sign-in needs an email address. Whether we keep it, or only a stable ID from the sign-in provider, is not settled.
+- On the hosted server, the skeleton's fixed student ID and localhost-only host checks must be replaced (issue #12). The local server can keep them.
 - That students rarely have to sign in again depends on how long Claude and ChatGPT keep refresh tokens. That is **unverified** and should be checked in testing.
 
 ## Sources
