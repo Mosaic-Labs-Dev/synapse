@@ -29,6 +29,18 @@ export { extractMap } from "./extraction/extract.js";
 export { openDatabase, migrate, MIGRATIONS_DIR } from "./db/database.js";
 export { uuidv7, utcNow } from "./db/ids.js";
 export { TutorLog, type LoggedAnswer, type LoggedNote } from "./db/tutor-log.js";
-export { updateAbility } from "./model/irt.js";
+export {
+  chanceCorrect,
+  expectedChanceCorrect,
+  guessingFloor,
+  questionParams,
+  startingAbility,
+  STARTING_ABILITY_MEAN,
+  updateAbility,
+  updateAbilityWith,
+  type QuestionParams,
+} from "./model/irt.js";
 export { Fsrs, InvalidFsrsWeightsError, recallOn, reviewFsrs, type Grade } from "./model/fsrs.js";
 export { selectNext, type Framing, type Selection } from "./selector/select.js";
+export * from "./selector/score.js";
+export * from "./selector/pacing.js";
