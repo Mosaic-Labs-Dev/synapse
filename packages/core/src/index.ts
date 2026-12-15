@@ -13,9 +13,12 @@ export * from "./tunables/tunables.js";
 
 export type { LlmClient, LlmMessage, LlmRequest, LlmResponse } from "./llm/llm.js";
 export { FakeLlm } from "./llm/fake-llm.js";
+export { completeJson, extractJson, LlmOutputError } from "./llm/json.js";
 
 export { NotImplementedError } from "./not-implemented.js";
-export { extractMap, type UploadedDocument } from "./extraction/extract.js";
+export type { UploadedDocument } from "./extraction/document.js";
+export * from "./extraction/classify.js";
+export { extractMap } from "./extraction/extract.js";
 export { updateAbility } from "./model/irt.js";
 export { reviewFsrs } from "./model/fsrs.js";
 export { selectNext, type Framing, type Selection } from "./selector/select.js";

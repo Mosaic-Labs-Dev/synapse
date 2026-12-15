@@ -79,6 +79,7 @@ The groups:
 | <a id="c34"></a>C34 | Classification confidence below which an uploaded file is flagged for the student | TBD | Could be learned per student from how often they correct each kind of file | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 | <a id="c35"></a>C35 | Lecture chunk size for extraction | TBD | Compare coverage at different sizes on the test course | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 | <a id="c36"></a>C36 | How a part's marks are split across its items when there is no mark scheme | Equal shares | None per student; could weight primary items more | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
+| <a id="c46"></a>C46 | Pages read to classify an uploaded file | 3 | Could be checked by comparing classification accuracy at 1, 3 and all pages on the test course. C37 to C45 are reserved by open PRs #20 and #28 | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 
 ## Values to log and hand-check during testing
 
