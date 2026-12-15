@@ -9,12 +9,19 @@ import { createServer as createHttpServer } from "node:http";
 import { localhostHostValidation, toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { JsonFileStore, loadTunables } from "@synapse/core";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { JsonFileStore, loadTunables, openDatabase, TutorLog } from "@synapse/core";
 import { createServer, type Deps } from "./server.js";
 
+const dataDir = process.env.SYNAPSE_DATA_DIR ?? ".data";
+mkdirSync(dataDir, { recursive: true });
+
 const deps: Deps = {
-  store: new JsonFileStore(process.env.SYNAPSE_DATA_DIR ?? ".data"),
+  store: new JsonFileStore(dataDir),
   tunables: await loadTunables(),
+  // One SQLite file for questions, answers and notes (ADR-0069).
+  tutorLog: new TutorLog(openDatabase(process.env.SYNAPSE_DB_PATH ?? join(dataDir, "synapse.db"))),
 };
 
 if (process.argv.includes("--stdio")) {

@@ -11,7 +11,6 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
-    "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.5.0",
     "@synapse/core": "^0.0.0",

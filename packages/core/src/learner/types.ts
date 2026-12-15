@@ -60,28 +60,9 @@ export const LearnerRecord = z.object({
   fsrs: z.record(ItemId, FsrsState),
   /** Keyed by tunable ID, such as "B7". */
   tunableOverrides: z.record(z.string(), TunableOverride),
-  /**
-   * Answers the student gave in chat, as the tutor recorded them. A plain log
-   * for now; marking and ability updates (#6) will read it later.
-   */
-  answerLog: z
-    .array(z.object({ at: z.string().datetime(), question: z.string(), answer: z.string() }))
-    .default([]),
-  /** The question the tutor last showed, so an answer can be saved against it. */
-  lastQuestion: z.string().nullable().default(null),
-  /** One-line notes the tutor saved about what the student knows or is missing. */
-  tutorNotes: z.array(z.object({ at: z.string().datetime(), note: z.string() })).default([]),
 });
 export type LearnerRecord = z.infer<typeof LearnerRecord>;
 
 export function emptyLearnerRecord(studentId: string): LearnerRecord {
-  return {
-    studentId,
-    abilities: {},
-    fsrs: {},
-    tunableOverrides: {},
-    answerLog: [],
-    tutorNotes: [],
-    lastQuestion: null,
-  };
+  return { studentId, abilities: {}, fsrs: {}, tunableOverrides: {} };
 }

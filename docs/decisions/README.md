@@ -113,6 +113,7 @@ Read these in order to see how the design got to where it is.
 | [0067](0067-model-quality-cost-picker.md) | In chat, use the chat's model; with an API key, the student picks a quality and cost tier | Accepted |
 | [0068](0068-local-and-self-hosted-only-for-now.md) | Local and self-hosted only for now; no official hosted server until there is demand | Accepted |
 | [0069](0069-sqlite-store-portable-to-postgres.md) | Store everything in one SQLite file, with conventions that port cleanly to Postgres | Accepted |
+| [0070](0070-node-sqlite-library.md) | Use Node's built-in node:sqlite for the store | Proposed |
 
 ## Statuses
 
