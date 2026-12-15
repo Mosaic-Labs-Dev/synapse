@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Severity, area and critical path are turned into labels automatically; a maintainer confirms the priority.
+        Thanks for reporting. Severity, area and whether it blocks other work are turned into labels automatically; a maintainer confirms the priority.
   - type: textarea
     id: what
     attributes:
@@ -36,8 +36,8 @@ body:
   - type: dropdown
     id: critical-path
     attributes:
-      label: Does this block the critical path?
-      description: Yes if it stops the demo working or stops someone else from continuing their work.
+      label: Does this block other work?
+      description: Yes if it blocks other planned work from continuing.
       options:
         - "No"
         - "Yes"

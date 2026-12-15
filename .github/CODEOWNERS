@@ -1,6 +1,2 @@
-# Owners are auto-requested for review on PRs touching their paths.
-# Later lines win. Replace the commented handles with your teammates' GitHub logins.
+# Owners are auto-requested for review on pull requests touching their paths.
 *                  @vishnu72-dev
-# /skill/          @teammate-a
-# /mcp-server/     @teammate-b
-# /docs/           @vishnu72-dev

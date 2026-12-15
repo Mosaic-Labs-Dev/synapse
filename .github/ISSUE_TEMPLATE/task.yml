@@ -34,8 +34,8 @@ body:
   - type: dropdown
     id: critical-path
     attributes:
-      label: Does this block the critical path?
-      description: Yes if the demo or someone else's work can't move until this lands.
+      label: Does this block other work?
+      description: Yes if other planned work can't move until this lands.
       options:
         - "No"
         - "Yes"
