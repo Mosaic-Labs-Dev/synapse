@@ -1,0 +1,7 @@
+# Evidence
+
+Results that design decisions can point to: simulator runs, backtests and other experiments. Each entry says what was run, on which code, with which values, and what it can and can't tell us. Later runs build on earlier ones; they don't overwrite them.
+
+| Entry | Date | What it is |
+| --- | --- | --- |
+| [Simulator run 001](simulator-run-001.md) | 2026-12-15 | First comparison of selection rules on simulated students (ADR-0055). World values were guesses; treat verdicts as provisional. |
