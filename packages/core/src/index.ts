@@ -20,6 +20,7 @@ export type { UploadedDocument } from "./extraction/document.js";
 export * from "./extraction/classify.js";
 export * from "./extraction/syllabus.js";
 export * from "./extraction/lecture-items.js";
+export * from "./extraction/links.js";
 export { extractMap } from "./extraction/extract.js";
 export { updateAbility } from "./model/irt.js";
 export { reviewFsrs } from "./model/fsrs.js";

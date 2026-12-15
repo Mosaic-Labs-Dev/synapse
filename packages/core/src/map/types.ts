@@ -64,16 +64,29 @@ export const Edge = z.object({
    * Edges without a group are all required.
    */
   anyOfGroup: z.string().optional(),
+  /** The model was unsure about this link: kept, but flagged for review. */
+  ambiguous: z.boolean().optional(),
 });
 export type Edge = z.infer<typeof Edge>;
+
+/**
+ * Items that need each other, so have no order between them. They stay
+ * separate and are tracked separately, but are introduced side by side
+ * (ADR-0050 step 5). This is not a prerequisite link.
+ */
+export const LearnTogether = z.object({
+  itemIds: z.array(ItemId).min(2),
+});
+export type LearnTogether = z.infer<typeof LearnTogether>;
 
 /** The whole map for one student. */
 export const CourseMap = z.object({
   items: z.array(Item),
   edges: z.array(Edge),
+  learnTogether: z.array(LearnTogether).default([]),
 });
 export type CourseMap = z.infer<typeof CourseMap>;
 
 export function emptyMap(): CourseMap {
-  return { items: [], edges: [] };
+  return { items: [], edges: [], learnTogether: [] };
 }

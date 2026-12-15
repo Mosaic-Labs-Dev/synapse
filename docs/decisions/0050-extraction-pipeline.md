@@ -80,6 +80,9 @@ New items are merged into the map, never re-extracted from scratch, so IDs stay 
 
 The LLM proposes direct prerequisite links. Each carries a **confidence** and is tagged as **stated** or **inferred** ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)).
 
+- **Confidence comes from a fixed scale** of five levels ([C47](../parameters.md#c47)), not any number from 0 to 1. On the first run on the test course, every link scored between 0.77 and 1, so confidence couldn't separate links. Graphify reports the same collapse and uses a fixed scale: [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify), extraction spec.
+- **Links the model is unsure about are kept and flagged "ambiguous"** instead of being left out. They go first in the hand-check list (decided by V on 2026-12-15).
+
 ### Step 5: validate links in code
 
 Code checks the schema and removes indirect links ([A3](../parameters.md#a3)). **Cycles are resolved this way, instead of by dropping the weakest edge** (this replaces that part of ADR-0009):
