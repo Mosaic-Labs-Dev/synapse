@@ -44,7 +44,21 @@ const RangeSpec = z.object({
   value: z.object({ low: z.number(), high: z.number() }).nullable(),
 });
 
-export const TunableSpec = z.discriminatedUnion("type", [NumberSpec, NumberListSpec, RangeSpec]);
+/** One number per named key, such as a time per question format. */
+const NumberMapSpec = z.object({
+  ...common,
+  type: z.literal("number-map"),
+  /** The keys a value must have, exactly. */
+  keys: z.array(z.string().min(1)).min(1),
+  value: z.record(z.string(), z.number()).nullable(),
+});
+
+export const TunableSpec = z.discriminatedUnion("type", [
+  NumberSpec,
+  NumberListSpec,
+  RangeSpec,
+  NumberMapSpec,
+]);
 export type TunableSpec = z.infer<typeof TunableSpec>;
 
 /** The whole tunables file: a map from register ID to spec. */
@@ -52,7 +66,8 @@ export const TunablesFile = z.record(TunableId, TunableSpec);
 export type TunablesFile = z.infer<typeof TunablesFile>;
 
 /** The value type for each kind of tunable. */
-export type TunableValue = number | number[] | { low: number; high: number };
+export type TunableValue =
+  number | number[] | { low: number; high: number } | Record<string, number>;
 
 /**
  * Checks a candidate value against a spec's type and range.
@@ -91,6 +106,17 @@ export function checkValue(spec: TunableSpec, value: unknown): string[] {
       if (spec.integer && !(Number.isInteger(low) && Number.isInteger(high))) {
         problems.push("low and high must be whole numbers");
       }
+      break;
+    }
+    case "number-map": {
+      const parsed = z.record(z.string(), z.number()).safeParse(value);
+      if (!parsed.success) return ["must be a map of names to numbers"];
+      const keys = Object.keys(parsed.data).sort();
+      const expected = [...spec.keys].sort();
+      if (keys.join() !== expected.join()) {
+        problems.push(`must have exactly the keys ${expected.join(", ")}`);
+      }
+      for (const [key, n] of Object.entries(parsed.data)) inRange(n, key);
       break;
     }
   }
