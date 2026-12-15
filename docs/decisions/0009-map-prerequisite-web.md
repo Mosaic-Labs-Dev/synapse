@@ -5,6 +5,7 @@
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
 - **Superseded by:** None
+- **Refined by:** [ADR-0016](0016-extraction-on-students-own-model.md) to [ADR-0026](0026-embeddings-shortlist-then-llm-judge.md) (how the map is built, merged and weighted)
 - **Parameters:** [A2](../parameters.md#a2), [A3](../parameters.md#a3), [C1](../parameters.md#c1), [C3](../parameters.md#c3), [C7](../parameters.md#c7), [C8](../parameters.md#c8), [C9](../parameters.md#c9), [C10](../parameters.md#c10), [C11](../parameters.md#c11), [C12](../parameters.md#c12)
 
 ## Context
@@ -24,7 +25,7 @@ The architecture ([ADR-0008](0008-architecture-map-loop-calendar.md)) needs a ma
 - The LLM extracts; **code validates** against a strict schema. Code also checks each item's source quote, breaks cycles by dropping the weakest edge, and removes indirect edges.
 - Every edge carries a **confidence** and a tag (stated in the source, or inferred). Edges are **corrected by the student's answers**, per student only ([C12](../parameters.md#c12)).
 - New lectures are merged into the map, never re-extracted from scratch, so IDs stay stable.
-- Past papers set each item's **mark weight** from the marks on questions that use it. Without past papers, weight comes from lecture emphasis ([C3](../parameters.md#c3)).
+- Past papers set each item's **mark weight** from the marks on questions that use it. Other sources and how they combine are in [ADR-0021](0021-item-weight-sources-year-aware.md).
 
 **Using it**
 - Prerequisites act as a **factor in the selector's score**, not as a separate "far from the exam" mode.

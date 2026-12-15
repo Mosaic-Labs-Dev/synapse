@@ -8,17 +8,21 @@ Every number the design depends on is listed separately in the [parameter regist
 
 Read these in order to see how the design got to where it is.
 
-**Where we started.** The first idea was a session loop with a mandatory Feynman explain-back gate on every concept ([ADR-0002](0002-feynman-gate-core-loop.md)). We decided to write every decision down from here on ([ADR-0001](0001-record-decisions-and-parameters.md)).
+**Starting point.** Earlier notes and designs were dropped, and the design is being rebuilt from first principles ([ADR-0002](0002-rebuild-from-first-principles.md)). Every decision is written down from here on ([ADR-0001](0001-record-decisions-and-parameters.md)).
 
 **What are we optimising?** Students come to pass a specific exam on a specific date with limited time. So the one objective is *expected exam-day marks per minute of study* ([ADR-0003](0003-objective-exam-marks-per-minute.md)). "Understand deeply" versus "cram" falls out of that objective rather than being two modes.
 
-**Which methods?** With that objective, a gate on every concept no longer fit. We restarted from the evidence: retrieval practice, spacing, immediate feedback, worked examples that fade, interleaving, and self-explanation as one tool among them ([ADR-0004](0004-evidence-based-methods.md), superseding ADR-0002). Spacing only works if students return, so we optimise for return, not session length ([ADR-0005](0005-engagement-return-not-length.md)).
+**Which methods?** Retrieval practice, spacing, immediate feedback, worked examples that fade, interleaving, and self-explanation as one tool among them ([ADR-0004](0004-evidence-based-methods.md)). Spacing only works if students return, so we optimise for return, not session length ([ADR-0005](0005-engagement-return-not-length.md)).
 
-**Whose data, and where?** Each student's map is built from their own uploads, so we learn from each student's own data only, with no pooling ([ADR-0006](0006-per-student-data-only.md)). Data lives on a remote MCP server that syncs across devices, with a local option ([ADR-0007](0007-remote-mcp-server-with-local-option.md)).
+**Whose data, where, and who pays?** We learn from each student's own data only, with no pooling ([ADR-0006](0006-per-student-data-only.md)). Data lives on a remote MCP server that syncs across devices, with a local option ([ADR-0007](0007-remote-mcp-server-with-local-option.md)). LLM work runs on the student's own model or API key, never at our cost ([ADR-0016](0016-extraction-on-students-own-model.md)).
 
 **How does it work?** A map of examinable items built from uploads, a loop that picks an item and a way to present it, evaluates the answer and updates, and a calendar planned to the exam date ([ADR-0008](0008-architecture-map-loop-calendar.md)). The map is a web of prerequisites between small, testable items, built by an LLM and checked by code ([ADR-0009](0009-map-prerequisite-web.md)).
 
-**How do we know what the student knows?** Item response theory gives a continuous ability per item and a difficulty per question, with FSRS for forgetting ([ADR-0010](0010-student-model-irt.md)). We propose storing an uncertainty alongside each estimate ([ADR-0011](0011-uncertainty-tracking.md), Proposed).
+**Building the map.** Inferred links are the default, and links the lecturer states get a boost ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)). Items are merged cautiously ([ADR-0018](0018-merge-cautiously.md)); near-duplicates may get a "similar to" link instead ([ADR-0019](0019-similar-to-edges.md), Proposed). Embeddings shortlist candidates and the LLM judges ([ADR-0026](0026-embeddings-shortlist-then-llm-judge.md), Proposed). Students don't edit the map ([ADR-0020](0020-no-student-map-editing.md)).
+
+**What is worth the most marks?** Weights come from past papers, then practice or supervision questions, then the syllabus, then lecture emphasis, with recent papers counting more and topics off the current syllabus excluded ([ADR-0021](0021-item-weight-sources-year-aware.md)). A formula for combining them is proposed ([ADR-0022](0022-item-weight-formula.md)). If the syllabus is missing, the model finds it online and the student confirms it ([ADR-0023](0023-find-missing-syllabus-online.md)).
+
+**How do we know what the student knows?** Item response theory gives a continuous ability per item and a difficulty per question, with FSRS for forgetting ([ADR-0010](0010-student-model-irt.md)). We propose storing an uncertainty alongside each estimate ([ADR-0011](0011-uncertainty-tracking.md), Proposed). Each answer updates nearby items in the background, never the whole graph ([ADR-0024](0024-local-background-propagation.md)), fading over 1 to 2 hops ([ADR-0025](0025-propagation-decay-by-hops.md), Proposed).
 
 **How do we start, with no answers yet?** A short adaptive placement test aimed at the most uncertain and most connected items ([ADR-0012](0012-placement-diagnostic.md)), shortened by imported chat history used as a weak hint ([ADR-0013](0013-imported-context-weak-prior.md)).
 
@@ -29,9 +33,9 @@ Read these in order to see how the design got to where it is.
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-record-decisions-and-parameters.md) | Record decisions as ADRs and values in a parameter register | Accepted |
-| [0002](0002-feynman-gate-core-loop.md) | Core loop with a mandatory Feynman explain-back gate | Superseded by 0004 |
+| [0002](0002-rebuild-from-first-principles.md) | Rebuild the design from first principles | Accepted |
 | [0003](0003-objective-exam-marks-per-minute.md) | Objective is expected exam-day marks per minute of study | Accepted |
-| [0004](0004-evidence-based-methods.md) | Clean slate: build only on robust learning-science methods | Accepted |
+| [0004](0004-evidence-based-methods.md) | Build on robust learning-science methods | Accepted |
 | [0005](0005-engagement-return-not-length.md) | Optimise for students coming back, not session length | Accepted |
 | [0006](0006-per-student-data-only.md) | Learn from each student's own data only, with no pooling | Accepted |
 | [0007](0007-remote-mcp-server-with-local-option.md) | Remote MCP server with sync by default, local server as an option | Accepted |
@@ -43,6 +47,17 @@ Read these in order to see how the design got to where it is.
 | [0013](0013-imported-context-weak-prior.md) | Imported chat history is a weak prior, not evidence of mastery | Accepted |
 | [0014](0014-confidence-signals.md) | Read confidence from correctness and response time, not a self-report question | Accepted |
 | [0015](0015-optional-guessing-toggle.md) | Optional one-tap "I'm guessing" toggle | Proposed |
+| [0016](0016-extraction-on-students-own-model.md) | Extraction runs on the student's own model, never at our cost | Accepted |
+| [0017](0017-inferred-links-default-stated-links-boosted.md) | Prerequisite links are inferred by default; links the lecturer states get a boost | Accepted |
+| [0018](0018-merge-cautiously.md) | Merge items cautiously | Accepted |
+| [0019](0019-similar-to-edges.md) | "Similar to" edges, and merging later when items behave as one | Proposed |
+| [0020](0020-no-student-map-editing.md) | Students do not edit the map | Accepted |
+| [0021](0021-item-weight-sources-year-aware.md) | Item weights come from ranked sources and are year-aware | Accepted |
+| [0022](0022-item-weight-formula.md) | Item weight formula | Proposed |
+| [0023](0023-find-missing-syllabus-online.md) | Find a missing syllabus online, with the student's confirmation | Accepted |
+| [0024](0024-local-background-propagation.md) | Answers update nearby items only, in the background | Accepted |
+| [0025](0025-propagation-decay-by-hops.md) | Propagation fades over 1 to 2 hops | Proposed |
+| [0026](0026-embeddings-shortlist-then-llm-judge.md) | Embeddings shortlist candidates; the LLM judges | Proposed |
 
 ## Statuses
 
@@ -53,7 +68,7 @@ Read these in order to see how the design got to where it is.
 
 ## Adding or changing a decision
 
-1. Copy [0000-template.md](0000-template.md) to the next number, for example `0016-short-title.md`.
+1. Copy [0000-template.md](0000-template.md) to the next number, for example `0027-short-title.md`.
 2. Fill it in. Keep it to about one screen. Cite sources with a DOI or link, and mark anything you couldn't check as **unverified**.
 3. If it sets or changes a value, add or update the row in the [parameter register](../parameters.md).
 4. If it replaces an earlier ADR, set the old ADR's status to "Superseded by" with a link. Don't edit the old decision itself.

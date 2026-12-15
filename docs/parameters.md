@@ -21,6 +21,7 @@ Values fall into three groups:
 | <a id="a1"></a>A1 | Guessing floor per question format | 1/k for k-option multiple choice (0.25 for four options); 0 for free response | The chance of a blind guess being right; maths, not a guess | Lord (1980), IRT guessing parameter | Accepted | [0010](decisions/0010-student-model-irt.md), [0012](decisions/0012-placement-diagnostic.md) |
 | <a id="a2"></a>A2 | Cycles allowed in the map | None | "A needs B and B needs A" can't both be true for prerequisites | Structural rule | Accepted | [0009](decisions/0009-map-prerequisite-web.md) |
 | <a id="a3"></a>A3 | Edges stored | Direct prerequisites only (indirect ones removed) | Indirect links follow from direct ones; storing both double-counts | Structural rule | Accepted | [0009](decisions/0009-map-prerequisite-web.md) |
+| <a id="a4"></a>A4 | Syllabus gate on item weight | 0 if the topic is off the current syllabus, 1 if on | A topic that can't be examined is worth no marks | Structural rule | Proposed | [0022](decisions/0022-item-weight-formula.md) |
 
 ## B. Default, then learned per student
 
@@ -40,25 +41,31 @@ Values fall into three groups:
 |---|---|---|---|---|---|---|
 | <a id="c1"></a>C1 | How strongly a prerequisite passes ability to its neighbours | TBD | One student's data can barely test it, and we don't pool. Per-student edge corrections ([C12](#c12)) help a little | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md), [0010](decisions/0010-student-model-irt.md) |
 | <a id="c2"></a>C2 | Weight given to imported chat history | TBD, "weak" | Compare imported priors with placement results in testing | Team judgement | TBD | [0013](decisions/0013-imported-context-weak-prior.md) |
-| <a id="c3"></a>C3 | Mark weights when there are no past papers | From how much the lectures emphasise each topic (heuristic) | Replaced by past-paper weights as soon as the student uploads papers | Team judgement | Accepted (method), TBD (formula) | [0003](decisions/0003-objective-exam-marks-per-minute.md), [0009](decisions/0009-map-prerequisite-web.md) |
+| <a id="c3"></a>C3 | Mark weights when there are no past papers | From practice or supervision questions, the syllabus and lecture emphasis, in that order | Replaced by past-paper weights as soon as the student uploads papers | Team judgement | Accepted (method), TBD (formula) | [0003](decisions/0003-objective-exam-marks-per-minute.md), [0021](decisions/0021-item-weight-sources-year-aware.md) |
 | <a id="c4"></a>C4 | Difficulty of a newly generated question | LLM estimate | A model judgement, not a learned value. Each question is seen by one student, so its difficulty can't be calibrated. Log and hand-check | Benedetto et al. (2023) | Accepted (method) | [0010](decisions/0010-student-model-irt.md) |
 | <a id="c5"></a>C5 | Partial credit on free-text answers | LLM marking against a fixed rubric | A model judgement. A fixed rubric keeps it consistent; hand-check a sample | Deng et al. (2025) | Accepted (method) | [0010](decisions/0010-student-model-irt.md) |
 | <a id="c6"></a>C6 | Placement test length | 10 to 15 questions | Could become a stopping rule: stop when uncertainty across the map falls below a level | ALEKS caps at about 30; our number is team judgement | Accepted | [0012](decisions/0012-placement-diagnostic.md) |
 | <a id="c7"></a>C7 | Items extracted per lecture | About 15 to 40; outliers re-extracted | Check against hand-built maps for a few courses | Map-extraction research note; team judgement | Proposed | [0009](decisions/0009-map-prerequisite-web.md) |
-| <a id="c8"></a>C8 | Existing items checked when merging a new one | Top 10 by similarity | Measure missed merges on a hand-checked sample | Team judgement | Proposed | [0009](decisions/0009-map-prerequisite-web.md) |
+| <a id="c8"></a>C8 | Existing items shortlisted by embeddings when merging a new one | Top 10 by similarity | Measure missed merges on a hand-checked sample | Team judgement | Proposed | [0009](decisions/0009-map-prerequisite-web.md), [0026](decisions/0026-embeddings-shortlist-then-llm-judge.md) |
 | <a id="c9"></a>C9 | Items tagged per question | 1 to 3 | Check tag precision by hand | Moore et al. (2024) | Proposed | [0009](decisions/0009-map-prerequisite-web.md) |
-| <a id="c10"></a>C10 | Weight floor for items in lectures but absent from past papers | TBD, "small, not zero" | None per student; a judgement about exam setters | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md) |
-| <a id="c11"></a>C11 | Extra weight on recent past papers | TBD | None per student | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md) |
+| <a id="c10"></a>C10 | Weight floor for items in lectures but absent from past papers | TBD, "small, not zero" | None per student; a judgement about exam setters | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md), [0021](decisions/0021-item-weight-sources-year-aware.md) |
+| <a id="c11"></a>C11 | Recency decay: how much less each year-older past paper counts | TBD | None per student; could be checked against which topics actually came up in recent years | Team judgement | TBD | [0021](decisions/0021-item-weight-sources-year-aware.md), [0022](decisions/0022-item-weight-formula.md) |
 | <a id="c12"></a>C12 | When a student's answers weaken a prerequisite edge for them | TBD (for example, repeatedly passing B while failing A) | Per student only, so slow and noisy | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md) |
 | <a id="c13"></a>C13 | Question discrimination | Fixed default, value TBD | Learning it needs many students answering the same question | Lord (1980) | TBD | [0010](decisions/0010-student-model-irt.md) |
 | <a id="c14"></a>C14 | Confidence below which the tutor teaches automatically | TBD | Could be learned per student from whether teaching improves their next answer | Team judgement | TBD | [0008](decisions/0008-architecture-map-loop-calendar.md) |
 | <a id="c15"></a>C15 | Default "short" session length | TBD | Replaced by the fatigue signal ([B5](#b5)) once learned | Team judgement | TBD | [0005](decisions/0005-engagement-return-not-length.md) |
 | <a id="c16"></a>C16 | Probability cutoffs for "known" and "not known" in placement | TBD (ALEKS uses 80% and 20%) | Could follow from the objective instead of fixed cutoffs | ALEKS overview | TBD | [0012](decisions/0012-placement-diagnostic.md) |
 | <a id="c17"></a>C17 | Answers needed before re-tuning defaults (B1, B2) | "A few dozen", TBD | Could be set by simulation | Team judgement | TBD | [0011](decisions/0011-uncertainty-tracking.md) |
+| <a id="c18"></a>C18 | Source weights: past papers, practice or supervision questions, syllabus, lecture emphasis | Order accepted (strongest first); numbers TBD | None per student; a judgement about how exams are set | Team judgement | Accepted (order), TBD (values) | [0021](decisions/0021-item-weight-sources-year-aware.md), [0022](decisions/0022-item-weight-formula.md) |
+| <a id="c19"></a>C19 | Boost for prerequisite links the lecture states clearly | TBD | Could be checked by whether stated links hold up in the student's answers more often than inferred ones | Team judgement | TBD | [0017](decisions/0017-inferred-links-default-stated-links-boosted.md) |
+| <a id="c20"></a>C20 | When two items are merged | Only when the judge says "same" | Measure wrong merges on a hand-checked sample | Team judgement | Accepted | [0018](decisions/0018-merge-cautiously.md) |
+| <a id="c21"></a>C21 | Propagation: fade per hop and hop limit | Fade TBD; limit 1 to 2 hops | Per student only, so slow and noisy; could be tuned by simulation | Team judgement | Proposed | [0025](decisions/0025-propagation-decay-by-hops.md) |
+| <a id="c22"></a>C22 | Discount for a syllabus found online rather than uploaded | TBD, "a bit lower" | None | Team judgement | TBD | [0023](decisions/0023-find-missing-syllabus-online.md) |
+| <a id="c23"></a>C23 | Weight given to a topic's trend across past-paper years | TBD | None per student | Team judgement | TBD | [0021](decisions/0021-item-weight-sources-year-aware.md) |
 
 ## Values to log and hand-check during testing
 
-The group C values most likely to be confidently wrong: **C1** (prerequisite strength), **C2** (imported history weight), **C3** (mark weights without past papers), **C4** (LLM difficulty) and **C5** (LLM partial credit). Log them on every use, and check a sample by hand.
+The group C values most likely to be confidently wrong: **C1** (prerequisite strength), **C2** (imported history weight), **C3** (mark weights without past papers), **C4** (LLM difficulty), **C5** (LLM partial credit), **C18** (source weights) and **C21** (propagation fade). Log them on every use, and check a sample by hand.
 
 ## Changing this register
 

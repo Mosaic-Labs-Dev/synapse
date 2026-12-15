@@ -6,22 +6,14 @@ Guidance for Claude (and other coding agents) working in this repository. Humans
 
 ## What Synapse is
 
-Synapse is an open-source AI tutor that runs a student's learning for them. It is shipped as two parts:
+Synapse is an open-source AI tutor that prepares a student for a specific exam. Its objective is expected exam-day marks per minute of study ([ADR-0003](docs/decisions/0003-objective-exam-marks-per-minute.md)). It runs as an MCP server with a widget inside AI chat clients that support MCP apps (Claude and ChatGPT), remote by default with a local option ([ADR-0007](docs/decisions/0007-remote-mcp-server-with-local-option.md)).
 
-- **The tutor skill** (`area:skill`): prompts, concept files and the learner record that drive a session. The core loop is **not finalised yet**. The design and its reasoning live in [docs/decisions/](docs/decisions/README.md); read them before building on it. (The earlier mandatory Feynman explain-back gate is superseded by [ADR-0004](docs/decisions/0004-evidence-based-methods.md).)
-- **The MCP app** (`area:mcp-server`, `area:widget`): an MCP server exposing the tutor's tools, plus a widget UI that renders the tutor screen inside an AI chat client that supports MCP apps (Claude and ChatGPT).
-
-Design principles that settle disputes:
-1. Students **attempt before they are shown** (predict, explain, apply), except when teaching is the best next step. Worked examples for new or shaky material are the clearest case ([ADR-0004](docs/decisions/0004-evidence-based-methods.md), [ADR-0008](docs/decisions/0008-architecture-map-loop-calendar.md)).
-2. Transfer to new problems is the win condition, not recall.
-3. Optimise expected exam-day marks per minute of study ([ADR-0003](docs/decisions/0003-objective-exam-marks-per-minute.md)), using methods with robust evidence ([ADR-0004](docs/decisions/0004-evidence-based-methods.md)). The Feynman gate is no longer a gate; self-explanation is one tool among several.
-4. Keep scope narrow: one subject and one exam format done properly beats breadth.
+**The design is being rebuilt from first principles** ([ADR-0002](docs/decisions/0002-rebuild-from-first-principles.md)). Earlier notes, loops and design principles were dropped. The design lives only in [docs/decisions/](docs/decisions/README.md), with every value in [docs/parameters.md](docs/parameters.md). Read them before building anything, and don't reintroduce an earlier idea without a new ADR.
 
 ## Repository layout
 
 <!-- Update this section as the skeleton lands. -->
-- `skill/`: the tutor skill (planned)
-- `mcp-server/`: MCP server and widget (planned)
+- `mcp-server/`: MCP server and widget (planned; layout to be reworked with the design)
 - `docs/`: guides, including `SPRINT-HABITS.md`
 - `docs/decisions/`: one Architecture Decision Record (ADR) per design decision, with an index that tells the story
 - `docs/parameters.md`: register of every value in the design, and whether it is learned or a guess
