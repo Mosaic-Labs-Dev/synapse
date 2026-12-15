@@ -19,9 +19,9 @@ Design principles that settle disputes:
 
 ## Repository layout
 
-<!-- Update this section as the skeleton lands. -->
-- `skill/`: the tutor skill (planned)
-- `mcp-server/`: MCP server and widget (planned)
+- `packages/core/`: the shared core library: map, learner record, question queue, tunables (`tunables.yaml`), the LLM interface and the learning logic. Knows nothing about any front end.
+- `packages/web/`: minimal web app for development and playtesting
+- `packages/mcp/`: MCP server and MCP Apps widget
 - `docs/`: guides, including `SPRINT-HABITS.md`
 - `scripts/`: repo setup (`setup-labels.sh`, `setup-repo-settings.sh`)
 - `.github/`: issue forms, PR template, CODEOWNERS, workflows (PR-title check, issue auto-labelling)

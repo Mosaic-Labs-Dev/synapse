@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Synapse</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 40rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Placeholder. The real screens are roadmap task 13. -->
+    <h1>Synapse</h1>
+    <p>Development build. Server status:</p>
+    <pre id="status">Loading…</pre>
+    <script type="module">
+      const [health, status] = await Promise.all([
+        fetch("/api/health").then((r) => r.json()),
+        fetch("/api/students/dev/status").then((r) => r.json()),
+      ]);
+      document.getElementById("status").textContent = JSON.stringify({ health, status }, null, 2);
+    </script>
+  </body>
+</html>

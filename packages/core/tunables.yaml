@@ -1,0 +1,215 @@
+# Synapse tunables: the global defaults (ADR-0047).
+#
+# Every entry's ID matches a row in docs/parameters.md, which says where the
+# value comes from and links the decision. This file changes only through PRs;
+# per-student values live in the learner record (ADR-0048).
+#
+# Rules:
+# - `value: null` means the register says TBD. Code that reads it fails loudly
+#   instead of guessing. Pick a value in a PR that also updates the register.
+# - `min` and `max` are only bounds that follow from logic (a probability is
+#   between 0 and 1, a count is at least 1). They are not guesses.
+# - Group A values (fixed by logic) are not here; they are plain code.
+#
+# Not yet listed, because their shape is decided with the code that uses them:
+# B3, B4, B5, C3, C4, C5, C12, C18, C20, C21, C23 to C26, C29 to C33.
+#
+# Types: number (optionally integer), number-list, range ({ low, high }).
+
+B1:
+  name: Starting uncertainty for an untested item
+  description: Standard deviation of ability for an item with no answers yet. Re-fit per student by empirical Bayes once there are enough answers (C17).
+  group: B
+  type: number
+  min: 0
+  value: null
+
+B2:
+  name: Topic layer pull
+  description: How strongly the topic layer pulls item abilities in the same topic together.
+  group: B
+  type: number
+  min: 0
+  value: null
+
+B6:
+  name: FSRS forgetting weights
+  description: The 21 FSRS weights, from py-fsrs v6.3.4 DEFAULT_PARAMETERS; the last is the decay. Re-fit per student with the FSRS optimiser once there are enough reviews. py-fsrs also bounds each weight separately; that check belongs with the scheduler (#7).
+  group: B
+  type: number-list
+  length: 21
+  min: 0
+  value:
+    [
+      0.212,
+      1.2931,
+      2.3065,
+      8.2956,
+      6.4133,
+      0.8334,
+      3.0194,
+      0.001,
+      1.8722,
+      0.1666,
+      0.796,
+      1.4835,
+      0.0614,
+      0.2629,
+      1.6483,
+      0.6014,
+      1.8729,
+      0.5425,
+      0.0912,
+      0.0658,
+      0.1542,
+    ]
+
+B7:
+  name: Target retention for scheduling
+  description: FSRS desired_retention. A placeholder; under the objective it should come from each item's mark weight and the exam date.
+  group: B
+  type: number
+  min: 0
+  max: 1
+  value: 0.9
+
+B8:
+  name: Nudge to "similar to" items
+  description: How much an answer moves the ability of items linked by a "similar to" edge. Weak; their uncertainty stays high.
+  group: B
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C1:
+  name: Prerequisite strength
+  description: How strongly a prerequisite passes ability to its neighbours.
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C2:
+  name: Weight of imported chat history
+  description: Weight given to evidence imported from the student's chat history. "Weak".
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C6:
+  name: Placement test length
+  description: Number of questions in the placement test.
+  group: C
+  type: range
+  integer: true
+  min: 1
+  value: { low: 10, high: 15 }
+
+C8:
+  name: Merge shortlist size
+  description: Existing items shortlisted by embedding similarity when merging a new item.
+  group: C
+  type: number
+  integer: true
+  min: 1
+  value: 10
+
+C9:
+  name: Items tagged per question
+  description: How many map items one question is tagged with.
+  group: C
+  type: range
+  integer: true
+  min: 1
+  value: { low: 1, high: 3 }
+
+C10:
+  name: Syllabus item exam floor
+  description: Floor on the chance that a syllabus item appears in the exam. "Small, not zero".
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C11:
+  name: Past paper recency decay
+  description: How much less each year-older past paper counts, as a multiplier per year.
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C13:
+  name: Question discrimination
+  description: Fixed IRT discrimination for every question, until it can be learned.
+  group: C
+  type: number
+  min: 0
+  value: null
+
+C14:
+  name: Teach-automatically threshold
+  description: Confidence that the student knows an item below which the tutor teaches it automatically.
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C15:
+  name: Default short session length
+  description: Length of a "short" session in minutes, until the fatigue signal (B5) is learned.
+  group: C
+  type: number
+  min: 0
+  value: null
+
+C16:
+  name: Placement known and not-known cutoffs
+  description: Probability below which an item counts as not known (low) and above which it counts as known (high) in placement. ALEKS uses 0.2 and 0.8.
+  group: C
+  type: range
+  min: 0
+  max: 1
+  value: null
+
+C17:
+  name: Answers before re-tuning defaults
+  description: How many answers a student needs before B1 and B2 are re-fitted from their data. "A few dozen".
+  group: C
+  type: number
+  integer: true
+  min: 1
+  value: null
+
+C19:
+  name: Stated link boost
+  description: Boost to the confidence of prerequisite links the lecture states clearly.
+  group: C
+  type: number
+  min: 0
+  value: null
+
+C27:
+  name: Questions left when the app wakes the AI
+  description: When this many questions are left in the batch, the app wakes the AI to write the next one.
+  group: C
+  type: number
+  integer: true
+  min: 0
+  value: 3
+
+C28:
+  name: Questions per batch
+  description: How many questions the AI writes in one batch.
+  group: C
+  type: number
+  integer: true
+  min: 1
+  value: null
