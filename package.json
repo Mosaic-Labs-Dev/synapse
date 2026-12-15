@@ -1,5 +1,6 @@
 {
   "name": "synapse",
+  "license": "MIT",
   "private": true,
   "description": "Open-source AI tutor that prepares a student for a specific exam",
   "type": "module",

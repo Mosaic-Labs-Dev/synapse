@@ -4,8 +4,12 @@
 import OpenAI from "openai";
 import type { LlmClient, LlmRequest, LlmResponse } from "@synapse/core";
 
-/** Used when SYNAPSE_MODEL is not set. OpenAI's flagship model as of 2026-12-15. */
-export const DEFAULT_OPENAI_MODEL = "gpt-6.3-astra";
+/**
+ * Used when SYNAPSE_MODEL is not set. OpenAI's mid-tier model, at $2 and $10 per million
+ * input and output tokens (2026-12-15). The flagship, gpt-6.3-astra, cost too much for
+ * extraction testing.
+ */
+export const DEFAULT_OPENAI_MODEL = "gpt-6.2-sol";
 
 export class OpenAiLlm implements LlmClient {
   private readonly client: OpenAI;
