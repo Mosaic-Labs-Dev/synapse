@@ -22,11 +22,15 @@ Read these in order to see how the design got to where it is.
 
 **What is worth the most marks?** Weights come from past papers, then practice or supervision questions, then the syllabus, then lecture emphasis, with recent papers counting more and topics off the current syllabus excluded ([ADR-0021](0021-item-weight-sources-year-aware.md)). A formula for combining them is proposed ([ADR-0022](0022-item-weight-formula.md)). If the syllabus is missing, the model finds it online and the student confirms it ([ADR-0023](0023-find-missing-syllabus-online.md)). Missing past papers can be searched for too, with safeguards ([ADR-0028](0028-search-for-missing-past-papers.md), Proposed).
 
+**What is a question worth, and how is it shown?** Marks at stake are the chance an item appears times its marks, with a floor so no syllabus item is worth zero ([ADR-0030](0030-marks-at-stake.md)). Formats go beyond plain text to anything the model can build with code, and a video always leads into a question ([ADR-0031](0031-rich-formats.md)). Heavy content is prepared in the background ahead of time, so nobody waits ([ADR-0032](0032-heavy-formats-prepared-ahead.md)). Students choose how rich lessons should be at onboarding ([ADR-0033](0033-onboarding-lesson-richness.md)). Widgets come before video ([ADR-0034](0034-widgets-before-video.md), Proposed), and expensive formats are used only where they are worth it ([ADR-0035](0035-expensive-formats-where-worth-it.md), Proposed).
+
 **How do we know what the student knows?** Item response theory gives a continuous ability per item and a difficulty per question, with FSRS for forgetting ([ADR-0010](0010-student-model-irt.md)). We propose storing an uncertainty alongside each estimate ([ADR-0011](0011-uncertainty-tracking.md), Proposed). Each answer updates nearby items in the background, never the whole graph ([ADR-0024](0024-local-background-propagation.md)), fading over 1 to 2 hops ([ADR-0025](0025-propagation-decay-by-hops.md), Proposed).
 
 **How do we start, with no answers yet?** A short adaptive placement test aimed at the most uncertain and most connected items ([ADR-0012](0012-placement-diagnostic.md)), shortened by imported chat history used as a weak hint ([ADR-0013](0013-imported-context-weak-prior.md)).
 
 **How do we read each answer?** Correctness plus response time against the student's own pace, with no "how confident were you?" question, and always an attempt before the answer is shown ([ADR-0014](0014-confidence-signals.md)). An optional "I'm guessing" toggle is proposed ([ADR-0015](0015-optional-guessing-toggle.md), Proposed).
+
+**How do we build it?** Start from a thin end-to-end loop, test it on real use and iterate, with no scope cut ([ADR-0029](0029-iterate-from-thin-loop.md)). Expect records here to be superseded as testing teaches us more.
 
 ## Index
 
@@ -60,6 +64,13 @@ Read these in order to see how the design got to where it is.
 | [0026](0026-embeddings-shortlist-then-llm-judge.md) | Embeddings shortlist candidates; the LLM judges | Proposed |
 | [0027](0027-generate-questions-from-chosen-items.md) | Generate questions from chosen items, so their tags are known | Accepted |
 | [0028](0028-search-for-missing-past-papers.md) | Search for missing past papers, with safeguards | Proposed |
+| [0029](0029-iterate-from-thin-loop.md) | Build by iterating from a thin end-to-end loop | Accepted |
+| [0030](0030-marks-at-stake.md) | Marks at stake: chance of appearing × marks, with a floor for every syllabus item | Accepted |
+| [0031](0031-rich-formats.md) | Rich formats beyond plain text | Accepted |
+| [0032](0032-heavy-formats-prepared-ahead.md) | Heavy formats are prepared in the background, ahead of time | Accepted |
+| [0033](0033-onboarding-lesson-richness.md) | Onboarding asks how rich lessons should be | Accepted |
+| [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
+| [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 
 ## Statuses
 
@@ -70,7 +81,7 @@ Read these in order to see how the design got to where it is.
 
 ## Adding or changing a decision
 
-1. Copy [0000-template.md](0000-template.md) to the next number, for example `0029-short-title.md`.
+1. Copy [0000-template.md](0000-template.md) to the next number, for example `0036-short-title.md`.
 2. Fill it in. Keep it to about one screen. Cite sources with a DOI or link, and mark anything you couldn't check as **unverified**.
 3. If it sets or changes a value, add or update the row in the [parameter register](../parameters.md).
 4. If it replaces an earlier ADR, set the old ADR's status to "Superseded by" with a link. Don't edit the old decision itself.

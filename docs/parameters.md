@@ -51,7 +51,7 @@ The groups:
 | <a id="c7"></a>C7 | Items extracted per lecture | About 15 to 40; outliers re-extracted | Check against hand-built maps for a few courses | Map-extraction research note; team judgement | Proposed | [0009](decisions/0009-map-prerequisite-web.md) |
 | <a id="c8"></a>C8 | Existing items shortlisted by embeddings when merging a new one | Top 10 by similarity | Measure missed merges on a hand-checked sample | Team judgement | Proposed | [0009](decisions/0009-map-prerequisite-web.md), [0026](decisions/0026-embeddings-shortlist-then-llm-judge.md) |
 | <a id="c9"></a>C9 | Items tagged per question | 1 to 3 | Check tag precision by hand | Moore et al. (2024) | Proposed | [0009](decisions/0009-map-prerequisite-web.md) |
-| <a id="c10"></a>C10 | Weight floor for items in lectures but absent from past papers | TBD, "small, not zero" | None per student; a judgement about exam setters | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md), [0021](decisions/0021-item-weight-sources-year-aware.md) |
+| <a id="c10"></a>C10 | Floor on the chance that a syllabus item appears in the exam | TBD, "small, not zero" | None per student; a judgement about exam setters. Too high crowds out common items, too low leaves surprises unprepared | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md), [0021](decisions/0021-item-weight-sources-year-aware.md), [0030](decisions/0030-marks-at-stake.md) |
 | <a id="c11"></a>C11 | Recency decay: how much less each year-older past paper counts | TBD | None per student; could be checked against which topics actually came up in recent years | Team judgement | TBD | [0021](decisions/0021-item-weight-sources-year-aware.md), [0022](decisions/0022-item-weight-formula.md) |
 | <a id="c12"></a>C12 | When a student's answers weaken a prerequisite edge for them | TBD (for example, repeatedly passing B while failing A) | Per student only, so slow and noisy | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md) |
 | <a id="c13"></a>C13 | Question discrimination | Fixed default, value TBD | Learning it needs many students answering the same question | Lord (1980) | TBD | [0010](decisions/0010-student-model-irt.md) |
@@ -65,10 +65,12 @@ The groups:
 | <a id="c21"></a>C21 | Propagation: fade per hop and hop limit | Fade TBD; limit 1 to 2 hops | Per student only, so slow and noisy; could be tuned by simulation | Team judgement | Proposed | [0025](decisions/0025-propagation-decay-by-hops.md) |
 | <a id="c23"></a>C23 | Weight given to a topic's trend across past-paper years | TBD | None per student | Team judgement | TBD | [0021](decisions/0021-item-weight-sources-year-aware.md) |
 | <a id="c24"></a>C24 | How well a found past paper must fit the student's map to be accepted | TBD (share of its questions that match map items) | Could be checked against papers the student uploads themselves | Team judgement | Proposed | [0028](decisions/0028-search-for-missing-past-papers.md) |
+| <a id="c25"></a>C25 | When an expensive format (such as video) is worth using | TBD (high-mark items the student is struggling with) | Could be learned per student from whether rich formats improve their next answers more than plain ones | Team judgement | Proposed | [0035](decisions/0035-expensive-formats-where-worth-it.md) |
+| <a id="c26"></a>C26 | How far ahead heavy content is scheduled | TBD | Could be set from measured render times | Team judgement | TBD | [0032](decisions/0032-heavy-formats-prepared-ahead.md) |
 
 ## Values to log and hand-check during testing
 
-The group C values most likely to be confidently wrong: **C1** (prerequisite strength), **C2** (imported history weight), **C3** (mark weights without past papers), **C4** (LLM difficulty), **C5** (LLM partial credit), **C18** (source weights) and **C21** (propagation fade). Log them on every use, and check a sample by hand.
+The group C values most likely to be confidently wrong: **C1** (prerequisite strength), **C2** (imported history weight), **C3** (mark weights without past papers), **C4** (LLM difficulty), **C5** (LLM partial credit), **C10** (syllabus floor), **C18** (source weights) and **C21** (propagation fade). Log them on every use, and check a sample by hand.
 
 ## Changing this register
 
