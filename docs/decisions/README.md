@@ -91,6 +91,7 @@ Read these in order to see how the design got to where it is.
 | [0047](0047-tunables-file-and-mcp-tool.md) | Tunables live in one file, adjustable through an MCP tool | Accepted |
 | [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
 | [0049](0049-typescript-monorepo-shared-core.md) | One TypeScript core with a web front end and an MCP front end | Proposed |
+| [0050](0050-extraction-pipeline.md) | How extraction turns a folder of course files into the map | Proposed |
 
 ## Statuses
 
