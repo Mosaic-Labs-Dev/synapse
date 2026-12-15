@@ -8,7 +8,7 @@ Every number the design depends on is listed separately in the [parameter regist
 
 Read these in order to see how the design got to where it is.
 
-**Starting point.** Earlier notes and designs were dropped, and the design is being rebuilt from first principles ([ADR-0002](0002-rebuild-from-first-principles.md)). Every decision is written down from here on ([ADR-0001](0001-record-decisions-and-parameters.md)).
+**Starting point.** An earlier prototype's designs were dropped, and the design is being rebuilt from first principles ([ADR-0002](0002-rebuild-from-first-principles.md)). Every decision is written down from here on ([ADR-0001](0001-record-decisions-and-parameters.md)).
 
 **What are we optimising?** Students come to pass a specific exam on a specific date with limited time. So the one objective is *expected exam-day marks per minute of study* ([ADR-0003](0003-objective-exam-marks-per-minute.md)). "Understand deeply" versus "cram" falls out of that objective rather than being two modes. The exam date is optional ([ADR-0045](0045-exam-date-optional.md)); without one, we propose aiming for steady long-term retention, re-targeting when a date is added ([ADR-0046](0046-no-exam-date-long-term-retention.md), Proposed).
 
