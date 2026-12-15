@@ -18,11 +18,11 @@
 
 B1:
   name: Starting uncertainty for an untested item
-  description: Standard deviation of ability for an item with no answers yet. Re-fit per student by empirical Bayes once there are enough answers (C17).
+  description: Standard deviation of ability for an item with no answers yet, in logits. 1.5 is a guess, tuned by the simulator (ADR-0055). Re-fit per student by empirical Bayes once there are enough answers (C17).
   group: B
   type: number
   min: 0
-  value: null
+  value: 1.5
 
 B2:
   name: Topic layer pull
@@ -147,11 +147,11 @@ C11:
 
 C13:
   name: Question discrimination
-  description: Fixed IRT discrimination for every question, until it can be learned.
+  description: Fixed IRT discrimination for every question, until it can be learned. 1.0 is a guess (logistic scale).
   group: C
   type: number
   min: 0
-  value: null
+  value: 1.0
 
 C14:
   name: Teach-automatically threshold
