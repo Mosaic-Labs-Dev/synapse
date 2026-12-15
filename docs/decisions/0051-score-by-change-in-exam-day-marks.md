@@ -5,7 +5,7 @@
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
 - **Superseded by:** None
-- **Parameters:** [B3](../parameters.md#b3), [B6](../parameters.md#b6), [C37](../parameters.md#c37), [C42](../parameters.md#c42)
+- **Parameters:** [B3](../parameters.md#b3), [B6](../parameters.md#b6), [B9](../parameters.md#b9), [C43](../parameters.md#c43), [C37](../parameters.md#c37), [C42](../parameters.md#c42)
 
 ## Context
 
@@ -17,8 +17,11 @@ The objective is expected exam-day marks per minute of study ([ADR-0003](0003-ob
 - **We will score a candidate (item i, framing f) as:**
   score = w_i × [P_i(exam | asked now) − P_i(exam | not asked now)] ÷ expected minutes for (i, f)
   - w_i is the item's marks at stake ([ADR-0030](0030-marks-at-stake.md)).
-  - P_i(exam) is the chance the student can produce the item on exam day: the ability-based chance ([ADR-0010](0010-student-model-irt.md)) × FSRS recall on the exam date ([B6](../parameters.md#b6)). Prerequisites enter as in [ADR-0052](0052-prerequisites-carry-value.md).
-  - "Asked now" averages two outcomes, weighted by the predicted chance of a correct answer: success raises FSRS stability, and failure lowers it.
+  - P_i(exam) = A_i × R_i(exam). A_i is the ability-based chance that the student can do the item at all ([ADR-0010](0010-student-model-irt.md)). R_i(exam) is the FSRS chance that it is still recalled on the exam date ([B6](../parameters.md#b6)). The two are kept separate. Prerequisites enter as in [ADR-0052](0052-prerequisites-carry-value.md).
+  - **The gain comes from learning, not from updating our estimate.** Updating a belief after an answer has zero expected change on average, so it can't be the source of value. A question adds marks in one of two ways:
+    - **Item already learned (it has an FSRS memory, [C43](../parameters.md#c43)): the review makes it last longer.** "Asked now" averages two outcomes, weighted by FSRS's own chance of recall now, R_i(now): recalled raises stability, forgotten lowers it. "Not asked" uses the same FSRS state with no review. A_i is unchanged.
+    - **Item not yet learned: practice with feedback raises ability.** "Asked now" raises the ability estimate by δ logits ([B9](../parameters.md#b9)), which raises A_i. The item then starts its FSRS memory.
+  - Weighting the memory outcomes by the IRT chance of a correct answer, while measuring "not asked" with FSRS recall, mixes two models. It makes reviews look almost worthless and never picks new items, so we don't do it.
   - Expected minutes come from [B3](../parameters.md#b3).
 - **Future reviews in the projection ([C37](../parameters.md#c37)).** Two versions will be compared in simulation ([ADR-0055](0055-simulate-before-shipping-selection-rules.md)), and we keep whichever does better:
   - **Version 0** projects to the exam assuming no further reviews. It is cheap, but it favours reviewing late.
@@ -50,4 +53,6 @@ The objective is expected exam-day marks per minute of study ([ADR-0003](0003-ob
 - Lindsey, Shroyer, Pashler & Mozer (2014). Improving students' long-term knowledge retention through personalized review. *Psychological Science*, 25(3), 639–647. https://doi.org/10.1177/0956797613504302 (massed review did best on immediate chapter quizzes, while spaced and personalised review did better on delayed exams)
 - Rafferty, Brunskill, Griffiths & Shafto (2016). Faster teaching via POMDP planning. *Cognitive Science*, 40(6), 1290–1332. https://doi.org/10.1111/cogs.12290 (a two-step lookahead with time in the reward taught faster than a random policy)
 - Doroudi, Aleven & Brunskill (2019). Where's the reward? A review of reinforcement learning for instructional sequencing. *International Journal of Artificial Intelligence in Education*, 29, 568–620. https://doi.org/10.1007/s40593-019-00187-x (just over half of the studies beat their baselines; the successes were constrained by learning-science theory). Page numbers are **unverified**.
+- Koedinger, Carvalho, Liu & McLaughlin (2023). An astonishing regularity in student learning rate. *PNAS*, 120(13), e2221311120. https://doi.org/10.1073/pnas.2221311120 (across 27 datasets and 1.3 million observations, students improved by about 0.1 log odds, about 2.5 percentage points, per practice opportunity with feedback. This is the source of the δ default.)
+- Lee, Lichand, Barnard, Klotz, Thille, Kim & Domingue (2026). Revisiting the regularity of student learning rate: sensitivity to which observations are included. https://arxiv.org/abs/2605.01690 (refitting the same data shows learning rates vary between students far more than Koedinger et al. reported, which is why δ must be fitted per student). Not peer reviewed at the time of reading: **unverified**.
 - Not adding a post-exam bonus, and crediting later exams instead: team judgement, no source.

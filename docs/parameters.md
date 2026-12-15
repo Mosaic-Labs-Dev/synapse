@@ -41,6 +41,7 @@ The groups:
 | <a id="b6"></a>B6 | FSRS forgetting weights | `py-fsrs` v6.3.4 `DEFAULT_PARAMETERS`: 21 weights, the last (decay) = 0.1542 | Re-fit with the FSRS optimiser on this student's own review history once there are enough reviews (threshold TBD) | [py-fsrs v6.3.4](https://github.com/open-spaced-repetition/py-fsrs/blob/v6.3.4/fsrs/scheduler.py) | Accepted (defaults) | [0010](decisions/0010-student-model-irt.md), [0011](decisions/0011-uncertainty-tracking.md) |
 | <a id="b7"></a>B7 | Target retention for scheduling | 0.9 (FSRS default `desired_retention`) | Should not stay fixed: under the objective, the right retention for each item comes from its mark weight and the exam date | [py-fsrs v6.3.4](https://github.com/open-spaced-repetition/py-fsrs/blob/v6.3.4/fsrs/scheduler.py) | Proposed (placeholder) | [0003](decisions/0003-objective-exam-marks-per-minute.md), [0010](decisions/0010-student-model-irt.md), [0046](decisions/0046-no-exam-date-long-term-retention.md) |
 | <a id="b8"></a>B8 | Nudge to "similar to" items after an answer | TBD, weak; their uncertainty stays high | Learned per student from how well one similar item predicts the other for them | Team judgement | Proposed | [0019](decisions/0019-similar-to-edges.md) |
+| <a id="b9"></a>B9 | Ability gained from one practice question with feedback, for an item not yet learned (δ) | 0.1 logits | Fitted per student from how their accuracy on an item rises across attempts. Students vary more than the default suggests, so fit early | Koedinger et al. (2023), about 0.1 log odds per opportunity; Lee et al. (2026, **unverified**) on variation between students | Proposed | [0051](decisions/0051-score-by-change-in-exam-day-marks.md) |
 
 ## C. Hard-coded guesses
 
@@ -87,6 +88,7 @@ The groups:
 | <a id="c40"></a>C40 | Ability draws per pick when sampling from uncertainty | 1 | Standard Thompson sampling; more draws make picks less exploratory | Russo et al. (2018) | Proposed | [0053](decisions/0053-pick-by-sampling-uncertainty.md) |
 | <a id="c41"></a>C41 | Simulated student models used to compare selection rules | At least 3 (fast forgetter, slow forgetter, weak prerequisites) plus 1 deliberately mismatched | No data can set this; it is a test design choice | Doroudi et al. (2019) for evaluating across models; the set is team judgement | Proposed | [0055](decisions/0055-simulate-before-shipping-selection-rules.md) |
 | <a id="c42"></a>C42 | Weight on recall after the exam date | 0 | **A value choice, not evidence.** No study shows a post-exam bonus raises exam marks. Later needs are handled by adding the later exam or goal date. Changing it needs a new ADR | Team judgement, no source | Proposed | [0051](decisions/0051-score-by-change-in-exam-day-marks.md) |
+| <a id="c43"></a>C43 | When an item counts as learned and starts its FSRS memory | TBD, for example its first correct answer | Could be checked by whether FSRS recall predictions hold for items that just crossed the line | Team judgement | TBD | [0051](decisions/0051-score-by-change-in-exam-day-marks.md) |
 
 ## Values to log and hand-check during testing
 
