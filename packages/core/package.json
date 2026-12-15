@@ -1,0 +1,26 @@
+{
+  "name": "@synapse/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Synapse core: the map, learner record, question queue, tunables and LLM interface. Knows nothing about any front end.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./tunables.yaml": "./tunables.yaml"
+  },
+  "files": [
+    "dist",
+    "tunables.yaml"
+  ],
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  }
+}
