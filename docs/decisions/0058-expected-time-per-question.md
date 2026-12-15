@@ -5,7 +5,7 @@
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
 - **Superseded by:** None
-- **Parameters:** [B3](../parameters.md#b3) (changed), [B4](../parameters.md#b4), new rows [B10](../parameters.md#b10), [C47](../parameters.md#c47)
+- **Parameters:** [B3](../parameters.md#b3) (changed), [B4](../parameters.md#b4), new rows [B10](../parameters.md#b10), [C59](../parameters.md#c59)
 
 ## Context
 
@@ -16,7 +16,7 @@ The question score divides by expected minutes ([ADR-0051](0051-score-by-change-
 **expected minutes for question q of format f = baseline_f × difficulty factor(q) × personal speed factor**
 
 - **Baseline per format ([B3](../parameters.md#b3)).** A starting guess for each format (multiple choice, short answer, calculation, essay and so on).
-- **Difficulty factor ([C47](../parameters.md#c47)).** Harder questions are expected to take longer: the factor is exp(ρ × difficulty), using the question's IRT difficulty in logits ([ADR-0010](0010-student-model-irt.md)). The slope ρ starts as a small positive guess and is re-fitted from this student's times once there are enough answers.
+- **Difficulty factor ([C59](../parameters.md#c59)).** Harder questions are expected to take longer: the factor is exp(ρ × difficulty), using the question's IRT difficulty in logits ([ADR-0010](0010-student-model-irt.md)). The slope ρ starts as a small positive guess and is re-fitted from this student's times once there are enough answers.
 - **Personal speed factor ([B10](../parameters.md#b10)).** Starts at 1. **After every answer** it is updated from that student's own response time only, never from other students. The update works on the log scale: log(actual ÷ predicted) moves the estimate, with recent answers counting fully and the estimate settling as answers build up (a Bayesian update of a normal mean).
 - **Times that would mislead are left out of the update:** rapid guesses ([B4](../parameters.md#b4)) and times far above the prediction, which usually mean the student stepped away.
 - Once a student has enough answers in a format, that format's baseline is also re-fitted from their own times, as [B3](../parameters.md#b3) already said.
@@ -32,7 +32,7 @@ The question score divides by expected minutes ([ADR-0051](0051-score-by-change-
 
 - The same formula gives the response-time baseline that confidence reading needs ([ADR-0014](0014-confidence-signals.md)): "fast" or "slow" is judged against this prediction.
 - Early estimates are rough, since the baselines and ρ are guesses until the student has answered enough questions.
-- Time spent reading feedback or a lesson after the answer should count towards the cost of a framing. How to measure it is **open**.
+- Time spent on a lesson, on feedback after a wrong answer, and on re-orienting after a jump across the map is added on top of this answer time by [ADR-0065](0065-teaching-and-switching-cost-time.md) (Proposed).
 
 ## Sources
 

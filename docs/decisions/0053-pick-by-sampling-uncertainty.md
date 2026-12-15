@@ -26,6 +26,7 @@ We store an estimate and an uncertainty for each ability ([ADR-0011](0011-uncert
 
 ## Consequences
 
+- Untouched items have the widest uncertainty, so their draws scatter most and they sometimes rank high. That is intended ([ADR-0038](0038-untested-items-stay-uncertain.md)). On average the draw sits at the starting estimate (topic level and prerequisites), so low-weight untouched items rarely win. The teaching and re-orientation time in [ADR-0065](0065-teaching-and-switching-cost-time.md) (Proposed) counts against jumping to them.
 - Needs [ADR-0011](0011-uncertainty-tracking.md) to be accepted, since sampling needs an uncertainty.
 - Picks are slightly random. Two identical students can get different questions. Logs must store the draw so a pick can be explained afterwards.
 - Cheap: one random draw per candidate per pick.
