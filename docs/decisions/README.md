@@ -1,0 +1,112 @@
+# Design decisions
+
+This folder records **why Synapse is designed the way it is**. Each decision is a short Architecture Decision Record (ADR): the problem, what we chose, what we rejected and why, what it costs us, and the sources behind it.
+
+Every number the design depends on is listed separately in the [parameter register](../parameters.md), with a note on whether it is learned from data or is still a guess.
+
+## The story so far
+
+Read these in order to see how the design got to where it is.
+
+**Starting point.** Earlier notes and designs were dropped, and the design is being rebuilt from first principles ([ADR-0002](0002-rebuild-from-first-principles.md)). Every decision is written down from here on ([ADR-0001](0001-record-decisions-and-parameters.md)).
+
+**What are we optimising?** Students come to pass a specific exam on a specific date with limited time. So the one objective is *expected exam-day marks per minute of study* ([ADR-0003](0003-objective-exam-marks-per-minute.md)). "Understand deeply" versus "cram" falls out of that objective rather than being two modes. The exam date is optional ([ADR-0045](0045-exam-date-optional.md)); without one, we propose aiming for steady long-term retention, re-targeting when a date is added ([ADR-0046](0046-no-exam-date-long-term-retention.md), Proposed).
+
+**Which methods?** Retrieval practice, spacing, immediate feedback, worked examples that fade, interleaving, and self-explanation as one tool among them ([ADR-0004](0004-evidence-based-methods.md)). Spacing only works if students return, so we optimise for return, not session length ([ADR-0005](0005-engagement-return-not-length.md)).
+
+**Whose data, where, and who pays?** We learn from each student's own data only, with no pooling ([ADR-0006](0006-per-student-data-only.md)). Data lives on a remote MCP server that syncs across devices, with a local option ([ADR-0007](0007-remote-mcp-server-with-local-option.md)). LLM work runs on the student's own model or API key, never at our cost ([ADR-0016](0016-extraction-on-students-own-model.md)).
+
+**How does it work?** A map of examinable items built from uploads, a loop that picks an item and a way to present it, evaluates the answer and updates, and a calendar planned to the exam date ([ADR-0008](0008-architecture-map-loop-calendar.md)). The map is a web of prerequisites between small, testable items, built by an LLM and checked by code ([ADR-0009](0009-map-prerequisite-web.md)).
+
+**Building the map.** Inferred links are the default, and links the lecturer states get a boost ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)). Items are merged cautiously ([ADR-0018](0018-merge-cautiously.md)); near-duplicates may get a "similar to" link instead, which passes a weak nudge of understanding between them ([ADR-0019](0019-similar-to-edges.md), Proposed). Embeddings shortlist candidates and the LLM judges ([ADR-0026](0026-embeddings-shortlist-then-llm-judge.md), Proposed). Questions are generated from chosen items so their tags are known ([ADR-0027](0027-generate-questions-from-chosen-items.md)). Students don't edit the map ([ADR-0020](0020-no-student-map-editing.md)).
+
+**What is worth the most marks?** Weights come from past papers, then practice or supervision questions, then the syllabus, then lecture emphasis, with recent papers counting more and topics off the current syllabus excluded ([ADR-0021](0021-item-weight-sources-year-aware.md)). A formula for combining them is proposed ([ADR-0022](0022-item-weight-formula.md)). If the syllabus is missing, the model finds it online and the student confirms it ([ADR-0023](0023-find-missing-syllabus-online.md)). Missing past papers can be searched for too, with safeguards ([ADR-0028](0028-search-for-missing-past-papers.md), Proposed).
+
+**What is a question worth, and how is it shown?** Marks at stake are the chance an item appears times its marks, with a floor so no syllabus item is worth zero ([ADR-0030](0030-marks-at-stake.md)). Formats go beyond plain text to anything the model can build with code, and a video always leads into a question ([ADR-0031](0031-rich-formats.md)). Heavy content is prepared in the background ahead of time, so nobody waits ([ADR-0032](0032-heavy-formats-prepared-ahead.md)). Students choose how rich lessons should be at onboarding ([ADR-0033](0033-onboarding-lesson-richness.md)). Widgets come before video ([ADR-0034](0034-widgets-before-video.md), Proposed), and expensive formats are used only where they are worth it ([ADR-0035](0035-expensive-formats-where-worth-it.md), Proposed).
+
+**How do we know what the student knows?** Item response theory gives a continuous ability per item and a difficulty per question, with FSRS for forgetting ([ADR-0010](0010-student-model-irt.md)). We propose storing an uncertainty alongside each estimate ([ADR-0011](0011-uncertainty-tracking.md), Proposed). Each answer updates nearby items in the background, never the whole graph ([ADR-0024](0024-local-background-propagation.md)), fading over 1 to 2 hops ([ADR-0025](0025-propagation-decay-by-hops.md), Proposed).
+
+**How do we cover and mark items?** Untested items stay uncertain until asked about, and the selector gets to them because uncertainty on a mark-carrying item is worth resolving ([ADR-0038](0038-untested-items-stay-uncertain.md)). Each question's rubric has one part per item, so a partly right answer moves the right items up and the wrong ones down, and misconceptions are recorded per item ([ADR-0039](0039-per-item-marking.md)). Proposed: show the share of items tested ([ADR-0040](0040-show-share-of-items-tested.md)), multi-item questions to confirm and single-item ones to diagnose ([ADR-0041](0041-multi-item-to-confirm-single-to-diagnose.md)), distractors built around misconceptions ([ADR-0042](0042-misconception-distractors.md)), and updates scaled by marking confidence ([ADR-0043](0043-scale-updates-by-marking-confidence.md)).
+
+**What about past papers?** Proposed: reserve them for timed practice and drill with isomorphs, checked against the originals, with timed-paper results feeding back strongly into the model ([ADR-0044](0044-reserve-past-papers-use-isomorphs.md)).
+
+**How do we start, with no answers yet?** A short adaptive placement test aimed at the most uncertain and most connected items ([ADR-0012](0012-placement-diagnostic.md)), shortened by imported chat history used as a weak hint ([ADR-0013](0013-imported-context-weak-prior.md)).
+
+**How do we read each answer?** Correctness plus response time against the student's own pace, with no "how confident were you?" question, and always an attempt before the answer is shown ([ADR-0014](0014-confidence-signals.md)). An optional "I'm guessing" toggle is proposed ([ADR-0015](0015-optional-guessing-toggle.md), Proposed).
+
+**Where does it run?** Claude and ChatGPT, with Gemini only through the standalone app ([ADR-0036](0036-target-platforms.md)). The app runs continuously while the AI works in bursts, woken when the question batch runs low ([ADR-0037](0037-runtime-model-bursts.md), Proposed, untested).
+
+**How do we build it?** Start from a thin end-to-end loop, test it on real use and iterate, with no scope cut ([ADR-0029](0029-iterate-from-thin-loop.md)). Expect records here to be superseded as testing teaches us more. Every tunable value lives in one file that an MCP tool can read and adjust ([ADR-0047](0047-tunables-file-and-mcp-tool.md)), with guardrails proposed in [ADR-0048](0048-tunables-guardrails.md).
+
+## Index
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-record-decisions-and-parameters.md) | Record decisions as ADRs and values in a parameter register | Accepted |
+| [0002](0002-rebuild-from-first-principles.md) | Rebuild the design from first principles | Accepted |
+| [0003](0003-objective-exam-marks-per-minute.md) | Objective is expected exam-day marks per minute of study | Accepted |
+| [0004](0004-evidence-based-methods.md) | Build on robust learning-science methods | Accepted |
+| [0005](0005-engagement-return-not-length.md) | Optimise for students coming back, not session length | Accepted |
+| [0006](0006-per-student-data-only.md) | Learn from each student's own data only, with no pooling | Accepted |
+| [0007](0007-remote-mcp-server-with-local-option.md) | Remote MCP server with sync by default, local server as an option | Accepted |
+| [0008](0008-architecture-map-loop-calendar.md) | Architecture: a living map, a select-evaluate-update loop, and an auto-planned calendar | Accepted |
+| [0009](0009-map-prerequisite-web.md) | The Map is a prerequisite web of testable items | Accepted |
+| [0010](0010-student-model-irt.md) | Student model: item response theory per item, with FSRS for forgetting | Accepted |
+| [0011](0011-uncertainty-tracking.md) | Track uncertainty: store a mean and an uncertainty per ability | Proposed |
+| [0012](0012-placement-diagnostic.md) | Start with a short adaptive placement diagnostic | Accepted |
+| [0013](0013-imported-context-weak-prior.md) | Imported chat history is a weak prior, not evidence of mastery | Accepted |
+| [0014](0014-confidence-signals.md) | Read confidence from correctness and response time, not a self-report question | Accepted |
+| [0015](0015-optional-guessing-toggle.md) | Optional one-tap "I'm guessing" toggle | Proposed |
+| [0016](0016-extraction-on-students-own-model.md) | Extraction runs on the student's own model, never at our cost | Accepted |
+| [0017](0017-inferred-links-default-stated-links-boosted.md) | Prerequisite links are inferred by default; links the lecturer states get a boost | Accepted |
+| [0018](0018-merge-cautiously.md) | Merge items cautiously | Accepted |
+| [0019](0019-similar-to-edges.md) | "Similar to" edges, and merging later when items behave as one | Proposed |
+| [0020](0020-no-student-map-editing.md) | Students do not edit the map | Accepted |
+| [0021](0021-item-weight-sources-year-aware.md) | Item weights come from ranked sources and are year-aware | Accepted |
+| [0022](0022-item-weight-formula.md) | Item weight formula | Proposed |
+| [0023](0023-find-missing-syllabus-online.md) | Find a missing syllabus online, with the student's confirmation | Accepted |
+| [0024](0024-local-background-propagation.md) | Answers update nearby items only, in the background | Accepted |
+| [0025](0025-propagation-decay-by-hops.md) | Propagation fades over 1 to 2 hops | Proposed |
+| [0026](0026-embeddings-shortlist-then-llm-judge.md) | Embeddings shortlist candidates; the LLM judges | Proposed |
+| [0027](0027-generate-questions-from-chosen-items.md) | Generate questions from chosen items, so their tags are known | Accepted |
+| [0028](0028-search-for-missing-past-papers.md) | Search for missing past papers, with safeguards | Proposed |
+| [0029](0029-iterate-from-thin-loop.md) | Build by iterating from a thin end-to-end loop | Accepted |
+| [0030](0030-marks-at-stake.md) | Marks at stake: chance of appearing × marks, with a floor for every syllabus item | Accepted |
+| [0031](0031-rich-formats.md) | Rich formats beyond plain text | Accepted |
+| [0032](0032-heavy-formats-prepared-ahead.md) | Heavy formats are prepared in the background, ahead of time | Accepted |
+| [0033](0033-onboarding-lesson-richness.md) | Onboarding asks how rich lessons should be | Accepted |
+| [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
+| [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
+| [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |
+| [0037](0037-runtime-model-bursts.md) | Runtime model: the app runs continuously, the AI works in bursts | Proposed |
+| [0038](0038-untested-items-stay-uncertain.md) | Untested items stay uncertain until they are asked about | Accepted |
+| [0039](0039-per-item-marking.md) | Mark each item within an answer separately | Accepted |
+| [0040](0040-show-share-of-items-tested.md) | Show the share of items actually tested | Proposed |
+| [0041](0041-multi-item-to-confirm-single-to-diagnose.md) | Multi-item questions to confirm, single-item questions to diagnose | Proposed |
+| [0042](0042-misconception-distractors.md) | Design each multiple-choice distractor around a misconception | Proposed |
+| [0043](0043-scale-updates-by-marking-confidence.md) | Scale each update by how confident the marking is | Proposed |
+| [0044](0044-reserve-past-papers-use-isomorphs.md) | Reserve past papers for timed practice; drill with isomorphs | Proposed |
+| [0045](0045-exam-date-optional.md) | The exam date is optional | Accepted |
+| [0046](0046-no-exam-date-long-term-retention.md) | Without an exam date, aim for steady long-term retention | Proposed |
+| [0047](0047-tunables-file-and-mcp-tool.md) | Tunables live in one file, adjustable through an MCP tool | Accepted |
+| [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
+
+## Statuses
+
+- **Proposed:** suggested, not yet agreed. Fine to discuss; don't build on it as settled.
+- **Accepted:** agreed. Build on it.
+- **Superseded:** replaced by a later ADR, which is linked. Kept so the history stays readable.
+- **Rejected:** considered and turned down.
+
+## Adding or changing a decision
+
+1. Copy [0000-template.md](0000-template.md) to the next number, for example `0049-short-title.md`.
+2. Fill it in. Keep it to about one screen. Cite sources with a DOI or link, and mark anything you couldn't check as **unverified**.
+3. If it sets or changes a value, add or update the row in the [parameter register](../parameters.md).
+4. If it replaces an earlier ADR, set the old ADR's status to "Superseded by" with a link. Don't edit the old decision itself.
+5. Add a row to the index above and, if it changes the story, a sentence to "The story so far".
+6. Do all of this **in the same PR** as the change it describes.
+
+## Challenging a decision
+
+Anyone can question an accepted decision. Open an issue with the **Decision review** form, link the ADR, and say what's changed or what we may have got wrong. If the review is accepted, the outcome is a new ADR that supersedes the old one.

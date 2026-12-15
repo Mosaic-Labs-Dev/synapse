@@ -24,4 +24,5 @@ Closes #
 - [ ] Focused: one issue (or a few tiny related fixes); unrelated work gets its own PR
 - [ ] Tested locally
 - [ ] Docs or README updated if behaviour changed
+- [ ] New design decision has an ADR, and new or changed hard-coded values are in `docs/parameters.md`
 - [ ] No secrets, API keys or personal data committed

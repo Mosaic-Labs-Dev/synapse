@@ -89,7 +89,15 @@ Commits on your branch can be messy; the **PR title** is what lands on `main`.
 - During the sprint no approval is required, so don't block on reviews, but ask a teammate to look at anything touching another area. Self-merge is fine for `docs`, `chore` and P0 fixes.
 - Never commit secrets. API keys go in `.env` (git-ignored); add an `.env.example` with placeholders.
 
-## 5. Local setup notes
+## 5. Decisions and hard-coded values
+
+We write down why the design is the way it is, so anyone can follow it without asking around.
+
+- **New design decision?** Add a short Architecture Decision Record in [docs/decisions/](docs/decisions/README.md), copied from the template, **in the same PR**.
+- **New or changed hard-coded value?** Add or update its row in the [parameter register](docs/parameters.md) **in the same PR**, saying whether it is fixed by logic, learned per student, or still a guess.
+- **Disagree with a decision?** Open a **Decision review** issue and link the ADR.
+
+## 6. Local setup notes
 
 - WSL: clone into your Linux home (`~/code/...`), not `/mnt/c/...`; it's much faster and avoids permission problems.
 - Line endings are normalised to LF by `.gitattributes`. Also run once: `git config --global core.autocrlf input`.
