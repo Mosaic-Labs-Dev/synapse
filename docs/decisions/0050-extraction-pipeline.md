@@ -25,12 +25,13 @@ Extraction runs in the steps below. **The student never sees the map and never h
 
 ### Step 0: sort the files
 
-- The student drops everything into one folder. The model **classifies each file** as lecture, supervision, past paper, syllabus or other. It also reads off details such as the **year** of a past paper ([ADR-0021](0021-item-weight-sources-year-aware.md)) and the **lecture number**.
+- The student drops everything into one folder. The model **classifies each file** as lecture, supervision, past paper, **mark scheme or answers**, syllabus or other. A mark scheme or set of answers is linked to its paper by **year**, so step 6 can split marks by it. It also reads off details such as the **year** of a past paper ([ADR-0021](0021-item-weight-sources-year-aware.md)) and the **lecture number**.
 - A **confirmation screen** shows one row per file, with dropdowns to fix the type and details.
   - It **flags files the model is unsure about** ([C34](../parameters.md#c34)).
   - It **flags gaps**, for example "no syllabus" or "lecture 6 missing".
 - Each past paper row has the **"save for timed revision"** tickbox from [ADR-0044](0044-reserve-past-papers-use-isomorphs.md). It is ticked by default for the most recent few ([C30](../parameters.md#c30)).
 - **In testing, score classification first.** Every later step depends on it.
+- **Why a mark-scheme type:** the first run on the test course sorted four "study aid" files, which are abridged answers to the 2022 to 2025 papers, as "other". There was no type for them, though step 6 needs mark schemes (#29, decided by V on 2026-12-15).
 
 ### Step 1: the syllabus
 
@@ -38,7 +39,7 @@ The syllabus sets the **topic outline** and the **scope** (what can be examined)
 
 1. If the student uploaded a syllabus, use it.
 2. If not, search online and have the student confirm it ([ADR-0023](0023-find-missing-syllabus-online.md)).
-3. If that fails too, **infer a syllabus** from the lecture titles and headings and recent past papers. The student confirms it, and it is marked **"inferred"**.
+3. If that fails too, **build the syllabus from the bottom up**. Each **lecture starts as one topic**, and the LLM may join neighbouring lectures that teach one topic, using the links between them as evidence. Within a lecture, items are clustered into **sections** with Louvain community detection ([C67](../parameters.md#c67); [Blondel et al. 2008](https://doi.org/10.1088/1742-5468/2008/10/P10008)), using their links, their subtopics and their order in the lecture. The extraction's subtopics sit below the sections. The LLM only names things. The student confirms the result, and it is marked **"inferred"**. Why lectures first: on labour economics, clustering items without lecture structure gave 25 groups for its 4 real topics, one per lecture (decided by V on 2026-12-15). Past-paper coverage can refine it once step 6 exists.
 
 An inferred syllabus is weaker at spotting topics that have been **dropped** from the course, because old past papers still cover them. The syllabus gate on item weight ([A4](../parameters.md#a4)) is less reliable as a result.
 
@@ -46,6 +47,7 @@ An inferred syllabus is weaker at spotting topics that have been **dropped** fro
 
 - **Chunk each lecture** into sections, each with a pointer back to its place in the source file ([C35](../parameters.md#c35)).
 - From each chunk, **extract items**. Each item has a **source quote** and **one example question** that tests only that item, as [ADR-0009](0009-map-prerequisite-web.md) already requires.
+- **Items are atomic:** one idea that one short question can test on its own. If several different questions could be asked about it, it is a **subtopic**, and is split into items. Items are grouped under subtopics, then sections. V judged that an idea like "the discrimination coefficient", which several different exam questions test, is a subtopic, not an item (decided by V on 2026-12-15, after reviewing the first run on the test course). Grouping items back together, where that helps, is left to question selection.
 - **Items are not given a type** (fact, method or application) at extraction. This replaces that part of ADR-0009. The selector picks the question format from the situation ([ADR-0008](0008-architecture-map-loop-calendar.md)), so a fixed type adds nothing and is one more thing to get wrong.
 - **Slides with diagrams** are read as images by the model. Text extraction alone loses the diagram.
 
@@ -74,9 +76,14 @@ New items are merged into the map, never re-extracted from scratch, so IDs stay 
 2. **The LLM judges** each pair as same, similar or different.
 3. Only "same" merges ([C20](../parameters.md#c20)). Merges are **cautious, logged and reversible** ([ADR-0018](0018-merge-cautiously.md)).
 
+Before the embeddings, a **free first pass** makes no API calls. Items with exactly the same label merge. Labels sharing enough words ([C48](../parameters.md#c48)) join the candidates for the LLM judge. Labels that differ only in a number never match. Lectures are merged in course order, so the earliest copy keeps its ID. The log keeps each merged item, so a merge can be undone. Re-runs skip lectures whose content hasn't changed, and the map file is never overwritten with a smaller one. These follow [graphify](https://github.com/Graphify-Labs/graphify)'s deduplication and update guards (decided by V on 2026-12-15).
+
 ### Step 4: prerequisite links
 
 The LLM proposes direct prerequisite links. Each carries a **confidence** and is tagged as **stated** or **inferred** ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)).
+
+- **Confidence comes from a fixed scale** of five levels ([C47](../parameters.md#c47)), not any number from 0 to 1. On the first run on the test course, every link scored between 0.77 and 1, so confidence couldn't separate links. Graphify reports the same collapse and uses a fixed scale: [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify), extraction spec.
+- **Links the model is unsure about are kept and flagged "ambiguous"** instead of being left out. They go first in the hand-check list (decided by V on 2026-12-15).
 
 ### Step 5: validate links in code
 
@@ -94,7 +101,7 @@ There are still no prerequisite cycles in the map ([A2](../parameters.md#a2)). "
 
 ### Step 6: past papers and supervision sheets
 
-- **Split each paper into questions and parts**, with the marks for each part.
+- **Split each paper into questions and parts**, with the marks for each part. Each question's share of the paper comes from the rubric (for example "answer four, equally weighted"), and printed part marks split it. Where parts carry no marks, as on the labour economics papers, they share the question equally ([C68](../parameters.md#c68)). Sections with a choice ("answer two of three") are recorded, for weighting later.
 - **Tag each part** with the items it needs:
   - there is **no cap** on the number of items per part (this changes [C9](../parameters.md#c9));
   - the **primary** items, the ones the part is mainly testing, are marked as such.

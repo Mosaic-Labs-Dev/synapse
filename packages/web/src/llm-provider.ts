@@ -5,8 +5,8 @@
 //   SYNAPSE_MODEL         optional model override
 
 import type { LlmClient } from "@synapse/core";
-import { AnthropicLlm } from "./llm-anthropic.js";
-import { OpenAiLlm } from "./llm-openai.js";
+import { AnthropicLlm, DEFAULT_ANTHROPIC_MODEL } from "./llm-anthropic.js";
+import { DEFAULT_OPENAI_MODEL, OpenAiLlm } from "./llm-openai.js";
 
 export const PROVIDERS = ["openai", "anthropic"] as const;
 export type Provider = (typeof PROVIDERS)[number];
@@ -17,6 +17,8 @@ export interface ProviderChoice {
   llm: LlmClient | null;
   /** Which variable to set when `llm` is null. */
   missingKey?: string;
+  /** The model in use, for caches and logs. */
+  model: string;
 }
 
 export function llmFromEnv(env: NodeJS.ProcessEnv = process.env): ProviderChoice {
@@ -30,12 +32,14 @@ export function llmFromEnv(env: NodeJS.ProcessEnv = process.env): ProviderChoice
 
   if (provider === "openai") {
     const key = env.OPENAI_API_KEY;
+    const name = model ?? DEFAULT_OPENAI_MODEL;
     return key
-      ? { provider, llm: new OpenAiLlm(key, model) }
-      : { provider, llm: null, missingKey: "OPENAI_API_KEY" };
+      ? { provider, model: name, llm: new OpenAiLlm(key, name) }
+      : { provider, model: name, llm: null, missingKey: "OPENAI_API_KEY" };
   }
   const key = env.ANTHROPIC_API_KEY;
+  const name = model ?? DEFAULT_ANTHROPIC_MODEL;
   return key
-    ? { provider, llm: new AnthropicLlm(key, model) }
-    : { provider, llm: null, missingKey: "ANTHROPIC_API_KEY" };
+    ? { provider, model: name, llm: new AnthropicLlm(key, name) }
+    : { provider, model: name, llm: null, missingKey: "ANTHROPIC_API_KEY" };
 }

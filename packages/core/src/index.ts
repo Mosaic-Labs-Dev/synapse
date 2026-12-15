@@ -13,13 +13,22 @@ export * from "./tunables/tunables.js";
 
 export type { LlmClient, LlmMessage, LlmRequest, LlmResponse } from "./llm/llm.js";
 export { FakeLlm } from "./llm/fake-llm.js";
+export { completeJson, extractJson, LlmOutputError } from "./llm/json.js";
 
 export { NotImplementedError } from "./not-implemented.js";
+export type { UploadedDocument } from "./extraction/document.js";
+export * from "./extraction/classify.js";
+export * from "./extraction/syllabus.js";
+export * from "./extraction/lecture-items.js";
+export * from "./extraction/links.js";
+export * from "./extraction/merge.js";
+export * from "./extraction/emergent-syllabus.js";
+export * from "./extraction/past-papers.js";
+export { extractMap } from "./extraction/extract.js";
 
 export { openDatabase, migrate, MIGRATIONS_DIR } from "./db/database.js";
 export { uuidv7, utcNow } from "./db/ids.js";
 export { TutorLog, type LoggedAnswer, type LoggedNote } from "./db/tutor-log.js";
-export { extractMap, type UploadedDocument } from "./extraction/extract.js";
 export { updateAbility } from "./model/irt.js";
 export { reviewFsrs } from "./model/fsrs.js";
 export { selectNext, type Framing, type Selection } from "./selector/select.js";

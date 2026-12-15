@@ -23,6 +23,13 @@
     "dev:web": "npm run dev -w @synapse/web",
     "dev:mcp": "npm run dev -w @synapse/mcp",
     "smoke:llm": "npm run smoke:llm -w @synapse/web",
+    "extract:classify": "npm run extract:classify -w @synapse/web --",
+    "extract:syllabus": "npm run extract:syllabus -w @synapse/web --",
+    "extract:items": "npm run extract:items -w @synapse/web --",
+    "extract:links": "npm run extract:links -w @synapse/web --",
+    "extract:merge": "npm run extract:merge -w @synapse/web --",
+    "extract:infer-syllabus": "npm run extract:infer-syllabus -w @synapse/web --",
+    "extract:papers": "npm run extract:papers -w @synapse/web --",
     "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {

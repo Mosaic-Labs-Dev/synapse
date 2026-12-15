@@ -9,20 +9,36 @@ import { z } from "zod";
 export const ItemId = z.string().min(1);
 export type ItemId = z.infer<typeof ItemId>;
 
-/** What kind of knowledge an item is (ADR-0009). */
-export const ItemKind = z.enum(["fact", "method", "application"]);
-export type ItemKind = z.infer<typeof ItemKind>;
+/**
+ * Where an item came from: the file and the pages it was extracted from
+ * (ADR-0050 step 2).
+ */
+export const SourcePointer = z.object({
+  fileName: z.string().min(1),
+  /** Page numbers, counting from 1. */
+  pages: z.array(z.number().int().positive()).min(1),
+});
+export type SourcePointer = z.infer<typeof SourcePointer>;
 
 /** One testable item in the map. */
 export const Item = z.object({
   id: ItemId,
   /** Short human-readable name, such as "Marginal product of labour". */
   label: z.string().min(1),
-  kind: ItemKind,
+  // No item type (fact, method or application): ADR-0050 step 2 replaces that
+  // part of ADR-0009, since the selector picks the question format.
   /** Topic the item belongs to, used by the IRT topic layer (ADR-0010). */
   topicId: z.string().optional(),
+  /**
+   * The named idea the item is part of, such as "the discrimination coefficient".
+   * Items are atomic; a subtopic groups the items that test different parts of
+   * one idea (ADR-0050 step 2).
+   */
+  subtopic: z.string().optional(),
   /** The passage in the student's upload the item was extracted from. */
   sourceQuote: z.string().optional(),
+  /** The file and pages the item was extracted from. */
+  source: SourcePointer.optional(),
   /** One question that tests only this item; enforces the granularity rule (ADR-0009). */
   exampleQuestion: z.string().optional(),
 });
@@ -48,16 +64,29 @@ export const Edge = z.object({
    * Edges without a group are all required.
    */
   anyOfGroup: z.string().optional(),
+  /** The model was unsure about this link: kept, but flagged for review. */
+  ambiguous: z.boolean().optional(),
 });
 export type Edge = z.infer<typeof Edge>;
+
+/**
+ * Items that need each other, so have no order between them. They stay
+ * separate and are tracked separately, but are introduced side by side
+ * (ADR-0050 step 5). This is not a prerequisite link.
+ */
+export const LearnTogether = z.object({
+  itemIds: z.array(ItemId).min(2),
+});
+export type LearnTogether = z.infer<typeof LearnTogether>;
 
 /** The whole map for one student. */
 export const CourseMap = z.object({
   items: z.array(Item),
   edges: z.array(Edge),
+  learnTogether: z.array(LearnTogether).default([]),
 });
 export type CourseMap = z.infer<typeof CourseMap>;
 
 export function emptyMap(): CourseMap {
-  return { items: [], edges: [] };
+  return { items: [], edges: [], learnTogether: [] };
 }
