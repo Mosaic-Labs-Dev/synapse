@@ -26,7 +26,7 @@ The objective is expected exam-day marks per minute of study ([ADR-0003](0003-ob
 - **Future reviews in the projection ([C37](../parameters.md#c37)).** Two versions will be compared in simulation ([ADR-0055](0055-simulate-before-shipping-selection-rules.md)), and we keep whichever does better:
   - **Version 0** projects to the exam assuming no further reviews. It is cheap, but it favours reviewing late.
   - **Version 1** assumes the item will be reviewed again whenever the calendar's plan says it is due. This is a "rollout" of the existing plan, which handles spacing properly.
-- **Several exams.** An item that several of the student's exams test counts once for each exam, with that exam's weight and date. This is how knowledge needed later (a cumulative final, a follow-on module) gets credit.
+- **Several exams.** When the student has more than one exam, the item's value adds up across them, as set out in [ADR-0056](0056-several-exams-add-up.md). This is how knowledge needed later (a cumulative final, a follow-on module) gets credit.
 - **No bonus for recall after the exam ([C42](../parameters.md#c42) = 0).** See the alternatives below.
 
 ## Alternatives considered
