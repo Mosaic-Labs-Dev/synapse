@@ -12,7 +12,7 @@ gh api -X PATCH "repos/$REPO" \
   -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY \
   -F has_issues=true >/dev/null
 
-# 0 required approvals keeps a 3-person sprint fast; raise to 1 after the sprint.
+# Set required_approving_review_count to 1 or more to require reviews before merging.
 gh api -X PUT "repos/$REPO/branches/$BRANCH/protection" --input - >/dev/null <<'JSON'
 {
   "required_status_checks": null,

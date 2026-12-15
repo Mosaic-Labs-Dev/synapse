@@ -2,7 +2,22 @@
 
 An open-source AI tutor that prepares a student for a specific exam. It aims for the most exam-day marks per minute of study, and runs inside AI chat clients (Claude and ChatGPT) as an MCP app, with a standalone web app for development and playtesting.
 
-The design lives in [docs/decisions/](docs/decisions/README.md), and every value it depends on is in [docs/parameters.md](docs/parameters.md). To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/SPRINT-HABITS.md](docs/SPRINT-HABITS.md).
+> **Status: early development.** The project skeleton is in place, but the core algorithms (building the map, choosing questions, tracking what the student knows) are still being built. It isn't ready for studying with yet.
+
+## How it works
+
+1. **The student uploads their course files:** lecture notes, problem sheets, past papers and the syllabus.
+2. **Synapse builds a map** of the small, testable items in the course and how they depend on each other, and estimates how many marks each item is worth in the exam.
+3. **It picks the next question** that is expected to gain the most marks for the time it takes, given what the student already knows and what they are likely to forget before the exam.
+4. **Each answer updates its estimate** of what the student knows, and the next question is chosen from there.
+
+LLM work runs on the student's own model or API key. Each student's data is used only for that student.
+
+The reasoning behind every design choice is in [docs/decisions/](docs/decisions/README.md), and every value it depends on is in [docs/parameters.md](docs/parameters.md).
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started, and look for issues labelled [`good first issue`](https://github.com/Mosaic-Labs-Dev/synapse/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22). To challenge a design decision, open a **Decision review** issue.
 
 ## Layout
 
@@ -24,7 +39,7 @@ Inside core:
 
 ## Getting started
 
-You need Node 24 (`nvm use` reads `.nvmrc`). In WSL, keep the clone under `~/code/`, not `/mnt/c/`.
+You need Node 24 (`nvm use` reads `.nvmrc`). On Windows, see the [local setup notes](CONTRIBUTING.md#local-setup-notes).
 
 ```bash
 npm install

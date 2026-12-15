@@ -14,14 +14,14 @@ done
 
 label() { gh label create "$1" --color "$2" --description "$3" --force "${REPO_ARGS[@]}"; }
 
-# Priority: when it must be picked up (response times in CONTRIBUTING.md)
-label "P0"                 "b60205" "Drop everything: ack in 15 min, fix now"
-label "P1"                 "d93f0b" "Next up: pick up within 1 hour"
-label "P2"                 "fbca04" "Planned: do during the sprint"
-label "P3"                 "c5def5" "Backlog: after the sprint"
+# Priority: how urgent it is (rules in CONTRIBUTING.md)
+label "P0"                 "b60205" "Urgent: fix before anything else"
+label "P1"                 "d93f0b" "High: pick up next"
+label "P2"                 "fbca04" "Planned work"
+label "P3"                 "c5def5" "Backlog: nice to have"
 
-# Critical path: delays the demo or blocks someone else
-label "critical-path"      "000000" "Blocks the critical path or another person's work"
+# Critical path: blocks other planned work
+label "critical-path"      "000000" "Blocks other planned work"
 
 # Severity: how bad a bug is (bugs only)
 label "sev:critical"       "e11d21" "Core flow broken, data loss, or no workaround"
@@ -46,7 +46,7 @@ label "area:widget"        "0e8a16" "MCP App widget / tutor UI"
 label "area:docs"          "006b75" "README, guides, site"
 label "area:infra"         "5f6368" "CI, build, repo setup"
 
-# Size: estimate for planning a 24h sprint
+# Size: estimate for planning
 label "size:S"             "c2e0c6" "Under 1 hour"
 label "size:M"             "7bcc8a" "1 to 3 hours"
 label "size:L"             "2b7a3b" "Over 3 hours: split it"

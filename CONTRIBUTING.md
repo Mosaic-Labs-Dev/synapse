@@ -1,71 +1,35 @@
 # Contributing to Synapse
 
-Thanks for helping. These rules keep `main` clean and the history readable for everyone who comes after us.
+Thanks for your interest in Synapse. This guide covers how to report problems, propose changes and get a pull request merged.
 
-Short on time? Read [docs/SPRINT-HABITS.md](docs/SPRINT-HABITS.md) first (one screen).
+By taking part, you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem, see [SECURITY.md](SECURITY.md) instead of opening an issue.
 
-## Workflow in one line
+## Ways to help
 
-Issue → branch → small PR that says `Closes #N` → squash-merge → branch auto-deleted. (Tiny changes can skip the issue.)
+- **Report a bug** or **ask a question** with the [issue forms](https://github.com/Mosaic-Labs-Dev/synapse/issues/new/choose).
+- **Pick up an issue.** Look for [`good first issue`](https://github.com/Mosaic-Labs-Dev/synapse/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22) or [`help wanted`](https://github.com/Mosaic-Labs-Dev/synapse/issues?q=is%3Aopen+is%3Aissue+label%3A%22help+wanted%22). Comment on it first so nobody else starts the same work.
+- **Challenge a design decision.** The design is recorded in [docs/decisions/](docs/decisions/README.md). If you think one is wrong, open a **Decision review** issue that links the record.
+- **Improve the docs.** Typos and unclear wording can go straight to a pull request.
 
-## 1. Issues are the ticket system
+## Getting set up
 
-Anything over ~30 minutes, or that someone else might pick up, starts as an issue, opened from one of the forms (bug, or feature/task). The form asks for severity, area and whether it blocks the critical path, and a bot turns those answers into labels and a **suggested** priority. New issues carry `status:needs-triage` until a person confirms them.
+Follow [Getting started](README.md#getting-started) in the README. Before you open a pull request, run:
 
-### Labels
-
-| Group | Labels | Meaning |
-|---|---|---|
-| Priority | `P0` `P1` `P2` `P3` | When it must be picked up (see below) |
-| Critical path | `critical-path` | Delays the demo, or someone else can't continue until it's done |
-| Severity (bugs) | `sev:critical` `sev:major` `sev:minor` | How bad the breakage is |
-| Type | `type:bug` `type:feature` `type:enhancement` `type:task` `type:decision-review` `type:question` `type:docs` `type:spike` `type:chore` | What kind of issue |
-| Area | `area:skill` `area:mcp-server` `area:widget` `area:docs` `area:infra` | Which part of the code |
-| Size | `size:S` (<1h) `size:M` (1–3h) `size:L` (>3h, split it) | Estimate |
-| Status | `status:needs-triage` `status:blocked` `status:needs-info` | Only states the board doesn't show |
-
-Anyone on the team can open an issue at any time, from any form: a bug, a new feature, an enhancement to something that works, or a **decision review** to revisit a choice that's already implemented. Label it so the title and labels alone tell people what it is. Use as many labels as are accurate (for example `type:bug` + `area:widget` + `critical-path`), and fix a label as soon as you notice it's wrong. Outside contributors can't set labels, so triage adds them.
-
-### Priorities and response times
-
-Severity says how bad. `critical-path` says whether it costs us time. Priority combines them:
-
-| Priority | Rule | Sprint response time |
-|---|---|---|
-| **P0** | `critical-path` **and** `sev:critical`, or `main` is broken | Acknowledge within **15 minutes**; someone drops their task and fixes it now |
-| **P1** | `critical-path`, or `sev:critical` | Picked up within **1 hour**, as the next task |
-| **P2** | Everything planned for the sprint | Done during the sprint, in board order |
-| **P3** | `sev:minor`, nice-to-haves | Backlog, after the sprint |
-
-Outside the sprint, read the times as: P0 same day, P1 within 2 days, P2 this milestone, P3 whenever.
-
-### Claiming an issue
-
-We claim work with GitHub **Assignees**, not labels.
-
-- Assign yourself before you start: `gh issue edit N --add-assignee @me`.
-- Never start an issue assigned to someone else; ask them first.
-- Free work: `is:open is:issue no:assignee`. Your work: `is:open assignee:@me`.
-- Dropping an issue or handing it over at a shift change: unassign yourself and comment where it stands.
-
-### Triage
-
-- There's no triage lead. **Whoever is free triages**: each time you finish a task, before picking the next one, spend a couple of minutes on `is:open label:status:needs-triage`. Confirm or fix the priority and labels, reorder the board if needed, then remove `status:needs-triage`.
-- Anyone who finds a P0 says so in the team chat straight away; don't wait for triage.
-- An `size:L` issue gets split into smaller issues before anyone starts on it.
-- If you're stuck for more than 30 minutes, add `status:blocked`, say what on, and pick up the next task.
-
-## 2. Branches
-
-Branch from an up-to-date `main`:
-
-```
-<type>/<issue-number>-<short-description>
+```bash
+npm run check   # lint, typecheck, test and build: the same as CI
 ```
 
-Examples: `feat/12-concept-graph`, `fix/31-widget-mic-permission`, `docs/7-install-guide`. Use the same types as commits (below).
+## Workflow
 
-## 3. Commits: Conventional Commits
+Issue → branch → small pull request → squash-merge.
+
+- **When you need an issue first:** for anything over about 30 minutes, or anything someone else might also pick up. Docs fixes and small changes (typos, config, dependency bumps) can go straight to a pull request.
+- **Branch names:** `<type>/<issue-number>-<short-description>`, for example `feat/12-concept-graph` or `fix/31-widget-mic-permission`. Use the commit types below.
+- **One issue per pull request,** about 1 to 3 hours of work. Found something else along the way? Open a separate issue.
+
+[docs/WORKFLOW.md](docs/WORKFLOW.md) has more on keeping pull requests small, resolving merge conflicts and not losing work.
+
+## Commits: Conventional Commits
 
 ```
 <type>(<optional scope>): <imperative summary, lower case, no full stop>
@@ -73,31 +37,55 @@ Examples: `feat/12-concept-graph`, `fix/31-widget-mic-permission`, `docs/7-insta
 
 - **Types:** `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
 - **Scopes:** `skill`, `mcp-server`, `widget`, `docs`, `infra`
-- Breaking change: add `!` (`feat(mcp-server)!: rename tools`) and explain in the body.
+- **Breaking change:** add `!` (`feat(mcp-server)!: rename tools`) and explain in the body.
 
-Good: `feat(skill): ask for exam timetable before first session`
-Bad: `updates`, `fixed stuff`, `WIP`
+Good: `feat(skill): ask for exam timetable before first session`. Bad: `updates`, `fixed stuff`, `WIP`.
 
-Commits on your branch can be messy; the **PR title** is what lands on `main`.
+Commits on your branch can be messy. Pull requests are squash-merged, so the **pull request title** is what lands on `main`.
 
-## 4. Pull requests
+## Pull requests
 
-- **Title** is a Conventional Commit (a check enforces this), because it becomes the squash commit message.
-- **Body** includes `Closes #N` so the issue closes on merge, or `No issue: <reason>` for tiny changes (typos, docs, config, dependency bumps). Fill in the template.
-- **Small PRs, usually one issue each** (about 1 to 3 hours of work). Exceptions: the initial project skeleton, a few tiny related fixes in one PR, and no-issue tiny changes. See [docs/SPRINT-HABITS.md](docs/SPRINT-HABITS.md). Open a draft PR early if you want eyes on it.
-- **Squash-merge only.** The branch is deleted on merge automatically.
-- During the sprint no approval is required, so don't block on reviews, but ask a teammate to look at anything touching another area. Self-merge is fine for `docs`, `chore` and P0 fixes.
-- Never commit secrets. API keys go in `.env` (git-ignored); add an `.env.example` with placeholders.
+- The **title** is a Conventional Commit. A check enforces this.
+- The **body** fills in the template and says `Closes #N`, or `No issue: <reason>` for small changes.
+- **Open a draft early** if you'd like feedback before it's finished.
+- **Squash-merge only.** The branch is deleted after merge.
+- **Never commit secrets.** API keys go in `.env`, which git ignores. Keep `.env.example` up to date with placeholders.
 
-## 5. Decisions and hard-coded values
+## Design decisions and hard-coded values
 
 We write down why the design is the way it is, so anyone can follow it without asking around.
 
-- **New design decision?** Add a short Architecture Decision Record in [docs/decisions/](docs/decisions/README.md), copied from the template, **in the same PR**.
-- **New or changed hard-coded value?** Add or update its row in the [parameter register](docs/parameters.md) **in the same PR**, saying whether it is fixed by logic, learned per student, or still a guess.
-- **Disagree with a decision?** Open a **Decision review** issue and link the ADR.
+- **New design decision?** Add a short Architecture Decision Record in [docs/decisions/](docs/decisions/README.md), copied from the template, in the same pull request.
+- **New or changed hard-coded value?** Add or update its row in the [parameter register](docs/parameters.md) in the same pull request, saying whether it is fixed by logic, learned per student, or still a guess.
+- **Cite sources** with a DOI or link, and mark anything you couldn't verify as unverified.
 
-## 6. Local setup notes
+## Labels and triage
 
-- WSL: clone into your Linux home (`~/code/...`), not `/mnt/c/...`; it's much faster and avoids permission problems.
-- Line endings are normalised to LF by `.gitattributes`. Also run once: `git config --global core.autocrlf input`.
+Maintainers label new issues. You don't need to set labels yourself.
+
+| Group | Labels | Meaning |
+|---|---|---|
+| Priority | `P0` `P1` `P2` `P3` | How urgent it is (see below) |
+| Critical path | `critical-path` | Other planned work can't continue until it's done |
+| Severity (bugs) | `sev:critical` `sev:major` `sev:minor` | How bad the breakage is |
+| Type | `type:bug` `type:feature` `type:enhancement` `type:task` `type:decision-review` `type:question` `type:docs` `type:spike` `type:chore` | What kind of issue |
+| Area | `area:skill` `area:mcp-server` `area:widget` `area:docs` `area:infra` | Which part of the project |
+| Size | `size:S` (under 1h) `size:M` (1 to 3h) `size:L` (over 3h, to be split) | Estimate |
+| Status | `status:needs-triage` `status:blocked` `status:needs-info` | States the project board doesn't show |
+| Newcomers | `good first issue` `help wanted` | Good places to start |
+
+Priority combines severity and the critical path:
+
+| Priority | Rule |
+|---|---|
+| **P0** | `critical-path` and `sev:critical`, or `main` is broken. Fixed first. |
+| **P1** | `critical-path`, or `sev:critical` |
+| **P2** | Planned work |
+| **P3** | `sev:minor` and nice-to-haves |
+
+New issues get a suggested priority from the form and keep `status:needs-triage` until a maintainer confirms it. Work is claimed through **Assignees**: please don't start an issue that's assigned to someone else.
+
+## Local setup notes
+
+- **Windows (WSL):** clone into your Linux home (`~/code/...`), not `/mnt/c/...`. It's much faster and avoids permission problems.
+- **Line endings** are normalised to LF by `.gitattributes`. On Windows, also run `git config --global core.autocrlf input` once.

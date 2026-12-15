@@ -25,7 +25,7 @@ jobs:
             else if (sev.startsWith("Major")) labels.push("sev:major");
             else if (sev.startsWith("Minor")) labels.push("sev:minor");
 
-            const blocking = answer("Does this block the critical path") === "Yes";
+            const blocking = answer("Does this block other work") === "Yes";
             if (blocking) labels.push("critical-path");
 
             const areas = { "Tutor skill": "area:skill", "MCP server": "area:mcp-server",
