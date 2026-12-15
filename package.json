@@ -24,6 +24,7 @@
     "smoke:llm": "npm run smoke:llm -w @synapse/web",
     "extract:classify": "npm run extract:classify -w @synapse/web --",
     "extract:syllabus": "npm run extract:syllabus -w @synapse/web --",
+    "extract:items": "npm run extract:items -w @synapse/web --",
     "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {

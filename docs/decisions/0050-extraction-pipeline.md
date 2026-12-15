@@ -47,6 +47,7 @@ An inferred syllabus is weaker at spotting topics that have been **dropped** fro
 
 - **Chunk each lecture** into sections, each with a pointer back to its place in the source file ([C35](../parameters.md#c35)).
 - From each chunk, **extract items**. Each item has a **source quote** and **one example question** that tests only that item, as [ADR-0009](0009-map-prerequisite-web.md) already requires.
+- **Items are atomic:** one idea that one short question can test on its own. If several different questions could be asked about it, it is a **subtopic**, and is split into items. Items are grouped under subtopics, then sections. V judged that an idea like "the discrimination coefficient", which several different exam questions test, is a subtopic, not an item (decided by V on 2026-12-15, after reviewing the first run on the test course). Grouping items back together, where that helps, is left to question selection.
 - **Items are not given a type** (fact, method or application) at extraction. This replaces that part of ADR-0009. The selector picks the question format from the situation ([ADR-0008](0008-architecture-map-loop-calendar.md)), so a fixed type adds nothing and is one more thing to get wrong.
 - **Slides with diagrams** are read as images by the model. Text extraction alone loses the diagram.
 
