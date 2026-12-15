@@ -23,7 +23,7 @@ Duplicates are the cheaper mistake. Near-duplicates usually end up linked or clo
 
 ## Consequences
 
-- Some duplicates will remain. [ADR-0019](0019-similar-to-edges.md) (Proposed) handles them.
+- Some duplicates will remain, as separate items. A "similar to" link for them was considered and dropped for v1 ([ADR-0019](0019-similar-to-edges.md), Rejected).
 
 ## Sources
 

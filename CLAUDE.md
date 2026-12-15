@@ -4,7 +4,7 @@ Guidance for Claude (and other coding agents) working in this repository. Humans
 
 ## What Synapse is
 
-Synapse is an open-source AI tutor that prepares a student for a specific exam. Its objective is expected exam-day marks per minute of study ([ADR-0003](docs/decisions/0003-objective-exam-marks-per-minute.md)). It runs as an MCP server with a widget inside AI chat clients that support MCP apps (Claude and ChatGPT), remote by default with a local option ([ADR-0007](docs/decisions/0007-remote-mcp-server-with-local-option.md)).
+Synapse is an open-source AI tutor that prepares a student for a specific exam. Its objective is expected exam-day marks per minute of study ([ADR-0003](docs/decisions/0003-objective-exam-marks-per-minute.md)). For now it runs locally or self-hosted only: a standalone desktop app with the student's own API key, a local MCP server for Claude Desktop and Claude Code, or a self-hosted MCP server. An official hosted server waits until there is demand ([ADR-0068](docs/decisions/0068-local-and-self-hosted-only-for-now.md)).
 
 **The design is being rebuilt from first principles** ([ADR-0002](docs/decisions/0002-rebuild-from-first-principles.md)). Earlier notes, loops and design principles were dropped. The design lives only in [docs/decisions/](docs/decisions/README.md), with every value in [docs/parameters.md](docs/parameters.md). Read them before building anything, and don't reintroduce an earlier idea without a new ADR.
 
@@ -51,6 +51,11 @@ Synapse is an open-source AI tutor that prepares a student for a specific exam. 
 - Never commit secrets, API keys or personal/student data. Keys go in `.env` (git-ignored); keep `.env.example` updated with placeholders.
 - Never leave `main` broken. If a merge breaks it, fixing it is `P0`.
 - Don't change labels, branch protection or repo settings without being asked.
+
+### Build once for both apps
+- The standalone desktop app and the MCP app must share as much as possible ([ADR-0064](docs/decisions/0064-share-everything-thin-platform-adapters.md)). Learning logic, extraction, the learner record and storage go in the shared core; question and teaching screens go in the shared UI components.
+- Each platform is a thin adapter: the MCP app adds MCP tools and the batch-and-wake cycle; the standalone app adds a window shell, its own model loop with the student's key, and settings.
+- A feature built for one app goes in the shared code unless it is genuinely about one platform. If it can't be shared, say why in the PR.
 
 ### Decisions and hard-coded values
 - Any new design decision needs an ADR in `docs/decisions/` (copy `0000-template.md`), **in the same PR**.
