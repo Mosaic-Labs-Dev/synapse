@@ -1,0 +1,16 @@
+name: Question
+description: Ask how something works, or whether an idea fits the project.
+labels: ["type:question", "status:needs-triage"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you'd like to know, and any context that helps us answer.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you've looked at
+      description: Docs, decision records or code you've already read, if any.
