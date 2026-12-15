@@ -1,0 +1,77 @@
+# Working an issue
+
+The rules are in [AGENTS.md](../../AGENTS.md). This is the procedure, step by step.
+
+## 1. Pick and claim
+
+Eligible issues are open, assigned to the person you work for, labelled `size:S` or `size:M`, and either every issue in their `Blocked by #N` lines (or GitHub's "blocked by" relationship) is closed, or exactly one is open and its PR is ready, so you can stack on it (see [which base each issue gets](overnight-run.md#which-base-each-issue-gets)). Take them in this order:
+
+1. `P0`, then `critical-path`, then `P1`, then `P2`. Skip `P3` unless told otherwise.
+2. Within a priority, issues that unblock the most other open issues first.
+3. Then the lowest issue number.
+
+Skip and comment on an issue that has no "Done when" criteria, or is `size:L` (split it first, or ask for it to be split). Never take an issue that has an open PR linked to it.
+
+Claiming means: comment `Working on this.` on the issue, then create the branch and open a draft PR after the first push. In an unattended run the orchestrator assigns issues, and you take only the one you were given.
+
+## 2. Read first
+
+Before writing code, read and list in your plan:
+
+- the issue and every issue and PR it links;
+- every ADR it links, and the ADRs for its area (search `docs/decisions/README.md` for the area);
+- the rows in `docs/parameters.md` for every value you will touch;
+- the code you will change and its tests.
+
+If an accepted ADR and the issue disagree, the ADR wins. Stop, comment on the issue, and open a `type:decision-review` issue.
+
+## 3. Plan
+
+Post the plan as the first comment on the draft PR:
+
+```
+Plan
+- Change: <files and what changes>
+- Tests: <what proves each "Done when" item>
+- Values: <each value, its parameter ID, and its source> (or "none")
+- Shared core: <where it lives, and why, if not in packages/core>
+- Out of scope: <things noticed but not done, with new issue numbers>
+```
+
+## 4. Build
+
+- Branch `<type>/<issue>-<short-name>` from fresh `main`. When stacking, branch from the blocker's branch instead, target that branch with the PR, and start the PR body with `Stacked on #<PR>`.
+- Shared core first; adapters stay thin ([ADR-0064](../decisions/0064-share-everything-thin-platform-adapters.md)).
+- Every value comes from `docs/parameters.md` or `tunables.yaml`. No unexplained literals in logic.
+- New decisions get an ADR in the same PR (copy `docs/decisions/0000-template.md`, take the next free number on `main`). New or changed values get a parameter row in the same PR.
+- Schema changes are new numbered migrations.
+- Push often. Messy commits are fine; the PR title is what lands.
+
+## 5. Verify
+
+- `npm run check` passes.
+- Each "Done when" item is covered by a test or a stated manual check.
+- If behaviour changed, the README or docs changed in the same PR.
+
+## 6. Red team
+
+Follow [red-team.md](red-team.md). Post the table on the PR. Every row ends as fixed, or ticketed with a new issue number.
+
+## 7. Hand off
+
+- Mark the PR ready for review. Don't merge it. A stacked PR is only marked ready once every PR below it is ready.
+- Post the report from AGENTS.md on the issue.
+- Start the next issue from fresh `main`, never from your last branch.
+
+## When blocked
+
+- **Missing value or evidence:** open a `research-needed` issue ([research-needed.md](research-needed.md)). If the issue allows it, finish the code with the value read from `tunables.yaml` and the parameter row marked `TBD`; otherwise stop.
+- **Waiting on another issue:** add `Blocked by #N` to the issue body, comment, stop.
+- **CI fails on something you didn't change:** open a `type:bug` issue with the log, comment, stop. If `main` itself is red, that's `P0`.
+- **Can't finish:** push the work in progress to the draft PR, comment where it stands, and post the report with `Status: stopped`.
+
+Never work around a block by guessing, widening scope, or changing tests, CI or settings.
+
+## Time
+
+Record how many minutes the issue took in the report. These records are how the size estimates get checked against reality; nobody has to guess them.
