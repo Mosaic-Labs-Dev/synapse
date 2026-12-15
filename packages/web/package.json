@@ -1,6 +1,7 @@
 {
   "name": "@synapse/web",
   "version": "0.0.0",
+  "license": "MIT",
   "private": true,
   "description": "Minimal Synapse web app for development and playtesting, wrapping @synapse/core.",
   "type": "module",

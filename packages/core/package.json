@@ -1,6 +1,7 @@
 {
   "name": "@synapse/core",
   "version": "0.0.0",
+  "license": "MIT",
   "private": true,
   "description": "Synapse core: the map, learner record, question queue, tunables and LLM interface. Knows nothing about any front end.",
   "type": "module",
