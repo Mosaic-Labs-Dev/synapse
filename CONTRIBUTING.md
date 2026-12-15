@@ -36,10 +36,10 @@ Issue → branch → small pull request → squash-merge.
 ```
 
 - **Types:** `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
-- **Scopes:** `skill`, `mcp-server`, `widget`, `docs`, `infra`
-- **Breaking change:** add `!` (`feat(mcp-server)!: rename tools`) and explain in the body.
+- **Scopes:** the area, as in [AGENTS.md](AGENTS.md#labels-branches-and-commits): `extraction`, `student-model`, `selector`, `questions`, `marking`, `simulator`, `database`, `apps`, `docs`, `infra`
+- **Breaking change:** add `!` (`feat(apps)!: rename tools`) and explain in the body.
 
-Good: `feat(skill): ask for exam timetable before first session`. Bad: `updates`, `fixed stuff`, `WIP`.
+Good: `feat(selector): ask for exam timetable before first session`. Bad: `updates`, `fixed stuff`, `WIP`.
 
 Commits on your branch can be messy. Pull requests are squash-merged, so the **pull request title** is what lands on `main`.
 
@@ -69,7 +69,8 @@ Maintainers label new issues. You don't need to set labels yourself.
 | Critical path | `critical-path` | Other planned work can't continue until it's done |
 | Severity (bugs) | `sev:critical` `sev:major` `sev:minor` | How bad the breakage is |
 | Type | `type:bug` `type:feature` `type:enhancement` `type:task` `type:decision-review` `type:question` `type:docs` `type:spike` `type:chore` | What kind of issue |
-| Area | `area:skill` `area:mcp-server` `area:widget` `area:docs` `area:infra` | Which part of the project |
+| Area | `area:extraction` `area:student-model` `area:selector` `area:question-generation` `area:marking` `area:simulator` `area:database` `area:apps` `area:docs` `area:infra` | Which part of the project |
+| Research | `research-needed` | A value or claim needs evidence from data or the literature before it is decided |
 | Size | `size:S` (under 1h) `size:M` (1 to 3h) `size:L` (over 3h, to be split) | Estimate |
 | Status | `status:needs-triage` `status:blocked` `status:needs-info` | States the project board doesn't show |
 | Newcomers | `good first issue` `help wanted` | Good places to start |
