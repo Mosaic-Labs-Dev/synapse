@@ -7,6 +7,9 @@ import type { LlmClient } from "../llm/llm.js";
 import { NotImplementedError } from "../not-implemented.js";
 import type { UploadedDocument } from "./document.js";
 
+// When no syllabus is uploaded: findSyllabusOnline below, or inferSyllabus in
+// emergent-syllabus.ts, which builds one from the extracted items.
+
 /** One topic in the syllabus. */
 export const SyllabusTopic = z.object({
   /** Short stable ID, such as "job-search". */
@@ -67,13 +70,4 @@ export async function readSyllabus(llm: LlmClient, doc: UploadedDocument): Promi
 /** TODO(#33): search for the official syllabus and have the student confirm it (ADR-0023). */
 export async function findSyllabusOnline(_llm: LlmClient, _course: string): Promise<Syllabus> {
   throw new NotImplementedError("Finding a syllabus online", 33);
-}
-
-/** TODO(#34): infer a syllabus from lecture headings and recent past papers, marked "inferred". */
-export async function inferSyllabus(
-  _llm: LlmClient,
-  _lectures: UploadedDocument[],
-  _pastPapers: UploadedDocument[],
-): Promise<Syllabus> {
-  throw new NotImplementedError("Inferring a syllabus", 34);
 }

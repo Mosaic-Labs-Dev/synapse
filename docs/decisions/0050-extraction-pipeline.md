@@ -39,7 +39,7 @@ The syllabus sets the **topic outline** and the **scope** (what can be examined)
 
 1. If the student uploaded a syllabus, use it.
 2. If not, search online and have the student confirm it ([ADR-0023](0023-find-missing-syllabus-online.md)).
-3. If that fails too, **infer a syllabus** from the lecture titles and headings and recent past papers. The student confirms it, and it is marked **"inferred"**.
+3. If that fails too, **build the syllabus from the bottom up**. Each **lecture starts as one topic**, and the LLM may join neighbouring lectures that teach one topic, using the links between them as evidence. Within a lecture, items are clustered into **sections** with Louvain community detection ([C67](../parameters.md#c67); [Blondel et al. 2008](https://doi.org/10.1088/1742-5468/2008/10/P10008)), using their links, their subtopics and their order in the lecture. The extraction's subtopics sit below the sections. The LLM only names things. The student confirms the result, and it is marked **"inferred"**. Why lectures first: on labour economics, clustering items without lecture structure gave 25 groups for its 4 real topics, one per lecture (decided by V on 2026-12-15). Past-paper coverage can refine it once step 6 exists.
 
 An inferred syllabus is weaker at spotting topics that have been **dropped** from the course, because old past papers still cover them. The syllabus gate on item weight ([A4](../parameters.md#a4)) is less reliable as a result.
 

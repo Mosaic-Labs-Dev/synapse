@@ -127,6 +127,7 @@ The groups:
 | <a id="c64"></a>C64 | Model for each quality tier (Budget, Standard, Best), per provider | TBD; Standard on OpenAI is `gpt-6.2-sol` at the time of writing | Re-check when providers release models or change prices; could compare tiers on extraction quality in testing | OpenAI and Anthropic pricing pages | Proposed | [0067](decisions/0067-model-quality-cost-picker.md) |
 | <a id="c65"></a>C65 | Tokens per course (extraction) and per hour of study, used for the cost estimates | TBD | Measure in testing, then per student from their own usage | Team judgement | TBD | [0067](decisions/0067-model-quality-cost-picker.md) |
 | <a id="c66"></a>C66 | Default quality tier with an API key | Standard | Could follow from how often students change it | Team judgement | Proposed | [0067](decisions/0067-model-quality-cost-picker.md) |
+| <a id="c67"></a>C67 | Clustering resolution when building a syllabus from the items | 1 (standard modularity) | Compare inferred topics with the real syllabus on a course that has one (labour economics) | Blondel et al. (2008), Louvain method, https://doi.org/10.1088/1742-5468/2008/10/P10008 | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 
 ## Values to log and hand-check during testing
 
