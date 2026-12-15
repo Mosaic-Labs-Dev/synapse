@@ -67,6 +67,8 @@ The groups:
 | <a id="c24"></a>C24 | How well a found past paper must fit the student's map to be accepted | TBD (share of its questions that match map items) | Could be checked against papers the student uploads themselves | Team judgement | Proposed | [0028](decisions/0028-search-for-missing-past-papers.md) |
 | <a id="c25"></a>C25 | When an expensive format (such as video) is worth using | TBD (high-mark items the student is struggling with) | Could be learned per student from whether rich formats improve their next answers more than plain ones | Team judgement | Proposed | [0035](decisions/0035-expensive-formats-where-worth-it.md) |
 | <a id="c26"></a>C26 | How far ahead heavy content is scheduled | TBD | Could be set from measured render times | Team judgement | TBD | [0032](decisions/0032-heavy-formats-prepared-ahead.md) |
+| <a id="c27"></a>C27 | Questions left in the batch when the app wakes the AI | About 3 | Could be set from the student's answer speed and measured batch-writing time (10 to 30 seconds, untested) | Team judgement | Proposed | [0037](decisions/0037-runtime-model-bursts.md) |
+| <a id="c28"></a>C28 | Questions per batch | TBD | Trade-off between AI turns used and how stale the plan gets | Team judgement | TBD | [0037](decisions/0037-runtime-model-bursts.md) |
 
 ## Values to log and hand-check during testing
 
