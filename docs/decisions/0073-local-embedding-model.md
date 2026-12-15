@@ -1,6 +1,6 @@
 # ADR-0073: Embed items with a small local model, not an API
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None

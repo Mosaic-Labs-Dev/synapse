@@ -114,7 +114,7 @@ Read these in order to see how the design got to where it is.
 | [0068](0068-local-and-self-hosted-only-for-now.md) | Local and self-hosted only for now; no official hosted server until there is demand | Accepted |
 | [0069](0069-sqlite-store-portable-to-postgres.md) | Store everything in one SQLite file, with conventions that port cleanly to Postgres | Accepted |
 | [0070](0070-node-sqlite-library.md) | Use Node's built-in node:sqlite for the store | Proposed |
-| [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Proposed |
+| [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Accepted |
 
 ## Statuses
 
