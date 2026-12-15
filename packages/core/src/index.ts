@@ -43,3 +43,4 @@ export {
 export { Fsrs, InvalidFsrsWeightsError, recallOn, reviewFsrs, type Grade } from "./model/fsrs.js";
 export { selectNext, type Framing, type Selection } from "./selector/select.js";
 export * from "./selector/score.js";
+export * from "./selector/pacing.js";
