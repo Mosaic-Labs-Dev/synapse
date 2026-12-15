@@ -26,6 +26,8 @@ Read these in order to see how the design got to where it is.
 
 **How do we know what the student knows?** Item response theory gives a continuous ability per item and a difficulty per question, with FSRS for forgetting ([ADR-0010](0010-student-model-irt.md)). We propose storing an uncertainty alongside each estimate ([ADR-0011](0011-uncertainty-tracking.md), Proposed). Each answer updates nearby items in the background, never the whole graph ([ADR-0024](0024-local-background-propagation.md)), fading over 1 to 2 hops ([ADR-0025](0025-propagation-decay-by-hops.md), Proposed).
 
+**How is the next question chosen?** Proposed: each candidate is scored by the change it makes to exam-day marks per minute, projecting forgetting to the exam date, with no bonus for recall after the exam ([ADR-0051](0051-score-by-change-in-exam-day-marks.md)). Prerequisites add value to the score instead of gating items ([ADR-0052](0052-prerequisites-carry-value.md)). Picks sample from uncertainty so unsure items get tested ([ADR-0053](0053-pick-by-sampling-uncertainty.md)). The calendar sets a daily worth of a minute that tells a session when to stop ([ADR-0054](0054-worth-of-a-minute-and-stop-rule.md)). Rules are compared on several simulated students before they ship ([ADR-0055](0055-simulate-before-shipping-selection-rules.md)).
+
 **How do we cover and mark items?** Untested items stay uncertain until asked about, and the selector gets to them because uncertainty on a mark-carrying item is worth resolving ([ADR-0038](0038-untested-items-stay-uncertain.md)). Each question's rubric has one part per item, so a partly right answer moves the right items up and the wrong ones down, and misconceptions are recorded per item ([ADR-0039](0039-per-item-marking.md)). Proposed: show the share of items tested ([ADR-0040](0040-show-share-of-items-tested.md)), multi-item questions to confirm and single-item ones to diagnose ([ADR-0041](0041-multi-item-to-confirm-single-to-diagnose.md)), distractors built around misconceptions ([ADR-0042](0042-misconception-distractors.md)), and updates scaled by marking confidence ([ADR-0043](0043-scale-updates-by-marking-confidence.md)).
 
 **What about past papers?** Proposed: reserve them for timed practice and drill with isomorphs, checked against the originals, with timed-paper results feeding back strongly into the model ([ADR-0044](0044-reserve-past-papers-use-isomorphs.md)).
@@ -92,6 +94,11 @@ Read these in order to see how the design got to where it is.
 | [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
 | [0049](0049-typescript-monorepo-shared-core.md) | One TypeScript core with a web front end and an MCP front end | Proposed |
 | [0050](0050-extraction-pipeline.md) | How extraction turns a folder of course files into the map | Proposed |
+| [0051](0051-score-by-change-in-exam-day-marks.md) | Score each question by the change it makes to exam-day marks | Proposed |
+| [0052](0052-prerequisites-carry-value.md) | Prerequisites carry value in the score, not a hard gate | Proposed |
+| [0053](0053-pick-by-sampling-uncertainty.md) | Pick by sampling from uncertainty (Thompson sampling) | Proposed |
+| [0054](0054-worth-of-a-minute-and-stop-rule.md) | The calendar sets the worth of a minute; sessions stop when questions fall below it | Proposed |
+| [0055](0055-simulate-before-shipping-selection-rules.md) | Test selection rules on simulated students before shipping them | Proposed |
 
 ## Statuses
 
