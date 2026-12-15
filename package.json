@@ -21,6 +21,7 @@
     "test:watch": "vitest",
     "dev:web": "npm run dev -w @synapse/web",
     "dev:mcp": "npm run dev -w @synapse/mcp",
+    "smoke:llm": "npm run smoke:llm -w @synapse/web",
     "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
