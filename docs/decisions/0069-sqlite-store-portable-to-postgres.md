@@ -1,6 +1,6 @@
 # ADR-0069: Store everything in one SQLite file, with conventions that port cleanly to Postgres
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
@@ -13,7 +13,7 @@ The skeleton keeps each student as one JSON file behind a `Store` interface ([AD
 
 For now Synapse runs locally or self-hosted only ([ADR-0068](0068-local-and-self-hosted-only-for-now.md)): the standalone app, a local MCP server for Claude Desktop and Claude Code, or a self-hosted MCP server. A hosted multi-user server may come later. If it does, its data would most likely move to a server database such as Postgres, and nothing should get mixed up in the move. The storage choice is also issue #9.
 
-## Decision (proposed)
+## Decision
 
 ### 1. One SQLite file per installation
 
