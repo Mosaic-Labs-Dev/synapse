@@ -11,7 +11,14 @@ import type { Tunables } from "../tunables/tunables.js";
 import type { UploadedDocument } from "./document.js";
 
 /** The kinds of file in ADR-0050 step 0. */
-export const DocumentKind = z.enum(["lecture", "supervision", "past-paper", "syllabus", "other"]);
+export const DocumentKind = z.enum([
+  "lecture",
+  "supervision",
+  "past-paper",
+  "mark-scheme",
+  "syllabus",
+  "other",
+]);
 export type DocumentKind = z.infer<typeof DocumentKind>;
 
 /** What the model says about one file. */
@@ -21,7 +28,10 @@ export const Classification = z.object({
   title: z.string(),
   /** In a few words, what the file actually is, such as "examiner's report on the 2023 paper". */
   description: z.string(),
-  /** The exam year for a past paper, or the year the file is about; null if none. */
+  /**
+   * The exam year for a past paper, or for the paper a mark scheme belongs to
+   * (this links the two); otherwise the year the file is about, or null.
+   */
   year: z.number().int().nullable(),
   /** The lecture or supervision number, if it has one. */
   number: z.number().int().nullable(),
@@ -48,7 +58,8 @@ const SYSTEM = `You sort a student's course files for one exam paper.
 For each file, decide what kind it is:
 - "lecture": lecture slides or notes
 - "supervision": a supervision, tutorial, class or problem sheet
-- "past-paper": a past exam paper
+- "past-paper": a past exam paper (questions only)
+- "mark-scheme": a mark scheme, examiner's report, model answers or study aid for a past paper; give that paper's exam year as "year"
 - "syllabus": the course outline, syllabus or reading list
 - "other": anything else
 Reply with only a JSON object with these fields:
