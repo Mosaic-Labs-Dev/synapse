@@ -62,7 +62,7 @@ An inferred syllabus is weaker at spotting topics that have been **dropped** fro
 **Checks in testing only:**
 
 - **Stability:** run extraction twice on the same files and compare the items.
-- **Hand-check:** V checks a sample of items and links by hand.
+- **Hand-check:** a maintainer checks a sample of items and links by hand.
 
 **Items are never split automatically from answer data.** A student failing part of an item looks the same as a student forgetting it, so answer data can't tell us an item is too coarse.
 
@@ -112,7 +112,7 @@ There are still no prerequisite cycles in the map ([A2](../parameters.md#a2)). "
 
 ## Testing and build order
 
-Decided by V on 2026-12-15:
+Decided on 2026-12-15:
 
 - **Where extraction runs in testing:** through the API in the web app, with a developer's key. This is faster to iterate on. The product still runs extraction on the student's own model ([ADR-0016](0016-extraction-on-students-own-model.md)).
 - **Batch, then lecture by lecture.** Test both modes:
@@ -121,7 +121,7 @@ Decided by V on 2026-12-15:
 
   Students are likely to follow the same order: they upload what they have, then add each new lecture as the term goes on.
 - **Build order:**
-  1. **File classification** and the confirmation screen's data (step 0). Test it first, against V's own sorting of the test course.
+  1. **File classification** and the confirmation screen's data (step 0). Test it first, against a hand sorting of the test course.
   2. **The syllabus**, or an inferred one (step 1).
   3. **Lectures to items** (step 2), with the grounding and coverage checks, on a few lectures. Hand-check the items.
   4. **Prerequisite links and validation in code** (steps 4 and 5), including the cycle rule.
@@ -162,4 +162,4 @@ Added to the [parameter register](../parameters.md) in the same PR: A5 and A6 (c
 
 - Yang, Yang et al. (2024). Graphusion. https://arxiv.org/abs/2407.10794 (LLMs are better at listing concepts than linking them, so links get the strictest checks)
 - Tamboli, Maddala et al. (2026). Curriculum Brain. https://arxiv.org/abs/2610.05860 (agent loops produce mutual-prerequisite pairs, so cycles must be handled in code)
-- The file sorting, cycle rule, uncapped tagging and coverage checks: team judgement from V's walkthrough on 2026-12-15, no source.
+- The file sorting, cycle rule, uncapped tagging and coverage checks: team judgement from a design walkthrough on 2026-12-15, no source.

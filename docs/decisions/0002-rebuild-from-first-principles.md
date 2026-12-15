@@ -9,7 +9,7 @@
 
 ## Context
 
-Earlier project notes held a working design for the tutor: a session loop, teaching methods and design principles. Those ideas were never tested against a clear objective or written up with sources.
+An earlier prototype of the tutor had a working design: a session loop, teaching methods and design principles. Those ideas were never tested against a clear objective or written up with sources.
 
 ## Decision
 
@@ -21,7 +21,7 @@ We drop the earlier designs and notes, and rebuild the design from first princip
 
 ## Consequences
 
-- Anything in the repo that came from the earlier notes is removed or marked "to be reworked" (see `CLAUDE.md`).
+- Anything in the repo that came from the earlier prototype is removed or marked "to be reworked".
 - An earlier idea can come back only through a new ADR with its own reasoning and sources.
 
 ## Sources

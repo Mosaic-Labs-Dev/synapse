@@ -9,7 +9,7 @@
 
 ## Context
 
-These records describe a lot of design, much of it untested. A design that makes sense on paper can still be useless in practice: a lesson from an earlier hackathon, where a product built from research papers turned out not to help anyone. The team has three people and plenty of model credits, so effort is not the constraint. Feedback is.
+These records describe a lot of design, much of it untested. A design that makes sense on paper can still be useless in practice: a product built faithfully from research papers can still fail to help anyone. Building is cheap with coding models, so effort is not the constraint. Feedback from real use is.
 
 ## Decision
 
@@ -21,7 +21,7 @@ These records describe a lot of design, much of it untested. A design that makes
 ## Alternatives considered
 
 - **Build the full design upfront:** risks building something coherent but useless.
-- **Cut scope to a minimal version:** unnecessary with this team and budget; the order of work matters more than the limit.
+- **Cut scope to a minimal version:** unnecessary while building is cheap; the order of work matters more than the limit.
 
 ## Consequences
 
