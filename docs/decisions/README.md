@@ -26,6 +26,8 @@ Read these in order to see how the design got to where it is.
 
 **How do we know what the student knows?** Item response theory gives a continuous ability per item and a difficulty per question, with FSRS for forgetting ([ADR-0010](0010-student-model-irt.md)). We propose storing an uncertainty alongside each estimate ([ADR-0011](0011-uncertainty-tracking.md), Proposed). Each answer updates nearby items in the background, never the whole graph ([ADR-0024](0024-local-background-propagation.md)), fading over 1 to 2 hops ([ADR-0025](0025-propagation-decay-by-hops.md), Proposed).
 
+**How do we cover and mark items?** Untested items stay uncertain until asked about, and the selector gets to them because uncertainty on a mark-carrying item is worth resolving ([ADR-0038](0038-untested-items-stay-uncertain.md)). Each question's rubric has one part per item, so a partly right answer moves the right items up and the wrong ones down, and misconceptions are recorded per item ([ADR-0039](0039-per-item-marking.md)). Proposed: show the share of items tested ([ADR-0040](0040-show-share-of-items-tested.md)), multi-item questions to confirm and single-item ones to diagnose ([ADR-0041](0041-multi-item-to-confirm-single-to-diagnose.md)), distractors built around misconceptions ([ADR-0042](0042-misconception-distractors.md)), and updates scaled by marking confidence ([ADR-0043](0043-scale-updates-by-marking-confidence.md)).
+
 **How do we start, with no answers yet?** A short adaptive placement test aimed at the most uncertain and most connected items ([ADR-0012](0012-placement-diagnostic.md)), shortened by imported chat history used as a weak hint ([ADR-0013](0013-imported-context-weak-prior.md)).
 
 **How do we read each answer?** Correctness plus response time against the student's own pace, with no "how confident were you?" question, and always an attempt before the answer is shown ([ADR-0014](0014-confidence-signals.md)). An optional "I'm guessing" toggle is proposed ([ADR-0015](0015-optional-guessing-toggle.md), Proposed).
@@ -75,6 +77,12 @@ Read these in order to see how the design got to where it is.
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |
 | [0037](0037-runtime-model-bursts.md) | Runtime model: the app runs continuously, the AI works in bursts | Proposed |
+| [0038](0038-untested-items-stay-uncertain.md) | Untested items stay uncertain until they are asked about | Accepted |
+| [0039](0039-per-item-marking.md) | Mark each item within an answer separately | Accepted |
+| [0040](0040-show-share-of-items-tested.md) | Show the share of items actually tested | Proposed |
+| [0041](0041-multi-item-to-confirm-single-to-diagnose.md) | Multi-item questions to confirm, single-item questions to diagnose | Proposed |
+| [0042](0042-misconception-distractors.md) | Design each multiple-choice distractor around a misconception | Proposed |
+| [0043](0043-scale-updates-by-marking-confidence.md) | Scale each update by how confident the marking is | Proposed |
 
 ## Statuses
 
@@ -85,7 +93,7 @@ Read these in order to see how the design got to where it is.
 
 ## Adding or changing a decision
 
-1. Copy [0000-template.md](0000-template.md) to the next number, for example `0038-short-title.md`.
+1. Copy [0000-template.md](0000-template.md) to the next number, for example `0044-short-title.md`.
 2. Fill it in. Keep it to about one screen. Cite sources with a DOI or link, and mark anything you couldn't check as **unverified**.
 3. If it sets or changes a value, add or update the row in the [parameter register](../parameters.md).
 4. If it replaces an earlier ADR, set the old ADR's status to "Superseded by" with a link. Don't edit the old decision itself.
