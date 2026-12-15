@@ -38,7 +38,7 @@ describe("partsFrom", () => {
     expect(parts.map((p) => p.id)).toEqual(["Q3(a)", "Q3(b)(ii)"]);
   });
 
-  it("splits equally when no marks are printed (C50)", () => {
+  it("splits equally when no marks are printed (C68)", () => {
     const parts = partsFrom({
       sections: [],
       questions: [
