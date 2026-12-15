@@ -15,7 +15,8 @@
   },
   "files": [
     "dist",
-    "tunables.yaml"
+    "tunables.yaml",
+    "migrations"
   ],
   "scripts": {
     "build": "tsc -b"

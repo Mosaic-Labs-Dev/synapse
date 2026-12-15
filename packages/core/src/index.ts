@@ -25,6 +25,10 @@ export * from "./extraction/merge.js";
 export * from "./extraction/emergent-syllabus.js";
 export * from "./extraction/past-papers.js";
 export { extractMap } from "./extraction/extract.js";
+
+export { openDatabase, migrate, MIGRATIONS_DIR } from "./db/database.js";
+export { uuidv7, utcNow } from "./db/ids.js";
+export { TutorLog, type LoggedAnswer, type LoggedNote } from "./db/tutor-log.js";
 export { updateAbility } from "./model/irt.js";
 export { reviewFsrs } from "./model/fsrs.js";
 export { selectNext, type Framing, type Selection } from "./selector/select.js";
