@@ -81,6 +81,7 @@ The groups:
 | <a id="c36"></a>C36 | How a part's marks are split across its items when there is no mark scheme | Equal shares | None per student; could weight primary items more | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 | <a id="c46"></a>C46 | Pages read to classify an uploaded file | 3 | Could be checked by comparing classification accuracy at 1, 3 and all pages on the test course. C37 to C45 are reserved by open PRs #20 and #28 | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 | <a id="c47"></a>C47 | Confidence levels a model may give a prerequisite link | 0.95, 0.85, 0.75, 0.65, 0.55, each with a written meaning | Check against hand-checked links whether higher levels are right more often | [Graphify extraction spec](https://github.com/Graphify-Labs/graphify) (unverified as evidence; it reports models collapsing free ranges) | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
+| <a id="c48"></a>C48 | Label similarity (shared content words) that makes two items merge candidates | 0.5 | Measure missed and wrong merges on a hand-checked sample. Only shortlists pairs for the LLM judge; it never merges on its own | Team judgement; the two-stage design follows [graphify](https://github.com/Graphify-Labs/graphify) | Proposed | [0050](decisions/0050-extraction-pipeline.md), [0026](decisions/0026-embeddings-shortlist-then-llm-judge.md) |
 
 ## Values to log and hand-check during testing
 

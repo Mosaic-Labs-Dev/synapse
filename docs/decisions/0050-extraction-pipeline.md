@@ -76,6 +76,8 @@ New items are merged into the map, never re-extracted from scratch, so IDs stay 
 2. **The LLM judges** each pair as same, similar or different.
 3. Only "same" merges ([C20](../parameters.md#c20)). Merges are **cautious, logged and reversible** ([ADR-0018](0018-merge-cautiously.md)).
 
+Before the embeddings, a **free first pass** makes no API calls. Items with exactly the same label merge. Labels sharing enough words ([C48](../parameters.md#c48)) join the candidates for the LLM judge. Labels that differ only in a number never match. Lectures are merged in course order, so the earliest copy keeps its ID. The log keeps each merged item, so a merge can be undone. Re-runs skip lectures whose content hasn't changed, and the map file is never overwritten with a smaller one. These follow [graphify](https://github.com/Graphify-Labs/graphify)'s deduplication and update guards (decided by V on 2026-12-15).
+
 ### Step 4: prerequisite links
 
 The LLM proposes direct prerequisite links. Each carries a **confidence** and is tagged as **stated** or **inferred** ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)).

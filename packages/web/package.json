@@ -11,6 +11,7 @@
     "extract:syllabus": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/syllabus.ts",
     "extract:items": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/items.ts",
     "extract:links": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/links.ts",
+    "extract:merge": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/merge.ts",
     "extract:classify": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/classify.ts",
     "smoke:llm": "tsx --conditions=development --env-file-if-exists=../../.env src/smoke-llm.ts"
   },
