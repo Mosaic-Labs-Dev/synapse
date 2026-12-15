@@ -84,6 +84,9 @@ The groups:
 | <a id="c55"></a>C55 | Free cost cap per user on the official hosted server (tokens, rendering and hosting) | TBD | Set from real usage and the funding available | Team judgement | TBD | [0063](decisions/0063-official-hosted-server-funding.md) |
 | <a id="c56"></a>C56 | Fee on the official hosted server, if one is needed | TBD; covers costs only | Set from the measured cost per user | Team judgement | TBD | [0063](decisions/0063-official-hosted-server-funding.md) |
 | <a id="c57"></a>C57 | Demand at which the official hosted server switches from free to a fee | TBD | Set when the funding can no longer cover the free caps | Team judgement | TBD | [0063](decisions/0063-official-hosted-server-funding.md) |
+| <a id="c64"></a>C64 | Model for each quality tier (Budget, Standard, Best), per provider | TBD; Standard on OpenAI is `gpt-6.2-sol` at the time of writing | Re-check when providers release models or change prices; could compare tiers on extraction quality in testing | OpenAI and Anthropic pricing pages | Proposed | [0067](decisions/0067-model-quality-cost-picker.md) |
+| <a id="c65"></a>C65 | Tokens per course (extraction) and per hour of study, used for the cost estimates | TBD | Measure in testing, then per student from their own usage | Team judgement | TBD | [0067](decisions/0067-model-quality-cost-picker.md) |
+| <a id="c66"></a>C66 | Default quality tier with an API key | Standard | Could follow from how often students change it | Team judgement | Proposed | [0067](decisions/0067-model-quality-cost-picker.md) |
 
 ## Values to log and hand-check during testing
 
