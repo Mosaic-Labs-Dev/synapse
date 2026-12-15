@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import { loadTunables } from "@synapse/core";
+import {
+  courseItems,
+  dirichletMarks,
+  paperMarks,
+  parsePapers,
+  parseReviewMap,
+} from "../src/course.js";
+import { runCells } from "../src/experiment.js";
+import { POLICIES } from "../src/policies.js";
+import { paired, renderReport } from "../src/report.js";
+import { PowerLawMemory, STUDENT_MODELS } from "../src/students.js";
+
+// A tiny made-up course in the extraction's review format.
+const MAP = `
+## Topic 1: Circuits
+
+- **[1.1.1] Ohm's law** (lecture, p. 1)
+- **[1.1.2] Series resistance** (lecture, p. 2)
+- **[1.1.3] Voltage divider** (lecture, p. 3)
+
+## Topic 2: Diodes
+
+- **[2.1.1] Forward bias** (lecture, p. 4)
+- **[2.1.2] Half-wave rectifier** (lecture, p. 5)
+
+| Needs (prerequisite) | To do (item) | Confidence | Ambiguous? | Why | Correct? | Direct? |
+| --- | --- | --- | --- | --- | --- | --- |
+| [1.1.1] Ohm's law | [1.1.3] Voltage divider | 0.95 |  | uses it | | |
+| [1.1.2] Series resistance | [1.1.3] Voltage divider | 0.75 | yes | maybe | | |
+| [2.1.1] Forward bias | [2.1.2] Half-wave rectifier | 0.95 |  | uses it | | |
+`;
+
+const PAPERS = `
+### paper-a.pdf (2023)
+
+| Part | Share of paper | Asks | Primary items | Other items |
+| --- | --- | --- | --- | --- |
+| Q1 | 50.0% | Divider | Voltage divider | Ohm's law |
+| Q2 | 50.0% | Rectifier | Half-wave rectifier; Forward bias |  |
+
+### paper-b.pdf (2024)
+
+| Part | Share of paper | Asks | Primary items | Other items |
+| --- | --- | --- | --- | --- |
+| Q1 | 60.0% | Ohm | Ohm's law |  |
+| Q2 | 40.0% | Gap | **none: gap** |  |
+`;
+
+const course = (() => {
+  const map = parseReviewMap(MAP);
+  return { ...map, papers: parsePapers(PAPERS, map.items) };
+})();
+
+describe("course loader", () => {
+  it("reads items, links and tagged paper parts", () => {
+    expect(course.items.map((i) => i.id)).toEqual(["1.1.1", "1.1.2", "1.1.3", "2.1.1", "2.1.2"]);
+    expect(course.links).toHaveLength(3);
+    expect(course.links[1]).toMatchObject({ confidence: 0.75, ambiguous: true });
+    expect(course.papers.map((p) => p.parts.length)).toEqual([2, 1]);
+  });
+
+  it("weights marks by the Dirichlet rule (ADR-0059) and sums to the total", () => {
+    const ids = course.items.map((i) => i.id);
+    const marks = dirichletMarks(ids, course.papers, 1, 100);
+    const total = [...marks.values()].reduce((a, b) => a + b, 0);
+    expect(total).toBeCloseTo(100, 9);
+    expect(marks.get("1.1.1")!).toBeGreaterThan(marks.get("1.1.2")!);
+    expect(paperMarks(course.papers[1]!, 100).get("1.1.1")).toBeCloseTo(100, 9);
+  });
+
+  it("builds prerequisites and dependents", () => {
+    const items = courseItems(course.items, course.links, new Map(), new Map());
+    const divider = items.find((i) => i.id === "1.1.3")!;
+    expect(divider.prerequisites.map((p) => p.itemId)).toEqual(["1.1.1", "1.1.2"]);
+    expect(items.find((i) => i.id === "1.1.1")!.dependents).toEqual(["1.1.3"]);
+  });
+});
+
+describe("true students", () => {
+  it("power-law memory fades and is refreshed by practice", () => {
+    const memory = new PowerLawMemory();
+    const day = (n: number) => new Date(Date.UTC(2027, 0, 1) + n * 86400000);
+    const once = memory.start(day(0));
+    expect(memory.recall(once, day(1))).toBeCloseTo(0.9, 1);
+    expect(memory.recall(once, day(10))).toBeLessThan(memory.recall(once, day(1)));
+    const twice = memory.review(once, "good", day(5));
+    expect(memory.recall(twice, day(10))).toBeGreaterThan(memory.recall(once, day(10)));
+  });
+});
+
+describe("runner", () => {
+  it("runs every rule and student model, reproducibly", async () => {
+    const tunables = await loadTunables();
+    const config = { course, tunables, students: 2, seed: 3, kappa: 1, targets: [5] };
+    const cells = STUDENT_MODELS.flatMap((model) =>
+      POLICIES.map((policy) => ({
+        model,
+        daysToExam: 4,
+        policy,
+        breaks: "fixed" as const,
+        followStopRule: false,
+        sweepName: "none",
+      })),
+    );
+    const rows = runCells(config, cells);
+    expect(rows).toHaveLength(2 * STUDENT_MODELS.length * POLICIES.length);
+    for (const row of rows) {
+      expect(row.examMarks).toBeGreaterThanOrEqual(0);
+      expect(row.examMarks).toBeLessThanOrEqual(100);
+    }
+    expect(runCells(config, cells.slice(0, 3))).toEqual(
+      rows.filter((r, i) => i % cells.length < 3),
+    );
+    expect(paired(rows, "full-v1", "random").size).toBe(STUDENT_MODELS.length);
+    expect(renderReport(rows, [5])).toContain("ADR-0051 beats random");
+  });
+});

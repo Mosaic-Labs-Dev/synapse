@@ -1,0 +1,122 @@
+// Runs a grid of students × rules and collects results (ADR-0055).
+
+import {
+  focusSettingsFromTunables,
+  settingsFromTunables,
+  studyTimeFromTunables,
+  type Tunables,
+} from "@synapse/core";
+import { courseItems, dirichletMarks, paperMarks, type Course } from "./course.js";
+import type { Policy } from "./policies.js";
+import { mixSeed, normal, seeded } from "./random.js";
+import { runStudent, type BreakRule, type RunResult } from "./simulate.js";
+import { makeStudent, STUDENT_MODELS, type StudentModel, type Sweep } from "./students.js";
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+export interface Cell {
+  model: StudentModel;
+  daysToExam: number;
+  policy: Policy;
+  breaks: BreakRule;
+  followStopRule: boolean;
+  sweepName: string;
+  sweep?: Sweep;
+}
+
+export interface Row extends RunResult {
+  model: StudentModel;
+  daysToExam: number;
+  policy: Policy;
+  breaks: BreakRule;
+  followStopRule: boolean;
+  sweepName: string;
+  student: number;
+  heldOutPaper: string;
+}
+
+export interface ExperimentConfig {
+  course: Course;
+  tunables: Tunables;
+  students: number;
+  seed: number;
+  /** Prior weight of the even syllabus prior, in papers (B11). */
+  kappa: number;
+  targets: readonly number[];
+}
+
+/** Runs every cell for `students` students each. Students are shared across cells. */
+export function runCells(
+  config: ExperimentConfig,
+  cells: readonly Cell[],
+  onRow?: (row: Row) => void,
+): Row[] {
+  const { course, tunables } = config;
+  const settings = settingsFromTunables(tunables);
+  const focus = focusSettingsFromTunables(tunables);
+  const forecast = studyTimeFromTunables(tunables);
+  const ids = course.items.map((i) => i.id);
+
+  // Course-level hidden truth: item difficulty, and the selector's noisy estimate (C4, guess sd 0.5).
+  const courseRandom = seeded(mixSeed(config.seed, 99));
+  const trueDifficulty = new Map(ids.map((id) => [id, normal(courseRandom, 0, 1)]));
+  const estimatedDifficulty = new Map(
+    ids.map((id) => [id, trueDifficulty.get(id)! + normal(courseRandom, 0, 0.5)]),
+  );
+
+  const rows: Row[] = [];
+  for (let k = 0; k < config.students; k++) {
+    // Hold one real paper out as this student's exam; weights come from the rest.
+    const heldOut = course.papers[k % course.papers.length]!;
+    const others = course.papers.filter((p) => p !== heldOut);
+    const believedMarks = dirichletMarks(ids, others, config.kappa, 100);
+    const examMarks = paperMarks(heldOut, 100);
+    const mapItems = courseItems(course.items, course.links, believedMarks, estimatedDifficulty);
+
+    for (const cell of cells) {
+      const examDate = new Date(Date.UTC(2027, 4, 15));
+      const start = new Date(examDate.getTime() - cell.daysToExam * MS_PER_DAY);
+      const studentSeed = mixSeed(config.seed, STUDENT_MODELS.indexOf(cell.model), k);
+      const student = makeStudent({
+        model: cell.model,
+        mapItems,
+        links: course.links,
+        difficulty: trueDifficulty,
+        defaults: settings,
+        focusDefaults: focus,
+        start,
+        random: seeded(studentSeed),
+        ...(cell.sweep ? { sweep: cell.sweep } : {}),
+      });
+      const result = runStudent(student, {
+        policy: cell.policy,
+        breaks: cell.breaks,
+        followStopRule: cell.followStopRule,
+        start,
+        examDate,
+        mapItems,
+        examMarks,
+        settings,
+        focus,
+        forecast,
+        startingUncertainty: tunables.number("B1"),
+        seed: studentSeed,
+        targets: config.targets,
+      });
+      const row: Row = {
+        ...result,
+        model: cell.model,
+        daysToExam: cell.daysToExam,
+        policy: cell.policy,
+        breaks: cell.breaks,
+        followStopRule: cell.followStopRule,
+        sweepName: cell.sweepName,
+        student: k,
+        heldOutPaper: heldOut.name,
+      };
+      rows.push(row);
+      onRow?.(row);
+    }
+  }
+  return rows;
+}
