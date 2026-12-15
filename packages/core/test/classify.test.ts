@@ -109,3 +109,12 @@ describe("findGaps", () => {
     ]);
   });
 });
+
+describe("findGaps with mark schemes", () => {
+  it("accepts a mark scheme as its own kind", async () => {
+    const tunables = await loadTunables();
+    const llm = new FakeLlm([reply({ kind: "mark-scheme", year: 2023, number: null })]);
+    const result = await classifyDocument(llm, lecture, tunables);
+    expect(result).toMatchObject({ kind: "mark-scheme", year: 2023 });
+  });
+});
