@@ -10,7 +10,7 @@ Read these in order to see how the design got to where it is.
 
 **Starting point.** An earlier prototype's designs were dropped, and the design is being rebuilt from first principles ([ADR-0002](0002-rebuild-from-first-principles.md)). Every decision is written down from here on ([ADR-0001](0001-record-decisions-and-parameters.md)).
 
-**What are we optimising?** Students come to pass a specific exam on a specific date with limited time. So the one objective is *expected exam-day marks per minute of study* ([ADR-0003](0003-objective-exam-marks-per-minute.md)). "Understand deeply" versus "cram" falls out of that objective rather than being two modes. The exam date is optional ([ADR-0045](0045-exam-date-optional.md)); without one, we propose aiming for steady long-term retention, re-targeting when a date is added ([ADR-0046](0046-no-exam-date-long-term-retention.md), Proposed).
+**What are we optimising?** Students come to pass a specific exam on a specific date with limited time. So the one objective is *expected exam-day marks per minute of study* ([ADR-0003](0003-objective-exam-marks-per-minute.md)). "Understand deeply" versus "cram" falls out of that objective rather than being two modes. The exam date is optional ([ADR-0045](0045-exam-date-optional.md)). Without one, we first look for a rough date, and failing that maximise average recall over a rolling window, re-targeting when a date is added ([ADR-0046](0046-no-exam-date-long-term-retention.md)). A student with several exams gets the sum of expected marks across them ([ADR-0056](0056-several-exams-add-up.md)).
 
 **Which methods?** Retrieval practice, spacing, immediate feedback, worked examples that fade, interleaving, and self-explanation as one tool among them ([ADR-0004](0004-evidence-based-methods.md)). Spacing only works if students return, so we optimise for return, not session length ([ADR-0005](0005-engagement-return-not-length.md)).
 
@@ -18,7 +18,7 @@ Read these in order to see how the design got to where it is.
 
 **How does it work?** A map of examinable items built from uploads, a loop that picks an item and a way to present it, evaluates the answer and updates, and a calendar planned to the exam date ([ADR-0008](0008-architecture-map-loop-calendar.md)). The map is a web of prerequisites between small, testable items, built by an LLM and checked by code ([ADR-0009](0009-map-prerequisite-web.md)).
 
-**Building the map.** Inferred links are the default, and links the lecturer states get a boost ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)). Items are merged cautiously ([ADR-0018](0018-merge-cautiously.md)); near-duplicates may get a "similar to" link instead, which passes a weak nudge of understanding between them ([ADR-0019](0019-similar-to-edges.md), Proposed). Embeddings shortlist candidates and the LLM judges ([ADR-0026](0026-embeddings-shortlist-then-llm-judge.md), Proposed). Questions are generated from chosen items so their tags are known ([ADR-0027](0027-generate-questions-from-chosen-items.md)). Students don't edit the map ([ADR-0020](0020-no-student-map-editing.md)).
+**Building the map.** Inferred links are the default, and links the lecturer states get a boost ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)). Items are merged cautiously ([ADR-0018](0018-merge-cautiously.md)); near-duplicates stay as separate items, since a "similar to" link between them was dropped for v1 ([ADR-0019](0019-similar-to-edges.md), Rejected). Embeddings shortlist candidates and the LLM judges ([ADR-0026](0026-embeddings-shortlist-then-llm-judge.md), Proposed). Questions are generated from chosen items so their tags are known ([ADR-0027](0027-generate-questions-from-chosen-items.md)). Students don't edit the map ([ADR-0020](0020-no-student-map-editing.md)).
 
 **What is worth the most marks?** Weights come from past papers, then practice or supervision questions, then the syllabus, then lecture emphasis, with recent papers counting more and topics off the current syllabus excluded ([ADR-0021](0021-item-weight-sources-year-aware.md)). A formula for combining them is proposed ([ADR-0022](0022-item-weight-formula.md)). If the syllabus is missing, the model finds it online and the student confirms it ([ADR-0023](0023-find-missing-syllabus-online.md)). Missing past papers can be searched for too, with safeguards ([ADR-0028](0028-search-for-missing-past-papers.md), Proposed).
 
@@ -30,7 +30,7 @@ Read these in order to see how the design got to where it is.
 
 **What about past papers?** Proposed: reserve them for timed practice and drill with isomorphs, checked against the originals, with timed-paper results feeding back strongly into the model ([ADR-0044](0044-reserve-past-papers-use-isomorphs.md)).
 
-**How do we start, with no answers yet?** A short adaptive placement test aimed at the most uncertain and most connected items ([ADR-0012](0012-placement-diagnostic.md)), shortened by imported chat history used as a weak hint ([ADR-0013](0013-imported-context-weak-prior.md)).
+**How do we start, with no answers yet?** A short adaptive placement test aimed at the most uncertain and most connected items ([ADR-0012](0012-placement-diagnostic.md)), shortened by imported chat history used as a weak hint ([ADR-0013](0013-imported-context-weak-prior.md)). Every student starts at average with wide uncertainty, so the first answers move estimates a lot ([ADR-0057](0057-cold-start-average-wide-uncertainty.md)).
 
 **How do we read each answer?** Correctness plus response time against the student's own pace, with no "how confident were you?" question, and always an attempt before the answer is shown ([ADR-0014](0014-confidence-signals.md)). An optional "I'm guessing" toggle is proposed ([ADR-0015](0015-optional-guessing-toggle.md), Proposed).
 
@@ -60,7 +60,7 @@ Read these in order to see how the design got to where it is.
 | [0016](0016-extraction-on-students-own-model.md) | Extraction runs on the student's own model, never at our cost | Accepted |
 | [0017](0017-inferred-links-default-stated-links-boosted.md) | Prerequisite links are inferred by default; links the lecturer states get a boost | Accepted |
 | [0018](0018-merge-cautiously.md) | Merge items cautiously | Accepted |
-| [0019](0019-similar-to-edges.md) | "Similar to" edges, and merging later when items behave as one | Proposed |
+| [0019](0019-similar-to-edges.md) | "Similar to" edges, and merging later when items behave as one | Rejected for v1 |
 | [0020](0020-no-student-map-editing.md) | Students do not edit the map | Accepted |
 | [0021](0021-item-weight-sources-year-aware.md) | Item weights come from ranked sources and are year-aware | Accepted |
 | [0022](0022-item-weight-formula.md) | Item weight formula | Proposed |
@@ -87,11 +87,13 @@ Read these in order to see how the design got to where it is.
 | [0043](0043-scale-updates-by-marking-confidence.md) | Scale each update by how confident the marking is | Proposed |
 | [0044](0044-reserve-past-papers-use-isomorphs.md) | Reserve past papers for timed practice; drill with isomorphs | Proposed |
 | [0045](0045-exam-date-optional.md) | The exam date is optional | Accepted |
-| [0046](0046-no-exam-date-long-term-retention.md) | Without an exam date, aim for steady long-term retention | Proposed |
+| [0046](0046-no-exam-date-long-term-retention.md) | Without an exam date, find a rough one, or maximise average recall over a rolling window | Accepted |
 | [0047](0047-tunables-file-and-mcp-tool.md) | Tunables live in one file, adjustable through an MCP tool | Accepted |
 | [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
 | [0049](0049-typescript-monorepo-shared-core.md) | One TypeScript core with a web front end and an MCP front end | Proposed |
 | [0050](0050-extraction-pipeline.md) | How extraction turns a folder of course files into the map | Proposed |
+| [0056](0056-several-exams-add-up.md) | With several exams, expected marks add up across them | Accepted |
+| [0057](0057-cold-start-average-wide-uncertainty.md) | Start every student at average, with wide uncertainty | Accepted |
 
 ## Statuses
 
