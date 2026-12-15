@@ -2,7 +2,6 @@
   "name": "synapse",
   "private": true,
   "description": "Open-source AI tutor that prepares a student for a specific exam",
-  "license": "UNLICENSED",
   "type": "module",
   "engines": {
     "node": ">=24"
