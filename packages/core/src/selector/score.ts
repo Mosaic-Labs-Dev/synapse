@@ -182,6 +182,10 @@ export function pickNext(ctx: PickContext): Candidate | undefined {
 class PickView {
   private readonly theta = new Map<ItemId, number>();
   private readonly ownExam = new Map<ItemId, number>();
+  /** Exam-day recall after a review now, per learned item (format doesn't change it). */
+  private readonly reviewedRecall = new Map<ItemId, number>();
+  /** Exam-day recall of a memory that starts now: the same for every unlearned item. */
+  private freshRecall: number | undefined;
   private readonly daysToExam: number;
 
   constructor(private readonly ctx: PickContext) {
@@ -311,17 +315,17 @@ class PickView {
     const belief = this.belief(id);
     const theta = this.thetaOf(id);
     if (belief.memory) {
-      const fsrs = ctx.settings.fsrs;
-      const recallNow = fsrs.recallAt(belief.memory, ctx.now);
-      const ifRecalled = fsrs.review(belief.memory, "good", ctx.now, ctx.options.plannedRetention);
-      const ifForgotten = fsrs.review(
-        belief.memory,
-        "again",
-        ctx.now,
-        ctx.options.plannedRetention,
-      );
-      const recall =
-        recallNow * this.examRecall(ifRecalled) + (1 - recallNow) * this.examRecall(ifForgotten);
+      let recall = this.reviewedRecall.get(id);
+      if (recall === undefined) {
+        const fsrs = ctx.settings.fsrs;
+        const recallNow = fsrs.recallAt(belief.memory, ctx.now);
+        const retention = ctx.options.plannedRetention;
+        const ifRecalled = fsrs.review(belief.memory, "good", ctx.now, retention);
+        const ifForgotten = fsrs.review(belief.memory, "again", ctx.now, retention);
+        recall =
+          recallNow * this.examRecall(ifRecalled) + (1 - recallNow) * this.examRecall(ifForgotten);
+        this.reviewedRecall.set(id, recall);
+      }
       return chanceCorrect(theta, this.questionParams(item, 0)) * recall;
     }
     const ability = chanceCorrect(theta + abilityGain, this.questionParams(item, 0));
@@ -334,6 +338,11 @@ class PickView {
    * the same footing.
    */
   private examRecall(memory: FsrsState | undefined): number {
+    if (!memory) return (this.freshRecall ??= this.projectRecall(undefined));
+    return this.projectRecall(memory);
+  }
+
+  private projectRecall(memory: FsrsState | undefined): number {
     const { ctx } = this;
     const fsrs = ctx.settings.fsrs;
     const state = memory ?? fsrs.review(undefined, "good", ctx.now, ctx.options.plannedRetention);
