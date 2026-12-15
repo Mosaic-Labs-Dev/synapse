@@ -1,6 +1,6 @@
 # ADR-0066: Learning gain for each question and teaching format depends on the student's current ability, with research-based starting values
 
-- **Status:** Proposed
+- **Status:** Accepted as the first version, pending validation in the simulator ([ADR-0055](0055-simulate-before-shipping-selection-rules.md))
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
