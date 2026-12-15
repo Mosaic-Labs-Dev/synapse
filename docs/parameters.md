@@ -70,6 +70,10 @@ The groups:
 | <a id="c27"></a>C27 | Questions left in the batch when the app wakes the AI | About 3 | Could be set from the student's answer speed and measured batch-writing time (10 to 30 seconds, untested) | Team judgement | Proposed | [0037](decisions/0037-runtime-model-bursts.md) |
 | <a id="c28"></a>C28 | Questions per batch | TBD | Trade-off between AI turns used and how stale the plan gets | Team judgement | TBD | [0037](decisions/0037-runtime-model-bursts.md) |
 | <a id="c29"></a>C29 | How much a free-text mark's confidence scales its update | TBD (multiple choice = full update) | Could be checked by hand-marking a sample and comparing with the LLM's stated confidence | Deng et al. (2025) | Proposed | [0043](decisions/0043-scale-updates-by-marking-confidence.md) |
+| <a id="c30"></a>C30 | Past papers reserved by default | TBD, "the most recent few" | The student can change it; a default could follow from how many weeks are left and how many papers exist | Team judgement | Proposed | [0044](decisions/0044-reserve-past-papers-use-isomorphs.md) |
+| <a id="c31"></a>C31 | Isomorph check: maximum wording overlap with the original | TBD | Could be checked by asking students whether an isomorph gave away the original | Team judgement | Proposed | [0044](decisions/0044-reserve-past-papers-use-isomorphs.md) |
+| <a id="c32"></a>C32 | Isomorph check: how close in difficulty to the original | TBD | Per student, compare performance on isomorphs with performance on the original when it is sat | Simon & Hayes (1976) | Proposed | [0044](decisions/0044-reserve-past-papers-use-isomorphs.md) |
+| <a id="c33"></a>C33 | Weight of evidence from a timed past paper | TBD, "strong" | Could be checked against how well timed-paper results predict the real exam | Team judgement | Proposed | [0044](decisions/0044-reserve-past-papers-use-isomorphs.md) |
 
 ## Values to log and hand-check during testing
 
