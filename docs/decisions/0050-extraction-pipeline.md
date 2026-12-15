@@ -166,3 +166,4 @@ Added to the [parameter register](../parameters.md) in the same PR: A5 and A6 (c
 - Yang, Yang et al. (2024). Graphusion. https://arxiv.org/abs/2407.10794 (LLMs are better at listing concepts than linking them, so links get the strictest checks)
 - Tamboli, Maddala et al. (2026). Curriculum Brain. https://arxiv.org/abs/2610.05860 (agent loops produce mutual-prerequisite pairs, so cycles must be handled in code)
 - The file sorting, cycle rule, uncapped tagging and coverage checks: team judgement from a design walkthrough on 2026-12-15, no source.
+- Giving a part's marks to its primary items only ([C36](../parameters.md#c36)): team judgement from 2026-12-15, no source. **Unverified**: we found no study of how to split marks across the skills a question tests. The reason is internal to this design, to avoid counting supporting items twice once prerequisites carry value (proposed as ADR-0052 in [PR 20](https://github.com/Mosaic-Labs-Dev/synapse/pull/20)).
