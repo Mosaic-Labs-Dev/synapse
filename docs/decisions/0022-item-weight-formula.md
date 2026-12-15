@@ -13,6 +13,8 @@
 
 ## Decision (proposed)
 
+> **This formula is a guess with no evidence behind it.** Its shape (add the sources, multiply by recency, gate by syllabus) and every number inside it were chosen by the team without a source. Research into an evidence-based way to weight items is under way; expect this record to be superseded.
+
 **weight = on current syllabus (0 or 1) × Σ over sources (marks × source weight × recency)**
 
 - **Add the evidence:** each source contributes its marks times its source weight ([C18](../parameters.md#c18)), and the contributions add up.
@@ -26,9 +28,9 @@
 
 ## Consequences
 
-- Source weights and the recency rate are guesses for now.
+- The shape of the formula, the source weights and the recency rate are all guesses for now.
 - With no syllabus at all, the gate can't be applied, so recent past papers carry more of that job.
 
 ## Sources
 
-- Team judgement, no source.
+- Team judgement, no source. **No evidence yet.**
