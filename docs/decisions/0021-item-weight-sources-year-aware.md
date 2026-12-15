@@ -4,7 +4,7 @@
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
-- **Superseded by:** None
+- **Superseded by:** in part, [ADR-0059](0059-topic-weights-bayesian-update.md) (recency decay and the trend signal)
 - **Parameters:** [C3](../parameters.md#c3), [C10](../parameters.md#c10), [C11](../parameters.md#c11), [C18](../parameters.md#c18), [C23](../parameters.md#c23)
 
 ## Context
