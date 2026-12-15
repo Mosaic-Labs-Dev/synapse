@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { loadTunables, mergeLectureItems, type LectureItems } from "@synapse/core";
-import { embedderFromEnv } from "../embedder-openai.js";
+import { defaultEmbedder } from "../embedder-local.js";
 import { llmFromEnv } from "../llm-provider.js";
 
 const { positionals, values } = parseArgs({
@@ -30,8 +30,7 @@ if (!llm) {
   console.error(`${missingKey} is not set. Add it to .env (see .env.example).`);
   process.exit(1);
 }
-const embedder = embedderFromEnv();
-if (!embedder) console.warn("No OPENAI_API_KEY for embeddings: merging on labels only.");
+const embedder = defaultEmbedder();
 
 const lectures = (JSON.parse(await readFile(resolve(itemsPath), "utf8")) as LectureItems[]).sort(
   (a, b) => a.fileName.localeCompare(b.fileName, undefined, { numeric: true }),
