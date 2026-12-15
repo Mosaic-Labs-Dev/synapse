@@ -22,7 +22,7 @@ The objective is expected exam-day marks per minute of study ([ADR-0003](0003-ob
     - **Item already learned (it has an FSRS memory, [C43](../parameters.md#c43)): the review makes it last longer.** "Asked now" averages two outcomes, weighted by FSRS's own chance of recall now, R_i(now): recalled raises stability, forgotten lowers it. "Not asked" uses the same FSRS state with no review. A_i is unchanged.
     - **Item not yet learned: practice with feedback raises ability.** "Asked now" raises the ability estimate by δ logits ([B9](../parameters.md#b9)), which raises A_i. The item then starts its FSRS memory.
   - Weighting the memory outcomes by the IRT chance of a correct answer, while measuring "not asked" with FSRS recall, mixes two models. It makes reviews look almost worthless and never picks new items, so we don't do it.
-  - Expected minutes come from [B3](../parameters.md#b3).
+  - Expected minutes come from [ADR-0058](0058-expected-time-per-question.md): a format baseline × a difficulty factor × the student's own speed factor.
 - **Future reviews in the projection ([C37](../parameters.md#c37)).** Two versions will be compared in simulation ([ADR-0055](0055-simulate-before-shipping-selection-rules.md)), and we keep whichever does better:
   - **Version 0** projects to the exam assuming no further reviews. It is cheap, but it favours reviewing late.
   - **Version 1** assumes the item will be reviewed again whenever the calendar's plan says it is due. This is a "rollout" of the existing plan, which handles spacing properly.
