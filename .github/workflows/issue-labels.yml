@@ -44,7 +44,10 @@ jobs:
             if (blocking && labels.includes("sev:critical")) p = "P0";
             else if (blocking || labels.includes("sev:critical")) p = "P1";
             else if (labels.includes("sev:minor")) p = "P3";
-            labels.push(p);
+            // Questions get no priority until a maintainer triages them
+            const isQuestion = (context.payload.issue.labels || []).some((l) => l.name === "type:question");
+            if (!isQuestion) labels.push(p);
+            if (labels.length === 0) return;
 
             await github.rest.issues.addLabels({
               owner: context.repo.owner, repo: context.repo.repo,
