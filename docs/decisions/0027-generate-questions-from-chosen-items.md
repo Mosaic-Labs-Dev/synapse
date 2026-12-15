@@ -1,6 +1,6 @@
 # ADR-0027: Generate questions from chosen items, so their tags are known
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
@@ -11,7 +11,7 @@
 
 The Q-matrix ([ADR-0009](0009-map-prerequisite-web.md)) says which items each question needs. Tagging a question after it is written is error-prone. Synapse writes most of its own questions, so it can decide the items first.
 
-## Decision (proposed)
+## Decision
 
 - The selector picks a **set of items** (one, or several to target at once), and the question is **generated from that set**. Its tags are known by construction.
 - An **embedding check** afterwards compares the question with the map ([ADR-0026](0026-embeddings-shortlist-then-llm-judge.md)). If it lands near items that weren't chosen, the LLM confirms whether it needs them too, and the tags are corrected.

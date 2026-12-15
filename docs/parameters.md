@@ -36,6 +36,7 @@ The groups:
 | <a id="b5"></a>B5 | Fatigue signal and when to end a session | TBD | From how this student's accuracy and speed drift within sessions | Team judgement | TBD | [0005](decisions/0005-engagement-return-not-length.md), [0008](decisions/0008-architecture-map-loop-calendar.md) |
 | <a id="b6"></a>B6 | FSRS forgetting weights | `py-fsrs` v6.3.4 `DEFAULT_PARAMETERS`: 21 weights, the last (decay) = 0.1542 | Re-fit with the FSRS optimiser on this student's own review history once there are enough reviews (threshold TBD) | [py-fsrs v6.3.4](https://github.com/open-spaced-repetition/py-fsrs/blob/v6.3.4/fsrs/scheduler.py) | Accepted (defaults) | [0010](decisions/0010-student-model-irt.md), [0011](decisions/0011-uncertainty-tracking.md) |
 | <a id="b7"></a>B7 | Target retention for scheduling | 0.9 (FSRS default `desired_retention`) | Should not stay fixed: under the objective, the right retention for each item comes from its mark weight and the exam date | [py-fsrs v6.3.4](https://github.com/open-spaced-repetition/py-fsrs/blob/v6.3.4/fsrs/scheduler.py) | Proposed (placeholder) | [0003](decisions/0003-objective-exam-marks-per-minute.md), [0010](decisions/0010-student-model-irt.md) |
+| <a id="b8"></a>B8 | Nudge to "similar to" items after an answer | TBD, weak; their uncertainty stays high | Learned per student from how well one similar item predicts the other for them | Team judgement | Proposed | [0019](decisions/0019-similar-to-edges.md) |
 
 ## C. Hard-coded guesses
 
