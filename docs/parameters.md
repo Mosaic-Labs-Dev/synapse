@@ -81,6 +81,9 @@ The groups:
 | <a id="c36"></a>C36 | How a part's marks are split across its items when there is no mark scheme | Equal shares | None per student; could weight primary items more | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 | <a id="c53"></a>C53 | Access token lifetime on our MCP server | TBD | Security trade-off, not learnable: shorter is safer, longer means fewer refreshes | Team judgement | TBD | [0061](decisions/0061-student-sign-in.md) |
 | <a id="c54"></a>C54 | Refresh token lifetime (how long before a student must sign in again) | TBD | Security trade-off; could be checked against how often students are asked to sign in again in testing | Team judgement | TBD | [0061](decisions/0061-student-sign-in.md) |
+| <a id="c55"></a>C55 | Free cost cap per user on the official hosted server (tokens, rendering and hosting) | TBD | Set from real usage and the funding available | Team judgement | TBD | [0063](decisions/0063-official-hosted-server-funding.md) |
+| <a id="c56"></a>C56 | Fee on the official hosted server, if one is needed | TBD; covers costs only | Set from the measured cost per user | Team judgement | TBD | [0063](decisions/0063-official-hosted-server-funding.md) |
+| <a id="c57"></a>C57 | Demand at which the official hosted server switches from free to a fee | TBD | Set when the funding can no longer cover the free caps | Team judgement | TBD | [0063](decisions/0063-official-hosted-server-funding.md) |
 
 ## Values to log and hand-check during testing
 

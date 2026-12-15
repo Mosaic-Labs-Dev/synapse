@@ -1,4 +1,4 @@
-# ADR-0061: On the hosted server, students sign in with their own Synapse account, not their AI provider's identity
+# ADR-0061: On the official hosted server, students sign in with their own Synapse account, not their AI provider's identity
 
 - **Status:** Accepted
 - **Date:** 2026-12-15
@@ -9,14 +9,14 @@
 
 ## Context
 
-Synapse runs locally by default, with no sign-in. A hosted MCP server is offered for clients that can't reach a local one ([ADR-0062](0062-local-by-default-hosted-option.md)). The hosted server needs to know which student is calling, so each student gets their own map and learner record. Claude and ChatGPT both connect to remote MCP servers using MCP authorization, which is OAuth 2.1: the student signs in once on a page the server controls, and the client then sends a token with each request.
+Synapse runs locally by default, with no sign-in. Self-hosters protect their server with a private access key. We also run an official hosted server for clients that can't reach a local one ([ADR-0062](0062-local-by-default-hosted-option.md)). That server serves many people, so it needs to know which student is calling: each student gets their own map and learner record, and their own cost cap ([ADR-0063](0063-official-hosted-server-funding.md)). Claude and ChatGPT both connect to remote MCP servers using MCP authorization, which is OAuth 2.1: the student signs in once on a page the server controls, and the client then sends a token with each request.
 
 The question is whose identity that sign-in uses: the student's Claude or ChatGPT account, or an account of our own.
 
 ## Decision
 
-- **Only the hosted server needs sign-in.** The local default has none ([ADR-0062](0062-local-by-default-hosted-option.md)).
-- On the hosted server, students sign in through **OAuth, with our own model-agnostic account** (for example Google sign-in or an email link). We **don't** use their Claude or ChatGPT identity.
+- **Only the official hosted server needs sign-in.** The local default has none, and a self-hosted server uses a private access key ([ADR-0062](0062-local-by-default-hosted-option.md)).
+- On the official hosted server, students sign in through **OAuth, with our own model-agnostic account** (for example Google sign-in or an email link). We **don't** use their Claude or ChatGPT identity.
 - Sign-in happens **once per AI account**. After that, the client keeps the session alive with refresh tokens ([C53](../parameters.md#c53), [C54](../parameters.md#c54)).
 - **The same Synapse account works across every client that uses the hosted server**, such as claude.ai and ChatGPT, so one learner record follows the student ([ADR-0036](0036-target-platforms.md)).
 - **We store an account ID and study data only, plus the email address when the student signs in by email link.** The email is kept so they can recover their account, and it is **deleted with the account**. Students can **export** their data and **delete** their account.
@@ -29,7 +29,7 @@ The question is whose identity that sign-in uses: the student's Claude or ChatGP
 ## Alternatives considered
 
 - **Use the student's Claude or ChatGPT identity:** no separate sign-in, but it ties the learner record to one provider, so switching from Claude to ChatGPT would start from scratch. We also found no documented way for either client to pass the end user's identity to a third-party MCP server. ChatGPT can prove the request comes from ChatGPT, but that identifies the client, not the student. (That neither client offers this is **unverified**; we may have missed it.)
-- **A personal API key pasted into the connector settings:** works without OAuth, but it's fiddly for students, easy to leak, and not offered the same way in every client.
+- **A personal access key pasted into the connector settings:** fine for one person self-hosting ([ADR-0062](0062-local-by-default-hosted-option.md)), but for the official server it's fiddly for students, easy to leak, and ChatGPT's docs list only no-auth and OAuth.
 - **No sign-in, an anonymous ID per device:** simplest, but no sync across devices or apps.
 
 ## Consequences

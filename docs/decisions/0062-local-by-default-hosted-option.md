@@ -14,8 +14,9 @@
 ## Decision
 
 - **Default: local.** Anyone who downloads the repo runs Synapse locally: a local MCP server, local storage, and **no sign-in**. Desktop clients that can reach a local server, such as Claude Desktop and Claude Code, connect to it.
-- **Option: hosted.** A hosted MCP server is offered for clients that **can't reach a local server**, such as claude.ai on the web or mobile, and ChatGPT. It syncs across devices.
-- **Only the hosted option uses sign-in**, through our own account ([ADR-0061](0061-student-sign-in.md)).
+- **Option: self-hosted.** A setup guide shows how to host your own MCP server, protected by a **simple private access key** rather than full sign-in.
+- **Option: official hosted server.** We run one for clients that **can't reach a local server**, such as claude.ai on the web or mobile, and ChatGPT. It syncs across devices. How it is paid for is [ADR-0063](0063-official-hosted-server-funding.md).
+- **Only the official hosted server uses sign-in**, through our own account ([ADR-0061](0061-student-sign-in.md)), because it serves many people and caps cost per user.
 
 ## Alternatives considered
 
@@ -24,7 +25,8 @@
 
 ## Consequences
 
-- Local users' data never reaches us. The controller duties in [ADR-0006](0006-per-student-data-only.md) apply only to the hosted option.
+- Local and self-hosted users' data never reaches us. The controller duties in [ADR-0006](0006-per-student-data-only.md) apply only to the official hosted server.
+- An access key sent in a request header works with Claude's custom connectors. ChatGPT's docs list only "no auth" and OAuth, so a key-protected self-hosted server may not work with ChatGPT; self-hosters who need ChatGPT may have to add OAuth. Check this when writing the guide.
 - Two deployment targets to test, with the same tools in both (unchanged from ADR-0007).
 - Local and hosted records are separate. Moving a record between them needs export and import.
 
@@ -32,6 +34,9 @@
 
 - MCP, Connect to local MCP servers (local servers in desktop clients): https://modelcontextprotocol.io/docs/develop/connect-local-servers
 - Claude Code, MCP: https://code.claude.com/docs/en/mcp
+- Claude connectors, authentication (OAuth, a static credential in a header, or none): https://claude.com/docs/connectors/building/authentication
+- OpenAI Apps SDK, Authentication (tools are `noauth` or `oauth2`): https://developers.openai.com/apps-sdk/build/auth
+- RFC 6750, bearer tokens: https://datatracker.ietf.org/doc/html/rfc6750
 - Claude custom connectors with remote MCP (claude.ai connects from Anthropic's cloud, so the server must be publicly reachable over HTTPS): https://claude.com/docs/connectors/custom/remote-mcp
 - OpenAI Apps SDK, Deploy (a publicly reachable HTTPS endpoint): https://developers.openai.com/apps-sdk/deploy
 - Choosing local as the default: team judgement, no source.
