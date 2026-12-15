@@ -35,6 +35,11 @@ export const Classification = z.object({
   year: z.number().int().nullable(),
   /** The lecture or supervision number, if it has one. */
   number: z.number().int().nullable(),
+  /**
+   * The last number a file covers, when it covers several, such as a double
+   * lecture numbered "3-4". Null when it covers just one.
+   */
+  numberEnd: z.number().int().nullable(),
   /** How sure the model is, from 0 to 1. */
   confidence: z.number().min(0).max(1),
   reason: z.string(),
@@ -66,6 +71,7 @@ Reply with only a JSON object with these fields:
 {"kind": one of the kinds above, "title": the document's own title, "description": a few words on what the file actually is,
  "year": the exam year for a past paper or the year the file is about, or null,
  "number": the lecture or supervision number, or null,
+ "numberEnd": the last number when the file covers several, such as 4 for "Lecture 3-4", or null,
  "confidence": a number from 0 to 1, "reason": one sentence}`;
 
 /** Classifies one file from its first pages (tunable C46). */
@@ -118,17 +124,18 @@ export function findGaps(files: ClassifiedFile[]): Gap[] {
   }
 
   for (const kind of ["lecture", "supervision"] as const) {
-    const numbers = ofKind(kind)
-      .map((f) => f.number)
-      .filter((n): n is number => n !== null);
+    // Every number each file covers: a double lecture "3-4" covers 3 and 4.
+    const covered = ofKind(kind).flatMap((f) =>
+      f.number === null ? [] : range(f.number, Math.max(f.number, f.numberEnd ?? f.number)),
+    );
     const seen = new Set<number>();
-    for (const n of numbers) {
+    for (const n of covered) {
       if (seen.has(n)) {
         gaps.push({ kind: "duplicate-number", message: `More than one ${kind} is numbered ${n}.` });
       }
       seen.add(n);
     }
-    const highest = Math.max(0, ...numbers);
+    const highest = Math.max(0, ...covered);
     for (let n = 1; n < highest; n++) {
       if (!seen.has(n)) {
         gaps.push({ kind: "missing-number", message: `${capitalise(kind)} ${n} is missing.` });
@@ -136,6 +143,10 @@ export function findGaps(files: ClassifiedFile[]): Gap[] {
     }
   }
   return gaps;
+}
+
+function range(from: number, to: number): number[] {
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }
 
 function capitalise(text: string): string {
