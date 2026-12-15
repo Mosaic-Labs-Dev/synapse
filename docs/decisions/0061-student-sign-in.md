@@ -1,6 +1,6 @@
 # ADR-0061: On the official hosted server, students sign in with their own Synapse account, not their AI provider's identity
 
-- **Status:** Accepted
+- **Status:** Accepted, on hold: deferred until there is demand ([ADR-0068](0068-local-and-self-hosted-only-for-now.md))
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None

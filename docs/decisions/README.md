@@ -14,7 +14,7 @@ Read these in order to see how the design got to where it is.
 
 **Which methods?** Retrieval practice, spacing, immediate feedback, worked examples that fade, interleaving, and self-explanation as one tool among them ([ADR-0004](0004-evidence-based-methods.md)). Spacing only works if students return, so we optimise for return, not session length ([ADR-0005](0005-engagement-return-not-length.md)).
 
-**Whose data, where, and who pays?** We learn from each student's own data only, with no pooling ([ADR-0006](0006-per-student-data-only.md)). Synapse runs locally by default, either as a standalone desktop app using the student's own API key or as a local server for Claude Desktop and Claude Code, with an optional sync server that stores only learner records. People can self-host a server with a private access key, and we run an official hosted server for clients that can't reach a local one, such as claude.ai and ChatGPT ([ADR-0062](0062-local-by-default-hosted-option.md), superseding [ADR-0007](0007-remote-mcp-server-with-local-option.md)). The official server is free in v1 with per-user cost caps; how it is funded after that is open ([ADR-0063](0063-official-hosted-server-funding.md), Proposed). LLM work runs on the student's own model or API key, never at our cost ([ADR-0016](0016-extraction-on-students-own-model.md)). On the official hosted server and the sync server, students sign in once with their own Synapse account, not their Claude or ChatGPT identity ([ADR-0061](0061-student-sign-in.md)). In chat the tutor uses the chat's model; with an API key, the student picks a quality and cost tier at onboarding ([ADR-0067](0067-model-quality-cost-picker.md)).
+**Whose data, where, and who pays?** We learn from each student's own data only, with no pooling ([ADR-0006](0006-per-student-data-only.md)). Synapse runs locally by default, either as a standalone desktop app using the student's own API key or as a local server for Claude Desktop and Claude Code, with an optional sync server that stores only learner records. People can self-host a server with a private access key, and we run an official hosted server for clients that can't reach a local one, such as claude.ai and ChatGPT ([ADR-0062](0062-local-by-default-hosted-option.md), superseding [ADR-0007](0007-remote-mcp-server-with-local-option.md)). The official server is free in v1 with per-user cost caps; how it is funded after that is open ([ADR-0063](0063-official-hosted-server-funding.md), Proposed). LLM work runs on the student's own model or API key, never at our cost ([ADR-0016](0016-extraction-on-students-own-model.md)). On the official hosted server and the sync server, students sign in once with their own Synapse account, not their Claude or ChatGPT identity ([ADR-0061](0061-student-sign-in.md)). In chat the tutor uses the chat's model; with an API key, the student picks a quality and cost tier at onboarding ([ADR-0067](0067-model-quality-cost-picker.md)). **For now, only the local and self-hosted options are built.** The official hosted server, the sync server and our own sign-in wait until there is demand ([ADR-0068](0068-local-and-self-hosted-only-for-now.md)).
 
 **How does it work?** A map of examinable items built from uploads, a loop that picks an item and a way to present it, evaluates the answer and updates, and a calendar planned to the exam date ([ADR-0008](0008-architecture-map-loop-calendar.md)). The map is a web of prerequisites between small, testable items, built by an LLM and checked by code ([ADR-0009](0009-map-prerequisite-web.md)).
 
@@ -104,13 +104,14 @@ Read these in order to see how the design got to where it is.
 | [0058](0058-expected-time-per-question.md) | Expected time per question: format baseline, scaled by difficulty and the student's own speed | Accepted (first version, pending simulator validation) |
 | [0059](0059-topic-weights-bayesian-update.md) | Topic weights: a syllabus prior updated by past papers | Proposed |
 | [0060](0060-detect-fatigue-from-own-baseline.md) | A per-student focus model that detects fatigue and paces sessions with breaks | Accepted (first version, pending simulator validation) |
-| [0061](0061-student-sign-in.md) | On the official hosted server, students sign in with their own Synapse account, not their AI provider's identity | Accepted |
-| [0062](0062-local-by-default-hosted-option.md) | Run locally by default; a hosted server for clients that can't reach a local one | Accepted |
-| [0063](0063-official-hosted-server-funding.md) | The official hosted server is free in v1, with per-user cost caps; payment comes later | Proposed |
+| [0061](0061-student-sign-in.md) | On the official hosted server, students sign in with their own Synapse account, not their AI provider's identity | Accepted, on hold |
+| [0062](0062-local-by-default-hosted-option.md) | Run locally by default; a hosted server for clients that can't reach a local one | Accepted, partly superseded by 0068 |
+| [0063](0063-official-hosted-server-funding.md) | The official hosted server is free in v1, with per-user cost caps; payment comes later | Proposed, on hold |
 | [0064](0064-share-everything-thin-platform-adapters.md) | The standalone app and the MCP app share everything except thin platform adapters | Accepted |
 | [0065](0065-teaching-and-switching-cost-time.md) | Expected time counts teaching, re-teaching and switching topic, so related questions chain | Accepted (first version, pending simulator validation) |
 | [0066](0066-prior-learning-gain-per-format.md) | Learning gain for each question and teaching format depends on the student's current ability, with research-based starting values | Accepted (first version, pending simulator validation) |
 | [0067](0067-model-quality-cost-picker.md) | In chat, use the chat's model; with an API key, the student picks a quality and cost tier | Accepted |
+| [0068](0068-local-and-self-hosted-only-for-now.md) | Local and self-hosted only for now; no official hosted server until there is demand | Accepted |
 
 ## Statuses
 
@@ -121,7 +122,7 @@ Read these in order to see how the design got to where it is.
 
 ## Adding or changing a decision
 
-1. Copy [0000-template.md](0000-template.md) to the next number, for example `0049-short-title.md`.
+1. Copy [0000-template.md](0000-template.md) to the next number, for example `0069-short-title.md`.
 2. Fill it in. Keep it to about one screen. Cite sources with a DOI or link, and mark anything you couldn't check as **unverified**.
 3. If it sets or changes a value, add or update the row in the [parameter register](../parameters.md).
 4. If it replaces an earlier ADR, set the old ADR's status to "Superseded by" with a link. Don't edit the old decision itself.

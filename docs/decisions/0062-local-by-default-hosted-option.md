@@ -1,10 +1,10 @@
 # ADR-0062: Run locally by default; a hosted server for clients that can't reach a local one
 
-- **Status:** Accepted
+- **Status:** Accepted (partly superseded by [ADR-0068](0068-local-and-self-hosted-only-for-now.md))
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** [ADR-0007](0007-remote-mcp-server-with-local-option.md)
-- **Superseded by:** None
+- **Superseded by:** [ADR-0068](0068-local-and-self-hosted-only-for-now.md), in part: the official hosted server and the sync server are deferred until there is demand
 - **Parameters:** None
 
 ## Context
