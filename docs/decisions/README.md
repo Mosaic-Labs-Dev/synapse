@@ -14,7 +14,7 @@ Read these in order to see how the design got to where it is.
 
 **Which methods?** Retrieval practice, spacing, immediate feedback, worked examples that fade, interleaving, and self-explanation as one tool among them ([ADR-0004](0004-evidence-based-methods.md)). Spacing only works if students return, so we optimise for return, not session length ([ADR-0005](0005-engagement-return-not-length.md)).
 
-**Whose data, where, and who pays?** We learn from each student's own data only, with no pooling ([ADR-0006](0006-per-student-data-only.md)). Data lives on a remote MCP server that syncs across devices, with a local option ([ADR-0007](0007-remote-mcp-server-with-local-option.md)). LLM work runs on the student's own model or API key, never at our cost ([ADR-0016](0016-extraction-on-students-own-model.md)).
+**Whose data, where, and who pays?** We learn from each student's own data only, with no pooling ([ADR-0006](0006-per-student-data-only.md)). Synapse runs locally by default, either as a standalone desktop app using the student's own API key or as a local server for Claude Desktop and Claude Code, with an optional sync server that stores only learner records. People can self-host a server with a private access key, and we run an official hosted server for clients that can't reach a local one, such as claude.ai and ChatGPT ([ADR-0062](0062-local-by-default-hosted-option.md), superseding [ADR-0007](0007-remote-mcp-server-with-local-option.md)). The official server is free in v1 with per-user cost caps; how it is funded after that is open ([ADR-0063](0063-official-hosted-server-funding.md), Proposed). LLM work runs on the student's own model or API key, never at our cost ([ADR-0016](0016-extraction-on-students-own-model.md)). On the official hosted server and the sync server, students sign in once with their own Synapse account, not their Claude or ChatGPT identity ([ADR-0061](0061-student-sign-in.md)). In chat the tutor uses the chat's model; with an API key, the student picks a quality and cost tier at onboarding ([ADR-0067](0067-model-quality-cost-picker.md)).
 
 **How does it work?** A map of examinable items built from uploads, a loop that picks an item and a way to present it, evaluates the answer and updates, and a calendar planned to the exam date ([ADR-0008](0008-architecture-map-loop-calendar.md)). The map is a web of prerequisites between small, testable items, built by an LLM and checked by code ([ADR-0009](0009-map-prerequisite-web.md)).
 
@@ -38,7 +38,7 @@ Read these in order to see how the design got to where it is.
 
 **Where does it run?** Claude and ChatGPT, with Gemini only through the standalone app ([ADR-0036](0036-target-platforms.md)). The app runs continuously while the AI works in bursts, woken when the question batch runs low ([ADR-0037](0037-runtime-model-bursts.md), Proposed, untested).
 
-**How do we build it?** Start from a thin end-to-end loop, test it on real use and iterate, with no scope cut ([ADR-0029](0029-iterate-from-thin-loop.md)). Expect records here to be superseded as testing teaches us more. Every tunable value lives in one file that an MCP tool can read and adjust ([ADR-0047](0047-tunables-file-and-mcp-tool.md)), with guardrails proposed in [ADR-0048](0048-tunables-guardrails.md). The code is one shared core with a web app for playtesting and the MCP app as front ends ([ADR-0049](0049-typescript-monorepo-shared-core.md), Proposed).
+**How do we build it?** Start from a thin end-to-end loop, test it on real use and iterate, with no scope cut ([ADR-0029](0029-iterate-from-thin-loop.md)). Expect records here to be superseded as testing teaches us more. Every tunable value lives in one file that an MCP tool can read and adjust ([ADR-0047](0047-tunables-file-and-mcp-tool.md)), with guardrails proposed in [ADR-0048](0048-tunables-guardrails.md). The code is one shared core with a web app for playtesting and the MCP app as front ends ([ADR-0049](0049-typescript-monorepo-shared-core.md), Proposed). The standalone app and the MCP app share one core and one set of UI components, with only thin platform adapters on top ([ADR-0064](0064-share-everything-thin-platform-adapters.md)).
 
 ## Index
 
@@ -50,7 +50,7 @@ Read these in order to see how the design got to where it is.
 | [0004](0004-evidence-based-methods.md) | Build on robust learning-science methods | Accepted |
 | [0005](0005-engagement-return-not-length.md) | Optimise for students coming back, not session length | Accepted |
 | [0006](0006-per-student-data-only.md) | Learn from each student's own data only, with no pooling | Accepted |
-| [0007](0007-remote-mcp-server-with-local-option.md) | Remote MCP server with sync by default, local server as an option | Accepted |
+| [0007](0007-remote-mcp-server-with-local-option.md) | Remote MCP server with sync by default, local server as an option | Superseded by 0062 |
 | [0008](0008-architecture-map-loop-calendar.md) | Architecture: a living map, a select-evaluate-update loop, and an auto-planned calendar | Accepted |
 | [0009](0009-map-prerequisite-web.md) | The Map is a prerequisite web of testable items | Accepted |
 | [0010](0010-student-model-irt.md) | Student model: item response theory per item, with FSRS for forgetting | Accepted |
@@ -104,8 +104,13 @@ Read these in order to see how the design got to where it is.
 | [0058](0058-expected-time-per-question.md) | Expected time per question: format baseline, scaled by difficulty and the student's own speed | Accepted (first version, pending simulator validation) |
 | [0059](0059-topic-weights-bayesian-update.md) | Topic weights: a syllabus prior updated by past papers | Proposed |
 | [0060](0060-detect-fatigue-from-own-baseline.md) | A per-student focus model that detects fatigue and paces sessions with breaks | Accepted (first version, pending simulator validation) |
+| [0061](0061-student-sign-in.md) | On the official hosted server, students sign in with their own Synapse account, not their AI provider's identity | Accepted |
+| [0062](0062-local-by-default-hosted-option.md) | Run locally by default; a hosted server for clients that can't reach a local one | Accepted |
+| [0063](0063-official-hosted-server-funding.md) | The official hosted server is free in v1, with per-user cost caps; payment comes later | Proposed |
+| [0064](0064-share-everything-thin-platform-adapters.md) | The standalone app and the MCP app share everything except thin platform adapters | Accepted |
 | [0065](0065-teaching-and-switching-cost-time.md) | Expected time counts teaching, re-teaching and switching topic, so related questions chain | Accepted (first version, pending simulator validation) |
 | [0066](0066-prior-learning-gain-per-format.md) | Learning gain for each question and teaching format depends on the student's current ability, with research-based starting values | Accepted (first version, pending simulator validation) |
+| [0067](0067-model-quality-cost-picker.md) | In chat, use the chat's model; with an API key, the student picks a quality and cost tier | Accepted |
 
 ## Statuses
 
