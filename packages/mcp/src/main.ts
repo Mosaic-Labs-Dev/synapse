@@ -14,14 +14,14 @@ import { join } from "node:path";
 import { JsonFileStore, loadTunables, openDatabase, TutorLog } from "@synapse/core";
 import { createServer, type Deps } from "./server.js";
 
-const dataDir = process.env.SYNAPSE_DATA_DIR ?? ".data";
+const dataDir = process.env.SYNAPSE_DATA_DIR || ".data";
 mkdirSync(dataDir, { recursive: true });
 
 const deps: Deps = {
   store: new JsonFileStore(dataDir),
   tunables: await loadTunables(),
   // One SQLite file for questions, answers and notes (ADR-0069).
-  tutorLog: new TutorLog(openDatabase(process.env.SYNAPSE_DB_PATH ?? join(dataDir, "synapse.db"))),
+  tutorLog: new TutorLog(openDatabase(process.env.SYNAPSE_DB_PATH || join(dataDir, "synapse.db"))),
 };
 
 if (process.argv.includes("--stdio")) {
