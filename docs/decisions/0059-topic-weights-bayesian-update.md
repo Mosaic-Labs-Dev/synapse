@@ -3,9 +3,9 @@
 - **Status:** Proposed
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
-- **Supersedes:** [ADR-0022](0022-item-weight-formula.md), and part of [ADR-0021](0021-item-weight-sources-year-aware.md): "recent papers count more" and "a topic appearing less and less often is a signal"
+- **Supersedes:** [ADR-0022](0022-item-weight-formula.md); part of [ADR-0021](0021-item-weight-sources-year-aware.md): "recent papers count more" and "a topic appearing less and less often is a signal"; part of [ADR-0030](0030-marks-at-stake.md): "chance of appearing × marks" and the floor on the chance of appearing
 - **Superseded by:** None
-- **Parameters:** [A4](../parameters.md#a4), [C11](../parameters.md#c11) (changed), [C18](../parameters.md#c18) (changed), [C23](../parameters.md#c23) (dropped), new rows [B11](../parameters.md#b11), [B12](../parameters.md#b12)
+- **Parameters:** [A4](../parameters.md#a4), [C11](../parameters.md#c11) (changed), [C18](../parameters.md#c18) (changed), [C23](../parameters.md#c23) (dropped), [C10](../parameters.md#c10) (dropped), new rows [B11](../parameters.md#b11), [B12](../parameters.md#b12)
 
 ## Context
 
@@ -27,7 +27,11 @@ For each course, we will estimate each topic's share of the exam's marks, then s
 
 A topic never seen in a paper keeps a share κ × m_k ÷ (κ + papers seen). That share shrinks as more papers leave it out, but never reaches zero.
 
+**Marks at stake are expected marks, taken straight from this model.** A topic's marks at stake = share_k × the marks on the coming paper. They are split among the topic's items by how past questions on the topic were tagged, and untagged items get an equal slice. This replaces [ADR-0030](0030-marks-at-stake.md)'s "chance the item appears × marks if it does". The two are the same quantity, so estimating them separately counts the evidence twice. The never-zero prior share does the job of ADR-0030's floor ([C10](../parameters.md#c10), now dropped). ADR-0030's point that understanding insures against unseen questions still stands, through [ADR-0052](0052-prerequisites-carry-value.md).
+
 ## Alternatives considered
+
+- **Keep "chance of appearing × marks" ([ADR-0030](0030-marks-at-stake.md)):** it needs a separate chance and a separate mark size, plus a guessed floor, for what is one quantity.
 
 - **Keep [ADR-0022](0022-item-weight-formula.md)'s additive formula:** it mixes lecture time and syllabus with marks, and its numbers had no source.
 - **Recency decay by year:** no evidence for or against it in exams. We start without it and let the backtest add it.
@@ -36,10 +40,9 @@ A topic never seen in a paper keeps a share κ × m_k ÷ (κ + papers seen). Tha
 
 ## Consequences
 
-- Weights stay sensible with zero, one or many papers. One paper can't swamp a topic, and unexamined topics keep some weight, which fits [ADR-0030](0030-marks-at-stake.md)'s floor.
+- Weights stay sensible with zero, one or many papers. One paper can't swamp a topic, and unexamined topics keep some weight without a separate floor.
 - Topic granularity matters: if topics are too fine, every topic looks "never examined". Topics come from the map.
 - Choice papers ("answer 3 of 5") are not modelled. They need their own rule.
-- [ADR-0030](0030-marks-at-stake.md) defines marks at stake as chance of appearing × marks. A topic's share × paper marks is already expected marks. How the two fit together is **open** and needs a follow-up decision.
 
 ## Sources
 
