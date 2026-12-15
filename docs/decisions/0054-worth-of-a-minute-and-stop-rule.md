@@ -20,7 +20,7 @@ The objective is per minute ([ADR-0003](0003-objective-exam-marks-per-minute.md)
 - **A session suggests stopping when the first of these happens:**
   1. the best available score falls below the day's worth of a minute;
   2. fatigue shows in the student's own accuracy and speed ([B5](../parameters.md#b5));
-  3. the session reaches the student's time-on-task limit ([C15](../parameters.md#c15), [ADR-0060](0060-detect-fatigue-from-own-baseline.md)).
+  3. the focus model says a break or ending gives more than carrying on ([ADR-0060](0060-detect-fatigue-from-own-baseline.md)).
   These are suggestions, not limits. Reason 1 usually means more questions today add little, because reviews work better spread out, so the app suggests coming back later. The last question is chosen to be a likely win ([ADR-0005](0005-engagement-return-not-length.md)). A student who wants to keep going can.
 
 ## Alternatives considered
