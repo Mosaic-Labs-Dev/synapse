@@ -1,0 +1,69 @@
+name: Bug report
+description: Something is broken or behaves wrongly.
+labels: ["type:bug", "status:needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Severity, area and critical path are turned into labels automatically; a maintainer confirms the priority.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Upload ...
+        2. Ask ...
+        3. See ...
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - Critical - core flow broken, data loss, or no workaround
+        - Major - important feature broken, workaround exists
+        - Minor - cosmetic or small annoyance
+    validations:
+      required: true
+  - type: dropdown
+    id: critical-path
+    attributes:
+      label: Does this block the critical path?
+      description: Yes if it stops the demo working or stops someone else from continuing their work.
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Tutor skill
+        - MCP server
+        - Widget / UI
+        - Docs
+        - Infra / CI
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Where it happened (Claude / ChatGPT / Gemini, web or desktop, OS, commit or version).
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste error output or drop screenshots here. Remove any API keys first.

@@ -1,0 +1,70 @@
+name: Feature or task
+description: New capability, planned work, docs, or a time-boxed spike.
+labels: ["status:needs-triage"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Type
+      options:
+        - Feature
+        - Enhancement (improve something that works)
+        - Task
+        - Docs
+        - Spike (time-boxed research)
+        - Chore (tooling, deps, refactor)
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should be true when this is done, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Checkable acceptance criteria.
+      value: |
+        - [ ] 
+    validations:
+      required: true
+  - type: dropdown
+    id: critical-path
+    attributes:
+      label: Does this block the critical path?
+      description: Yes if the demo or someone else's work can't move until this lands.
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Tutor skill
+        - MCP server
+        - Widget / UI
+        - Docs
+        - Infra / CI
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size estimate
+      options:
+        - S - under 1 hour
+        - M - 1 to 3 hours
+        - L - over 3 hours (please split)
+        - Not sure
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes, links, dependencies
+      description: Related issues ("depends on #12"), designs, references.

@@ -1,0 +1,51 @@
+# Turns issue-form answers into labels and suggests a priority.
+# The triager confirms the priority and removes status:needs-triage.
+name: Label issues from form
+on:
+  issues:
+    types: [opened]
+permissions:
+  issues: write
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const body = context.payload.issue.body || "";
+            // Issue forms render each field as "### Label\n\nAnswer"
+            const answer = (heading) => {
+              const m = body.match(new RegExp("### " + heading + "[^\\n]*\\n+([^\\n]+)"));
+              return m ? m[1].trim() : "";
+            };
+            const labels = [];
+            const sev = answer("Severity");
+            if (sev.startsWith("Critical")) labels.push("sev:critical");
+            else if (sev.startsWith("Major")) labels.push("sev:major");
+            else if (sev.startsWith("Minor")) labels.push("sev:minor");
+
+            const blocking = answer("Does this block the critical path") === "Yes";
+            if (blocking) labels.push("critical-path");
+
+            const areas = { "Tutor skill": "area:skill", "MCP server": "area:mcp-server",
+              "Widget / UI": "area:widget", "Docs": "area:docs", "Infra / CI": "area:infra" };
+            if (areas[answer("Area")]) labels.push(areas[answer("Area")]);
+
+            const kinds = { "Feature": "type:feature", "Enhancement (improve something that works)": "type:enhancement", "Task": "type:task", "Docs": "type:docs",
+              "Spike (time-boxed research)": "type:spike", "Chore (tooling, deps, refactor)": "type:chore" };
+            if (kinds[answer("Type")]) labels.push(kinds[answer("Type")]);
+
+            const size = answer("Size estimate").charAt(0);
+            if (["S", "M", "L"].includes(size)) labels.push("size:" + size);
+
+            // Suggested priority, per CONTRIBUTING.md
+            let p = "P2";
+            if (blocking && labels.includes("sev:critical")) p = "P0";
+            else if (blocking || labels.includes("sev:critical")) p = "P1";
+            else if (labels.includes("sev:minor")) p = "P3";
+            labels.push(p);
+
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner, repo: context.repo.repo,
+              issue_number: context.payload.issue.number, labels });
