@@ -4,7 +4,7 @@ Guidance for Claude (and other coding agents) working in this repository. Humans
 
 ## What Synapse is
 
-Synapse is an open-source AI tutor that prepares a student for a specific exam. Its objective is expected exam-day marks per minute of study ([ADR-0003](docs/decisions/0003-objective-exam-marks-per-minute.md)). It runs as an MCP server with a widget inside AI chat clients that support MCP apps (Claude and ChatGPT), locally by default, with a hosted server for clients that can't reach a local one ([ADR-0062](docs/decisions/0062-local-by-default-hosted-option.md)).
+Synapse is an open-source AI tutor that prepares a student for a specific exam. Its objective is expected exam-day marks per minute of study ([ADR-0003](docs/decisions/0003-objective-exam-marks-per-minute.md)). It runs locally by default, as a standalone desktop app with the student's own API key or as an MCP server with a widget in Claude Desktop and Claude Code, with a hosted server for clients that can't reach a local one, such as claude.ai and ChatGPT ([ADR-0062](docs/decisions/0062-local-by-default-hosted-option.md)).
 
 **The design is being rebuilt from first principles** ([ADR-0002](docs/decisions/0002-rebuild-from-first-principles.md)). Earlier notes, loops and design principles were dropped. The design lives only in [docs/decisions/](docs/decisions/README.md), with every value in [docs/parameters.md](docs/parameters.md). Read them before building anything, and don't reintroduce an earlier idea without a new ADR.
 
