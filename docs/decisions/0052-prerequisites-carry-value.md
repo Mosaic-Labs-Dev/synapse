@@ -1,6 +1,6 @@
 # ADR-0052: Prerequisites carry value in the score, not a hard gate
 
-- **Status:** Proposed
+- **Status:** Accepted as the first version, pending validation in the simulator ([ADR-0055](0055-simulate-before-shipping-selection-rules.md))
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
@@ -11,7 +11,7 @@
 
 The map is a web of prerequisites with AND/OR groups ([ADR-0009](0009-map-prerequisite-web.md)). A common way to use it is a hard gate: an item can't be asked until its prerequisites are "mastered". A gate is all or nothing. It ignores partial knowledge, needs a mastery cut-off, and never credits a prerequisite for the marks it unlocks. The scoring rule in [ADR-0051](0051-score-by-change-in-exam-day-marks.md) needs prerequisites expressed as probabilities instead.
 
-## Decision (proposed)
+## Decision
 
 - **An item's exam-day chance includes its prerequisites' exam-day chances ([A8](../parameters.md#a8)).** For an AND group, multiply the prerequisites' chances. For an OR group, use 1 − the product of (1 − each chance). On the exam, an application question needs its prerequisites recalled on the same day.
 - **A prerequisite gets credit for the marks it unlocks.** Its score adds w_j × the change in P_j(exam) for each item j that depends on it. For now only direct dependents count ([C38](../parameters.md#c38)).

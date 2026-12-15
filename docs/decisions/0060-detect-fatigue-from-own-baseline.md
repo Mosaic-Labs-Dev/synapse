@@ -1,6 +1,6 @@
 # ADR-0060: A per-student focus model that detects fatigue and paces sessions with breaks
 
-- **Status:** Proposed
+- **Status:** Accepted as the first version, pending validation in the simulator ([ADR-0055](0055-simulate-before-shipping-selection-rules.md))
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
@@ -11,7 +11,7 @@
 
 Sessions end when fatigue sets in, judged from the student's own drop in accuracy and speed ([ADR-0005](0005-engagement-return-not-length.md)), and the stop rule uses fatigue ([ADR-0054](0054-worth-of-a-minute-and-stop-rule.md)). Detecting fatigue is not enough. Focus falls with time on task and comes back with rest, so a session can be paced and broken up to get more learning from the same time. We don't ask students how tired they are ([ADR-0014](0014-confidence-signals.md)), and we learn only from each student's own data ([ADR-0006](0006-per-student-data-only.md)).
 
-## Decision (proposed)
+## Decision
 
 ### 1. A focus state, fitted per student
 
