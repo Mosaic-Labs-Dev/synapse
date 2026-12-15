@@ -24,6 +24,8 @@ The groups:
 | <a id="a2"></a>A2 | Cycles allowed in the map | None | "A needs B and B needs A" can't both be true for prerequisites | Structural rule | Accepted | [0009](decisions/0009-map-prerequisite-web.md) |
 | <a id="a3"></a>A3 | Edges stored | Direct prerequisites only (indirect ones removed) | Indirect links follow from direct ones; storing both double-counts | Structural rule | Accepted | [0009](decisions/0009-map-prerequisite-web.md) |
 | <a id="a4"></a>A4 | Syllabus gate on item weight | 0 if the topic is off the current syllabus, 1 if on | A topic that can't be examined is worth no marks | Structural rule | Proposed | [0022](decisions/0022-item-weight-formula.md) |
+| <a id="a5"></a>A5 | Items per lecture section | At least 1 | A section that teaches nothing testable means extraction missed something | Structural rule | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
+| <a id="a6"></a>A6 | Items per past-paper part | At least 1 | Every examinable part tests something on the map; if not, the map has a gap | Structural rule | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 
 ## B. Default, then learned per student
 
@@ -50,7 +52,7 @@ The groups:
 | <a id="c6"></a>C6 | Placement test length | 10 to 15 questions | Could become a stopping rule: stop when uncertainty across the map falls below a level | ALEKS caps at about 30; our number is team judgement | Accepted | [0012](decisions/0012-placement-diagnostic.md) |
 | <a id="c7"></a>C7 | Items extracted per lecture | About 15 to 40; outliers re-extracted | Check against hand-built maps for a few courses | Map-extraction research note; team judgement | Proposed | [0009](decisions/0009-map-prerequisite-web.md) |
 | <a id="c8"></a>C8 | Existing items shortlisted by embeddings when merging a new one | Top 10 by similarity | Measure missed merges on a hand-checked sample | Team judgement | Proposed | [0009](decisions/0009-map-prerequisite-web.md), [0026](decisions/0026-embeddings-shortlist-then-llm-judge.md) |
-| <a id="c9"></a>C9 | Items tagged per question | 1 to 3 | Check tag precision by hand | Moore et al. (2024) | Proposed | [0009](decisions/0009-map-prerequisite-web.md) |
+| <a id="c9"></a>C9 | Items tagged per question part | No cap; the primary items are marked (was 1 to 3) | Check tag precision by hand, and whether the primary flag picks out the main skill | Moore et al. (2024); team judgement | Proposed | [0009](decisions/0009-map-prerequisite-web.md), [0050](decisions/0050-extraction-pipeline.md) |
 | <a id="c10"></a>C10 | Floor on the chance that a syllabus item appears in the exam | TBD, "small, not zero" | None per student; a judgement about exam setters. Too high crowds out common items, too low leaves surprises unprepared | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md), [0021](decisions/0021-item-weight-sources-year-aware.md), [0030](decisions/0030-marks-at-stake.md) |
 | <a id="c11"></a>C11 | Recency decay: how much less each year-older past paper counts | TBD | None per student; could be checked against which topics actually came up in recent years | Team judgement | TBD | [0021](decisions/0021-item-weight-sources-year-aware.md), [0022](decisions/0022-item-weight-formula.md) |
 | <a id="c12"></a>C12 | When a student's answers weaken a prerequisite edge for them | TBD (for example, repeatedly passing B while failing A) | Per student only, so slow and noisy | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md) |
@@ -74,6 +76,9 @@ The groups:
 | <a id="c31"></a>C31 | Isomorph check: maximum wording overlap with the original | TBD | Could be checked by asking students whether an isomorph gave away the original | Team judgement | Proposed | [0044](decisions/0044-reserve-past-papers-use-isomorphs.md) |
 | <a id="c32"></a>C32 | Isomorph check: how close in difficulty to the original | TBD | Per student, compare performance on isomorphs with performance on the original when it is sat | Simon & Hayes (1976) | Proposed | [0044](decisions/0044-reserve-past-papers-use-isomorphs.md) |
 | <a id="c33"></a>C33 | Weight of evidence from a timed past paper | TBD, "strong" | Could be checked against how well timed-paper results predict the real exam | Team judgement | Proposed | [0044](decisions/0044-reserve-past-papers-use-isomorphs.md) |
+| <a id="c34"></a>C34 | Classification confidence below which an uploaded file is flagged for the student | TBD | Could be learned per student from how often they correct each kind of file | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
+| <a id="c35"></a>C35 | Lecture chunk size for extraction | TBD | Compare coverage at different sizes on the test course | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
+| <a id="c36"></a>C36 | How a part's marks are split across its items when there is no mark scheme | Equal shares | None per student; could weight primary items more | Team judgement | Proposed | [0050](decisions/0050-extraction-pipeline.md) |
 
 ## Values to log and hand-check during testing
 

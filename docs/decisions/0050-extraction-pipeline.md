@@ -5,7 +5,7 @@
 - **Deciders:** vishnu72-dev
 - **Supersedes:** Part of [ADR-0009](0009-map-prerequisite-web.md): typing items at extraction, and breaking cycles by dropping the weakest edge. Changes register value [C9](../parameters.md#c9).
 - **Superseded by:** None
-- **Parameters:** [C7](../parameters.md#c7), [C8](../parameters.md#c8), [C9](../parameters.md#c9) (changed), [C20](../parameters.md#c20), [C30](../parameters.md#c30), and new rows A5, A6, C34, C35, C36 (see [Register changes](#register-changes))
+- **Parameters:** [C7](../parameters.md#c7), [C8](../parameters.md#c8), [C9](../parameters.md#c9) (changed), [C20](../parameters.md#c20), [C30](../parameters.md#c30), and new rows [A5](../parameters.md#a5), [A6](../parameters.md#a6), [C34](../parameters.md#c34), [C35](../parameters.md#c35), [C36](../parameters.md#c36)
 
 ## Context
 
@@ -27,7 +27,7 @@ Extraction runs in the steps below. **The student never sees the map and never h
 
 - The student drops everything into one folder. The model **classifies each file** as lecture, supervision, past paper, syllabus or other. It also reads off details such as the **year** of a past paper ([ADR-0021](0021-item-weight-sources-year-aware.md)) and the **lecture number**.
 - A **confirmation screen** shows one row per file, with dropdowns to fix the type and details.
-  - It **flags files the model is unsure about** ([C34](#register-changes)).
+  - It **flags files the model is unsure about** ([C34](../parameters.md#c34)).
   - It **flags gaps**, for example "no syllabus" or "lecture 6 missing".
 - Each past paper row has the **"save for timed revision"** tickbox from [ADR-0044](0044-reserve-past-papers-use-isomorphs.md). It is ticked by default for the most recent few ([C30](../parameters.md#c30)).
 - **In testing, score classification first.** Every later step depends on it.
@@ -44,7 +44,7 @@ An inferred syllabus is weaker at spotting topics that have been **dropped** fro
 
 ### Step 2: lectures to items
 
-- **Chunk each lecture** into sections, each with a pointer back to its place in the source file (C35).
+- **Chunk each lecture** into sections, each with a pointer back to its place in the source file ([C35](../parameters.md#c35)).
 - From each chunk, **extract items**. Each item has a **source quote** and **one example question** that tests only that item, as [ADR-0009](0009-map-prerequisite-web.md) already requires.
 - **Items are not given a type** (fact, method or application) at extraction. This replaces that part of ADR-0009. The selector picks the question format from the situation ([ADR-0008](0008-architecture-map-loop-calendar.md)), so a fixed type adds nothing and is one more thing to get wrong.
 - **Slides with diagrams** are read as images by the model. Text extraction alone loses the diagram.
@@ -53,8 +53,8 @@ An inferred syllabus is weaker at spotting topics that have been **dropped** fro
 
 - **Grounding:** every item cites a source quote, and code checks the quote appears in the source.
 - **Coverage, both ways:**
-  - every lecture section produces at least one item ([A5](#register-changes));
-  - every past-paper part maps to at least one item (step 6, [A6](#register-changes)).
+  - every lecture section produces at least one item ([A5](../parameters.md#a5));
+  - every past-paper part maps to at least one item (step 6, [A6](../parameters.md#a6)).
 
   Gaps are flagged for re-extraction, never silently kept.
 - **The split rule:** for each item A that another item B depends on, ask "does B need *all* of A?" If not, split A ([ADR-0009](0009-map-prerequisite-web.md)'s granularity rule).
@@ -98,7 +98,7 @@ There are still no prerequisite cycles in the map ([A2](../parameters.md#a2)). "
 - **Tag each part** with the items it needs:
   - there is **no cap** on the number of items per part (this changes [C9](../parameters.md#c9));
   - the **primary** items, the ones the part is mainly testing, are marked as such.
-- **Split a part's marks across its tagged items.** Follow the mark scheme if there is one; otherwise split equally (C36).
+- **Split a part's marks across its tagged items.** Follow the mark scheme if there is one; otherwise split equally ([C36](../parameters.md#c36)).
 - Ideas needed across many questions **accumulate weight** from all of them ([ADR-0021](0021-item-weight-sources-year-aware.md)).
 - **Parts that map to no item are flagged.** This is the coverage check from step 2.
 - Papers **saved for timed revision** are tagged and weighted like any other, but their questions are **never shown** ([ADR-0044](0044-reserve-past-papers-use-isomorphs.md)).
@@ -130,7 +130,7 @@ Decided by V on 2026-12-15:
 
 ## Open questions
 
-- **Primary items:** should a part's primary items get a bigger share of its marks than the others when there is no mark scheme? This ADR splits equally for now (C36).
+- **Primary items:** should a part's primary items get a bigger share of its marks than the others when there is no mark scheme? This ADR splits equally for now ([C36](../parameters.md#c36)).
 
 ## Alternatives considered
 
@@ -156,16 +156,7 @@ Decided by V on 2026-12-15:
 
 ## Register changes
 
-These rows go in [docs/parameters.md](../parameters.md) once the register is on `main` (PR #2). IDs are proposals and may shift if others are added first.
-
-| ID | Parameter | Value | Why | Status |
-|---|---|---|---|---|
-| A5 | Items per lecture section | At least 1 | A section that teaches nothing testable is a sign extraction missed something | Proposed |
-| A6 | Items per past-paper part | At least 1 | Every examinable part tests something on the map; if not, the map has a gap | Proposed |
-| C9 (changed) | Items tagged per question part | No cap; primary items marked | Real exam parts often need more than three items; a cap drops real dependencies | Proposed |
-| C34 | Classification confidence below which a file is flagged for the student | TBD | Could be learned per student from how often they correct each kind of file | Proposed |
-| C35 | Lecture chunk size | TBD | Too big loses items, too small loses context. Check by comparing coverage at different sizes on the test course | Proposed |
-| C36 | How a part's marks are split across its items when there is no mark scheme | Equal shares | Team judgement. Could weight primary items more (see open questions) | Proposed |
+Added to the [parameter register](../parameters.md) in the same PR: A5 and A6 (coverage rules), C34 (classification flag threshold), C35 (lecture chunk size) and C36 (equal mark split). C9 is changed to no cap, with primary items marked.
 
 ## Sources
 
