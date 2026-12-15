@@ -1,6 +1,6 @@
 # ADR-0051: Score each question by the change it makes to exam-day marks
 
-- **Status:** Proposed
+- **Status:** Accepted as the first version, pending validation in the simulator ([ADR-0055](0055-simulate-before-shipping-selection-rules.md))
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
@@ -11,7 +11,7 @@
 
 The objective is expected exam-day marks per minute of study ([ADR-0003](0003-objective-exam-marks-per-minute.md)), and the loop picks an item and a framing together ([ADR-0008](0008-architecture-map-loop-calendar.md)). That says what to maximise, but not how to score one candidate question. A simple score, "mark weight × mastery gained now ÷ time", leaves out three things. What is learned today can be forgotten by the exam. A review is worth more or less depending on when it happens. And a question now changes how useful later questions will be.
 
-## Decision (proposed)
+## Decision
 
 - **We will keep picking one question at a time, choosing the highest value per minute.** We will not try to plan the whole sequence up to the exam in one go.
 - **We will score a candidate (item i, framing f) as:**

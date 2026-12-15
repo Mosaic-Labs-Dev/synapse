@@ -1,6 +1,6 @@
 # ADR-0055: Test selection rules on simulated students before shipping them
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
@@ -11,7 +11,7 @@
 
 [ADR-0051](0051-score-by-change-in-exam-day-marks.md) to [ADR-0054](0054-worth-of-a-minute-and-stop-rule.md) propose how the selector scores and stops. Each rests on a student model that may be wrong. A rule that looks best under the model it was designed with can lose when that model is wrong. Real students can't be used to compare rules quickly, and we don't pool data across students ([ADR-0006](0006-per-student-data-only.md)).
 
-## Decision (proposed)
+## Decision
 
 - **We will build a simulated student** with FSRS forgetting, IRT abilities, AND/OR prerequisites, and a simple fatigue and quit model.
 - **We will run several student models ([C41](../parameters.md#c41))**: at least a fast forgetter, a slow forgetter and one with weak prerequisites, plus one whose rules deliberately differ from what the selector assumes.

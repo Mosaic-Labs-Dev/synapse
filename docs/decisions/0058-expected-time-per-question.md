@@ -1,6 +1,6 @@
 # ADR-0058: Expected time per question: format baseline, scaled by difficulty and the student's own speed
 
-- **Status:** Proposed
+- **Status:** Accepted as the first version, pending validation in the simulator ([ADR-0055](0055-simulate-before-shipping-selection-rules.md))
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
@@ -11,7 +11,7 @@
 
 The question score divides by expected minutes ([ADR-0051](0051-score-by-change-in-exam-day-marks.md)), so a wrong time estimate distorts every choice. [B3](../parameters.md#b3) only said "a guess per format, then the student's own timings". Students differ a lot in speed, and harder questions usually take longer. We learn only from each student's own data ([ADR-0006](0006-per-student-data-only.md)).
 
-## Decision (proposed)
+## Decision
 
 **expected minutes for question q of format f = baseline_f × difficulty factor(q) × personal speed factor**
 
