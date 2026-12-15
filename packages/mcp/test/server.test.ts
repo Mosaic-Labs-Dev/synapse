@@ -72,6 +72,32 @@ describe("MCP server", async () => {
     expect(record.content[0].text).toContain("Root mean square");
   });
 
+  it("saves the previous answer when the next question is asked, without record_answer", async () => {
+    const tools = (args: object) =>
+      call(handler, "tools/call", { name: "ask_question", arguments: args });
+    await tools({ question: "What does a diode do?" });
+    await tools({
+      question: "What is a rectifier?",
+      previousAnswer: "Lets current flow one way",
+      note: "Knows the diode's basic job.",
+    });
+    const saved = await deps.store.load("local");
+    expect(saved!.learner.answerLog.at(-1)).toMatchObject({
+      question: "What does a diode do?",
+      answer: "Lets current flow one way",
+    });
+    expect(saved!.learner.tutorNotes.at(-1)!.note).toBe("Knows the diode's basic job.");
+    expect(saved!.learner.lastQuestion).toBe("What is a rectifier?");
+
+    // A record_answer for the same answer doesn't save it twice.
+    const before = saved!.learner.answerLog.length;
+    await call(handler, "tools/call", {
+      name: "record_answer",
+      arguments: { question: "What does a diode do?", answer: "Lets current flow one way" },
+    });
+    expect((await deps.store.load("local"))!.learner.answerLog).toHaveLength(before);
+  });
+
   it("tells the chat model to use the tutor tools", async () => {
     const init = await call(handler, "initialize", {
       protocolVersion: "2025-06-18",

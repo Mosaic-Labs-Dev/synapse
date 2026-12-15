@@ -14,9 +14,9 @@ export const TUTOR_INSTRUCTIONS =
   "tutored on any subject, use these tools instead of searching memory or past chats. " +
   "Loop: (1) in a new chat, call get_learner_record; (2) call ask_question with exactly ONE " +
   "question, and do not repeat the question in your text: just say they can answer in the chat " +
-  "box (typing, voice or a photo); (3) when the learner replies, call record_answer with the " +
-  "question and their answer, give at most two sentences of feedback, call save_learner_note, " +
-  "then call ask_question with the next question.";
+  "box (typing, voice or a photo); (3) when the learner replies, give at most two sentences of " +
+  "feedback, then call ask_question with the next question AND their answer as previousAnswer " +
+  "(and a one-line note as note), which saves it.";
 
 export function registerTutorTools(
   server: McpServer,
@@ -36,6 +36,17 @@ export function registerTutorTools(
         "photo of their working). One idea per call. In a new chat, call get_learner_record first.",
       inputSchema: z.object({
         question: z.string().describe("The single question to ask"),
+        previousAnswer: z
+          .string()
+          .optional()
+          .describe(
+            "The learner's answer to the question you asked before this one, exactly as they gave it " +
+              "(for a photo, describe what they wrote). It is saved before the new question is shown.",
+          ),
+        note: z
+          .string()
+          .optional()
+          .describe("One short sentence on what the learner has mastered or is missing"),
         progress: z
           .string()
           .optional()
@@ -43,16 +54,30 @@ export function registerTutorTools(
       }),
       _meta: { ui: { resourceUri: widgetUri } },
     },
-    async ({ question, progress }) => ({
-      content: [
-        {
-          type: "text",
-          text: `Showed the question: "${question}". Wait for the learner's answer in their next message.`,
-        },
-      ],
-      // For the screen to show; the placeholder widget ignores it for now.
-      structuredContent: { question, progress: progress ?? null },
-    }),
+    async ({ question, progress, previousAnswer, note }) => {
+      // Saving rides on the next question, so it doesn't depend on the model
+      // remembering a separate record_answer call (ChatGPT skipped it in testing).
+      const data = await loadOrCreate(store, studentId);
+      const now = new Date().toISOString();
+      if (previousAnswer && data.learner.lastQuestion) {
+        saveAnswer(data.learner, data.learner.lastQuestion, previousAnswer, now);
+      }
+      if (note) data.learner.tutorNotes.push({ at: now, note });
+      data.learner.lastQuestion = question;
+      await store.save(data);
+      return {
+        content: [
+          {
+            type: "text",
+            text:
+              `Showed the question: "${question}". When the learner answers, give brief feedback, ` +
+              "then call ask_question again with their answer as previousAnswer.",
+          },
+        ],
+        // For the screen to show; the placeholder widget ignores it for now.
+        structuredContent: { question, progress: progress ?? null },
+      };
+    },
   );
 
   server.registerTool(
@@ -60,14 +85,13 @@ export function registerTutorTools(
     {
       title: "Save the learner's answer",
       description:
-        "Save the learner's answer to the current question in their learner record. Call this " +
-        "every time the learner answers a question from ask_question (for a photo, describe what " +
-        "they wrote).",
+        "Save the learner's answer to a question in their learner record. Use this for the last " +
+        "answer of a session; otherwise pass the answer to ask_question as previousAnswer.",
       inputSchema: z.object({ question: z.string(), answer: z.string() }),
     },
     async ({ question, answer }) => {
       const data = await loadOrCreate(store, studentId);
-      data.learner.answerLog.push({ at: new Date().toISOString(), question, answer });
+      saveAnswer(data.learner, question, answer, new Date().toISOString());
       await store.save(data);
       return {
         content: [{ type: "text", text: `Saved answer #${data.learner.answerLog.length}.` }],
@@ -111,4 +135,16 @@ export function registerTutorTools(
       return { content: [{ type: "text", text }] };
     },
   );
+}
+
+/** Adds an answer to the log, unless the same answer to the same question was just saved. */
+function saveAnswer(
+  learner: { answerLog: { at: string; question: string; answer: string }[] },
+  question: string,
+  answer: string,
+  at: string,
+): void {
+  const last = learner.answerLog.at(-1);
+  if (last && last.question === question && last.answer === answer) return;
+  learner.answerLog.push({ at, question, answer });
 }
