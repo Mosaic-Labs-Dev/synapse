@@ -40,6 +40,5 @@ export {
   updateAbilityWith,
   type QuestionParams,
 } from "./model/irt.js";
-export { updateAbility } from "./model/irt.js";
 export { Fsrs, InvalidFsrsWeightsError, recallOn, reviewFsrs, type Grade } from "./model/fsrs.js";
 export { selectNext, type Framing, type Selection } from "./selector/select.js";
