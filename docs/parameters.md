@@ -1,0 +1,65 @@
+# Parameter register
+
+Every value the Synapse design depends on, and where it comes from.
+
+Our aim is for values to **emerge from each student's own data**. Where that isn't possible yet, this page says so plainly, so anyone can see what is a guess and suggest something better. The reasoning behind each value is in the linked [decision record](decisions/README.md).
+
+Values fall into three groups:
+
+- **A. Fixed by logic.** Maths or a structural rule. Fine to hard-code.
+- **B. Default, then learned per student.** Starts from a default and is re-tuned from the student's own answers.
+- **C. Hard-coded guess.** No clear way to learn it yet, usually because learning it would need many students' data, which we don't pool ([ADR-0006](decisions/0006-per-student-data-only.md)). **This is where the system is most likely to be confidently wrong.**
+
+"TBD" means the decision exists but nobody has picked a number yet. Don't invent one in code: pick it in a PR and update this row.
+
+**Status** is one of: *Accepted* (value agreed), *Proposed* (suggested, not agreed), *TBD* (needs a value).
+
+## A. Fixed by logic
+
+| ID | Parameter | Value | Why it's fixed | Source | Status | ADR |
+|---|---|---|---|---|---|---|
+| <a id="a1"></a>A1 | Guessing floor per question format | 1/k for k-option multiple choice (0.25 for four options); 0 for free response | The chance of a blind guess being right; maths, not a guess | Lord (1980), IRT guessing parameter | Accepted | [0010](decisions/0010-student-model-irt.md), [0012](decisions/0012-placement-diagnostic.md) |
+| <a id="a2"></a>A2 | Cycles allowed in the map | None | "A needs B and B needs A" can't both be true for prerequisites | Structural rule | Accepted | [0009](decisions/0009-map-prerequisite-web.md) |
+| <a id="a3"></a>A3 | Edges stored | Direct prerequisites only (indirect ones removed) | Indirect links follow from direct ones; storing both double-counts | Structural rule | Accepted | [0009](decisions/0009-map-prerequisite-web.md) |
+
+## B. Default, then learned per student
+
+| ID | Parameter | Starting value | How it is learned | Source | Status | ADR |
+|---|---|---|---|---|---|---|
+| <a id="b1"></a>B1 | Starting uncertainty for an untested item | TBD | Empirical Bayes: re-fit from the spread of this student's own estimates once they have enough answers ([C17](#c17)) | Efron & Morris (1975); Casella (1985) | Proposed | [0011](decisions/0011-uncertainty-tracking.md) |
+| <a id="b2"></a>B2 | How strongly the topic layer pulls item abilities together | TBD | Empirical Bayes, as B1 | Efron & Morris (1975); Casella (1985) | TBD | [0010](decisions/0010-student-model-irt.md), [0011](decisions/0011-uncertainty-tracking.md) |
+| <a id="b3"></a>B3 | Expected time per question, per format | TBD guess per format | Switch to the student's own timings per format once there are enough | Team judgement | TBD | [0003](decisions/0003-objective-exam-marks-per-minute.md), [0008](decisions/0008-architecture-map-loop-calendar.md), [0014](decisions/0014-confidence-signals.md) |
+| <a id="b4"></a>B4 | What counts as "too fast" (rapid guess) | TBD | Judged against the student's own normal pace for that format | Wise & Kong (2005); van der Linden (2007) | TBD | [0014](decisions/0014-confidence-signals.md) |
+| <a id="b5"></a>B5 | Fatigue signal and when to end a session | TBD | From how this student's accuracy and speed drift within sessions | Team judgement | TBD | [0005](decisions/0005-engagement-return-not-length.md), [0008](decisions/0008-architecture-map-loop-calendar.md) |
+| <a id="b6"></a>B6 | FSRS forgetting weights | `py-fsrs` v6.3.4 `DEFAULT_PARAMETERS`: 21 weights, the last (decay) = 0.1542 | Re-fit with the FSRS optimiser on this student's own review history once there are enough reviews (threshold TBD) | [py-fsrs v6.3.4](https://github.com/open-spaced-repetition/py-fsrs/blob/v6.3.4/fsrs/scheduler.py) | Accepted (defaults) | [0010](decisions/0010-student-model-irt.md), [0011](decisions/0011-uncertainty-tracking.md) |
+| <a id="b7"></a>B7 | Target retention for scheduling | 0.9 (FSRS default `desired_retention`) | Should not stay fixed: under the objective, the right retention for each item comes from its mark weight and the exam date | [py-fsrs v6.3.4](https://github.com/open-spaced-repetition/py-fsrs/blob/v6.3.4/fsrs/scheduler.py) | Proposed (placeholder) | [0003](decisions/0003-objective-exam-marks-per-minute.md), [0010](decisions/0010-student-model-irt.md) |
+
+## C. Hard-coded guesses
+
+| ID | Parameter | Value | Why it can't be learned yet, and what would help | Source | Status | ADR |
+|---|---|---|---|---|---|---|
+| <a id="c1"></a>C1 | How strongly a prerequisite passes ability to its neighbours | TBD | One student's data can barely test it, and we don't pool. Per-student edge corrections ([C12](#c12)) help a little | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md), [0010](decisions/0010-student-model-irt.md) |
+| <a id="c2"></a>C2 | Weight given to imported chat history | TBD, "weak" | Compare imported priors with placement results in testing | Team judgement | TBD | [0013](decisions/0013-imported-context-weak-prior.md) |
+| <a id="c3"></a>C3 | Mark weights when there are no past papers | From how much the lectures emphasise each topic (heuristic) | Replaced by past-paper weights as soon as the student uploads papers | Team judgement | Accepted (method), TBD (formula) | [0003](decisions/0003-objective-exam-marks-per-minute.md), [0009](decisions/0009-map-prerequisite-web.md) |
+| <a id="c4"></a>C4 | Difficulty of a newly generated question | LLM estimate | A model judgement, not a learned value. Each question is seen by one student, so its difficulty can't be calibrated. Log and hand-check | Benedetto et al. (2023) | Accepted (method) | [0010](decisions/0010-student-model-irt.md) |
+| <a id="c5"></a>C5 | Partial credit on free-text answers | LLM marking against a fixed rubric | A model judgement. A fixed rubric keeps it consistent; hand-check a sample | Deng et al. (2025) | Accepted (method) | [0010](decisions/0010-student-model-irt.md) |
+| <a id="c6"></a>C6 | Placement test length | 10 to 15 questions | Could become a stopping rule: stop when uncertainty across the map falls below a level | ALEKS caps at about 30; our number is team judgement | Accepted | [0012](decisions/0012-placement-diagnostic.md) |
+| <a id="c7"></a>C7 | Items extracted per lecture | About 15 to 40; outliers re-extracted | Check against hand-built maps for a few courses | Map-extraction research note; team judgement | Proposed | [0009](decisions/0009-map-prerequisite-web.md) |
+| <a id="c8"></a>C8 | Existing items checked when merging a new one | Top 10 by similarity | Measure missed merges on a hand-checked sample | Team judgement | Proposed | [0009](decisions/0009-map-prerequisite-web.md) |
+| <a id="c9"></a>C9 | Items tagged per question | 1 to 3 | Check tag precision by hand | Moore et al. (2024) | Proposed | [0009](decisions/0009-map-prerequisite-web.md) |
+| <a id="c10"></a>C10 | Weight floor for items in lectures but absent from past papers | TBD, "small, not zero" | None per student; a judgement about exam setters | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md) |
+| <a id="c11"></a>C11 | Extra weight on recent past papers | TBD | None per student | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md) |
+| <a id="c12"></a>C12 | When a student's answers weaken a prerequisite edge for them | TBD (for example, repeatedly passing B while failing A) | Per student only, so slow and noisy | Team judgement | TBD | [0009](decisions/0009-map-prerequisite-web.md) |
+| <a id="c13"></a>C13 | Question discrimination | Fixed default, value TBD | Learning it needs many students answering the same question | Lord (1980) | TBD | [0010](decisions/0010-student-model-irt.md) |
+| <a id="c14"></a>C14 | Confidence below which the tutor teaches automatically | TBD | Could be learned per student from whether teaching improves their next answer | Team judgement | TBD | [0008](decisions/0008-architecture-map-loop-calendar.md) |
+| <a id="c15"></a>C15 | Default "short" session length | TBD | Replaced by the fatigue signal ([B5](#b5)) once learned | Team judgement | TBD | [0005](decisions/0005-engagement-return-not-length.md) |
+| <a id="c16"></a>C16 | Probability cutoffs for "known" and "not known" in placement | TBD (ALEKS uses 80% and 20%) | Could follow from the objective instead of fixed cutoffs | ALEKS overview | TBD | [0012](decisions/0012-placement-diagnostic.md) |
+| <a id="c17"></a>C17 | Answers needed before re-tuning defaults (B1, B2) | "A few dozen", TBD | Could be set by simulation | Team judgement | TBD | [0011](decisions/0011-uncertainty-tracking.md) |
+
+## Values to log and hand-check during testing
+
+The group C values most likely to be confidently wrong: **C1** (prerequisite strength), **C2** (imported history weight), **C3** (mark weights without past papers), **C4** (LLM difficulty) and **C5** (LLM partial credit). Log them on every use, and check a sample by hand.
+
+## Changing this register
+
+Add or change a row in the **same PR** as the code or decision that uses the value. Link the ADR. If you move a value from C to B or A, say in the PR what data now drives it. Full citations for the sources above are in the linked ADRs.

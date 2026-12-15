@@ -8,13 +8,13 @@ Guidance for Claude (and other coding agents) working in this repository. Humans
 
 Synapse is an open-source AI tutor that runs a student's learning for them. It is shipped as two parts:
 
-- **The tutor skill** (`area:skill`): prompts, concept files and the learner record that drive a session. The core loop is **not finalised yet**; the current working idea is pre-question, then content reveal, then a mandatory **Feynman explain-back gate** before the student moves on, followed by interleaving and spaced review. Check the latest issues and docs before building on it.
+- **The tutor skill** (`area:skill`): prompts, concept files and the learner record that drive a session. The core loop is **not finalised yet**. The design and its reasoning live in [docs/decisions/](docs/decisions/README.md); read them before building on it. (The earlier mandatory Feynman explain-back gate is superseded by [ADR-0004](docs/decisions/0004-evidence-based-methods.md).)
 - **The MCP app** (`area:mcp-server`, `area:widget`): an MCP server exposing the tutor's tools, plus a widget UI that renders the tutor screen inside an AI chat client that supports MCP apps (Claude and ChatGPT).
 
 Design principles that settle disputes:
 1. Every feature must make the student **produce** something (predict, explain, apply), never just receive an answer.
 2. Transfer to new problems is the win condition, not recall.
-3. The Feynman gate is on the critical path; prefer work that strengthens it.
+3. Optimise expected exam-day marks per minute of study ([ADR-0003](docs/decisions/0003-objective-exam-marks-per-minute.md)), using methods with robust evidence ([ADR-0004](docs/decisions/0004-evidence-based-methods.md)). The Feynman gate is no longer a gate; self-explanation is one tool among several.
 4. Keep scope narrow: one subject and one exam format done properly beats breadth.
 
 ## Repository layout
@@ -23,6 +23,8 @@ Design principles that settle disputes:
 - `skill/`: the tutor skill (planned)
 - `mcp-server/`: MCP server and widget (planned)
 - `docs/`: guides, including `SPRINT-HABITS.md`
+- `docs/decisions/`: one Architecture Decision Record (ADR) per design decision, with an index that tells the story
+- `docs/parameters.md`: register of every value in the design, and whether it is learned or a guess
 - `scripts/`: repo setup (`setup-labels.sh`, `setup-repo-settings.sh`)
 - `.github/`: issue forms, PR template, CODEOWNERS, workflows (PR-title check, issue auto-labelling)
 
@@ -58,6 +60,12 @@ Design principles that settle disputes:
 - Never commit secrets, API keys or personal/student data. Keys go in `.env` (git-ignored); keep `.env.example` updated with placeholders.
 - Never leave `main` broken. If a merge breaks it, fixing it is `P0`.
 - Don't change labels, branch protection or repo settings without being asked.
+
+### Decisions and hard-coded values
+- Any new design decision needs an ADR in `docs/decisions/` (copy `0000-template.md`), **in the same PR**.
+- Any new or changed hard-coded value needs a row in `docs/parameters.md`, **in the same PR**. Prefer values learned from the student's own data; where that isn't possible, say so in the row.
+- Cite sources with a DOI or link. Mark anything you couldn't verify as **unverified**. Never present a guess as evidence.
+- Don't change an accepted ADR's decision; write a new ADR that supersedes it.
 
 ## Conventions for code and files
 - Line endings are LF (`.gitattributes`). In WSL, keep clones under `~/code/`, not `/mnt/c/`.
