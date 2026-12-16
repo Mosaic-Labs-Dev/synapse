@@ -71,7 +71,6 @@ Read these in order to see how the design got to where it is.
 | [0025](0025-propagation-decay-by-hops.md) | Propagation fades over 1 to 2 hops | Proposed |
 | [0026](0026-embeddings-shortlist-then-llm-judge.md) | Embeddings shortlist candidates; the LLM judges | Proposed |
 | [0027](0027-generate-questions-from-chosen-items.md) | Generate questions from chosen items, so their tags are known | Accepted |
-| [0079](0079-evaluate-question-difficulty.md) | Test a learner-specific correction to generated question difficulty | Proposed (pending human review) |
 | [0028](0028-search-for-missing-past-papers.md) | Search for missing past papers, with safeguards | Proposed |
 | [0029](0029-iterate-from-thin-loop.md) | Build by iterating from a thin end-to-end loop | Accepted |
 | [0030](0030-marks-at-stake.md) | Marks at stake: chance of appearing × marks, with a floor for every syllabus item | Accepted; superseded in part by [0059](0059-topic-weights-bayesian-update.md) |
@@ -103,6 +102,7 @@ Read these in order to see how the design got to where it is.
 | [0056](0056-several-exams-add-up.md) | With several exams, expected marks add up across them | Accepted |
 | [0057](0057-cold-start-average-wide-uncertainty.md) | Start every student at average, with wide uncertainty | Accepted |
 | [0058](0058-expected-time-per-question.md) | Expected time per question: format baseline, scaled by difficulty and the student's own speed | Accepted (first version, pending simulator validation) |
+| [0079](0079-evaluate-question-difficulty.md) | Test a learner-specific correction to generated question difficulty | Proposed (pending human review) |
 | [0059](0059-topic-weights-bayesian-update.md) | Topic weights: a syllabus prior updated by past papers | Proposed |
 | [0060](0060-detect-fatigue-from-own-baseline.md) | A per-student focus model that detects fatigue and paces sessions with breaks | Accepted (first version, pending simulator validation) |
 | [0061](0061-student-sign-in.md) | On the official hosted server, students sign in with their own Synapse account, not their AI provider's identity | Accepted, on hold |
