@@ -6,24 +6,32 @@ How coding agents (Claude Code or Codex) work through the open issues on their o
 
 ```
 start:   scripts/overnight/supervise.sh claude      (on the maintainer's own machine)
-loop:    pick the next ready issue ─▶ red-team the issue ─▶ agent works it in its own worktree ─▶ draft PR ─▶ red-team the PR (other tool) ─▶ ready PR ─▶ report on the issue
+loop:    pick the next issue ─▶ if it can't be built: red-team it only
+                            ─▶ if it can: red-team the issue ─▶ agent works it in its own worktree ─▶ draft PR ─▶ red-team the PR (other tool) ─▶ ready PR ─▶ report on the issue
 stops:   no issue ready, or usage limit ─▶ supervisor tries again every 10 minutes
 morning: scripts/overnight-report.sh ─▶ review, merge stacks bottom up, decide Proposed values
 ```
 
 ## 1. What gets worked
 
-There is no hand-picked batch. The run takes **every open issue** that an agent can finish on its own, in order, until none are ready or the usage limit runs out. It skips:
+There is no hand-picked batch. The run goes through **every open issue** in priority order, until there is nothing left or the usage limit runs out:
+
+- **Every issue can be red-teamed.** An issue the run can't build (an epic, a decision, a question, or one that is blocked) still gets a review-only pass: the agent red-teams it, researches as deep as the stakes call for, posts the findings on the issue, and opens `research-needed` issues for gaps. It doesn't edit epics, decisions or questions; people own those. Issues labelled `red-teamed`, or already reviewed this run, are skipped.
+- **Buildable issues are built**, with their own issue red team first and a PR red team at the end.
+
+How deep each red team and research pass goes is the agent's call, scaled to what is at stake ([how deep to go](red-team.md#how-deep-to-go)).
+
+The run doesn't build:
 
 - epics (`type:epic`), decisions for people (`type:decision-review`), open questions (`type:question`);
 - issues marked `status:blocked` or `status:needs-info`, and `size:L` issues (split them first);
 - issues assigned to someone other than the person the agents work for;
 - issues that already have an open PR;
-- issues it has given up on this run (listed in `~/.vanilla-agents/skip`).
+- issues it has given up on this run (listed in `~/.vanilla-agents/skip`; these aren't reviewed either).
 
 `research-needed` issues are included: they produce a sourced note and a proposed value, and don't touch running code.
 
-To keep an issue out of the run, give it one of the labels above (usually `status:blocked` or `type:decision-review`).
+To keep an issue from being built, give it one of the labels above (usually `status:blocked`). To skip its review too, add `red-teamed`.
 
 ## 2. Order and dependencies
 
@@ -71,12 +79,12 @@ The pieces, all in `scripts/overnight/`:
 
 | Script | Does |
 |---|---|
-| `next-issue.mjs` | Picks the next ready issue and its base branch (section 2). Read-only |
+| `next-issue.mjs` | Picks the next issue: to build (with its base branch, section 2) or to red-team only. Read-only |
 | `run.sh` | Works issues one after another; resumes an unfinished issue first; exits when nothing is ready or the agent stops |
 | `supervise.sh` | Starts `run.sh`, then starts it again every 10 minutes, so the run picks up after a usage limit resets or when a blocker's PR becomes ready |
 | `red-team.sh` | Runs the red-team review of an issue or a PR in a fresh session of the other tool |
 
-State and logs live in `~/.vanilla-agents/`: `run.log` (one line per event), `logs/issue-N.log` (the agent's full output), `current` (the issue in progress), `skip`.
+State and logs live in `~/.vanilla-agents/`: `run.log` (one line per event), `logs/issue-N.log` (the agent's full output), `current` (the issue in progress), `skip`, `reviewed`.
 
 ## 4. Review gates
 
@@ -124,7 +132,7 @@ Each run:
 
 ```bash
 cd ~/code/vanilla && git switch main && git pull
-rm -rf ~/.vanilla-agents/STOP ~/.vanilla-agents/started ~/.vanilla-agents/skip
+rm -rf ~/.vanilla-agents/STOP ~/.vanilla-agents/started ~/.vanilla-agents/skip ~/.vanilla-agents/reviewed
 scripts/overnight/supervise.sh claude      # or: codex
 ```
 

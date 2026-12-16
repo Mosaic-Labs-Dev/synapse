@@ -43,9 +43,11 @@ run_agent() { # dir prompt logfile
 
 hit_limit() { tail -n 40 "$1" | grep -qiE "usage limit|rate limit|limit reached|limit will reset|quota"; }
 
-reported() { # issue: has the agent posted its final report since this run began?
-  gh api "repos/$REPO/issues/$1/comments?since=$(cat "$STATE/started")&per_page=100" \
-    --jq '[.[] | select(.body | test("^Status: "))] | length' 2>/dev/null | grep -qv '^0$'
+reported() { # mode issue: has the agent posted its final comment since this run began?
+  local want='startswith("Status: ")'
+  [ "$1" = review ] && want='contains("Red team (issue)")'
+  gh api "repos/$REPO/issues/$2/comments?since=$(cat "$STATE/started")&per_page=100" \
+    --jq "[.[] | select(.body | $want)] | length" 2>/dev/null | grep -qv '^0$'
 }
 
 while true; do
@@ -54,22 +56,29 @@ while true; do
   git -C "$REPO_DIR" fetch -q origin
 
   if [ -f "$STATE/current" ]; then
-    read -r ISSUE BASE STACKED <"$STATE/current"
+    read -r MODE ISSUE BASE STACKED <"$STATE/current"
     RESUME=1
   else
-    NEXT="$(node "$REPO_DIR/scripts/overnight/next-issue.mjs" "$REPO" "$STATE/skip")" || { log "picking an issue failed"; exit 1; }
-    [ -n "$NEXT" ] || { log "no issue is ready; waiting"; exit 0; }
-    ISSUE="$(jq -r .issue <<<"$NEXT")"; BASE="$(jq -r .base <<<"$NEXT")"; STACKED="$(jq -r '.stackedOn // "-"' <<<"$NEXT")"
-    echo "$ISSUE $BASE $STACKED" >"$STATE/current"
+    NEXT="$(node "$REPO_DIR/scripts/overnight/next-issue.mjs" "$REPO" "$STATE/skip" "$STATE/reviewed")" || { log "picking an issue failed"; exit 1; }
+    [ -n "$NEXT" ] || { log "nothing to build or red-team; waiting"; exit 0; }
+    MODE="$(jq -r .mode <<<"$NEXT")"; ISSUE="$(jq -r .issue <<<"$NEXT")"
+    BASE="$(jq -r '.base // "main"' <<<"$NEXT")"; STACKED="$(jq -r '.stackedOn // "-"' <<<"$NEXT")"
+    echo "$MODE $ISSUE $BASE $STACKED" >"$STATE/current"
     RESUME=0
   fi
 
-  WT="$STATE/worktrees/issue-$ISSUE"
+  WT="$STATE/worktrees/$MODE-$ISSUE"
   if [ ! -d "$WT" ]; then
     git -C "$REPO_DIR" worktree add -q --detach "$WT" "origin/$BASE" || { log "#$ISSUE: no worktree from $BASE"; echo "$ISSUE" >>"$STATE/skip"; rm -f "$STATE/current"; continue; }
-    (cd "$WT" && npm ci --silent >/dev/null 2>&1) || log "#$ISSUE: npm ci failed; the agent will see it"
+    if [ "$MODE" = build ]; then
+      (cd "$WT" && npm ci --silent >/dev/null 2>&1) || log "#$ISSUE: npm ci failed; the agent will see it"
+    fi
   fi
 
+  if [ "$MODE" = review ]; then
+  PROMPT="You are running unattended; nobody can answer questions. Red-team issue #$ISSUE in $REPO. Don't build it, and don't work on any other issue. Follow 'Red-teaming an issue' in docs/agents/red-team.md, including 'How deep to go': you decide the depth from what is at stake, and do deep research when it matters. You are in a git worktree of main at $WT; don't commit or push anything.
+Run scripts/overnight/red-team.sh issue $ISSUE $AGENT for an independent review, then check its findings yourself and add your own research where the stakes call for it. Post one comment on the issue headed 'Red team (issue)' with the table and the depth you chose. For an epic, decision or question, comment only: don't edit its text or dependencies. For gaps that need evidence, open research-needed issues and link them. If nothing is unsupported, add the red-teamed label. Never add AI attribution. Then stop."
+  else
   STACK_NOTE="Open the draft PR against main."
   [ "$STACKED" != "-" ] && STACK_NOTE="This issue is stacked: it is blocked by the issue that PR #$STACKED closes. Your branch starts from $BASE. Open the draft PR against $BASE (gh pr create --draft --base $BASE), and make the first line of its body: Stacked on #$STACKED"
   START_NOTE="Start: create your branch with the naming in AGENTS.md, assign the issue to yourself (gh issue edit $ISSUE --add-assignee @me) and comment 'Working on this.'"
@@ -80,14 +89,16 @@ $START_NOTE
 $STACK_NOTE
 Red team, twice. Before planning (step 3): run scripts/overnight/red-team.sh issue $ISSUE $AGENT, post its output on the issue headed 'Red team (issue)', and act on it as docs/agents/red-team.md says; don't build while any row is unsupported. Before marking the PR ready (step 7): run scripts/overnight/red-team.sh pr <your PR number> $AGENT, post its output on the PR unchanged, fix or ticket every finding, and run it again until there are no unsupported rows. After each clean pass, add the red-teamed label (gh issue edit / gh pr edit --add-label red-teamed).
 Never merge, never close issues, never add AI attribution. If you are blocked, follow 'When blocked' in AGENTS.md. Finish by posting the report from AGENTS.md on issue #$ISSUE (its first line starts with 'Status: '), then stop."
+  fi
 
-  LOG="$STATE/logs/issue-$ISSUE.log"
-  [ "$RESUME" = 1 ] && log "#$ISSUE: resuming with $AGENT (base $BASE)" || log "#$ISSUE: starting $AGENT (base $BASE)"
+  LOG="$STATE/logs/$MODE-$ISSUE.log"
+  [ "$RESUME" = 1 ] && log "#$ISSUE: resuming $MODE with $AGENT (base $BASE)" || log "#$ISSUE: starting $MODE with $AGENT (base $BASE)"
   run_agent "$WT" "$PROMPT" "$LOG"
   CODE=$?
 
-  if reported "$ISSUE"; then
-    log "#$ISSUE: finished (exit $CODE)"
+  if reported "$MODE" "$ISSUE"; then
+    log "#$ISSUE: $MODE finished (exit $CODE)"
+    [ "$MODE" = review ] && echo "$ISSUE" >>"$STATE/reviewed"
     rm -f "$STATE/current" "$STATE/tries-$ISSUE"
     git -C "$REPO_DIR" worktree remove --force "$WT" 2>/dev/null
     continue
@@ -103,7 +114,7 @@ Never merge, never close issues, never add AI attribution. If you are blocked, f
   log "#$ISSUE: ended without a report (exit $CODE, try $TRIES of $MAX_TRIES)"
   if [ "$TRIES" -ge "$MAX_TRIES" ]; then
     log "#$ISSUE: skipping; see $LOG"
-    gh api "repos/$REPO/issues/$ISSUE/comments" -f body="Status: stopped
+    [ "$MODE" = build ] && gh api "repos/$REPO/issues/$ISSUE/comments" -f body="Status: stopped
 Done: an unattended run tried this $TRIES times without finishing. Work so far, if any, is on the linked draft PR." >/dev/null 2>&1
     echo "$ISSUE" >>"$STATE/skip"
     rm -f "$STATE/current"

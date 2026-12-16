@@ -25,7 +25,7 @@ Labels: `research-needed`, `type:spike`, and the area label.
 
 ## Doing the research
 
-A research issue is an ordinary issue and an agent can work on it.
+A research issue is an ordinary issue and an agent can work on it. Scale the effort to what is at stake ([how deep to go](red-team.md#how-deep-to-go)): a value that changes what students are taught or how they are marked deserves deep research, with several primary sources and evidence against as well as for; a display detail does not.
 
 1. Prefer measuring over reading: fit the value from real data where we have it.
 2. Then the literature: find primary sources, read what they actually report, and note the population and setting (lab vs classroom, which subject, which age).
