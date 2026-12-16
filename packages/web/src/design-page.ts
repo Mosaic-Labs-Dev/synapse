@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { inlineTokenCss } from "@synapse/ui/inline";
+import { inlineTokenCss } from "@vanilla/ui/inline";
 
 /** Static development specimen. Only the packaged stylesheet is inserted as raw text. */
 export function designPage() {
@@ -8,7 +8,7 @@ export function designPage() {
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Design tokens · Synapse</title>
+        <title>Design tokens · Vanilla</title>
         <style>
           ${raw(inlineTokenCss())}
         </style>
@@ -95,7 +95,7 @@ export function designPage() {
       </head>
       <body>
         <header>
-          <a href="/" class="synapse-motion-ink synapse-motion-rule">Synapse</a>
+          <a href="/" class="vanilla-motion-ink vanilla-motion-rule">Vanilla</a>
           <span>Design tokens · Light</span>
         </header>
         <main>

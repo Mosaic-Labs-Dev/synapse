@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Fsrs, loadTunables } from "@synapse/core";
+import { Fsrs, loadTunables } from "@vanilla/core";
 import {
   courseItems,
   dirichletMarks,

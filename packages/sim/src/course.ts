@@ -2,7 +2,7 @@
 // from the extraction's review files (ADR-0050). Course data is not kept in
 // the repo; pass the files' paths to the CLI.
 
-import type { CourseItem } from "@synapse/core";
+import type { CourseItem } from "@vanilla/core";
 
 export interface ParsedItem {
   id: string;

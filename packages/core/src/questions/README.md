@@ -1,6 +1,6 @@
 # Short-answer questions
 
-Call `generateShortAnswer(llm, items)` from `@synapse/core` with the student's model
+Call `generateShortAnswer(llm, items)` from `@vanilla/core` with the student's model
 and the map items chosen for this question. The result is a free-text
 [`QuestionSpec`](../queue/types.ts) draft. Its `prompt` is for the learner.
 Keep the rubric with the marker. The full draft and any rejected model reply can

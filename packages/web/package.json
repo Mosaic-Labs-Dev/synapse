@@ -1,9 +1,9 @@
 {
-  "name": "@synapse/web",
+  "name": "@vanilla/web",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
-  "description": "Minimal Synapse web app for development and playtesting, wrapping @synapse/core.",
+  "description": "Minimal Vanilla web app for development and playtesting, wrapping @vanilla/core.",
   "type": "module",
   "scripts": {
     "build": "tsc -b",
@@ -23,8 +23,8 @@
     "@anthropic-ai/sdk": "^1.21.0",
     "@hono/node-server": "^2.1.13",
     "@huggingface/transformers": "^4.3.2",
-    "@synapse/core": "^0.0.0",
-    "@synapse/ui": "^0.0.0",
+    "@vanilla/core": "^0.0.0",
+    "@vanilla/ui": "^0.0.0",
     "hono": "^4.13.27",
     "openai": "^7.74.1",
     "unpdf": "^3.1.0"

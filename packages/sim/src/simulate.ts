@@ -20,7 +20,7 @@ import {
   type PickContext,
   type SelectorSettings,
   type StudyTimeForecast,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { choose, optionsFor, type Policy } from "./policies.js";
 import { mixSeed, normal, seeded } from "./random.js";
 import { trueExpectedMarks, type TrueStudent } from "./students.js";

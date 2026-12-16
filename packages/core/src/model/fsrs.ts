@@ -2,7 +2,7 @@
 //
 // This is the memory model from py-fsrs v6.3.4, without its learning steps,
 // card states or interval fuzz: in FSRS-6 the stability and difficulty
-// updates are the same in every card state, and Synapse doesn't schedule by
+// updates are the same in every card state, and Vanilla doesn't schedule by
 // fixed steps. Source:
 // https://github.com/open-spaced-repetition/py-fsrs/blob/v6.3.4/fsrs/scheduler.py
 
@@ -111,7 +111,7 @@ export class Fsrs {
    * repeats (under one whole day since the last review) use FSRS-6's
    * short-term formula, as ADR-0051 says.
    *
-   * `due` uses `targetRetention`. Synapse doesn't schedule to a fixed
+   * `due` uses `targetRetention`. Vanilla doesn't schedule to a fixed
    * retention (B7), so the planner should pass its own value; the default is
    * the B7 placeholder the caller supplies.
    */

@@ -40,5 +40,5 @@ export function renderMaths(latex: string, mode: "inline" | "display"): string {
     // Parse errors can themselves contain markup from the expression.
     content = `<code>${literal(latex)}</code>`;
   }
-  return `<${tag} class="synapse-maths">${content}</${tag}>`;
+  return `<${tag} class="vanilla-maths">${content}</${tag}>`;
 }

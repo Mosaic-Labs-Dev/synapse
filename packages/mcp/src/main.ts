@@ -1,4 +1,4 @@
-// Starts the Synapse MCP server.
+// Starts the Vanilla MCP server.
 //
 //   npm run dev:mcp            HTTP on MCP_PORT (default 3001), path /mcp
 //   npm run dev:mcp -- --stdio  stdio, for running locally inside a desktop client
@@ -10,24 +10,25 @@ import { localhostHostValidation, toNodeHandler } from "@modelcontextprotocol/no
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
-import { JsonFileStore, loadTunables, openDatabase, TutorLog } from "@synapse/core";
+import { JsonFileStore, loadTunables, openDatabase, TutorLog } from "@vanilla/core";
+import { vanillaDatabasePath, vanillaEnvironment } from "@vanilla/core/compatibility";
 import { createServer, type Deps } from "./server.js";
 
-const dataDir = process.env.SYNAPSE_DATA_DIR || ".data";
+const env = vanillaEnvironment(process.env);
+const dataDir = env.VANILLA_DATA_DIR || ".data";
 mkdirSync(dataDir, { recursive: true });
 
 const deps: Deps = {
   store: new JsonFileStore(dataDir),
   tunables: await loadTunables(),
   // One SQLite file for questions, answers and notes (ADR-0069).
-  tutorLog: new TutorLog(openDatabase(process.env.SYNAPSE_DB_PATH || join(dataDir, "synapse.db"))),
+  tutorLog: new TutorLog(openDatabase(vanillaDatabasePath(dataDir, env.VANILLA_DB_PATH))),
 };
 
 if (process.argv.includes("--stdio")) {
   serveStdio(() => createServer(deps));
   // stdout carries the protocol, so log to stderr only.
-  console.error("Synapse MCP server running on stdio");
+  console.error("Vanilla MCP server running on stdio");
 } else {
   const port = Number(process.env.MCP_PORT ?? 3001);
   const handle = toNodeHandler(createMcpHandler(() => createServer(deps)));
@@ -43,6 +44,6 @@ if (process.argv.includes("--stdio")) {
     }
     void handle(req, res);
   }).listen(port, () => {
-    console.log(`Synapse MCP server on http://localhost:${port}/mcp`);
+    console.log(`Vanilla MCP server on http://localhost:${port}/mcp`);
   });
 }

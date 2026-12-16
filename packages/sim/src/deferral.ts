@@ -9,7 +9,7 @@ import {
   type FsrsState,
   type SelectorOptions,
   type SelectorSettings,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { mixSeed, seeded } from "./random.js";
 import type { TrueMemory } from "./students.js";
 

@@ -9,7 +9,7 @@
 
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { loadTunables, type Embedder, type LectureItems, type MergeRecord } from "@synapse/core";
+import { loadTunables, type Embedder, type LectureItems, type MergeRecord } from "@vanilla/core";
 import { OpenAiEmbedder } from "../embedder-openai.js";
 import { LocalEmbedder } from "../embedder-local.js";
 

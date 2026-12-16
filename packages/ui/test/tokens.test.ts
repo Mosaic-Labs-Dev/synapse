@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inlineTokenCss } from "@synapse/ui/inline";
+import { inlineTokenCss } from "@vanilla/ui/inline";
 
 const css = inlineTokenCss();
 

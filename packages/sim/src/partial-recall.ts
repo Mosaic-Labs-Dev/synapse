@@ -1,5 +1,5 @@
 // #339. One ambiguous item on an existing memory. These are shadow forecasts only.
-import { DEFAULT_OPTIONS, type Fsrs, type FsrsState } from "@synapse/core";
+import { DEFAULT_OPTIONS, type Fsrs, type FsrsState } from "@vanilla/core";
 import { PowerLawMemory, ScaledFsrsMemory } from "./students.js";
 
 const day = 24 * 60 * 60 * 1000;

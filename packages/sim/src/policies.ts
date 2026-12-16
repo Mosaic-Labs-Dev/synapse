@@ -8,7 +8,7 @@ import {
   type Candidate,
   type PickContext,
   type SelectorOptions,
-} from "@synapse/core";
+} from "@vanilla/core";
 
 export const POLICIES = [
   "random",

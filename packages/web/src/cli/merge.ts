@@ -12,7 +12,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { loadTunables, mergeLectureItems, type LectureItems } from "@synapse/core";
+import { loadTunables, mergeLectureItems, type LectureItems } from "@vanilla/core";
 import { defaultEmbedder } from "../embedder-local.js";
 import { llmFromEnv } from "../llm-provider.js";
 

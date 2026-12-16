@@ -10,7 +10,7 @@
 
 import { appendFileSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { loadTunables } from "@synapse/core";
+import { loadTunables } from "@vanilla/core";
 import { parsePapers, parseReviewMap } from "./course.js";
 import { runCells, type Cell, type Row } from "./experiment.js";
 import { POLICIES, type Policy } from "./policies.js";

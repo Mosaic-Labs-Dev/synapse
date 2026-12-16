@@ -16,7 +16,7 @@ describe("uuidv7", () => {
 
 describe("migrations", () => {
   it("applies numbered files once, in order", () => {
-    const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-migrations-"));
     try {
       writeFileSync(join(dir, "0002_second.sql"), "CREATE TABLE b (id TEXT PRIMARY KEY) STRICT;");
       writeFileSync(join(dir, "0001_first.sql"), "CREATE TABLE a (id TEXT PRIMARY KEY) STRICT;");
@@ -29,7 +29,7 @@ describe("migrations", () => {
   });
 
   it("checks each file even if the caller started with foreign keys off", () => {
-    const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-migrations-"));
     const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints: false });
     try {
       writeFileSync(
@@ -70,7 +70,7 @@ describe("migrations", () => {
   });
 
   it("restores enforcement and reports the failed file when SQLite rolls it back", () => {
-    const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-migrations-"));
     const db = new DatabaseSync(":memory:");
     try {
       writeFileSync(

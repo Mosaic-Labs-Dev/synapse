@@ -4,8 +4,6 @@ An open-source AI tutor that prepares a student for a specific exam. It aims for
 
 > **Status: early development.** The project skeleton is in place, but the core algorithms (building the map, choosing questions, tracking what the student knows) are still being built. It isn't ready for studying with yet.
 
-> The project was previously called Synapse. Package names (`@synapse/*`) and environment variables (`SYNAPSE_*`) keep the old name until they are renamed in code.
-
 ## How it works
 
 1. **The student uploads their course files:** lecture notes, problem sheets, past papers and the syllabus.
@@ -56,9 +54,9 @@ npm run check          # lint, typecheck, test and build
 npm run dev:web
 ```
 
-Open http://localhost:3000. It restarts when you change a file. Without an API key it still runs, without LLM features.
+Open the [development page](http://localhost:3000) for server status and course upload. Visit the [design preview](http://localhost:3000/design) for the paper texture, ink colours and type. Both pages work without a key. Uploading a course requires a configured model. The [study screens](docs/design/study-screens.md) are design drafts.
 
-The web app talks to OpenAI by default. Set `SYNAPSE_LLM_PROVIDER=anthropic` to use Anthropic instead, and `SYNAPSE_MODEL` to pick a model. To check your key and model work, run `npm run smoke:llm`. It sends one tiny request and prints the reply, never the key.
+The web app talks to OpenAI by default. Set `VANILLA_LLM_PROVIDER=anthropic` to use Anthropic instead, and `VANILLA_MODEL` to pick a model. To check your key and model work, run `npm run smoke:llm`. It sends one tiny request and prints the reply, never the key.
 
 ### Run the MCP server
 
@@ -67,9 +65,17 @@ npm run dev:mcp             # HTTP at http://localhost:3001/mcp
 npm run dev:mcp -- --stdio  # stdio, for a local desktop client
 ```
 
+The MCP server identifies itself as `vanilla`. After upgrading, reconnect the client to discover the renamed `vanilla_status` tool and `vanilla://ui/tokens.css` resource. Update any saved tool and resource references.
+
 To try it in a chat client, expose the HTTP server through a tunnel and add it as a custom connector. For a quick look without a client, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector): `npx @modelcontextprotocol/inspector` and connect to `http://localhost:3001/mcp`.
 
-Both apps keep student data as JSON files in `.data/` inside the package folder (git-ignored). Set `SYNAPSE_DATA_DIR` to change it.
+### Existing installations
+
+The root package is `vanilla` and all five private workspaces use `@vanilla/*`. Run `npm ci` at the repository root after upgrading and update custom imports.
+
+Set `VANILLA_DATA_DIR` for the local JSON store. The default is `.data/` inside the package folder. The MCP server also stores tutor history in SQLite. Set `VANILLA_DB_PATH` to choose the file explicitly. Otherwise it uses `vanilla.db` in the data directory, or opens the previous default file in place if only that file exists. When both files exist, check the selected path before continuing. No files are renamed or copied.
+
+The four `VANILLA_*` settings in [the example configuration](.env.example) take precedence over their previous names. Unset a new variable to use its existing configuration. An explicitly empty value is still set.
 
 ## Scripts
 
@@ -87,7 +93,7 @@ Both apps keep student data as JSON files in `.data/` inside the package folder 
 Every value the design depends on is in [`packages/core/tunables.yaml`](packages/core/tunables.yaml), keyed by its ID in [docs/parameters.md](docs/parameters.md) ([ADR-0047](docs/decisions/0047-tunables-file-and-mcp-tool.md)). Read them through `Tunables`, never hard-code them:
 
 ```ts
-import { loadTunables } from "@synapse/core";
+import { loadTunables } from "@vanilla/core";
 
 const tunables = await loadTunables(); // No student overrides
 console.log(tunables.sourceOf("C13")); // "default"

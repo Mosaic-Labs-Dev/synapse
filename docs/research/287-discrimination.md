@@ -22,7 +22,7 @@ The [selector](../../packages/core/src/selector/score.ts) reads C13 separately f
 
 ### One marked answer and one later review
 
-[Reproducible check](../../packages/sim/test/discrimination.ts), Node 24.22.3, inspected and run 2026-12-16 against [Synapse d7bb5ef](https://github.com/Mosaic-Labs-Dev/vanilla/tree/d7bb5efaceaa92d3dd15c31279a437fa4e7e73e6). From the repository root after normal setup, run both commands. They emit one JSON object per condition and check the two C13 paths, the card format, finite results and identical marks for identical picks.
+[Reproducible check](../../packages/sim/test/discrimination.ts), Node 24.22.3, inspected and run 2026-12-16 against [revision d7bb5ef](https://github.com/Mosaic-Labs-Dev/vanilla/tree/d7bb5efaceaa92d3dd15c31279a437fa4e7e73e6). From the repository root after normal setup, run both commands. They emit one JSON object per condition and check the two C13 paths, the card format, finite results and identical marks for identical picks.
 
 ```sh
 npx tsx --conditions=development packages/sim/test/discrimination.ts 32768 thompson

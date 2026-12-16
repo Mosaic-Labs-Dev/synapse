@@ -1,9 +1,9 @@
 {
-  "name": "@synapse/ui",
+  "name": "@vanilla/ui",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
-  "description": "Host-independent presentation components for Synapse.",
+  "description": "Host-independent presentation components for Vanilla.",
   "type": "module",
   "exports": {
     ".": {

@@ -12,7 +12,7 @@ import {
   type LlmClient,
   type Tunables,
   type UploadedDocument,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { pdfDocument } from "./pdf.js";
 
 export interface Upload {

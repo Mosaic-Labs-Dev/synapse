@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { FakeLlm, loadTunables, MemoryStore } from "@synapse/core";
-import { statusSummary } from "@synapse/ui";
-import { inlineTokenCss } from "@synapse/ui/inline";
+import { FakeLlm, loadTunables, MemoryStore } from "@vanilla/core";
+import { statusSummary } from "@vanilla/ui";
+import { inlineTokenCss } from "@vanilla/ui/inline";
 import { createApp } from "../src/app.js";
 
 describe("web app", () => {
@@ -22,6 +22,8 @@ describe("web app", () => {
     expect(page.status).toBe(200);
     const body = await page.text();
     const status = { items: 0, edges: 0, queuedQuestions: 0, tunables: tunables.ids().length };
+    expect(body).toContain("<title>Vanilla</title>");
+    expect(body).toContain("<h1>Vanilla</h1>");
     expect(body).toContain("<h2>Server status</h2>");
     expect(body).toContain(statusSummary(status));
     expect(body).toContain("No language model configured.");
@@ -40,6 +42,7 @@ describe("web app", () => {
     expect(page.status).toBe(200);
     const body = await page.text();
     const css = inlineTokenCss();
+    expect(body).toContain("<title>Design tokens · Vanilla</title>");
     expect(body).toContain(css);
     for (const token of css.match(/--[a-z-]+(?=:)/g)!) {
       expect(body).toContain(`<code>${token}</code>`);
@@ -54,7 +57,7 @@ describe("web app", () => {
     const page = await app.request("/design");
     const preview = (await page.text()).replace(inlineTokenCss(), "").replace(/\s+/g, " ");
     expect(preview).toContain(
-      '<a href="/" class="synapse-motion-ink synapse-motion-rule">Synapse</a>',
+      '<a href="/" class="vanilla-motion-ink vanilla-motion-rule">Vanilla</a>',
     );
     expect(preview).toContain(
       "header a { color: var(--ink-muted); border-bottom: thin solid var(--ink-muted);",

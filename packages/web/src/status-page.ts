@@ -1,6 +1,6 @@
 import { uploadPanel } from "./upload-panel.js";
 import { html } from "hono/html";
-import { statusSummary, type StatusCounts } from "@synapse/ui";
+import { statusSummary, type StatusCounts } from "@vanilla/ui";
 
 /** The development placeholder, before the study screens are mounted. */
 export function statusPage(
@@ -13,7 +13,7 @@ export function statusPage(
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Synapse</title>
+        <title>Vanilla</title>
         <style>
           body {
             font-family: system-ui, sans-serif;
@@ -114,7 +114,7 @@ export function statusPage(
       </head>
       <body>
         <main>
-          <h1>Synapse</h1>
+          <h1>Vanilla</h1>
           <p>Development build</p>
           ${upload && !status.items ? uploadPanel(health.llmConfigured) : ""}
           <h2>Server status</h2>

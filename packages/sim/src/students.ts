@@ -12,7 +12,7 @@ import {
   type LessonFormat,
   type PracticeFormat,
   type SelectorSettings,
-} from "@synapse/core";
+} from "@vanilla/core";
 import type { ParsedLink } from "./course.js";
 import { normal, uniform } from "./random.js";
 

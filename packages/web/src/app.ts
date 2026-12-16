@@ -2,7 +2,7 @@
 
 import { mountUpload, type Upload } from "./upload.js";
 import { Hono } from "hono";
-import { loadOrCreate, type LlmClient, type Store, type Tunables } from "@synapse/core";
+import { loadOrCreate, type LlmClient, type Store, type Tunables } from "@vanilla/core";
 import { designPage } from "./design-page.js";
 import { statusPage } from "./status-page.js";
 

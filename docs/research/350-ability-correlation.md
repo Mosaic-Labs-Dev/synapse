@@ -33,7 +33,7 @@ No other linked course output was available. Neither fixture has a directed path
 
 ### Public comparison from metadata alone
 
-In Junyi's exercise table, `area` groups `topic` values. Use area and the nested pair as rough analogues of the two levels. Include inactive exercises so the count describes the archived map. Keep this separate from a course extracted by Synapse.
+In Junyi's exercise table, `area` groups `topic` values. Use area and the nested pair as rough analogues of the two levels. Include inactive exercises so the count describes the archived map. Keep this separate from a course extracted by Vanilla.
 
 | Directed pairs | Same area | Same (area, topic) | Unclassified pairs excluded |
 | --- | ---: | ---: | ---: |
@@ -106,7 +106,7 @@ These are **unverified stress ranges** derived from variance bounds and the exis
 
 Any B2, C1 or C21 result is **inconclusive for a truth that builds in its own answer**. The sweep tests robustness under [ADR-0055](../decisions/0055-simulate-before-shipping-selection-rules.md). Leave all three values unset. Preserve uncertainty on untested items per [ADR-0038](../decisions/0038-untested-items-stay-uncertain.md).
 
-A stronger empirical test would need independent graph labels, repeated questions per skill, calibrated difficulties and exposure histories before instruction. On suitable external evidence, compare topic-only and graph residual models on later, unseen responses with uncertainty clustered by learner. Within Synapse, evaluate predictions on one learner's own held-out answers only. Do not pool or learn a global edge weight ([ADR-0006](../decisions/0006-per-student-data-only.md), [ADR-0010](../decisions/0010-student-model-irt.md), [ADR-0068](../decisions/0068-local-and-self-hosted-only-for-now.md)).
+A stronger empirical test would need independent graph labels, repeated questions per skill, calibrated difficulties and exposure histories before instruction. On suitable external evidence, compare topic-only and graph residual models on later, unseen responses with uncertainty clustered by learner. Within Vanilla, evaluate predictions on one learner's own held-out answers only. Do not pool or learn a global edge weight ([ADR-0006](../decisions/0006-per-student-data-only.md), [ADR-0010](../decisions/0010-student-model-irt.md), [ADR-0068](../decisions/0068-local-and-self-hosted-only-for-now.md)).
 
 ## Evidence audit
 

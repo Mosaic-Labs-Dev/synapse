@@ -4,7 +4,7 @@ import {
   settingsFromTunables,
   startingAbility,
   updateAbilityWith,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { describe, expect, it } from "vitest";
 import { reductionRate, trial } from "../src/placement-study.js";
 import { placementWorld } from "../src/placement-world.js";

@@ -1,4 +1,4 @@
-# Synapse tunables: the global defaults (ADR-0047).
+# Vanilla tunables: the global defaults (ADR-0047).
 #
 # Every entry's ID matches a row in docs/parameters.md, which says where the
 # value comes from and links the decision. This file changes only through PRs;

@@ -1,8 +1,8 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { loadTunables, MemoryStore, openDatabase, TutorLog } from "@synapse/core";
-import { statusSummary } from "@synapse/ui";
-import { inlineTokenCss } from "@synapse/ui/inline";
+import { loadTunables, MemoryStore, openDatabase, TutorLog } from "@vanilla/core";
+import { statusSummary } from "@vanilla/ui";
+import { inlineTokenCss } from "@vanilla/ui/inline";
 import { createServer } from "../src/server.js";
 
 /** Sends one JSON-RPC request to the handler and returns its result. */
@@ -95,7 +95,7 @@ describe("MCP server", () => {
       "get_learner_record",
       "record_answer",
       "save_learner_note",
-      "synapse_status",
+      "vanilla_status",
     ]);
     for (const t of tools) expect(t._meta?.ui).toBeUndefined();
   });
@@ -123,13 +123,15 @@ describe("MCP server", () => {
     }
   });
 
-  it("tells the chat model to use the tutor tools", async () => {
+  it("identifies Vanilla and tells the chat model to use the tutor tools", async () => {
     const { handler } = await setup();
     const init = await call(handler, "initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},
       clientInfo: { name: "test", version: "1" },
     });
+    expect(init.serverInfo.name).toBe("vanilla");
+    expect(init.instructions).toContain("Vanilla is the learner's tutor.");
     expect(init.instructions).toMatch(/plain text.*hide the answer key/i);
     expect(init.instructions).toMatch(/instead of searching memory/);
   });
@@ -400,7 +402,7 @@ describe("MCP server", () => {
 
   it("lists the stylesheet and sends its assets only on an explicit resource read", async () => {
     const { handler } = await setup();
-    const uri = "synapse://ui/tokens.css";
+    const uri = "vanilla://ui/tokens.css";
     const listing = await call(handler, "resources/list");
     expect(listing.resources).toContainEqual(
       expect.objectContaining({ uri, mimeType: "text/css" }),
@@ -412,7 +414,7 @@ describe("MCP server", () => {
 
   it("reports status from core", async () => {
     const { deps, tool } = await setup();
-    const result = await tool("synapse_status");
+    const result = await tool("vanilla_status");
     expect(result.structuredContent).toMatchObject({
       items: 0,
       edges: 0,

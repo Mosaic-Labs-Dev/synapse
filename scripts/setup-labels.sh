@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Creates or updates the Synapse triage labels. Safe to re-run (uses --force).
+# Creates or updates the Vanilla triage labels. Safe to re-run (uses --force).
 # Usage: scripts/setup-labels.sh [owner/repo] [--prune-defaults]
 set -euo pipefail
 

@@ -14,7 +14,7 @@ Before committing each pending file, [the runner](database.ts) runs [`PRAGMA for
 
 ## Recording a study attempt
 
-Use `AttemptStore` from `@synapse/core` with the same `openDatabase` connection as `TutorLog`. Pass the current learner ID to every call.
+Use `AttemptStore` from `@vanilla/core` with the same `openDatabase` connection as `TutorLog`. Pass the current learner ID to every call.
 
 1. Call `startSession(learnerId)` to get the session ID. `sessions(learnerId)` shows a null end time while the session is open.
 2. For an existing question, register each [rubric part](../queue/types.ts) once with `addRubricPart(learnerId, questionId, part)`. Use `rubricParts(learnerId, questionId)` to look up each item's part ID. Two questions can test the same item with different criteria.

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
-import { FakeLlm, initialCourse, JsonFileStore, loadTunables, type LlmClient } from "@synapse/core";
+import { FakeLlm, initialCourse, JsonFileStore, loadTunables, type LlmClient } from "@vanilla/core";
 import { geometryCourse } from "../../core/test/fixtures/geometry/course.js";
 import { createApp } from "../src/app.js";
 
@@ -16,7 +16,7 @@ vi.mock("../src/pdf.js", () => ({
 
 const origin = "http://localhost";
 async function setup(llm: LlmClient | null) {
-  const dir = await mkdtemp(join(tmpdir(), "synapse-web-upload-"));
+  const dir = await mkdtemp(join(tmpdir(), "vanilla-web-upload-"));
   const store = new JsonFileStore(dir);
   const upload = { writer: initialCourse(dir, "dev"), embedder: null };
   const app = createApp({ llm, store, tunables: await loadTunables(), upload });

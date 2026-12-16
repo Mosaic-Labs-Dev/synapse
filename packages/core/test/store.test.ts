@@ -57,7 +57,7 @@ const stores: Array<[string, () => Promise<Store>]> = [
   [
     "JsonFileStore",
     async () => {
-      tempDir = await mkdtemp(join(tmpdir(), "synapse-store-"));
+      tempDir = await mkdtemp(join(tmpdir(), "vanilla-store-"));
       return new JsonFileStore(tempDir);
     },
   ],
@@ -96,7 +96,7 @@ describe.each(stores)("%s", (_name, makeStore) => {
 
 describe("JsonFileStore", () => {
   it("loads and resaves older queues intact alongside the learner and map", async () => {
-    tempDir = await mkdtemp(join(tmpdir(), "synapse-store-"));
+    tempDir = await mkdtemp(join(tmpdir(), "vanilla-store-"));
     const store = new JsonFileStore(tempDir);
     const data = sampleData();
     const { options: _options, correctOption: _key, ...old } = data.queue[0]!;

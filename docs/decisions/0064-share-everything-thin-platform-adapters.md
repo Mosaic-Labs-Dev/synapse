@@ -9,7 +9,7 @@
 
 ## Context
 
-Synapse now has two main ways for a student to use it: a standalone desktop app with its own tutor screens and the student's own API key, and an MCP app inside Claude and ChatGPT ([ADR-0062](0062-local-by-default-hosted-option.md)). Their tutor screens overlap heavily. [ADR-0049](0049-typescript-monorepo-shared-core.md) (Proposed) already puts the learning logic in one shared core. This record makes sharing a standing rule for everything, including the UI.
+Vanilla now has two main ways for a student to use it: a standalone desktop app with its own tutor screens and the student's own API key, and an MCP app inside Claude and ChatGPT ([ADR-0062](0062-local-by-default-hosted-option.md)). Their tutor screens overlap heavily. [ADR-0049](0049-typescript-monorepo-shared-core.md) (Proposed) already puts the learning logic in one shared core. This record makes sharing a standing rule for everything, including the UI.
 
 ## Decision
 

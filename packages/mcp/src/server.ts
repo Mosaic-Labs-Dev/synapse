@@ -1,13 +1,13 @@
-// Builds the Synapse MCP server: its tools, on top of core.
+// Builds the Vanilla MCP server: its tools, on top of core.
 // Transports (HTTP and stdio) are wired up in main.ts.
 //
 // There is no screen yet: a teammate is designing it. Until then the tools
 // return text only, and the student answers in the chat box.
 
 import { McpServer } from "@modelcontextprotocol/server";
-import { loadOrCreate, type Store, type Tunables, type TutorLog } from "@synapse/core";
-import { statusSummary } from "@synapse/ui";
-import { inlineTokenCss } from "@synapse/ui/inline";
+import { loadOrCreate, type Store, type Tunables, type TutorLog } from "@vanilla/core";
+import { statusSummary } from "@vanilla/ui";
+import { inlineTokenCss } from "@vanilla/ui/inline";
 import { z } from "zod";
 import { registerTutorTools, TUTOR_INSTRUCTIONS } from "./tutor-tools.js";
 
@@ -25,7 +25,7 @@ const LOCAL_STUDENT_ID = "local";
 
 export function createServer({ store, tunables, tutorLog }: Deps): McpServer {
   const server = new McpServer(
-    { name: "synapse", version: "0.0.0" },
+    { name: "vanilla", version: "0.0.0" },
     { instructions: TUTOR_INSTRUCTIONS },
   );
 
@@ -34,16 +34,16 @@ export function createServer({ store, tunables, tutorLog }: Deps): McpServer {
   // Static CSS only. Tool responses stay text-only until the widget in #129.
   server.registerResource(
     "design-tokens",
-    "synapse://ui/tokens.css",
-    { mimeType: "text/css", description: "Shared Synapse styles with embedded fonts and grain." },
+    "vanilla://ui/tokens.css",
+    { mimeType: "text/css", description: "Shared Vanilla styles with embedded fonts and grain." },
     (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/css", text: inlineTokenCss() }] }),
   );
 
   // Reports what the server holds, to check the path from the chat to core and back.
   server.registerTool(
-    "synapse_status",
+    "vanilla_status",
     {
-      title: "Synapse status",
+      title: "Vanilla status",
       description:
         "Reports how many map items, queued questions and tunables the server holds for the student.",
       inputSchema: z.object({}),

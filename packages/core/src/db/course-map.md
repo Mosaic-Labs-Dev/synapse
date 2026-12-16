@@ -1,6 +1,6 @@
 # Saving an extracted course
 
-Use `MapStore` from `@synapse/core` with an `openDatabase` connection and the learner’s existing SQLite ID. Pass the full [extraction result](../extraction/extract.ts) to `store.save`. Selecting only the stored fields would hide any uncovered sections from the publication check.
+Use `MapStore` from `@vanilla/core` with an `openDatabase` connection and the learner’s existing SQLite ID. Pass the full [extraction result](../extraction/extract.ts) to `store.save`. Selecting only the stored fields would hide any uncovered sections from the publication check.
 
 ```ts
 const store = new MapStore(db, learnerId);

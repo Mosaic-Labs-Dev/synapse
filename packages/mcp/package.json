@@ -1,9 +1,9 @@
 {
-  "name": "@synapse/mcp",
+  "name": "@vanilla/mcp",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
-  "description": "Synapse MCP server and MCP Apps widget, wrapping @synapse/core.",
+  "description": "Vanilla MCP server and MCP Apps widget, wrapping @vanilla/core.",
   "type": "module",
   "scripts": {
     "build": "tsc -b",
@@ -13,8 +13,8 @@
   "dependencies": {
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.5.0",
-    "@synapse/core": "^0.0.0",
-    "@synapse/ui": "^0.0.0",
+    "@vanilla/core": "^0.0.0",
+    "@vanilla/ui": "^0.0.0",
     "zod": "^4.6.7"
   }
 }
