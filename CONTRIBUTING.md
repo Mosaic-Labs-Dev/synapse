@@ -26,6 +26,7 @@ Issue → branch → small pull request → squash-merge.
 - **When you need an issue first:** for anything over about 30 minutes, or anything someone else might also pick up. Docs fixes and small changes (typos, config, dependency bumps) can go straight to a pull request.
 - **Branch names:** `<type>/<issue-number>-<short-description>`, for example `feat/12-concept-graph` or `fix/31-widget-mic-permission`. Use the commit types below.
 - **One issue per pull request,** about 1 to 3 hours of work. Found something else along the way? Open a separate issue.
+- **Branches:** `main` is the release branch. Automated agents work against `dev`: their pull requests target `dev`, and a maintainer promotes `dev` to `main` through one reviewed pull request ([docs/agents/overnight-run.md](docs/agents/overnight-run.md#the-dev-branch)).
 
 [docs/WORKFLOW.md](docs/WORKFLOW.md) has more on keeping pull requests small, resolving merge conflicts and not losing work.
 

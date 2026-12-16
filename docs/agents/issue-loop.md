@@ -4,7 +4,7 @@ The rules are in [AGENTS.md](../../AGENTS.md). This is the procedure, step by st
 
 ## 1. Pick and claim
 
-Eligible issues are open, unassigned or assigned to the person you work for, labelled `size:S` or `size:M`, and either every issue in their `Blocked by #N` lines (or GitHub's "blocked by" relationship) is closed, or exactly one is open and its PR is ready, so you can stack on it (see [which base each issue gets](overnight-run.md#which-base-each-issue-gets)). Take them in this order:
+Eligible issues are open, unassigned or assigned to the person you work for, labelled `size:S` or `size:M`, and every issue in their `Blocked by #N` lines (or GitHub's "blocked by" relationship) is closed or has its PR merged into `dev` ([the dev branch](overnight-run.md#the-dev-branch)). Take them in this order:
 
 1. `P0`, then `critical-path`, then `P1`, then `P2`. Skip `P3` unless told otherwise.
 2. Within a priority, issues that unblock the most other open issues first.
@@ -44,7 +44,7 @@ Plan
 
 ## 5. Build
 
-- Branch `<type>/<issue>-<short-name>` from fresh `main`. When stacking, branch from the blocker's branch instead, target that branch with the PR, and start the PR body with `Stacked on #<PR>`.
+- Branch `<type>/<issue>-<short-name>` from the latest `dev`, and open the PR against `dev` (`gh pr create --draft --base dev`).
 - Shared core first; adapters stay thin ([ADR-0064](../decisions/0064-share-everything-thin-platform-adapters.md)).
 - Every value comes from `docs/parameters.md` or `tunables.yaml`. No unexplained literals in logic.
 - New decisions get an ADR in the same PR (copy `docs/decisions/0000-template.md`, take the next free number on `main`). New or changed values get a parameter row in the same PR.
@@ -63,9 +63,9 @@ Follow [red-team.md](red-team.md). Post the table on the PR. Every row ends as f
 
 ## 8. Hand off
 
-- Mark the PR ready for review. Don't merge it. A stacked PR is only marked ready once every PR below it is ready.
+- Mark the PR ready for review. Don't merge it: once the red team passes it, the runner merges it into `dev`.
 - Post the report from AGENTS.md on the issue.
-- Start the next issue from fresh `main`, never from your last branch.
+- Start the next issue from the latest `dev`, never from your last branch.
 
 ## When blocked
 
