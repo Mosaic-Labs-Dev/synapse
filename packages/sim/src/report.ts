@@ -40,35 +40,85 @@ export interface PairedStat {
   high: number;
 }
 
-/** Paired difference in exam marks (rule − against) over the same students. */
-export function paired(
-  rows: readonly Row[],
-  rule: string,
-  against: string,
-  key = cellKey,
-): Map<string, PairedStat> {
-  const byCell = new Map<string, { a: Map<number, number>; b: Map<number, number> }>();
-  for (const row of rows) {
-    if (row.policy !== rule && row.policy !== against) continue;
-    const k = key(row);
-    if (!byCell.has(k)) byCell.set(k, { a: new Map(), b: new Map() });
-    const entry = byCell.get(k)!;
-    (row.policy === rule ? entry.a : entry.b).set(row.student, row.examMarks);
+// Older JSONL results lack these two fields. Keep unknown settings separate from explicit ones.
+type LaterFields = "world" | "endOnWin";
+export type ReportRow = Omit<Row, LaterFields> & Partial<Pick<Row, LaterFields>>;
+
+export function cellKey(row: ReportRow): string {
+  return [
+    row.model,
+    `${row.daysToExam} days`,
+    `breaks ${row.breaks}`,
+    `stop rule ${row.followStopRule}`,
+    `world ${row.world ?? "unrecorded"}`,
+    `end on win ${row.endOnWin ?? "unrecorded"}`,
+    `sweep ${JSON.stringify(row.sweepName)}`,
+  ].join(", ");
+}
+
+type Students = Map<number, ReportRow>;
+type Policies = Map<string, Students>;
+
+/** runCells assigns each student one paper and one outcome per policy within a condition. */
+function groupRows(rows: readonly ReportRow[]): Map<string, Policies> {
+  const cells = new Map<string, Policies>();
+  // Stable summation order for the paired intervals and summaries.
+  for (const row of rows.toSorted((a, b) => a.student - b.student)) {
+    const key = cellKey(row);
+    if (!cells.has(key)) cells.set(key, new Map());
+    const policies = cells.get(key)!;
+    if (!policies.has(row.policy)) policies.set(row.policy, new Map());
+    const students = policies.get(row.policy)!;
+    if (students.has(row.student)) {
+      throw new Error(`Duplicate result for student ${row.student}, ${row.policy}, ${key}`);
+    }
+    students.set(row.student, row);
   }
-  const out = new Map<string, PairedStat>();
-  for (const [k, { a, b }] of byCell) {
-    const diffs = [...a].filter(([s]) => b.has(s)).map(([s, v]) => v - b.get(s)!);
-    if (diffs.length < 2) continue;
+  return cells;
+}
+
+function compare(cells: Map<string, Policies>, rule: string, against: string) {
+  const stats = new Map<string, PairedStat>();
+  const insufficient = new Map<string, number>();
+  for (const [k, policies] of cells) {
+    const a = policies.get(rule);
+    const b = policies.get(against);
+    if (!a && !b) continue;
+    const diffs: number[] = [];
+    if (a && b) {
+      for (const [student, row] of a) {
+        const other = b.get(student);
+        if (other && row.heldOutPaper && row.heldOutPaper === other.heldOutPaper) {
+          diffs.push(row.examMarks - other.examMarks);
+        }
+      }
+    }
+    if (diffs.length < 2) {
+      insufficient.set(k, diffs.length);
+      continue;
+    }
     const mean = diffs.reduce((x, y) => x + y, 0) / diffs.length;
     const sd = Math.sqrt(diffs.reduce((x, y) => x + (y - mean) ** 2, 0) / (diffs.length - 1));
     const half = (1.96 * sd) / Math.sqrt(diffs.length);
-    out.set(k, { n: diffs.length, meanDifference: mean, low: mean - half, high: mean + half });
+    stats.set(k, { n: diffs.length, meanDifference: mean, low: mean - half, high: mean + half });
   }
-  return out;
+  return { stats, insufficient };
 }
 
-export function cellKey(row: Row): string {
-  return `${row.model} | ${row.daysToExam} days`;
+/** Paired difference in exam marks (rule − against) where an interval can be estimated. */
+export function paired(
+  rows: readonly ReportRow[],
+  rule: string,
+  against: string,
+): Map<string, PairedStat> {
+  return compare(groupRows(rows), rule, against).stats;
+}
+
+function tableCell(value: string): string {
+  return value
+    .replaceAll("\\", "\\\\")
+    .replaceAll("|", "\\|")
+    .replace(/[\r\n]+/g, " ");
 }
 
 function verdict(stat: PairedStat): string {
@@ -90,7 +140,7 @@ function mean(values: number[]): number {
 }
 
 /** A markdown report: per-cell summaries and the ADR comparisons. */
-export function renderReport(rows: readonly Row[], targets: readonly number[]): string {
+export function renderReport(rows: readonly ReportRow[], targets: readonly number[]): string {
   const lines: string[] = ["# Selector simulation results", ""];
   lines.push(
     `${rows.length} runs. Marks are expected marks out of 100 on the held-out real paper.`,
@@ -98,32 +148,39 @@ export function renderReport(rows: readonly Row[], targets: readonly number[]): 
   );
 
   lines.push("## Verdicts (paired difference in exam marks, 95% interval)", "");
+  const cells = groupRows(rows);
+  const policies = new Set<string>(rows.map((row) => row.policy));
   for (const c of COMPARISONS) {
-    const stats = paired(rows, c.rule, c.against);
-    if (stats.size === 0) continue;
+    if (!policies.has(c.rule) || !policies.has(c.against)) continue;
+    const { stats, insufficient } = compare(cells, c.rule, c.against);
     const all = [...stats.values()];
     const passes = all.every((s) => s.low > 0);
+    const result = insufficient.size ? "incomplete" : passes ? "PASSES" : "does not pass";
+    const cellsCompared = stats.size + insufficient.size;
     const losses = all.filter((s) => s.high < 0).length;
     lines.push(
-      `### ${c.label}: ${passes ? "PASSES" : "does not pass"} (better in ${all.filter((s) => s.low > 0).length} of ${all.length} cells, worse in ${losses})`,
+      `### ${c.label}: ${result} (better in ${all.filter((s) => s.low > 0).length} of ${cellsCompared} cells, worse in ${losses})`,
       "",
-      "| Student model and scenario | n | Difference | 95% interval | Result |",
+      "| Student model and scenario | Pairs | Difference | 95% interval | Result |",
       "| --- | --- | --- | --- | --- |",
     );
     for (const [k, s] of [...stats].sort()) {
       lines.push(
-        `| ${k} | ${s.n} | ${fmt(s.meanDifference)} | ${fmt(s.low)} to ${fmt(s.high)} | ${verdict(s)} |`,
+        `| ${tableCell(k)} | ${s.n} | ${fmt(s.meanDifference)} | ${fmt(s.low)} to ${fmt(s.high)} | ${verdict(s)} |`,
       );
+    }
+    for (const [key, count] of [...insufficient].sort()) {
+      lines.push(`| ${tableCell(key)} | ${count} | – | – | insufficient pairs |`);
     }
     lines.push("");
   }
 
   lines.push("## Every rule, per cell", "");
-  const groups = new Map<string, Row[]>();
-  for (const row of rows) {
-    const k = `${cellKey(row)} | ${row.policy} | breaks ${row.breaks}${row.followStopRule ? ", follows stop rule" : ""}${row.sweepName !== "none" ? ` | ${row.sweepName}` : ""}`;
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k)!.push(row);
+  const groups = new Map<string, ReportRow[]>();
+  for (const [condition, byPolicy] of cells) {
+    for (const [policy, students] of byPolicy) {
+      groups.set(`${condition}, ${policy}`, [...students.values()]);
+    }
   }
   const header = [
     "Cell",
@@ -149,7 +206,7 @@ export function renderReport(rows: readonly Row[], targets: readonly number[]): 
     const wins = g.reduce((a, r) => a + r.sessionsEndingOnWin, 0);
     lines.push(
       `| ${[
-        k,
+        tableCell(k),
         g.length,
         fmt(mean(marks)),
         fmt(quantile(marks, 0.1)),
