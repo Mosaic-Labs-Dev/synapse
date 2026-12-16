@@ -66,7 +66,11 @@ npm run dev:mcp -- --stdio  # stdio, for a local desktop client
 
 To try it in a chat client, expose the HTTP server through a tunnel and add it as a custom connector. For a quick look without a client, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector): `npx @modelcontextprotocol/inspector` and connect to `http://localhost:3001/mcp`.
 
-Both apps keep student data as JSON files in `.data/` inside the package folder (git-ignored). Set `SYNAPSE_DATA_DIR` to change it.
+### Local study data
+
+Both apps use the [shared SQLite store](docs/decisions/0069-sqlite-store-portable-to-postgres.md) for the learner model, questions, answers and notes. By default each app uses `.data/synapse.db` inside its own package folder. Set `SYNAPSE_DATA_DIR` to change the folder or `SYNAPSE_DB_PATH` to choose a database file. Use the same absolute database path only for apps serving the same learner.
+
+Keep any existing JSON files. Status still reads their map and queue while [map storage](https://github.com/Mosaic-Labs-Dev/vanilla/issues/148) is pending. Old JSON learner state stays in the file and needs [an explicit import](https://github.com/Mosaic-Labs-Dev/vanilla/issues/149). A new database starts with an empty learner record. See [the proposed transition](docs/decisions/0082-local-learner-record.md).
 
 ## Scripts
 

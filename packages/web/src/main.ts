@@ -1,7 +1,7 @@
 // Starts the web app: npm run dev:web, then open http://localhost:3000.
 
 import { serve } from "@hono/node-server";
-import { JsonFileStore, loadTunables } from "@synapse/core";
+import { loadTunables, openStudyStore } from "@synapse/core";
 import { createApp } from "./app.js";
 import { llmFromEnv } from "./llm-provider.js";
 
@@ -13,7 +13,11 @@ if (!llm) {
 }
 
 const app = createApp({
-  store: new JsonFileStore(process.env.SYNAPSE_DATA_DIR ?? ".data"),
+  store: openStudyStore({
+    dataDir: process.env.SYNAPSE_DATA_DIR || ".data",
+    dbPath: process.env.SYNAPSE_DB_PATH,
+    localStudentId: "dev",
+  }),
   tunables: await loadTunables(),
   llm,
 });

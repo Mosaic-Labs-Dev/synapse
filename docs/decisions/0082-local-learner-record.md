@@ -15,7 +15,7 @@ The [JSON store](../../packages/core/src/store/json-file-store.ts) bundles a lea
 
 Use the [local learner UUID](../../packages/core/src/db/tutor-log.ts) for the web development alias `dev` and MCP alias `local` in their respective installations. Refuse an ambiguous local alias when the database contains several learners. Keep the optional exam date on the learner until courses have exams. Keep ability and FSRS rows per item, and override rows per tunable and source. Manual and learned entries can coexist. Only the small override value uses JSON inside SQLite.
 
-Explicit submissions use the [session and attempt store](../../packages/core/src/db/attempt-store.ts) on the same connection. Each submission has its own identity. Chat tools without session IDs retain [their existing retry rule](0076-attempt-ownership.md). Neither path estimates missing measurements.
+Explicit submissions use the [session and attempt store](../../packages/core/src/db/attempt-store.ts) on the same connection. Each submission has its own identity. For a complete [marking result](0074-marking-result.md), match the supplied item IDs to that question’s stored rubric before writing. Overall marks and confidence remain separate observations. Chat tools without session IDs retain [their existing retry rule](0076-attempt-ownership.md). Neither path estimates missing measurements.
 
 Read only map and queue fields from legacy files for status. Warn when a legacy file is present. Leave it unchanged. Keep model data out of public status responses.
 

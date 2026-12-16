@@ -7,7 +7,7 @@ import { Hono } from "hono";
 import { loadOrCreate, type LlmClient, type Store, type Tunables } from "@synapse/core";
 
 export interface Deps {
-  store: Store;
+  store: Pick<Store, "load">;
   tunables: Tunables;
   /** Null when no API key is configured; the app still runs, without LLM features. */
   llm: LlmClient | null;

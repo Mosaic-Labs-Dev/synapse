@@ -11,7 +11,7 @@ import { registerTutorTools, TUTOR_INSTRUCTIONS } from "./tutor-tools.js";
 
 /** What every request's server needs. Created once in main.ts and shared. */
 export interface Deps {
-  store: Store;
+  store: Pick<Store, "load">;
   tunables: Tunables;
   /** Questions, answers and notes, in the SQLite store (ADR-0069). */
   tutorLog: TutorLog;
@@ -19,7 +19,7 @@ export interface Deps {
 
 // TODO(#12): identify the student from the client's sign-in instead of
 // using one local student for everyone.
-const LOCAL_STUDENT_ID = "local";
+export const LOCAL_STUDENT_ID = "local";
 
 export function createServer({ store, tunables, tutorLog }: Deps): McpServer {
   const server = new McpServer(
