@@ -24,6 +24,7 @@ import {
   uuidv7,
   type MapData,
 } from "../src/index.js";
+import { PaperShares } from "../src/db/map-data.js";
 import { geometryCourse } from "./fixtures/geometry/course.js";
 
 // Exercise the actual stages on the scripted fixture. No answer, weight,
@@ -94,6 +95,21 @@ function sample(): MapData {
     papers: [],
   };
 }
+
+it("validates every own allocation, including property names from JSON or a dictionary", () => {
+  const ids = [...Object.getOwnPropertyNames(Object.prototype), "ordinary"];
+  const dictionary: Record<string, number> = Object.create(null);
+  for (const id of ids) dictionary[id] = 1 / ids.length;
+  for (const input of [dictionary, JSON.parse(JSON.stringify(dictionary))]) {
+    const parsed = PaperShares.parse(input);
+    expect(Object.entries(parsed)).toStrictEqual(Object.entries(dictionary));
+    expect(Object.hasOwn(parsed, "__proto__")).toBe(true);
+  }
+  expect(() => PaperShares.parse({ ["__proto__"]: "1" })).toThrow();
+  expect(() => PaperShares.parse({ ["__proto__"]: -1 })).toThrow();
+  expect(() => PaperShares.parse({ "": 1 })).toThrow();
+  expect(() => PaperShares.parse([["ordinary", 1]])).toThrow();
+});
 
 describe("initial SQLite map", () => {
   let db: ReturnType<typeof openDatabase>;

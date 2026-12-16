@@ -21,6 +21,20 @@ const merge = z.object({
   merged: Item,
 });
 
+// z.record drops the key "__proto__". Validate own entries from JSON or
+// the calculator's dictionary, then create data properties for every ID.
+export const PaperShares = z
+  .preprocess(
+    (value) => {
+      if (value === null || typeof value !== "object") return undefined;
+      const prototype = Object.getPrototypeOf(value);
+      if (prototype !== Object.prototype && prototype !== null) return undefined;
+      return Object.entries(value);
+    },
+    z.array(z.tuple([ItemId, z.number().nonnegative()])),
+  )
+  .transform((entries) => Object.fromEntries(entries));
+
 const paper = z.object({
   fileName,
   year: z.number().int().nullable(),
@@ -52,7 +66,7 @@ const paper = z.object({
   // Only publish complete papers (A6). Keep the existing PaperResult shape.
   unmapped: z.array(z.string()).length(0),
   rejectedTags: z.array(z.object({ partId: z.string(), itemId: ItemId })).length(0),
-  itemShares: z.record(ItemId, z.number().nonnegative()),
+  itemShares: PaperShares,
 });
 
 const extraction = z.object({
