@@ -6,6 +6,8 @@ The [decision index](../decisions/README.md) records accepted and proposed choic
 
 ## What a learner can do
 
+[Course self-check #624](https://github.com/Mosaic-Labs-Dev/vanilla/pull/624) adds a [local web path](../../packages/web/COURSE.md) through first upload, confirmation and reopening. The learner attempts a saved lecture example before comparing it with the original passage and page. The sample uses the same view with an in-memory geometry course. It leaves grades, selection, progress, desktop packaging and MCP study open. To withdraw, revert the web change as a unit and keep the original private course and extraction checkpoints.
+
 At [4ba53ba](https://github.com/Mosaic-Labs-Dev/vanilla/tree/4ba53ba), the [web app](https://github.com/Mosaic-Labs-Dev/vanilla/blob/4ba53ba/packages/web/src/app.ts) has development upload, status and a design specimen. The [MCP tool](https://github.com/Mosaic-Labs-Dev/vanilla/blob/4ba53ba/packages/mcp/src/server.ts) reports status. The [store-backed selector entry point](https://github.com/Mosaic-Labs-Dev/vanilla/blob/4ba53ba/packages/core/src/selector/select.ts) still throws. The [scorer](https://github.com/Mosaic-Labs-Dev/vanilla/blob/4ba53ba/packages/core/src/selector/score.ts) and marking components can be exercised independently.
 
 For [the first working study cycle](https://github.com/Mosaic-Labs-Dev/vanilla/issues/77), verify that one uploaded course produces a question and feedback, persists the attempt and timing and changes the next selection after the learner update. Reopen the same store and check continuity. The [study mockups](https://github.com/Mosaic-Labs-Dev/vanilla/blob/4ba53ba/docs/design/study-screens.md) describe the intended interaction.

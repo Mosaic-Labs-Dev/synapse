@@ -26,5 +26,5 @@ const app = createApp({
 
 const port = Number(process.env.WEB_PORT ?? 3000);
 serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, () => {
-  console.log(`Synapse web app on http://localhost:${port}`);
+  console.log(`Vanilla web app on http://localhost:${port}`);
 });

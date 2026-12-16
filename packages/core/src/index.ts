@@ -6,6 +6,8 @@ export * from "./queue/types.js";
 export { markingResultSchema, type MarkingResult } from "./marking/result.js";
 export { markChoice } from "./marking/choice.js";
 
+export { containsMarkingField } from "./queue/visible.js";
+export { courseExamples } from "./map/course-examples.js";
 export * from "./store/store.js";
 export { MemoryStore } from "./store/memory-store.js";
 export { JsonFileStore } from "./store/json-file-store.js";
