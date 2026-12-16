@@ -15,7 +15,7 @@ Three findings from the issue's reviews bear on it:
 
 - **An empty report cannot certify completeness.** The check only sees sections the model returned. A heading omitted entirely never enters it ([extractor](../../packages/core/src/extraction/extract.ts), every review on #436).
 - **Whether a gap is reported can depend on how the model splits headings.** In two runs over one lecture, one run gave a page its own heading and reported a gap; the other folded the page into the previous section and reported none ([review of 2026-12-16](https://github.com/Mosaic-Labs-Dev/vanilla/issues/436#issuecomment-7763511268), local outputs, aggregates only, **unverified** beyond those runs).
-- **Gaps looked rare in early outputs:** 1 gap in about 170 sections over 5 runs (same review). These runs predate later extraction changes; [#452](https://github.com/Mosaic-Labs-Dev/vanilla/issues/452) measures this on current code.
+- **Gaps looked rare per section but not per upload:** 1 gap in about 170 sections over 5 runs, which would still have refused 1 of the 5 uploads (same review). These runs predate later extraction changes; [#452](https://github.com/Mosaic-Labs-Dev/vanilla/issues/452) measures this on current code.
 
 ## Decision
 
@@ -38,7 +38,8 @@ This is a judgement call with no outside evidence; it is easy to reverse because
 
 - #417 must catch `UncoveredSectionsError` and show its sections. It must pass the full extraction result to the store; dropping `uncoveredSections` would look like a legacy input and skip the check.
 - A retry that passes may only mean a heading was folded into its neighbour. The upload should say that an empty report is not proof that all material was found.
-- **Rollback:** revert the error class to a plain `Error` (one module, `packages/core/src/db/map-store.ts`) and its test. No data or migration is involved.
+- **Refusal is per upload.** In the early runs above, 1 upload in 5 would have been refused. If #452 finds a similar rate on current code, refusal will be a common experience, which is a reason to decide option 2 sooner.
+- **Rollback:** revert the error class to a plain `Error` in `packages/core/src/db/map-store.ts`, drop its export from `packages/core/src/index.ts`, and revert its tests. No data or migration is involved.
 
 ## Sources
 
