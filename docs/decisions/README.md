@@ -125,6 +125,7 @@ Read these in order to see how the design got to where it is.
 | [0078](0078-shared-status-summary.md) | Start the shared UI package with a text summary | Proposed (pending human review) |
 | [0079](0079-evaluate-question-difficulty.md) | Test a learner-specific correction to generated question difficulty | Proposed (pending human review) |
 | [0081](0081-stated-link-evidence.md) | Cite the target passage for stated prerequisites | Proposed (pending human review) |
+| [0102](0102-syllabus-search.md) | Let the platform supply syllabus search results | Proposed (pending human review) |
 
 ## Statuses
 
