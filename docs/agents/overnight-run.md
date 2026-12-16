@@ -4,7 +4,7 @@ How several coding agents work through the open issues on their own, for example
 
 ## Roles
 
-Each agent has one role, given when it starts. Any number of agents can run at once, with Claude Code or Codex, on different accounts; they coordinate only through GitHub.
+Each agent has one role. **Every agent is a builder unless it is told to be a red team** when it starts. Any number of agents can run at once, with Claude Code or Codex, on different accounts; they coordinate only through GitHub.
 
 | Role | Picks up, in this order | Leaves behind |
 |---|---|---|
@@ -86,14 +86,14 @@ Without the variable each tool uses its default login. Once per login: open the 
 Start each agent with:
 
 ```bash
-scripts/overnight/supervise.sh <claude|codex> <builder|red-team> [agent-name]
+scripts/overnight/supervise.sh <claude|codex> [red-team] [agent-name]   # builder unless red-team is given
 ```
 
 For example, two builders and two red teams on four accounts:
 
 ```bash
-tmux new-session -d -s claude-builder  'scripts/overnight/supervise.sh claude builder'
-tmux new-session -d -s codex-builder   'scripts/overnight/supervise.sh codex builder'
+tmux new-session -d -s claude-builder  'scripts/overnight/supervise.sh claude'
+tmux new-session -d -s codex-builder   'scripts/overnight/supervise.sh codex'
 tmux new-session -d -s claude-red-team 'CLAUDE_CONFIG_DIR=~/.claude-redteam scripts/overnight/supervise.sh claude red-team'
 tmux new-session -d -s codex-red-team  'CODEX_HOME=~/.codex-redteam scripts/overnight/supervise.sh codex red-team'
 ```

@@ -6,16 +6,17 @@
 # can run at once; they coordinate through labels and claim comments on GitHub.
 # See docs/agents/overnight-run.md.
 #
-# Usage: scripts/overnight/run.sh <claude|codex> <builder|red-team> [agent-name]
+# Usage: scripts/overnight/run.sh <claude|codex> [builder|red-team] [agent-name]
+#   The role is builder unless red-team is given.
 #   agent-name defaults to <tool>-<role>; give each running agent a different one.
 #   Accounts: set CLAUDE_CONFIG_DIR (Claude Code) or CODEX_HOME (Codex) to pick the login.
 # Stop:  touch ~/.vanilla-agents/<agent-name>/STOP   (checked before each task)
 set -uo pipefail
 
-TOOL="${1:-}"; ROLE="${2:-}"
+TOOL="${1:-}"; ROLE="${2:-builder}"
 case "$TOOL:$ROLE" in
   claude:builder | claude:red-team | codex:builder | codex:red-team) ;;
-  *) echo "usage: $0 <claude|codex> <builder|red-team> [agent-name]"; exit 1 ;;
+  *) echo "usage: $0 <claude|codex> [builder|red-team] [agent-name]"; exit 1 ;;
 esac
 AGENT="${3:-$TOOL-$ROLE}"
 DIR="$(cd "$(dirname "$0")" && pwd)"
