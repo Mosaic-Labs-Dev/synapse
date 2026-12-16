@@ -38,11 +38,13 @@ Filtering guarantees that the filtering reference passes whenever checks remain.
 
 Counterexamples matter. Every usable code-davinci-002 suite for item 60 distinguished the candidates. If we combine all screened assertions within each task and model, the mutant is caught in six of the seven nonempty combinations. CodeGen on item 97 still misses it. Such pooling changes the cost and the evidence available. It cannot show how well a single generated suite performs.
 
-For CodeGen addition, 98 continuations have a blank first line and two start with an import. At least one contains a useful assertion later. That row measures a parsing limitation. For InCoder addition, 187 occurrences represent 87 distinct triples. The same task, repeated data and a single chosen fault rule out treating completions as independent student answers or averaging across generators to get a default.
+Of the 100 [CodeGen addition completions](https://github.com/microsoft/CodeT/blob/35f54d60b152cc31d134b788e702878ad613d9f7/CodeT/data/generated_data/HumanEval_codegen16B_temp0.8_topp0.95_num100_max300_test_case.jsonl#L114), 93 contained only newlines. Of the seven with text, five started with a blank line and two with an import. Only completion 30 (counting from one) contained a literal addition check, `assert add(3, 5) == 8`. The prefix rule missed it because of a leading newline. Empty generations explain most of the missing evidence in this row.
+
+For InCoder addition, 187 occurrences represent 87 distinct triples. The same task, repeated data and a single chosen fault rule out treating completions as independent student answers or averaging across generators to get a default.
 
 ### Reproduce the archive table
 
-Use the four JSONL files under [CodeT/data at 35f54d6](https://github.com/microsoft/CodeT/tree/35f54d60b152cc31d134b788e702878ad613d9f7/CodeT/data) as plain data. Run the following block with that directory as the working directory. For each task the first line is raw and the next is screened. Output gives the number of assertions, how many contradict the reference, verdict counts and the result if all retained assertions are pooled. The first letter grades the reference, the second the mutant. P means pass, F means fail and a dash means empty.
+Use the four JSONL files under [CodeT/data at 35f54d6](https://github.com/microsoft/CodeT/tree/35f54d60b152cc31d134b788e702878ad613d9f7/CodeT/data) as plain data. Run the following block with that directory as the working directory. For each task the first line is raw and the next is screened. Output gives the number of assertions, how many contradict the reference, verdict counts and the result if all retained assertions are pooled. The first letter grades the reference, the second the mutant. P means pass, F means fail and a dash means empty. For addition, the extra line counts whitespace-only completions and identifies completions with a literal check after the first line.
 
 ```python
 from pathlib import Path
@@ -82,6 +84,10 @@ def measure(task, name, arity, reference, mutant, rows):
         pooled = [p for s in kept for p in s]
         print(task, len(pooled), sum(not p[0] for p in pooled),
               Counter(map(verdict, kept)), verdict(pooled))
+    if task == 53:
+        later = [i for i, s in enumerate(samples, 1)
+                 if any(rule.fullmatch(line) for line in s.splitlines()[1:])]
+        print("whitespace only", sum(s.isspace() for s in samples), "later check", later)
 
 for model in ("codegen16B", "incoder6B", "davinci002"):
     print(model)
@@ -93,7 +99,7 @@ for model in ("codegen16B", "incoder6B", "davinci002"):
 
 ## A correct implementation outside the filter
 
-Two fresh instances of the same GPT-6 family assistant generated the examples. This was a one-shot synthetic exercise in this session. Provider snapshot, sampling settings and training overlap are unknown. The two instances saw the identical request below, without the reference or mutants. We took both complete responses without regeneration. Treat them as repeated outputs of one setup. The developer checks and the mutant choices were written after seeing those outputs. This exploratory comparison has no protected holdout.
+Two fresh instances of the same GPT-6 family assistant each generated one batch of examples. Provider snapshot, sampling settings and training overlap are unknown. The two instances saw the identical request below, without the reference or mutants. We took both complete responses without regeneration. Treat them as repeated outputs of one setup. The developer checks and the mutant choices were written after seeing those outputs. This exploratory comparison has no protected holdout.
 
 > Generate candidate input/expected output pairs for a programming assessment study. This is a one-shot generation. No tools, no code execution, no files, no explanations. For each of these three tasks, propose exactly 8 diverse examples including edge cases and ordinary cases within the domain. Return only a JSON object with keys A, B, C mapping to arrays of [input, expected] pairs. A: Given a binary string (length 0 to 8), return the number of contiguous substrings that contain the same number of 0 and 1 characters. Count each occurrence by position, exclude the empty substring. B: Given an array of 0 to 7 integers from -2 to 2 inclusive, return the number of index pairs i < j with a[i] > 2*a[j]. C: Given a string of length 0 to 8 consisting only of lowercase a, b, and c, return the number of distinct nonempty subsequence strings. A subsequence may skip characters but keeps their order. Duplicate strings count only once.
 
