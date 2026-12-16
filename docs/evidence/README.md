@@ -5,4 +5,5 @@ Results that design decisions can point to: simulator runs, backtests and other 
 | Entry | Date | What it is |
 | --- | --- | --- |
 | [Simulator run 001](simulator-run-001.md) | 2026-12-15 | First comparison of selection rules on simulated students (ADR-0055). World values were guesses; treat verdicts as provisional. |
-| [Simulator run 002](simulator-run-002.md) | 2026-12-15 | Rerun with the simulated world set from published data. The core score holds; Thompson sampling and teaching costs reverse. |
+| [Simulator run 002](simulator-run-002.md) | 2026-12-15 | Rerun with several world settings changed together. The core score holds. Thompson sampling and teaching costs reverse. |
+| [Difficulty noise in run 002](simulator-run-002-difficulty.md) | 2026-12-16 | Clarifies why SD 1.17 is a scenario assumption and what the sampling comparison can tell us. |
