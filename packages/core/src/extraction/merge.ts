@@ -63,9 +63,6 @@ a wrong merge loses an item.
 Reply with only a JSON object:
 {"decisions": [{"itemId": new item id, "sameAs": candidate id or null, "reason": one short sentence}]}`;
 
-/** How many new items go in one judge request. */
-const JUDGE_BATCH = 20;
-
 /** Merges duplicate items across lectures, in course order. */
 export async function mergeLectureItems(
   llm: LlmClient,
@@ -75,6 +72,7 @@ export async function mergeLectureItems(
 ): Promise<MergeResult> {
   const shortlistSize = tunables.number("C8");
   const labelThreshold = tunables.number("C48");
+  const judgeBatch = tunables.number("C88");
   const vectors = embedder ? await embedAll(embedder, lectures) : new Map<string, number[]>();
 
   const pool: Item[] = [];
@@ -101,8 +99,8 @@ export async function mergeLectureItems(
       else kept.push(item);
     }
 
-    for (let i = 0; i < toJudge.length; i += JUDGE_BATCH) {
-      const batch = toJudge.slice(i, i + JUDGE_BATCH);
+    for (let i = 0; i < toJudge.length; i += judgeBatch) {
+      const batch = toJudge.slice(i, i + judgeBatch);
       judged += batch.length;
       const { decisions } = await completeJson(
         llm,
