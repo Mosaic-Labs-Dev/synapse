@@ -14,7 +14,8 @@ async function violations(html: string) {
   const run = (window as unknown as { axe: typeof axe }).axe.run;
   const result = await run(window.document as Parameters<typeof axe.run>[0], {
     runOnly: { type: "tag", values: WCAG_22_AA },
-    rules: { "color-contrast": { enabled: false } },
+    // Both need layout, which jsdom lacks; in jsdom target-size passes anything.
+    rules: { "color-contrast": { enabled: false }, "target-size": { enabled: false } },
   });
   window.close();
   return result.violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length }));
