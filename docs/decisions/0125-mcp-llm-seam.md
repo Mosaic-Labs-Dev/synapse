@@ -1,4 +1,4 @@
-# ADR-0122: Split LLM steps into prompt and parse so the MCP app never awaits the model
+# ADR-0125: Split LLM steps into prompt and parse so the MCP app never awaits the model
 
 - **Status:** Proposed (pending human review; not to be accepted before #352 and #355 report)
 - **Date:** 2026-12-16
