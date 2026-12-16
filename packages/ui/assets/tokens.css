@@ -1,21 +1,25 @@
-/* The bundled fonts retain SIL OFL 1.1. See each family's OFL.txt. */
+/* GUST Font License in latin-modern/GUST-FONT-LICENSE.TXT.
+   Complete distribution: https://mirrors.ctan.org/fonts/lm.zip */
 @font-face {
-  font-family: "Bodoni Moda";
+  font-family: "Latin Modern Roman";
   font-style: normal;
+  font-weight: normal;
   font-display: swap;
-  src: url("bodoni-moda/bodoni-moda-latin-400-normal.woff2") format("woff2");
+  src: url("latin-modern/lmroman10-regular.otf") format("opentype");
 }
 @font-face {
-  font-family: "Bodoni Moda";
+  font-family: "Latin Modern Roman";
   font-style: italic;
+  font-weight: normal;
   font-display: swap;
-  src: url("bodoni-moda/bodoni-moda-latin-400-italic.woff2") format("woff2");
+  src: url("latin-modern/lmroman10-italic.otf") format("opentype");
 }
 @font-face {
-  font-family: "DM Sans";
+  font-family: "Latin Modern Roman";
   font-style: normal;
+  font-weight: bold;
   font-display: swap;
-  src: url("dm-sans/dm-sans-latin-400-normal.woff2") format("woff2");
+  src: url("latin-modern/lmroman10-bold.otf") format("opentype");
 }
 
 /* Light values (A18–A24). Override the same properties for other themes. */
@@ -26,8 +30,8 @@
   --ink: #0c0b09;
   --ink-soft: #2e2c28;
   --ink-muted: #524f4a;
-  --font-heading: "Bodoni Moda", Georgia, "Times New Roman", serif;
-  --font-interface: "DM Sans", system-ui, sans-serif;
+  --font-heading: "Latin Modern Roman", Georgia, "Times New Roman", serif;
+  --font-interface: var(--font-heading);
 }
 
 /* Reflect the sampled paper and inks at their endpoints (A29). */

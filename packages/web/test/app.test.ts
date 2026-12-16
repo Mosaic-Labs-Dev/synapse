@@ -50,7 +50,8 @@ describe("web app", () => {
       expect(body).toContain(`<code>${token}</code>`);
       expect(body).toContain(`var(${token})`);
     }
-    expect(body).toContain("<em>Italic</em>");
+    expect(body).toContain("Latin Modern Roman <em>Italic</em>");
+    expect(body).toContain("Latin Modern Roman <strong>Bold</strong>");
     expect(llm.requests).toEqual([]);
   });
 
