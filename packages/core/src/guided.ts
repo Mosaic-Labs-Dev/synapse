@@ -1,4 +1,4 @@
-import { Activity, generateActivity, type ActivityRequest } from "./activity.js";
+import { Activity, courseText, generateActivity, type ActivityRequest } from "./activity.js";
 import { PracticeConflict, type PracticeStore } from "./db/practice-store.js";
 import type { FsrsState } from "./learner/types.js";
 import type { LlmClient } from "./llm/llm.js";
@@ -59,15 +59,34 @@ function candidates(
       );
     }
   }
-  const now = Date.now();
-  const due = (row: { card: FsrsState | undefined }) => row.card && Date.parse(row.card.due) <= now;
-  const ordered = [...state.values()].sort(
-    (a, b) =>
-      Number(!!due(b)) - Number(!!due(a)) || a.visits - b.visits || a.ability.mean - b.ability.mean,
-  );
+  // A partial mark has no FSRS rating. Leave the schedule untouched, but
+  // don't immediately reissue that same card before another assessed turn.
   const last = history.at(-1);
+  const lastKind = last?.activity ? saved(last.activity).kind : "worded";
+  const deferred =
+    last && lastKind === "memory" && last.score > 0 && last.score < 1 ? last.itemId : undefined;
+  const now = Date.now();
+  function memory({ item, card }: { item: Sourced; card: FsrsState | undefined }) {
+    if (item.id === deferred) return "waiting";
+    if (!card) return "untagged";
+    return Date.parse(card.due) <= now ? "due" : "waiting";
+  }
+  // Validate the full historical set above. Only provider-eligible material
+  // can participate in any position of the shortlist, including redirects.
+  const ordered = [...state.values()]
+    .filter(
+      ({ item }) =>
+        courseText.safeParse(item.label).success && courseText.safeParse(item.sourceQuote).success,
+    )
+    .sort(
+      (a, b) =>
+        Number(memory(b) === "due") - Number(memory(a) === "due") ||
+        a.visits - b.visits ||
+        a.ability.mean - b.ability.mean,
+    );
+  if (!ordered.length) return undefined;
   const priorId = lesson?.itemId ?? last?.itemId;
-  const previous = priorId ? state.get(priorId) : undefined;
+  const previous = ordered.find(({ item }) => item.id === priorId);
   const first = ordered[0]!;
   const current = previous ?? first;
   const alternative =
@@ -98,10 +117,10 @@ function candidates(
       passage: item.sourceQuote,
       visits,
       ...(lastScore !== undefined ? { lastScore } : {}),
-      memory: card ? (Date.parse(card.due) <= now ? "due" : "waiting") : "untagged",
+      memory: memory({ item, card }),
     }),
   );
-  const kind = lesson?.kind ?? (last?.activity ? saved(last.activity).kind : "worded");
+  const kind = lesson?.kind ?? lastKind;
   return {
     choices,
     targets,
@@ -133,9 +152,10 @@ export async function nextActivity(
   await verify();
   const pending = store.pending();
   if (pending) return { view: visible(pending), usedInstruction: false };
-  if (!items.length) return { view: { done: true as const }, usedInstruction: false };
   const history = store.history();
-  const { choices, targets, previous } = candidates(items, history, tunables, instruction, lesson);
+  const selection = candidates(items, history, tunables, instruction, lesson);
+  if (!selection) return { view: { done: true as const }, usedInstruction: false };
+  const { choices, targets, previous } = selection;
   // Re-present the very same stored card when it falls due. A different
   // question on the topic would not test recall of the tagged fact.
   const due =

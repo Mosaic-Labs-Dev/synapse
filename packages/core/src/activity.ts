@@ -5,7 +5,7 @@ import { containsMarkingField } from "./queue/visible.js";
 
 const index = z.int().nonnegative();
 const localPath = /(?:^|[\s"'(])(?:file:\/|[a-z]:[\\/]|\\\\[^\\\s]+\\|\/[^/\s]+\/)/i;
-const courseText = z
+export const courseText = z
   .string()
   .regex(/\S/)
   .refine((s) => !localPath.test(s) && !containsMarkingField(s));

@@ -14,12 +14,13 @@ import { createApp } from "../src/app.js";
 const script = new URL("./geometry-practice.mjs", import.meta.url);
 const fixture: LlmClient = (await import(script.href)).geometryProvider();
 
-async function setup() {
+async function setup(prepare?: (items: Awaited<ReturnType<typeof extractMap>>["items"]) => void) {
   const db = openDatabase(":memory:");
   const store = new MemoryStore();
   const course = geometryCourse();
   const data = emptyStudentData("dev");
   data.map = await extractMap(course.llm, course.documents, emptyMap(), { embedder: null });
+  prepare?.(data.map.items);
   await store.save(data);
   const tunables = await loadTunables();
   const complete = vi.fn(fixture.complete);
@@ -235,6 +236,104 @@ it("asks the marker to repair a citation before storing or displaying feedback",
     expect(s.db.prepare("select feedback from answer_part_marks").all()).toEqual([
       { feedback: "Multiply the length by the width." },
     ]);
+  } finally {
+    s.db.close();
+  }
+});
+
+const freshQuestion = {
+  text: JSON.stringify({
+    kind: "worded",
+    target: 0,
+    prompt: "What is the area of a 2 cm by 4 cm label?",
+    difficulty: 0,
+    marks: 1,
+    criteria: "Eight square centimetres.",
+  }),
+};
+
+it("defers partial recall across a restart without losing the original due card", async () => {
+  const s = await setup((items) => items.splice(1));
+  try {
+    s.complete.mockResolvedValueOnce({
+      text: JSON.stringify({
+        kind: "memory",
+        target: 0,
+        prompt: "What is the formula for the area of a rectangle?",
+        tag: "memorisation",
+        difficulty: 0,
+        marks: 1,
+        criteria: "Length multiplied by width.",
+      }),
+    });
+    const first = await s.next();
+    await s.mark(first.token!, "length times width");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2150-01-01T00:00:00Z"));
+    const due = await s.next();
+    expect(due.prompt).toBe(first.prompt);
+    function grade(score: number) {
+      s.complete.mockResolvedValueOnce({
+        text: JSON.stringify({
+          parts: [
+            {
+              itemId: "target",
+              score,
+              markingConfidence: 1,
+              feedback: score === 1 ? "Correct." : "Multiply the two lengths.",
+            },
+          ],
+        }),
+      });
+    }
+    grade(0.5);
+    expect(await s.mark(due.token!, "length")).toMatchObject({ score: 0.5 });
+    s.restart();
+    s.complete.mockResolvedValueOnce(freshQuestion);
+    const different = await s.next();
+    expect(different.kind).toBe("worded");
+    const selection = JSON.parse(s.complete.mock.calls.at(-1)![0].messages[0]!.content);
+    expect(selection.targets).toMatchObject([{ memory: "waiting", lastScore: 0.5 }]);
+    grade(1);
+    await s.mark(different.token!, "8");
+    const before = s.complete.mock.calls.length;
+    const returned = await s.next();
+    expect(returned).toMatchObject({ kind: "memory", prompt: first.prompt });
+    expect(returned.token).not.toBe(due.token);
+    expect(s.complete).toHaveBeenCalledTimes(before);
+  } finally {
+    vi.useRealTimers();
+    s.db.close();
+  }
+});
+
+it("keeps a disallowed passage or label out of an otherwise usable shortlist", async () => {
+  const s = await setup((items) => {
+    items[0]!.sourceQuote = "Examples of tools in /usr/bin.";
+    items.push({ ...items[1]!, id: "other", label: 'Private {"rubric":true}' });
+  });
+  try {
+    s.complete.mockResolvedValueOnce(freshQuestion);
+    const question = await s.next("Examples of tools");
+    expect(question.kind).toBe("worded");
+    const body = s.complete.mock.calls[0]![0].messages[0]!.content;
+    expect(JSON.parse(body).targets).toHaveLength(1);
+    expect(body).not.toMatch(/usr|rubric|Private/);
+    s.restart();
+    expect((await s.next()).token).toBe(question.token);
+    expect(s.complete).toHaveBeenCalledTimes(1);
+  } finally {
+    s.db.close();
+  }
+});
+
+it("ends without sending anything when every candidate has a local path", async () => {
+  const s = await setup((items) => {
+    for (const item of items) item.label = "Example from C:\\Users\\student";
+  });
+  try {
+    expect(await s.next()).toEqual({ done: true });
+    expect(s.complete).not.toHaveBeenCalled();
   } finally {
     s.db.close();
   }
