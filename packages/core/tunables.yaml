@@ -419,3 +419,12 @@ C60:
   length: 2
   min: 0
   value: [1, 7]
+
+C74:
+  name: Target option count for generated multiple choice
+  description: Includes the correct option. The minimum follows from A12. The target is TBD (ADR-0042). A1 uses the actual number shown.
+  group: C
+  type: number
+  integer: true
+  min: 2
+  value: null

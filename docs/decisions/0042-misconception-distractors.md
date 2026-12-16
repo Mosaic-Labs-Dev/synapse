@@ -5,7 +5,7 @@
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
 - **Superseded by:** None
-- **Parameters:** None
+- **Parameters:** [C74](../parameters.md#c74) (TBD)
 
 ## Context
 
@@ -22,6 +22,7 @@ Each wrong option (distractor) in a generated multiple-choice question targets a
 ## Consequences
 
 - Needs a list of likely misconceptions per item, which the LLM proposes and the student's answers refine.
+- The [option-count review](../research/385-option-count.md) leaves the target count open. The [v1 minimum](../parameters.md#a12) and the [selector’s working assumption](0072-selector-v1-working-choices.md) serve different purposes. Neither establishes how many plausible misconceptions a generated question can support.
 
 ## Sources
 
