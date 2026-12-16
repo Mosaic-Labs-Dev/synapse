@@ -1,4 +1,4 @@
-# Synapse contributor context
+# Vanilla contributor context
 
 Use the [decision index](../decisions/README.md) to distinguish accepted choices from proposals. The repository is named Vanilla. Product and package names stay as they are until [the rename](https://github.com/Mosaic-Labs-Dev/vanilla/issues/133) lands.
 
