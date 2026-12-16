@@ -1,8 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { FakeLlm, loadTunables, MemoryStore } from "@synapse/core";
-import { statusSummary } from "@synapse/ui";
+import {
+  emptyStudentData,
+  FakeLlm,
+  loadTunables,
+  MemoryStore,
+  type StudentData,
+} from "@synapse/core";
+import { statusSummary, type StatusCounts } from "@synapse/ui";
 import { inlineTokenCss } from "@synapse/ui/inline";
 import { createApp } from "../src/app.js";
+
+/** A synthetic student with distinct counts: 3 items, 2 links, 1 queued question. */
+function seededStudent(studentId: string): StudentData {
+  const data = emptyStudentData(studentId);
+  data.map.items = ["a", "b", "c"].map((id) => ({ id, label: `Item ${id}` }));
+  data.map.edges = [
+    { from: "a", to: "b", confidence: 1, source: "stated" },
+    { from: "b", to: "c", confidence: 1, source: "inferred" },
+  ];
+  data.queue = [
+    {
+      id: "q1",
+      version: 1,
+      format: "free-text",
+      answerType: "text",
+      prompt: "Explain b.",
+      itemIds: ["b"],
+      rubric: [{ itemId: "b", marks: 1, criteria: "Explains b." }],
+      difficulty: null,
+      createdAt: "2026-12-16T00:00:00.000Z",
+    },
+  ];
+  return data;
+}
 
 describe("web app", () => {
   it("serves health and student status", async () => {
@@ -75,5 +105,32 @@ describe("web app", () => {
     const app = createApp({ store: new MemoryStore(), tunables: await loadTunables(), llm });
     expect(await (await app.request("/")).text()).toContain("Language model configured.");
     expect(llm.requests).toEqual([]);
+  });
+
+  it("shows distinct item, link and queue counts in the right places", async () => {
+    const tunables = await loadTunables();
+    const store = new MemoryStore();
+    await store.save(seededStudent("dev"));
+    const app = createApp({ store, tunables, llm: null });
+    const status = (await (await app.request("/api/students/dev/status")).json()) as StatusCounts;
+    expect(status).toEqual({
+      items: 3,
+      edges: 2,
+      queuedQuestions: 1,
+      tunables: tunables.ids().length,
+    });
+
+    const body = await (await app.request("/")).text();
+    expect(body).toContain("The map has 3 items and 2 links.");
+    expect(body).toContain("The queue holds 1 question.");
+    expect(body).toContain(statusSummary(status));
+    // A swap of any two counts would show a different summary.
+    for (const swapped of [
+      { ...status, items: status.edges, edges: status.items },
+      { ...status, items: status.queuedQuestions, queuedQuestions: status.items },
+      { ...status, edges: status.queuedQuestions, queuedQuestions: status.edges },
+    ]) {
+      expect(body).not.toContain(statusSummary(swapped));
+    }
   });
 });
