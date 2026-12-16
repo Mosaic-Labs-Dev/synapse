@@ -55,7 +55,8 @@ form.append(field);
 A successful read returns the field's current LaTeX and raw MathJSON.
 Use `parseExpressionAnswer` from `@synapse/core/expression` for literal chat LaTeX.
 Write percentages as `50\%` and decimals as `1.5`. The parser rejects unescaped
-`%` and braced commas between digits to avoid losing part of an answer.
+`%` and common braced decimal commas such as `1{,}5` and `1\relax{,}5`.
+These checks do not cover arbitrary TeX macros.
 Keep the original message if conversion fails. The input accepts no marking key.
 See [proposed ADR-0107](../../docs/decisions/0107-expression-input.md).
 

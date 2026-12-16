@@ -33,8 +33,12 @@ function unsupportedSource(latex: string): boolean {
   // TeX commands can have a single unbraced digit as their argument.
   if (/\\(?:placeholder|[hv]?phantom)(?![a-zA-Z])/.test(latex)) return true;
 
-  // Inspect past visual spacing and styles. Always parse the original source.
+  // The tokenizer drops controls such as \relax and accepts group aliases.
+  // Inspect past those, spacing and styles. Always parse the original source.
   const visible = latex
+    .replace(/\\(?:relax|noexpand|obeyspaces|endcsname|(?:math)?strut)(?![a-zA-Z])/g, "")
+    .replace(/\\bgroup(?![a-zA-Z])/g, "{")
+    .replace(/\\egroup(?![a-zA-Z])/g, "}")
     .replace(/\\(?:[\s,;:!]|(?:enskip|enspace|space|q?quad)(?![a-zA-Z])|text\s*\{\s*\})/g, "")
     .replace(/\\hspace\*?\s*\{[^{}]*\}|\\(?:kern|hskip)\s*[+-]?[\d.]+[a-z]{2}/g, "")
     .replace(/\\color\s*\{[^{}]*\}|\\smash(?![a-zA-Z])(?:\s*\[[bt]*\])?/g, "")
