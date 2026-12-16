@@ -107,7 +107,7 @@ export const QuestionSpec = z
   .superRefine(checkSpec);
 export type QuestionSpec = z.infer<typeof QuestionSpec>;
 
-/** Only the learner-facing fields enter chat or its history before an attempt (ADR-0014). */
+/** Project the prompt for the tool result and chat log. Hosts can also display arguments. */
 export function questionForChat(question: string | QuestionSpec): {
   format?: QuestionFormat;
   prompt: string;
@@ -132,6 +132,18 @@ export const Question = fields
   .superRefine(checkSpec);
 export type Question = z.infer<typeof Question>;
 
+// The previous file format allowed incomplete choices, empty rubrics and
+// extra fields. Keep these records intact. Never fall back for a v1 payload.
+const legacyQuestion = z.looseObject({
+  ...Question.shape,
+  version: z.never().optional(),
+  answerType: z.never().optional(),
+  prompt: z.string().min(1),
+  itemIds: z.array(ItemId).min(1),
+  options: z.array(z.string()).optional(),
+  rubric: z.array(z.looseObject({ ...RubricPart.shape, criteria: z.string().min(1) })),
+});
+
 /** Questions waiting to be asked, in the order they were added. */
-export const QuestionQueue = z.array(Question);
+export const QuestionQueue = z.array(z.union([Question, legacyQuestion]));
 export type QuestionQueue = z.infer<typeof QuestionQueue>;
