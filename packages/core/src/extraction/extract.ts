@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { LlmClient } from "../llm/llm.js";
 import { CourseMap } from "../map/types.js";
 import { loadTunables, type Tunables } from "../tunables/tunables.js";
+import { checkpointKey, tunablesFingerprint, type CheckpointStore } from "./checkpoints.js";
 import { classifyDocument, DocumentKind, findGaps, type Gap } from "./classify.js";
 import type { UploadedDocument } from "./document.js";
 import { inferSyllabus } from "./emergent-syllabus.js";
@@ -11,6 +12,7 @@ import { extractLectureItems } from "./lecture-items.js";
 import { checkLinks, proposeLinks } from "./links.js";
 import { mergeLectureItems, type Embedder, type MergeRecord } from "./merge.js";
 import { readPastPaper, type PaperResult } from "./past-papers.js";
+import { STEP_CONTRACTS, type CheckpointedStep } from "./step-contracts.js";
 import { readSyllabus, type Syllabus } from "./syllabus.js";
 
 const FileChoice = z.strictObject({
@@ -44,6 +46,14 @@ export interface ExtractionOptions {
   confirmFiles?: (choices: FileChoice[], gaps: Gap[]) => Promise<unknown>;
   confirmInferred?: (syllabus: Syllabus) => Promise<boolean>;
   save?: (course: ExtractedCourse) => Promise<void>;
+  /**
+   * Where finished steps are kept so a rerun with the same files resumes
+   * instead of repeating model calls (#137). Confirmations are always asked
+   * again; only model output is reused.
+   */
+  checkpoints?: CheckpointStore;
+  /** Run every step again, replacing stored checkpoints. Does not allow replacing a saved course. */
+  force?: boolean;
 }
 
 /** Only fixed guidance is safe to display. Never forward an underlying model error. */
@@ -69,9 +79,47 @@ export async function extractMap(
   }
 
   const tunables = options.tunables ?? (await loadTunables());
+  const settings = tunablesFingerprint(tunables);
+  // Reuse a finished step only when everything it read, including what it
+  // asks the model, is unchanged. Live and stored results both pass through
+  // JSON, so a resumed run sees exactly what an uninterrupted one would.
+  const used = new Set<string>();
+  const keyFor = (name: CheckpointedStep, inputs: unknown[]) =>
+    checkpointKey(name, [...inputs, STEP_CONTRACTS[name]]);
+  async function step<T>(
+    name: CheckpointedStep,
+    inputs: unknown[],
+    run: () => Promise<T>,
+  ): Promise<T> {
+    const store = options.checkpoints;
+    if (!store) return run();
+    const key = keyFor(name, inputs);
+    used.add(key);
+    if (!options.force) {
+      const stored = await store.get(key);
+      if (stored !== undefined) return stored as T;
+    }
+    const value = JSON.parse(JSON.stringify(await run())) as T;
+    await store.put(key, value);
+    return value;
+  }
+  // A check across step outputs failed, so those outputs are the cause.
+  // Forget every step this run used, so a retry asks the model again instead
+  // of replaying the same rejected replies.
+  async function checked<T>(check: () => T): Promise<T> {
+    try {
+      return check();
+    } catch (error) {
+      for (const key of used) await options.checkpoints?.delete(key);
+      throw error;
+    }
+  }
+
   await options.progress?.("classify");
   const classified = await Promise.all(
-    documents.map((doc) => classifyDocument(llm, doc, tunables)),
+    documents.map((doc) =>
+      step("classify", [doc, settings], () => classifyDocument(llm, doc, tunables)),
+    ),
   );
   const choices = classified.map(({ fileName, kind, number, year }) => ({
     fileName,
@@ -106,52 +154,82 @@ export async function extractMap(
 
   await options.progress?.("syllabus");
   const outline = selected("syllabus")[0];
-  let syllabus = outline ? await readSyllabus(llm, byName.get(outline.fileName)!) : null;
+  let syllabus: Syllabus | null = null;
+  if (outline) {
+    const doc = byName.get(outline.fileName)!;
+    syllabus = await step("syllabus", [doc], () => readSyllabus(llm, doc));
+  }
 
   await options.progress?.("items");
   const extracted = await Promise.all(
-    lectures.map((lecture) =>
-      extractLectureItems(llm, byName.get(lecture.fileName)!, syllabus?.topics ?? []),
-    ),
+    lectures.map((lecture) => {
+      const doc = byName.get(lecture.fileName)!;
+      const topics = syllabus?.topics ?? [];
+      // Check before storing, so a rejected reply is asked for again.
+      return step("items", [doc, topics], async () => {
+        const lecture = await extractLectureItems(llm, doc, topics);
+        const grouped = new Set(lecture.sections.flatMap((s) => s.itemIds));
+        if (
+          lecture.ungrounded.length ||
+          grouped.size !== lecture.items.length ||
+          lecture.sections.some((s) => s.firstPage > s.lastPage || s.lastPage > doc.pages.length)
+        ) {
+          throw new CourseInputError(
+            "Lecture passages or section references could not be verified. Check the files and retry.",
+          );
+        }
+        return lecture;
+      });
+    }),
   );
-  const ids = new Set<string>();
-  const uncoveredSections: ExtractedCourse["uncoveredSections"] = [];
-  for (const lecture of extracted) {
-    const grouped = new Set(lecture.sections.flatMap((s) => s.itemIds));
-    const pages = byName.get(lecture.fileName)!.pages.length;
-    if (
-      lecture.ungrounded.length ||
-      grouped.size !== lecture.items.length ||
-      lecture.sections.some((s) => s.firstPage > s.lastPage || s.lastPage > pages)
-    ) {
-      throw new CourseInputError(
-        "Lecture passages or section references could not be verified. Check the files and retry.",
-      );
+  const uncoveredSections = await checked(() => {
+    const ids = new Set<string>();
+    const uncovered: ExtractedCourse["uncoveredSections"] = [];
+    for (const lecture of extracted) {
+      for (const { itemIds, ...section } of lecture.sections) {
+        if (!itemIds.length) uncovered.push({ fileName: lecture.fileName, ...section });
+      }
+      for (const item of lecture.items) {
+        if (ids.has(item.id))
+          throw new CourseInputError("Item IDs overlap. Rename the lecture files and retry.");
+        ids.add(item.id);
+      }
     }
-    for (const { itemIds, ...section } of lecture.sections) {
-      if (!itemIds.length) uncoveredSections.push({ fileName: lecture.fileName, ...section });
-    }
-    for (const item of lecture.items) {
-      if (ids.has(item.id))
-        throw new CourseInputError("Item IDs overlap. Rename the lecture files and retry.");
-      ids.add(item.id);
-    }
-  }
-  if (!ids.size)
-    throw new CourseInputError("No lecture items were found. Check the files and retry.");
+    if (!ids.size)
+      throw new CourseInputError("No lecture items were found. Check the files and retry.");
+    return uncovered;
+  });
   await options.progress?.("merge");
-  const merged = await mergeLectureItems(llm, options.embedder ?? null, extracted, tunables);
+  const embedder = options.embedder ?? null;
+  const merged = await step("merge", [extracted, settings, embedder !== null], () =>
+    mergeLectureItems(llm, embedder, extracted, tunables),
+  );
   const items = merged.lectures.flatMap((lecture) => lecture.items);
   await options.progress?.("links");
-  const proposed = await proposeLinks(llm, merged.lectures);
+  const proposed = await step("links", [merged.lectures], () => proposeLinks(llm, merged.lectures));
   await options.progress?.("validate");
   const { edges, learnTogether, log } = checkLinks(merged.lectures, proposed);
 
   // The fallback needs the checked links, so finish step 1 here (ADR-0050).
   if (!syllabus) {
-    const inferred = await inferSyllabus(llm, merged.lectures, edges, tunables);
+    const inputs = [merged.lectures, edges, settings];
+    const inferred = await step("inferred-syllabus", inputs, () =>
+      inferSyllabus(llm, merged.lectures, edges, tunables),
+    );
     syllabus = inferred.syllabus;
-    if (!(await options.confirmInferred?.(structuredClone(syllabus)))) {
+    // Keep an inferred syllabus only once the student accepts it. A declined,
+    // cancelled or unanswered one is inferred again on retry, not replayed.
+    const forget = () => options.checkpoints?.delete(keyFor("inferred-syllabus", inputs));
+    let accepted: boolean;
+    try {
+      accepted = (await options.confirmInferred?.(structuredClone(syllabus))) === true;
+    } catch (error) {
+      // Keep the host's reason (e.g. "Upload cancelled.") if forgetting also fails.
+      await Promise.resolve(forget()).catch(() => {});
+      throw error;
+    }
+    if (!accepted) {
+      await forget();
       throw new CourseInputError("Confirm the inferred syllabus or upload a course outline.");
     }
     for (const item of items) item.topicId = inferred.itemTopics[item.id];
@@ -160,15 +238,21 @@ export async function extractMap(
   await options.progress?.("papers");
   const papers: PaperResult[] = [];
   for (const { fileName, year } of selected("past-paper")) {
-    const paper = await readPastPaper(llm, byName.get(fileName)!, year, items);
-    // Keep unmapped parts and rejected tags for review (A6). Duplicate part
-    // IDs are ambiguous because the tagging step joins on that ID.
-    if (new Set(paper.parts.map((p) => p.id)).size !== paper.parts.length) {
-      throw new CourseInputError("Paper part IDs overlap. Check the paper and retry.");
-    }
+    const doc = byName.get(fileName)!;
+    const paper = await step("paper", [doc, year, items], async () => {
+      const result = await readPastPaper(llm, doc, year, items);
+      // Keep unmapped parts and rejected tags for review (A6). Duplicate part
+      // IDs are ambiguous because the tagging step joins on that ID.
+      if (new Set(result.parts.map((p) => p.id)).size !== result.parts.length) {
+        throw new CourseInputError("Paper part IDs overlap. Check the paper and retry.");
+      }
+      return result;
+    });
     papers.push(paper);
   }
-  const map = CourseMap.parse({ items, edges, learnTogether });
+  // Any final validation of the whole course before save (#513) belongs in
+  // this check too, so a rejected course is not rebuilt from the same replies.
+  const map = await checked(() => CourseMap.parse({ items, edges, learnTogether }));
   await options.save?.({
     map,
     files,
