@@ -67,6 +67,7 @@ Read these in order to see how the design got to where it is.
 | [0021](0021-item-weight-sources-year-aware.md) | Item weights come from ranked sources and are year-aware | Accepted |
 | [0022](0022-item-weight-formula.md) | Item weight formula | Superseded by [0059](0059-topic-weights-bayesian-update.md) |
 | [0023](0023-find-missing-syllabus-online.md) | Find a missing syllabus online, with the student's confirmation | Accepted |
+| [0102](0102-syllabus-search.md) | Let the platform supply syllabus search results | Proposed (pending human review) |
 | [0024](0024-local-background-propagation.md) | Answers update nearby items only, in the background | Accepted |
 | [0025](0025-propagation-decay-by-hops.md) | Propagation fades over 1 to 2 hops | Proposed |
 | [0026](0026-embeddings-shortlist-then-llm-judge.md) | Embeddings shortlist candidates; the LLM judges | Proposed |
