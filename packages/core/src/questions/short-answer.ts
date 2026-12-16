@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { completeJson } from "../llm/json.js";
-import type { LlmClient } from "../llm/llm.js";
+import type { LlmClient, LlmRequest } from "../llm/llm.js";
 import { Item } from "../map/types.js";
 import { QuestionSpec } from "../queue/types.js";
 
@@ -21,11 +21,8 @@ marks and state what earns full credit. Return only a JSON object with this shap
 {"version": 1, "format": "free-text", "answerType": "text", "prompt": string,
  "itemIds": [string], "rubric": [{"itemId": string, "marks": number, "criteria": string}]}`;
 
-/** Draft a question for the chosen items (ADR-0027). Content review is separate (#154). */
-export async function generateShortAnswer(
-  llm: LlmClient,
-  items: readonly Item[],
-): Promise<Extract<QuestionSpec, { format: "free-text" }>> {
+/** Share the same prompt and selection checks with a lesson's worded question. */
+export function prepareShortAnswer(items: readonly Item[]) {
   const selected = selectedItem.array().nonempty().parse(items);
   const ids = new Set(selected.map((item) => item.id));
   if (ids.size !== selected.length) throw new Error("Expected distinct chosen item IDs");
@@ -39,9 +36,18 @@ export async function generateShortAnswer(
     ({ itemIds }) => itemIds.length === ids.size && itemIds.every((id) => ids.has(id)),
     "Use exactly the chosen item IDs",
   );
-  return completeJson(
-    llm,
-    { system: SYSTEM, messages: [{ role: "user", content: JSON.stringify(selected) }] },
-    draft,
-  );
+  const request: LlmRequest = {
+    system: SYSTEM,
+    messages: [{ role: "user", content: JSON.stringify(selected) }],
+  };
+  return { request, schema: draft };
+}
+
+/** Draft a question for the chosen items (ADR-0027). Content review is separate (#154). */
+export async function generateShortAnswer(
+  llm: LlmClient,
+  items: readonly Item[],
+): Promise<Extract<QuestionSpec, { format: "free-text" }>> {
+  const { request, schema } = prepareShortAnswer(items);
+  return completeJson(llm, request, schema);
 }
