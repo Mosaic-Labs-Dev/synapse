@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   consoleSelectionLog,
@@ -74,10 +75,33 @@ describe("selection log (#174)", () => {
   });
 
   it("writes one JSON line per pick with the console log", async () => {
-    const debug = vi.spyOn(console, "debug").mockImplementation(() => {});
+    const diagnostic = vi.spyOn(console, "error").mockImplementation(() => {});
     const picked = pickNext(await ctx({ log: consoleSelectionLog }));
-    expect(debug).toHaveBeenCalledTimes(1);
-    const line = JSON.parse(debug.mock.calls[0]![0] as string) as { selection: SelectionLogEntry };
+    expect(diagnostic).toHaveBeenCalledTimes(1);
+    const line = JSON.parse(diagnostic.mock.calls[0]![0] as string) as {
+      selection: SelectionLogEntry;
+    };
     expect(line.selection.picked).toEqual(picked);
+  });
+
+  it("keeps selection diagnostics off the Node stdio protocol stream", () => {
+    // Vitest intercepts console calls. Capture the actual pipes of a fresh Node process.
+    const source = new URL("../src/selector/score.ts", import.meta.url).href;
+    const entry = { at: NOW.toISOString(), candidates: [] };
+    const child = spawnSync(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "--input-type=module",
+        "--eval",
+        `import { consoleSelectionLog } from ${JSON.stringify(source)};
+       consoleSelectionLog(${JSON.stringify(entry)});`,
+      ],
+      { encoding: "utf8" },
+    );
+    expect(child.status, child.stderr).toBe(0);
+    expect(child.stdout).toBe("");
+    expect(child.stderr).toBe(JSON.stringify({ selection: entry }) + "\n");
   });
 });
