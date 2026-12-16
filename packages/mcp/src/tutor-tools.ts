@@ -4,8 +4,12 @@
 // (#52). Everything is saved in the SQLite store (ADR-0069).
 
 import type { McpServer } from "@modelcontextprotocol/server";
-import type { TutorLog } from "@synapse/core";
+import { QuestionSpec, questionForChat, type TutorLog } from "@synapse/core";
 import { z } from "zod";
+
+const questionInput = z
+  .union([z.string().regex(/\S/), QuestionSpec])
+  .describe("One plain question or an authored question spec. Keep the answer and rubric private.");
 
 /** Sent to the chat model when it connects, so it uses these tools for quizzing. */
 export const TUTOR_INSTRUCTIONS =
@@ -29,7 +33,7 @@ export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: 
         "the previous question as previousAnswer: that is how it gets saved. In a new chat, call " +
         "get_learner_record first.",
       inputSchema: z.object({
-        question: z.string().describe("The single question to ask"),
+        question: questionInput,
         previousAnswer: z
           .string()
           .optional()
@@ -46,20 +50,21 @@ export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: 
     async ({ question, previousAnswer, note }) => {
       // Saving rides on the next question, so it doesn't depend on the model
       // remembering a separate record_answer call (ChatGPT skipped it in testing).
+      const { prompt, format } = questionForChat(question);
       const previous = log.lastQuestion(learnerId);
       if (previousAnswer && previous) log.addAnswer(learnerId, previous.prompt, previousAnswer);
       if (note) log.addNote(learnerId, note);
-      log.addQuestion(learnerId, question);
+      log.addQuestion(learnerId, prompt, format);
       return {
         content: [
           {
             type: "text",
             text:
-              `Question to show the learner: "${question}". When they answer, give brief feedback, ` +
+              `Question to show the learner: "${prompt}". When they answer, give brief feedback, ` +
               "then call ask_question again with their answer as previousAnswer.",
           },
         ],
-        structuredContent: { question },
+        structuredContent: { question: prompt },
       };
     },
   );
@@ -71,10 +76,11 @@ export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: 
       description:
         "Save the learner's answer to a question. Use this for the last answer of a session; " +
         "otherwise pass the answer to ask_question as previousAnswer.",
-      inputSchema: z.object({ question: z.string(), answer: z.string() }),
+      inputSchema: z.object({ question: questionInput, answer: z.string() }),
     },
     async ({ question, answer }) => {
-      const saved = log.addAnswer(learnerId, question, answer);
+      const { prompt, format } = questionForChat(question);
+      const saved = log.addAnswer(learnerId, prompt, answer, format);
       return { content: [{ type: "text", text: saved ? "Answer saved." : "Already saved." }] };
     },
   );

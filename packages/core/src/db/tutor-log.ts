@@ -2,6 +2,7 @@
 // (ADR-0069). Every row carries the learner's ID and UTC times.
 
 import type { DatabaseSync } from "node:sqlite";
+import type { QuestionFormat } from "../queue/types.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
 export interface LoggedAnswer {
@@ -32,14 +33,14 @@ export class TutorLog {
   }
 
   /** Records a question shown to the learner; returns its ID. */
-  addQuestion(learnerId: string, prompt: string): string {
+  addQuestion(learnerId: string, prompt: string, format: QuestionFormat = "free-text"): string {
     const id = uuidv7();
     const now = utcNow();
     this.db
       .prepare(
-        "INSERT INTO questions (id, learner_id, format, prompt, source, created_at, updated_at) VALUES (?, ?, 'free-text', ?, 'chat', ?, ?)",
+        "INSERT INTO questions (id, learner_id, format, prompt, source, created_at, updated_at) VALUES (?, ?, ?, ?, 'chat', ?, ?)",
       )
-      .run(id, learnerId, prompt, now, now);
+      .run(id, learnerId, format, prompt, now, now);
     return id;
   }
 
@@ -56,13 +57,18 @@ export class TutorLog {
    * reused, or the question is recorded if new. The same answer to the same
    * question twice in a row is saved once. Returns whether it was saved.
    */
-  addAnswer(learnerId: string, questionPrompt: string, response: string): boolean {
+  addAnswer(
+    learnerId: string,
+    questionPrompt: string,
+    response: string,
+    format?: QuestionFormat,
+  ): boolean {
     const known = this.db
       .prepare(
         "SELECT id FROM questions WHERE learner_id = ? AND prompt = ? ORDER BY id DESC LIMIT 1",
       )
       .get(learnerId, questionPrompt) as { id: string } | undefined;
-    const questionId = known?.id ?? this.addQuestion(learnerId, questionPrompt);
+    const questionId = known?.id ?? this.addQuestion(learnerId, questionPrompt, format);
     const previous = this.db
       .prepare(
         "SELECT question_id, response FROM answers WHERE learner_id = ? ORDER BY id DESC LIMIT 1",

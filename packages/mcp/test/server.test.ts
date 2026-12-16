@@ -32,13 +32,31 @@ async function call(
 }
 
 async function setup() {
-  const tutorLog = new TutorLog(openDatabase(":memory:"));
+  const db = openDatabase(":memory:");
+  const tutorLog = new TutorLog(db);
   const deps = { store: new MemoryStore(), tunables: await loadTunables(), tutorLog };
   const handler = createMcpHandler(() => createServer(deps));
   const tool = (name: string, args: object = {}) =>
     call(handler, "tools/call", { name, arguments: args });
-  return { deps, handler, tool, learner: tutorLog.localLearner() };
+  return { db, deps, handler, tool, learner: tutorLog.localLearner() };
 }
+
+const written = {
+  version: 1,
+  format: "free-text",
+  answerType: "text",
+  prompt: "What is the SI unit of resistance?",
+  itemIds: ["resistance-unit"],
+  rubric: [{ itemId: "resistance-unit", criteria: "Names the ohm", marks: 1 }],
+};
+const choice = {
+  ...written,
+  format: "multiple-choice",
+  answerType: "single-choice",
+  options: ["Ampere", "Ohm"],
+  correctOption: 1,
+};
+const displayed = written.prompt + "\n1. Ampere\n2. Ohm";
 
 describe("MCP server", () => {
   it("lists the tutor tools and the status tool, with no screen", async () => {
@@ -52,6 +70,23 @@ describe("MCP server", () => {
       "synapse_status",
     ]);
     for (const t of tools) expect(t._meta?.ui).toBeUndefined();
+  });
+
+  it("offers plain text and both structured formats to either question tool", async () => {
+    const { handler } = await setup();
+    const { tools } = await call(handler, "tools/list");
+    for (const name of ["ask_question", "record_answer"]) {
+      const tool = tools.find((t: { name: string }) => t.name === name);
+      expect(tool.inputSchema.properties.question.anyOf).toMatchObject([
+        { type: "string" },
+        {
+          oneOf: [
+            { properties: { version: { const: 1 }, answerType: { const: "text" } } },
+            { properties: { version: { const: 1 }, answerType: { const: "single-choice" } } },
+          ],
+        },
+      ]);
+    }
   });
 
   it("tells the chat model to use the tutor tools", async () => {
@@ -69,6 +104,58 @@ describe("MCP server", () => {
     const result = await tool("ask_question", { question: "What does a diode do?" });
     expect(result.content[0].text).toContain("What does a diode do?");
   });
+
+  it("shows and records the choices without the answer key, tags or rubric", async () => {
+    const { db, tool } = await setup();
+    const result = await tool("ask_question", { question: choice });
+    expect(result.structuredContent).toStrictEqual({ question: displayed });
+    expect(result.content[0].text).toContain(displayed);
+    expect(JSON.stringify(result)).not.toMatch(
+      /correctOption|rubric|resistance-unit|Names the ohm/,
+    );
+
+    await tool("record_answer", { question: choice, answer: "second" });
+    const record = (await tool("get_learner_record")).content[0].text;
+    expect(JSON.parse(record).answers).toMatchObject([{ question: displayed, answer: "second" }]);
+    expect(record).not.toMatch(/correctOption|rubric|resistance-unit|Names the ohm/);
+    expect(db.prepare("SELECT format, prompt FROM questions").all()).toEqual([
+      { format: "multiple-choice", prompt: displayed },
+    ]);
+  });
+
+  it("uses the same plain prompt when continuing from a free-text spec", async () => {
+    const { deps, tool, learner } = await setup();
+    const result = await tool("ask_question", { question: written });
+    expect(result.structuredContent).toStrictEqual({ question: written.prompt });
+    await tool("ask_question", { question: "What is its symbol?", previousAnswer: "Ohm" });
+    expect(deps.tutorLog.answers(learner)).toMatchObject([
+      { question: written.prompt, answer: "Ohm" },
+    ]);
+  });
+
+  it("records the format when a structured answer arrives without a previous ask", async () => {
+    const { db, tool } = await setup();
+    await tool("record_answer", { question: choice, answer: "second" });
+    expect(db.prepare("SELECT format, prompt FROM questions").all()).toEqual([
+      { format: "multiple-choice", prompt: displayed },
+    ]);
+  });
+
+  it.each([{ version: 2 }, { correctOption: 2 }, { rubric: [] }])(
+    "rejects a malformed spec before writing to the learner record %o",
+    async (change) => {
+      const { deps, tool, learner } = await setup();
+      await tool("ask_question", { question: "First question" });
+      const question = { ...choice, ...change };
+      const ask = await tool("ask_question", { question, previousAnswer: "first", note: "note" });
+      const save = await tool("record_answer", { question, answer: "second" });
+      expect(ask.isError).toBe(true);
+      expect(save.isError).toBe(true);
+      expect(deps.tutorLog.lastQuestion(learner)?.prompt).toBe("First question");
+      expect(deps.tutorLog.answers(learner)).toEqual([]);
+      expect(deps.tutorLog.notes(learner)).toEqual([]);
+    },
+  );
 
   it("saves the previous answer and a note when the next question is asked", async () => {
     const { deps, tool, learner } = await setup();
