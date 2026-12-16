@@ -4,13 +4,17 @@
 import type { z } from "zod";
 import type { LlmClient, LlmRequest } from "./llm.js";
 
+type ReplyCheck = "json" | "schema";
+
+/** Customize only this call's final validation error. Client failures pass through. */
+export type InvalidReply = (check: ReplyCheck) => Error;
+
 /** Thrown when the model's reply still isn't valid after the retry. */
 export class LlmOutputError extends Error {
   constructor(
     message: string,
     readonly reply: string,
-    /** Only completeJson identifies the check that rejected the final reply. */
-    readonly failure?: "json" | "schema",
+    readonly failure?: ReplyCheck,
   ) {
     super(message);
     this.name = "LlmOutputError";
@@ -32,7 +36,7 @@ export async function completeJson<T>(
   llm: LlmClient,
   request: LlmRequest,
   schema: z.ZodType<T>,
-  options: { wholeReply?: boolean } = {},
+  options: { wholeReply?: boolean; invalidReply?: InvalidReply } = {},
 ): Promise<T> {
   let messages = request.messages;
   let lastReply = "";
@@ -56,6 +60,7 @@ export async function completeJson<T>(
     lastProblem = `The JSON did not match the required shape: ${result.error.message}`;
     messages = retryMessages(request, text, lastProblem);
   }
+  if (failure && options.invalidReply) throw options.invalidReply(failure);
   throw new LlmOutputError(lastProblem, lastReply, failure);
 }
 

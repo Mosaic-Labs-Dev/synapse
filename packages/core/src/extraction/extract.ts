@@ -167,16 +167,26 @@ export async function extractMap(
       const topics = syllabus?.topics ?? [];
       // Check before storing, so a rejected reply is asked for again.
       return step("items", [doc, topics], async () => {
-        const lecture = await extractLectureItems(llm, doc, topics);
+        // Lectures may run out of order. Use the original import position only
+        // on failure, without exposing filenames, replies or validation text.
+        const problem = (reason: string) =>
+          new CourseInputError(
+            `File ${documents.indexOf(doc) + 1} of ${documents.length}. ${reason} Retry with the same files.`,
+          );
+        const lecture = await extractLectureItems(llm, doc, topics, (check) =>
+          problem(
+            check === "json"
+              ? "The model’s reply could not be read."
+              : "The model returned incomplete or invalid ideas.",
+          ),
+        );
+        if (lecture.ungrounded.length) throw problem("The source passages could not be verified.");
         const grouped = new Set(lecture.sections.flatMap((s) => s.itemIds));
         if (
-          lecture.ungrounded.length ||
           grouped.size !== lecture.items.length ||
           lecture.sections.some((s) => s.firstPage > s.lastPage || s.lastPage > doc.pages.length)
         ) {
-          throw new CourseInputError(
-            "Lecture passages or section references could not be verified. Check the files and retry.",
-          );
+          throw problem("The section references could not be verified.");
         }
         return lecture;
       });
