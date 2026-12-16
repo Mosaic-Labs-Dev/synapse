@@ -1,10 +1,10 @@
+import { showFigure } from "./figure.mjs";
 /** Host supplies local media and the request functions. No browser storage or model access. */
 export function mountCourse(root, host) {
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   const get = (id) => root.querySelector("#" + id);
   const settings = get("settings");
-  const practice = get("practice");
   const sound = get("sound");
   const note = get("note");
   const answer = get("answer");
@@ -16,11 +16,11 @@ export function mountCourse(root, host) {
   const events = new win.AbortController();
   const listen = (element, type, fn) =>
     element.addEventListener(type, fn, { signal: events.signal });
+  const working = mountWorking(get, listen, win);
   let screen;
-  // One in-memory draft per mode. Switching never starts or repeats a request.
-  const review = { mode: "load" };
-  const marked = { mode: "consent", prompt: "Marked practice" };
-  let current = review;
+  let current = { mode: "load" };
+  let renderedVisual;
+  let queued = "";
   let startedAt;
   let stopSpeech;
   let timer;
@@ -53,12 +53,15 @@ export function mountCourse(root, host) {
       startUpload();
     } else if (event.target === answer) advance();
     else if (event.target === note) {
+      queued = note.value.trim();
+      note.value = "";
+      note.placeholder = queued ? "Request queued for next activity" : "What should we do next?";
       settings.open = false;
       focus(settings.querySelector("summary"));
     }
   }
 
-  for (const img of root.querySelectorAll("img")) {
+  for (const img of root.querySelectorAll("img.logo")) {
     img.onerror = () => {
       const label = doc.createElement("span");
       label.textContent = img.alt;
@@ -201,176 +204,167 @@ export function mountCourse(root, host) {
       }),
     );
   }
-  function showComparison(result) {
-    const mark = get("mark-result");
-    const verdict = get("verdict");
-    const feedback = get("feedback");
-    get("comparison").hidden = !result;
-    mark.hidden = !result || current !== marked;
-    for (const element of [get("attempt"), verdict, feedback, get("citation"), get("quote")]) {
-      element.replaceChildren();
+  function renderChoices() {
+    const choices = get("choices");
+    choices.hidden = !current.options;
+    choices.replaceChildren();
+    if (!current.options) return;
+    for (const [index, text] of current.options.entries()) {
+      const row = doc.createElement("label");
+      const option = doc.createElement("input");
+      option.type = "radio";
+      option.name = "choice";
+      option.value = String(index);
+      option.checked = current.draft === option.value;
+      option.disabled = current.mode !== "write" || current.busy || current.changed;
+      const label = doc.createElement("span");
+      display(label, text, current.optionParts?.[index]);
+      if (option.checked && current.result)
+        row.className = current.result.score === 1 ? "right" : "wrong";
+      row.append(option, label);
+      choices.append(row);
     }
-    get("quote").closest("figure").hidden = current === marked && result?.score === 1;
-    if (!result) return;
-    get("attempt").textContent = current.draft;
-    if (current === marked) {
-      const correct = result.score === 1;
-      verdict.classList.toggle("correct", correct);
-      verdict.textContent = correct
-        ? "✓ Correct"
-        : result.score > 0
-          ? "Partly correct"
-          : "Incorrect";
-      if (!correct) display(feedback, result.feedback, result.parts);
-    }
-    get("citation").textContent =
-      result.fileName +
-      " · " +
-      (result.pages.length === 1 ? "p. " : "pp. ") +
-      result.pages.join(", ");
-    display(get("quote"), result.quote, current === marked ? result.quoteParts : result.parts);
   }
 
+  listen(get("choices"), "keydown", (event) => {
+    if (event.key === "Enter" && !event.repeat && !event.isComposing) {
+      event.preventDefault();
+      advance();
+    }
+  });
+
   function render() {
-    const { mode, prompt, parts, result, draft, busy, changed, status } = current;
+    const { mode, prompt, parts, result, draft, busy, changed, status, options } = current;
     const writing = mode === "write";
     win.scrollTo(0, 0);
-    practice.textContent = current === marked ? "Ungraded self-check" : "Marked practice";
     display(question, prompt ?? "", parts);
-    get("practice-consent").hidden = mode !== "consent";
-    if (mode === "consent") question.setAttribute("aria-describedby", "practice-consent");
-    else question.removeAttribute("aria-describedby");
-    get("response").hidden = !writing;
+    const figure = get("illustration");
+    if (renderedVisual !== current.visual) {
+      renderedVisual = current.visual;
+      figure.hidden = !current.visual;
+      showFigure(figure, current.visual, current.kind === "video");
+    }
+    get("response").hidden = !writing || !!options;
+    working.show(current);
+    renderChoices();
     answer.value = draft ?? "";
+    answer.placeholder = current.kind === "drawing" ? "Describe your drawing" : "";
     answer.readOnly = !!busy || !!changed;
-    showComparison(result);
+    get("comparison").hidden = !result;
+    get("attempt").textContent = result && !options ? draft : "";
+    get("mark-result").hidden = !result;
+    const verdict = get("verdict");
+    const correct = result?.score === 1;
+    verdict.classList.toggle("correct", correct);
+    verdict.textContent = result ? (correct ? "✓" : result.score > 0 ? "Partly correct" : "✗") : "";
+    verdict.setAttribute(
+      "aria-label",
+      correct ? "Correct" : result?.score > 0 ? "Partly correct" : "Incorrect",
+    );
+    display(get("feedback"), result?.feedback ?? "", result?.parts);
     message.textContent = status ?? "";
     get("restart").hidden = !changed;
     next.hidden = !!changed || mode === "end";
     next.disabled = !!busy;
-    next.textContent = mode === "review" ? "Review again" : "Next";
-    if (writing) {
-      resize(answer);
-      if (current === marked && !answer.readOnly) startedAt = win.performance.now();
+    if (writing && !changed) {
+      if (!options) resize(answer);
+      startedAt = win.performance.now();
     }
     if (settings.open) return;
-    if (writing && !changed) focus(answer);
-    else if (result && !changed) get(current === marked ? "mark-result" : "quote").focus();
+    if (writing && !changed)
+      focus(
+        options
+          ? (get("choices").querySelector("input:checked") ?? get("choices").querySelector("input"))
+          : answer,
+      );
+    else if (result && !changed) focus(get("mark-result"));
     else focus(question);
   }
 
-  function finish(text) {
-    current.mode = "end";
-    current.prompt = text;
+  function finish(prompt) {
+    Object.assign(current, {
+      mode: "end",
+      prompt,
+      status: "",
+      result: undefined,
+      parts: undefined,
+      visual: undefined,
+      options: undefined,
+    });
     render();
   }
-
-  // Count time with the marked question open, excluding other modes and provider waits.
-  function saveDraft() {
-    if (current.mode !== "write") return;
-    current.draft = answer.value;
-    if (startedAt !== undefined) {
-      marked.elapsed += win.performance.now() - startedAt;
-      startedAt = undefined;
-    }
-  }
-  listen(practice, "click", () => {
-    if (practice.hidden) return;
-    stopListening();
-    saveDraft();
-    settings.open = false;
-    current = current === review ? marked : review;
-    render();
-  });
 
   async function advance() {
-    const session = current;
-    if (session.busy || session.changed || session.mode === "end") return;
+    if (current.busy || current.changed || current.mode === "end") return;
     stopListening();
-    const submitting = session.mode === "write";
-    if (submitting && !answer.value.trim()) {
-      message.textContent = "Try an answer first.";
-      focus(answer);
-      return;
-    }
-    saveDraft();
-    session.busy = true;
-    next.disabled = true;
-    answer.readOnly = true;
-    const grading = session === marked;
-    session.status = grading
-      ? submitting
-        ? "Marking your answer…"
-        : "Preparing a question…"
-      : submitting
-        ? "Opening the passage…"
-        : "Opening your course…";
-    message.textContent = session.status;
-    try {
-      const { token, draft } = session;
-      let result;
-      if (grading && submitting) {
-        // Repeating the same submission after a lost reply preserves its original timing.
-        if (session.submitted?.answer !== draft) {
-          session.submitted = { answer: draft, elapsed: session.elapsed };
-        }
-        result = await host.mark(token, draft, session.submitted.elapsed);
-      } else if (grading) {
-        result = await host.practice();
-      } else {
-        result = await (submitting ? host.compare(token, draft) : host.next(token));
+    const submitting = current.mode === "write";
+    if (submitting) {
+      const selected = get("choices").querySelector("input:checked");
+      current.draft = current.options ? (selected?.value ?? "") : answer.value;
+      if (!current.draft.trim()) {
+        message.textContent = current.options ? "Choose an answer." : "Try an answer first.";
+        focus(current.options ? get("choices").querySelector("input") : answer);
+        return;
       }
+      if (startedAt !== undefined) current.elapsed += win.performance.now() - startedAt;
+      startedAt = undefined;
+      if (current.submitted?.answer !== current.draft)
+        current.submitted = { answer: current.draft, elapsed: current.elapsed };
+    }
+    current.busy = next.disabled = answer.readOnly = true;
+    for (const radio of get("choices").querySelectorAll("input")) radio.disabled = true;
+    message.textContent = submitting ? "Checking…" : "Preparing…";
+    const instruction = queued;
+    try {
+      const result = submitting
+        ? await host.mark(current.token, current.draft, current.submitted.elapsed)
+        : await host.activity(instruction, current.continuation);
       if (events.signal.aborted) return;
-      session.status = "";
+      current.status = "";
       if (result.changed) {
-        session.changed = true;
-        session.status = submitting
-          ? "Course changed. Copy your answer before reopening."
-          : "Course changed. Reopen to continue.";
+        current.changed = true;
+        current.status = "Course changed. Reopen to continue.";
       } else if (submitting) {
-        session.result = result;
-        session.mode = "read";
-      } else if (result.done) {
-        session.mode = !grading && token ? "review" : "end";
-        session.prompt = grading
-          ? "No more marked questions available."
-          : token
-            ? "That’s the last example."
-            : "No examples with a source passage yet.";
-        session.parts =
-          session.token =
-          session.draft =
-          session.result =
-          session.submitted =
-            undefined;
+        current.result = result;
+        current.mode = "read";
       } else {
-        session.mode = "write";
-        session.prompt = result.prompt;
-        session.parts = result.parts;
-        session.token = result.token;
-        session.draft = "";
-        session.result = undefined;
-        session.submitted = undefined;
-        session.elapsed = 0;
-        session.status = grading ? "Marked practice" : "Ungraded self-check";
+        working.forget(current);
+        if (result.usedInstruction && instruction === queued) {
+          queued = "";
+          note.placeholder = "What should we do next?";
+        }
+        if (result.done) {
+          current = { mode: "end", prompt: "No questions available yet." };
+        } else {
+          current = { ...result, mode: result.token ? "write" : "teach", draft: "", elapsed: 0 };
+        }
       }
     } catch {
-      session.status = grading
-        ? submitting
-          ? "Couldn’t confirm your mark. Try again."
-          : "Couldn’t prepare a question. Try again."
-        : "Couldn’t open the course. Try again.";
+      current.status = submitting
+        ? "Couldn’t check your answer. Try again."
+        : "Couldn’t prepare this activity. Try again.";
     } finally {
-      session.busy = false;
-      if (!events.signal.aborted && current === session) render();
+      current.busy = false;
+      if (!events.signal.aborted) render();
     }
   }
 
   function study() {
     show("examples");
-    practice.hidden = !host.practice;
     get("response").hidden = true;
-    advance();
+    if (!host.activity) {
+      finish("Connect a model to study this course.");
+      return;
+    }
+    if (host.demo) advance();
+    else {
+      current = {
+        mode: "consent",
+        prompt:
+          "Next sends course excerpts, answers and requests to your model. Charges may apply.",
+      };
+      render();
+    }
   }
   const refresh = get("refresh");
   if (refresh)
@@ -409,9 +403,172 @@ export function mountCourse(root, host) {
   }
   return () => {
     events.abort();
+    working.reset();
     win.clearTimeout(timer);
     stopListening();
     wanted = false;
     audio.pause();
   };
+}
+
+// Working belongs to one presentation. Neither host calls nor answer timing
+// depend on opening a tool, drawing a stroke or waiting for a photo to decode.
+function mountWorking(get, listen, win) {
+  const sheets = new Map();
+  const pen = get("pen");
+  const camera = get("camera");
+  const sketch = get("sketch");
+  const paper = get("paper");
+  const preview = get("preview");
+  const remove = get("remove-photo");
+  const pickers = paper.querySelectorAll("input");
+  let session;
+  let sheet;
+  let stroke;
+
+  function display() {
+    const writing = session.mode === "write";
+    const drawing = writing ? sheet?.drawing : sheet?.ink.hasChildNodes();
+    const photo = writing ? sheet?.paper : sheet?.photo || sheet?.pending;
+    pen.setAttribute("aria-expanded", String(!!drawing));
+    camera.setAttribute("aria-expanded", String(!!photo));
+    get("working").hidden = !drawing && !photo;
+    get("drawing").hidden = !drawing;
+    paper.hidden = !photo;
+    get("clear-sketch").hidden = !sheet?.ink.hasChildNodes();
+    for (const input of pickers) input.parentElement.hidden = !writing;
+    remove.hidden = !sheet?.photo && !sheet?.pending;
+    get("choose-photo").textContent = sheet?.photo ? "Replace photo" : "Choose photo";
+    get("photo-status").textContent = sheet?.status ?? "";
+    preview.hidden = !sheet?.photo;
+    preview.setAttribute("aria-pressed", String(!!sheet?.large));
+    if (sheet?.photo) {
+      if (preview.firstChild !== sheet.photo) preview.replaceChildren(sheet.photo);
+    } else preview.replaceChildren();
+  }
+
+  function show(next) {
+    stroke = undefined;
+    session = next;
+    if (session.mode === "write" && !sheets.has(session)) {
+      const ink = sketch.ownerDocument.createElementNS(sketch.namespaceURI, "g");
+      sheets.set(session, { ink });
+    }
+    sheet = sheets.get(session);
+    if (sheet) sketch.replaceChildren(sheet.ink);
+    else sketch.replaceChildren();
+    display();
+  }
+  for (const [button, tool] of [
+    [pen, "drawing"],
+    [camera, "paper"],
+  ]) {
+    listen(button, "click", () => {
+      sheet[tool] = !sheet[tool];
+      display();
+    });
+  }
+
+  // SVG coordinates stay in the same frame when the page rotates or resizes.
+  function point(event) {
+    const p = sketch.createSVGPoint();
+    p.x = event.clientX;
+    p.y = event.clientY;
+    return p.matrixTransform(sketch.getScreenCTM().inverse());
+  }
+  listen(sketch, "pointerdown", (event) => {
+    if (session.mode !== "write" || stroke || event.button !== 0) return;
+    sketch.setPointerCapture(event.pointerId);
+    const line = sketch.ownerDocument.createElementNS(sketch.namespaceURI, "polyline");
+    // A round zero-length segment also leaves a mark for a single tap.
+    line.points.appendItem(point(event));
+    line.points.appendItem(point(event));
+    sheet.ink.append(line);
+    stroke = { line, id: event.pointerId };
+    get("clear-sketch").hidden = false;
+  });
+  listen(sketch, "pointermove", (event) => {
+    if (stroke?.id === event.pointerId) stroke.line.points.appendItem(point(event));
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    listen(sketch, type, (event) => {
+      if (stroke?.id === event.pointerId) stroke = undefined;
+    });
+  }
+  listen(get("clear-sketch"), "click", () => {
+    stroke = undefined;
+    sheet.ink.replaceChildren();
+    display();
+    (session.mode === "write" ? pen : get("next")).focus();
+  });
+
+  function release(image) {
+    if (!image?.src) return;
+    win.URL.revokeObjectURL(image.src);
+    image.removeAttribute("src");
+  }
+  function clearPhoto(target) {
+    release(target.pending);
+    release(target.photo);
+    target.pending = target.photo = undefined;
+    target.large = false;
+    target.status = "";
+  }
+  async function choose(input) {
+    const file = input.files[0];
+    input.value = "";
+    if (!file || !sheet || session.mode !== "write") return;
+    // Keep the last good preview until its replacement has decoded. A late
+    // completion must never reinstate a removed photo or touch the other mode.
+    const target = sheet;
+    release(target.pending);
+    const image = new win.Image();
+    image.alt = "Your paper working";
+    image.draggable = false;
+    target.pending = image;
+    target.status = "Opening photo…";
+    display();
+    try {
+      if (!file.type.startsWith("image/") || file.type === "image/svg+xml") {
+        throw new Error("Expected a photo");
+      }
+      image.src = win.URL.createObjectURL(file);
+      await image.decode();
+      if (target.pending !== image) return;
+      release(target.photo);
+      target.photo = image;
+      target.large = false;
+      target.status = "";
+    } catch {
+      if (target.pending !== image) return;
+      release(image);
+      target.status = "Couldn’t open this photo. Try a different image.";
+    }
+    target.pending = undefined;
+    if (target === sheet) display();
+  }
+  for (const input of pickers) listen(input, "change", () => choose(input));
+  listen(preview, "click", () => {
+    sheet.large = !sheet.large;
+    display();
+  });
+  listen(remove, "click", () => {
+    clearPhoto(sheet);
+    display();
+    (session.mode === "write" ? camera : get("next")).focus();
+  });
+
+  function forget(target) {
+    const old = sheets.get(target);
+    if (!old) return;
+    clearPhoto(old);
+    old.ink.replaceChildren();
+    sheets.delete(target);
+  }
+  function reset() {
+    for (const target of sheets.keys()) forget(target);
+    if (session) show(session);
+  }
+  listen(win, "pagehide", reset);
+  return { show, forget, reset };
 }

@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import {
   openPractice,
   PracticeConflict,
   type LlmClient,
+  type LessonContext,
   type Store,
   type Tunables,
 } from "@synapse/core";
@@ -19,23 +21,72 @@ export function mountPractice(
   database: () => DatabaseSync,
 ) {
   let busy = false;
+  let lesson:
+    { snapshot: string; context: LessonContext; continuation: string; view: object } | undefined;
   async function load() {
     const data = await store.load("dev");
     return data?.learner.studentId === "dev" ? data : null;
   }
-  for (const action of ["practice", "mark"] as const) {
+  for (const action of ["practice", "mark", "activity", "evaluate"] as const) {
     app.post("/api/course/" + action, async (c) => {
       const input: unknown = await c.req.json().catch(() => null);
       const invalid = () => c.text("Invalid practice request.", 400);
       if (!input || typeof input !== "object" || Array.isArray(input)) return invalid();
-      const { consent, token, answer, responseTimeMs } = input as Record<string, unknown>;
-      if (consent !== true || Object.keys(input).length !== (action === "practice" ? 1 : 4))
+      const { consent, token, answer, responseTimeMs, instruction, continuation } = input as Record<
+        string,
+        unknown
+      >;
+      if (
+        consent !== true ||
+        Object.keys(input).length !==
+          (action === "practice"
+            ? 1
+            : action === "activity"
+              ? continuation === undefined
+                ? 2
+                : 3
+              : 4)
+      )
         return invalid();
       const snapshot = c.req.header("X-Vanilla-Course");
       if (!snapshot) return invalid();
       if (busy) return c.text("Practice in progress. Try again.", 503);
       busy = true;
       try {
+        if (action === "activity") {
+          if (typeof instruction !== "string" || /[\uD800-\uDFFF]/u.test(instruction))
+            return invalid();
+          const practice = await openPractice(database(), llm, tunables, load, snapshot);
+          if (continuation !== undefined && (typeof continuation !== "string" || !continuation))
+            return invalid();
+          if (lesson?.snapshot !== snapshot) lesson = undefined;
+          if (lesson && continuation === undefined)
+            return c.json({ ...lesson.view, usedInstruction: false });
+          if (lesson && continuation !== lesson.continuation) throw new PracticeConflict();
+          const next = await practice.guided(instruction.trim(), lesson?.context);
+          const view = next.view;
+          lesson = undefined;
+          if ("done" in view) return c.json(view);
+          const response = {
+            ...view,
+            usedInstruction: next.usedInstruction,
+            parts: courseParts(view.prompt),
+            ...("options" in view && view.options
+              ? { optionParts: view.options.map(courseParts) }
+              : {}),
+          };
+          if (next.lesson) {
+            const continuation = randomUUID();
+            lesson = {
+              snapshot,
+              context: next.lesson,
+              continuation,
+              view: { ...response, continuation },
+            };
+            return c.json({ ...response, continuation });
+          }
+          return c.json(response);
+        }
         if (action === "practice") {
           const practice = await openPractice(database(), llm, tunables, load, snapshot);
           const q = await practice.next();
@@ -54,6 +105,10 @@ export function mountPractice(
           return invalid();
         const practice = await openPractice(database(), llm, tunables, load, snapshot);
         const result = await practice.submit(token, answer, responseTimeMs);
+        if (action === "evaluate") {
+          const feedback = result.score === 1 ? "" : result.feedback;
+          return c.json({ score: result.score, feedback, parts: courseParts(feedback) });
+        }
         return c.json({
           ...result,
           parts: courseParts(result.feedback),

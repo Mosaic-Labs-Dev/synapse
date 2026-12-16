@@ -6,6 +6,9 @@ import { uploadPanel } from "./upload-panel.js";
 import { pageTheme } from "./page-theme.js";
 
 export function mountCourseAssets(app: Hono) {
+  app.get("/figure.mjs", (c) =>
+    c.body(courseView.figure, 200, { "Content-Type": "text/javascript; charset=utf-8" }),
+  );
   app.get("/course.mjs", (c) =>
     c.body(courseView.module, 200, { "Content-Type": "text/javascript; charset=utf-8" }),
   );
@@ -23,7 +26,11 @@ export function mountCourseAssets(app: Hono) {
   });
 }
 
-export function coursePage(state: "new" | "saved" | "offline" | "unavailable", practice = false) {
+export function coursePage(
+  state: "new" | "saved" | "offline" | "unavailable",
+  practice = false,
+  scriptedDemo = false,
+) {
   return html`<!doctype html>
     <html lang="en">
       <head>
@@ -81,15 +88,20 @@ export function coursePage(state: "new" | "saved" | "offline" | "unavailable", p
                 /* Playback is still controllable on this page. */
               }
             },
-            next: (after) => post("example", { after }),
+            demo: ${scriptedDemo ? "true" : "false"},
             ...(${practice ? "true" : "false"}
               ? {
-                  practice: () => post("practice", { consent: true }),
+                  async activity(instruction, continuation) {
+                    if (!snapshot) {
+                      const first = await post("example", {});
+                      if (first.changed || !snapshot) return { changed: true };
+                    }
+                    return post("activity", { consent: true, instruction, continuation });
+                  },
                   mark: (token, answer, responseTimeMs) =>
-                    post("mark", { consent: true, token, answer, responseTimeMs }),
+                    post("evaluate", { consent: true, token, answer, responseTimeMs }),
                 }
               : {}),
-            compare: (token, answer) => post("compare", { token, answer }),
           });
           document.getElementById("loading").hidden = true;
         </script>

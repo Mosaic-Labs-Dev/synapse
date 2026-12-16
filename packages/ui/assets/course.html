@@ -1,23 +1,21 @@
 <div id="welcome" class="opening" hidden>
-  <img alt="Vanilla" width="408" height="408" />
+  <img class="logo" alt="Vanilla" width="408" height="408" />
   <h1>hi.</h1>
 </div>
 
 <details id="settings" hidden>
   <summary aria-label="Vanilla settings and feedback">
-    <img alt="Vanilla" width="408" height="408" />
+    <img class="logo" alt="Vanilla" width="408" height="408" />
   </summary>
   <div class="preferences">
     <div class="entry note">
       <textarea
         id="note"
         rows="1"
-        placeholder="Note to self"
-        aria-label="Private note until you leave this page"
+        placeholder="What should we do next?"
+        aria-label="Guide the next activity. Press Enter to queue a request for your tutor."
       ></textarea>
     </div>
-    <button id="practice" type="button" hidden>Marked practice</button>
-    <a class="quiet" href="/status" target="_blank" rel="noopener">Server status</a>
   </div>
   <button type="button" id="sound" role="switch" aria-checked="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -42,10 +40,8 @@
 
 <section id="examples" class="sheet" hidden aria-labelledby="question">
   <h1 id="question" tabindex="-1"></h1>
-  <div id="practice-consent" hidden>
-    Your model receives course excerpts and answers. Charges may apply. Answers and marks are saved
-    locally. Use the logo to return to self-check.
-  </div>
+  <div id="illustration" hidden></div>
+  <div id="choices" role="radiogroup" aria-labelledby="question" hidden></div>
   <div class="entry" id="response">
     <textarea
       id="answer"
@@ -54,17 +50,67 @@
       aria-describedby="message"
       enterkeyhint="next"
     ></textarea>
+    <button
+      id="pen"
+      type="button"
+      aria-label="Sketch"
+      title="Sketch"
+      aria-expanded="false"
+      aria-controls="drawing"
+      aria-describedby="working-note"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="m3 21 5-1L21 7a2.83 2.83 0 0 0-4-4L4 16ZM14 6l4 4M4 16l4 4" />
+      </svg>
+    </button>
+    <button
+      id="camera"
+      type="button"
+      aria-label="Paper photo"
+      title="Paper photo"
+      aria-expanded="false"
+      aria-controls="paper"
+      aria-describedby="working-note"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M2 8q0-2 2-2h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2Z" />
+        <circle cx="12" cy="13" r="4" />
+      </svg>
+    </button>
+  </div>
+  <div id="working" class="quiet" hidden>
+    <div id="working-note">Only text is submitted. Sketches and photos stay on this page.</div>
+    <div id="drawing" hidden>
+      <svg id="sketch" viewBox="0 0 24 12" role="img" aria-label="Your sketch"></svg>
+      <button id="clear-sketch" type="button">Clear sketch</button>
+    </div>
+    <div id="paper" hidden>
+      <div class="paper-actions">
+        <label
+          >Take photo<input class="picker" type="file" accept="image/*" capture="environment"
+        /></label>
+        <label
+          ><span id="choose-photo">Choose photo</span
+          ><input class="picker" type="file" accept="image/*"
+        /></label>
+        <button id="remove-photo" type="button" hidden>Remove photo</button>
+      </div>
+      <p id="photo-status" role="status"></p>
+      <button
+        id="preview"
+        type="button"
+        aria-label="Enlarge paper photo"
+        aria-pressed="false"
+        hidden
+      ></button>
+    </div>
   </div>
   <div id="comparison" hidden>
     <p id="attempt"></p>
-    <div id="mark-result" hidden tabindex="-1">
+    <div id="mark-result" role="status" hidden tabindex="-1">
       <strong id="verdict"></strong>
       <div id="feedback"></div>
     </div>
-    <figure>
-      <figcaption class="quiet" id="citation"></figcaption>
-      <blockquote id="quote" tabindex="-1"></blockquote>
-    </figure>
   </div>
   <p class="quiet" id="message" role="status"></p>
   <button type="button" class="next" id="next">Next</button>

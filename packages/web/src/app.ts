@@ -18,9 +18,11 @@ export interface Deps {
   upload?: Upload;
   /** Shared local connection, opened only after opt-in. */
   practiceDb?: () => DatabaseSync;
+  /** Only the keyless fixture can open a turn on page load. */
+  scriptedDemo?: boolean;
 }
 
-export function createApp({ store, tunables, llm, upload, practiceDb }: Deps): Hono {
+export function createApp({ store, tunables, llm, upload, practiceDb, scriptedDemo }: Deps): Hono {
   const app = new Hono();
   const health = { ok: true, llmConfigured: llm !== null };
 
@@ -53,7 +55,11 @@ export function createApp({ store, tunables, llm, upload, practiceDb }: Deps): H
       if (current && current.learner.studentId !== "dev")
         return c.html(coursePage("unavailable"), 409);
       return c.html(
-        coursePage(current ? "saved" : llm ? "new" : "offline", Boolean(llm && practiceDb)),
+        coursePage(
+          current ? "saved" : llm ? "new" : "offline",
+          Boolean(llm && practiceDb),
+          scriptedDemo,
+        ),
       );
     } catch {
       return c.html(coursePage("unavailable"), 500);

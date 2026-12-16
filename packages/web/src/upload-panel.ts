@@ -228,10 +228,8 @@ const client = html`<script type="module">
           if (event.done) {
             for (const message of event.warnings) addText(notices, "li", message);
             progress.textContent = event.warnings.length
-              ? "Course saved with coverage gaps. Review the flagged entries in dev.json before using the map."
+              ? "Some material was missed. Check the gaps above before continuing."
               : "Your course is saved.";
-            get("refresh").textContent = event.warnings.length ? "Server status" : "Next";
-            if (event.warnings.length) get("refresh").href = "/status";
             get("refresh").hidden = false;
             get("refresh").focus();
             return;

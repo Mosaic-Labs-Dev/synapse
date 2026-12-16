@@ -113,7 +113,7 @@ body:has([data-course]) {
   width: min(36vw, 42svh, 21rem);
   height: auto;
 }
-[data-course] img {
+[data-course] .logo {
   display: block;
   filter: grayscale(1) contrast(1.5);
   mix-blend-mode: multiply;
@@ -122,7 +122,7 @@ body:has([data-course]) {
   [data-course] .opening {
     mix-blend-mode: screen;
   }
-  [data-course] img {
+  [data-course] .logo {
     filter: grayscale(1) contrast(1.5) invert(1);
     mix-blend-mode: screen;
   }
@@ -175,14 +175,6 @@ body:has([data-course]) {
   border: var(--rule);
   border-radius: 1.55rem;
   padding: 0.3rem 1rem 0.5rem;
-}
-[data-course] .preferences a {
-  display: inline-block;
-}
-[data-course] #practice {
-  min-height: 2.75rem;
-  margin-right: 1rem;
-  text-decoration: underline;
 }
 [data-course] #sound {
   position: absolute;
@@ -243,16 +235,75 @@ body:has([data-course]) {
   color: var(--ink-muted);
   opacity: 1;
 }
-[data-course] .mic {
+[data-course] :is(.mic, #pen, #camera) {
   display: grid;
   place-items: center;
   min-height: 2.75rem;
   min-width: 2.75rem;
 }
-[data-course] .mic[aria-pressed="true"] {
+[data-course] .mic[aria-pressed="true"],
+[data-course] #response [aria-expanded="true"] {
   color: var(--paper);
   background: var(--ink);
   border-radius: 50%;
+}
+[data-course] #working {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-course] #sketch {
+  display: block;
+  width: 100%;
+  height: auto;
+  outline: var(--rule);
+  color: var(--ink);
+}
+[data-course] #sketch polyline {
+  vector-effect: non-scaling-stroke;
+}
+[data-course] #response:not([hidden]) + #working #sketch {
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+[data-course] .paper-actions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+}
+[data-course] #working :is(label, button:not(#preview)) {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 2.75rem;
+  text-decoration: underline;
+}
+[data-course] #working label:focus-within {
+  outline: var(--rule);
+  outline-offset: 3px;
+}
+[data-course] #preview {
+  display: block;
+  width: 100%;
+  cursor: zoom-in;
+}
+[data-course] #preview img {
+  display: block;
+  width: 100%;
+  max-height: 34svh;
+  object-fit: contain;
+}
+[data-course] #preview[aria-pressed="true"] {
+  cursor: zoom-out;
+  overflow: auto;
+  max-height: calc(100svh - var(--top) - 5rem - var(--edge));
+}
+[data-course] #preview[aria-pressed="true"] img {
+  width: auto;
+  min-width: 100%;
+  max-height: none;
 }
 [data-course] #notice:not(:empty) {
   position: fixed;
@@ -293,11 +344,36 @@ body:has([data-course]) {
 [data-course] #verdict.correct {
   color: light-dark(darkgreen, lightgreen);
 }
-[data-course] figure {
-  margin-top: 2rem;
+[data-course] #choices {
+  display: grid;
+  gap: 0.25rem;
 }
-[data-course] figcaption {
-  margin-bottom: 0.5rem;
+[data-course] #choices label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  min-height: 2.75rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+[data-course] #choices input {
+  accent-color: var(--ink);
+}
+[data-course] #choices label:has(input:checked) {
+  font-style: italic;
+}
+[data-course] #choices label.right {
+  color: light-dark(darkgreen, lightgreen);
+}
+[data-course] #choices label.wrong {
+  color: light-dark(maroon, salmon);
+}
+[data-course] #choices span {
+  min-width: 0;
+}
+[data-course] #feedback:empty,
+[data-course] #attempt:empty {
+  display: none;
 }
 [data-course] :is(#message, #progress, #notices):empty {
   display: none;

@@ -66,5 +66,6 @@ export * from "./selector/score.js";
 export { storedCourseItems } from "./selector/stored-items.js";
 export * from "./selector/pacing.js";
 
+export type { LessonContext } from "./guided.js";
 export { openPractice, practiceSnapshot } from "./practice.js";
 export { PracticeConflict } from "./db/practice-store.js";

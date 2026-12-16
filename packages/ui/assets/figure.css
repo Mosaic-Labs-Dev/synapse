@@ -1,0 +1,61 @@
+[data-course] svg.course-figure {
+  display: block;
+  width: min(100%, 24rem);
+  height: auto;
+  margin-inline: auto;
+  font: 16px var(--font-interface);
+}
+.course-figure text {
+  text-anchor: middle;
+  dominant-baseline: central;
+  stroke: var(--paper);
+  stroke-width: 4;
+  paint-order: stroke;
+  fill: var(--ink);
+}
+.figure-axes {
+  stroke: var(--ink-muted);
+  stroke-width: 1;
+}
+[data-course] .figure-key {
+  margin-block: 0;
+  font-size: 1rem;
+}
+[data-course] .figure-replay {
+  display: none;
+  min-height: 2.75rem;
+  margin-inline: auto;
+  font-size: 1rem;
+  text-decoration: underline;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-course] .figure-replay {
+    display: block;
+  }
+  .figure-video :is(.figure-line, .figure-caption) {
+    --duration: calc(2700ms / var(--steps));
+    animation: trace-figure var(--duration) linear calc(var(--step) * var(--duration)) both;
+  }
+  .figure-video .figure-line {
+    stroke-dasharray: 1;
+  }
+  .figure-video .figure-caption {
+    animation-name: show-caption;
+  }
+  @keyframes show-caption {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes trace-figure {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}

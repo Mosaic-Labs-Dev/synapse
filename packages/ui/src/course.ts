@@ -9,7 +9,8 @@ function asset(file: string) {
 
 export const courseView = {
   html: asset("course.html"),
-  css: asset("course.css") + "\n" + asset("maths.css"),
+  css: asset("course.css") + "\n" + asset("maths.css") + "\n" + asset("figure.css"),
+  figure: asset("figure.mjs"),
   module: asset("course.mjs"),
   sound: new URL("../assets/still-room.mp3", import.meta.url),
 };

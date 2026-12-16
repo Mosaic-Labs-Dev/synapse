@@ -1,45 +1,41 @@
-# Reviewing a saved course
+# Study a local course
 
-Run `npm run dev:web` in the repository root and open [Vanilla](http://127.0.0.1:3000/). Use [the web setup](../../README.md#run-the-web-app) and [upload instructions](UPLOAD.md) for a new course. A saved local course works without an API key. Server diagnostics are at [status](http://127.0.0.1:3000/status).
+## Try the demo
 
-## Try a sample without a key
+Use Node.js 24 or newer. From a fresh checkout, in the folder containing `package-lock.json`, run the following in PowerShell.
 
-With the repository dependencies installed, run this instead of the development server.
-
-```sh
-node --conditions=development --import tsx packages/web/test/course-browser.mjs
+```powershell
+npm.cmd ci --include=dev
+npm.cmd run demo
 ```
 
-Open [the same web view](http://127.0.0.1:3000/). It uses the [geometry fixture](../core/test/fixtures/geometry/README.md) with scripted extraction and an in-memory store. No credentials, uploads or saved courses are used. Open [the browser check](http://127.0.0.1:3000/check) to check focus, empty input, long answers, literal text, page references and progression through both examples. Only the test server has this route. Stop it with Ctrl+C.
+On macOS or Linux use `npm ci` and `npm run demo`. Open the printed address, usually <http://127.0.0.1:3000/>. Keep the terminal open. Stop with Ctrl+C.
 
-## Try marked practice
+The demo opens directly on a rectangle question. Try `12 centimeters squared`. A correct answer gets a tick. A wrong answer gets one short correction. Press **Next** to continue. Try the logo, type “move on to volume” and press Enter. That request guides the next new activity.
 
-Open the corner logo and choose **Marked practice**. Read the disclosure and press **Next** to start. With a connected model, each new question sends a course label and passage. Submitting sends the question, private rubric and answer. Both can incur charges. No model request occurs just because you reopened a saved course. A pending question can be reopened. Use the same menu to return to self-check.
+The [geometry provider](test/geometry-practice.mjs) uses scripted replies in memory. It needs no API key and makes no paid calls. It understands common answers and sample requests, with a limited vocabulary. Restart the server to begin again.
 
-To try both modes with no key or charges on the same local app, start the scripted geometry provider instead of the server above.
+## Use your own course
 
-```sh
-npm run demo
-```
+Stop the demo. Follow the [web setup](../../README.md#run-the-web-app) and [upload guide](UPLOAD.md). Run `npm.cmd run dev:web` in PowerShell or `npm run dev:web` in another shell. Keep any local development credentials private. Live extraction, generation and marking can incur charges. Reopening the page alone makes no model request.
 
-With Node 24, run this from the repository root after `npm ci`. Open http://127.0.0.1:3000 and choose **Marked practice** under the logo.
+The first visit shows a greeting, an optional introduction and a file drop. Review the disclosure before submitting files. When the course opens, **Next** starts the guided flow. The configured model chooses a question or a short lesson using excerpts from the saved course. The learner sees one activity at a time.
 
-The [scripted provider](test/geometry-practice.mjs) uses two synthetic, single-point questions at equal fixture difficulty. It accepts the requested numeric answer. It has no network access requirements. The demo keeps everything in memory and loses its history when stopped. Try a wrong area and a correct volume. The next pass starts with area. Reverse the two outcomes in a fresh demo to check the difference.
+- Type or dictate a response. Enter submits, Shift+Enter adds a line. Choose one answer for a multiple-choice question. See [sketches and paper photos](../ui/WORKING.md) for private working.
+- Select the corner logo for sound and the next-activity request. Press Enter to queue it. A later request replaces it. Submit a blank field to clear it. A request influences the next generation only. It never gives credit, erases history or changes a pending test.
+- The model assesses written and dictated answers, including the description of a drawing. Multiple-choice selections are marked against a private key. The question and submitted answer stay visible. A correct answer gets a tick. The system keeps its references private.
+- A lesson can be text, a diagram, a short vector animation or a worked example. Continue to a check with **Next**. The first generation after a lesson normally stays on the same item. An explicit request can redirect it.
+- A tagged formula or fact can return when its FSRS review is due. See [the proposed policy](../../docs/decisions/0134-guided-activities.md) for limits on timing and marks.
 
-## What happens to learner input
+## Data and recovery
 
-- The welcome fades or can be skipped with a click. The optional introduction is discarded on leaving the screen. Selecting files stages them in the browser. Review the disclosure before choosing **Next**. Only this action starts upload and can incur model charges. Confirm the sorted files and any inferred syllabus separately. A cancelled review cannot undo provider calls.
-- Open the corner mark to mute the locally packaged music or keep a private note on this page. Escape closes the menu. The note disappears on reload. Only the sound preference goes to session storage in this tab, where available. Autoplay may need a gesture. A microphone tap requests on-device dictation only where supported. The app never falls back to cloud speech or installs language packs. Keyboard input remains available. The introduction and note never go to the server.
-- In self-check, Enter or **Next** submits a nonblank attempt to the local web server. Shift+Enter inserts a line break. Compare the attempt to the source excerpt and page. The passage can give a method without solving the entire problem. No grade, learner update or model request follows. On a connection failure, retry on the same page. If the course changes, copy the draft before reopening. Reloading starts from the first example. Preserve the private course file including extraction evidence.
-- Marked practice uses [the core drill](../core/src/practice.ts) and [SQLite history](../core/src/db/practice-store.ts) in the same local database as extraction checkpoints. It records the submitted response, elapsed milliseconds in the question view, awarded points, confidence, feedback and any supplied misconception. Time in self-check or waiting for a provider is excluded. Background time with the question open can count. This is not a measure of focus.
-- A saved answer can be retried unchanged after a lost acknowledgement without applying it twice. If a provider succeeded but the write failed, a retry can cost another call. An interrupted draft stays on the page only. Check the passage against feedback. A generated question may repeat or be wrong. The app cannot guarantee semantic correctness.
-- The [practice policy](../../docs/decisions/0133-marked-practice.md) covers each sourced item once per pass and prioritises lower replayed ability within a pass. Only completed practice marks for the current map and local learner contribute. Full exam scheduling, placement, desktop and MCP study remain separate work. See [#77](https://github.com/Mosaic-Labs-Dev/vanilla/issues/77), [#119](https://github.com/Mosaic-Labs-Dev/vanilla/issues/119) and [#143](https://github.com/Mosaic-Labs-Dev/vanilla/issues/143).
+The introduction is discarded on leaving its screen. On-device dictation is available only in supported browsers. No cloud speech fallback runs. Sound may need a gesture. A deliberate mute lasts in the current tab. The typed tutor request goes to the configured model with candidate passages, labels, visit counts, prior score and recall availability. The transient request itself is not a learner-record field. Do not enter secrets.
+
+The server keeps the saved map and SQLite records locally. New assessments resume after a restart. An open lesson is temporary. Model calls can succeed even if saving fails. Retry the same answer to recover an existing mark. A changed answer against a completed turn is refused. Reopen after a course change. Use a fresh private data folder to try another course.
 
 ## Adapter contract
 
-[Core](../core/src/map/course-examples.ts) pairs a question with the passage and page pointer on the same saved item. Missing evidence, marking fields and verbatim passage echoes after whitespace and case normalization are skipped. This cannot detect paraphrases, unrelated passages or mistakes in generated examples. The SHA-256 token binds the learner, ordered items and position to detect a changed snapshot between local requests. It grants no permissions. The [web adapter](src/course.ts) accepts same-origin loopback JSON requests for the local development learner. A local program can also call these routes. Use a trusted device.
-
-The [shared UI](../ui/src/course.ts) supplies the markup, styles and controller. A host loads the theme, supplies the logo and audio, and implements `next(after)` and `compare(token, answer)`. Dispose the controller when unmounting. Only the trusted [maths renderer](../ui/src/maths.ts) may supply formatted parts. Delimit equations explicitly with `\(...\)` or `\[...\]`. Surrounding prose, filenames and attempts remain text. Keep original strings available. This follows [ADR-0064](../../docs/decisions/0064-share-everything-thin-platform-adapters.md), [ADR-0068](../../docs/decisions/0068-local-and-self-hosted-only-for-now.md) and [proposed ADR-0104](../../docs/decisions/0104-shared-maths.md).
+The controller calls an origin-checked local host. The server verifies the saved course snapshot and explicit consent. Activity responses contain only the visible prompt, optional rendered maths, constrained visual data and choices, plus a question token or a lesson continuation. The evaluate response contains the score and short feedback. Private rubrics, keys, misconceptions, source filenames and page numbers are excluded. Existing comparison API routes remain for compatibility.
 
 ## Visual settings
 
@@ -47,10 +43,9 @@ The [shared UI](../ui/src/course.ts) supplies the markup, styles and controller.
 
 - The 1px decorative frame uses 34% ink. Place it at 2.2vw within 0.75–2.25rem plus safe-area clearance. Wash the grain with 80% paper. Use 6vw side padding within 2–6.5rem, a 40rem reading measure, 1rem gaps and 1.5 line spacing. Text is 1.5vw within 1.125–1.375rem, supporting text 1rem. Reserve the top edge plus 5rem, with the prompt at least 34svh down. Leave the bottom edge plus 3rem.
 - Keep the reviewed welcome timings of 2700ms with a fade over the last fifth, or 1550ms static with reduced motion. Limit the logo to the smallest of 36vw, 42svh and 21rem. The greeting uses 23vw, 35svh and 17rem. Separate them by 10vw within 2–11rem. Use grayscale at 1.5 contrast with multiply on light paper, inverted screen blending on dark paper. The checkout serves the existing 408px square reference with a text fallback. Reuse and distribution await [#515](https://github.com/Mosaic-Labs-Dev/vanilla/issues/515). *Still room* is the original 31.5-second synthetic keyboard and pad loop from the design exercise, with no external recording.
-- Use opaque muted ink for 1px interactive boundaries and primary ink for focus. The outline offset is 3px. Corner mark width is 5vw within 3.25–4.5rem. Keep a 0.5rem gap to the composer, cap it at 28rem and reserve 14rem for controls. Stack at 40rem. The note stops growing at 32svh or 10rem. Use 2.75rem minimum height for sound, microphone and Next, 1.15rem icons on a 24-unit grid, a 1.6-unit stroke and a pill for Next. File tiles take 6rem each. The drop prompt uses 5vw within 2–3rem and review columns wrap below 12rem.
+- Use opaque muted ink for 1px interactive boundaries and primary ink for focus. The outline offset is 3px. Corner mark width is 5vw within 3.25–4.5rem. Keep a 0.5rem gap to the composer, cap it at 28rem and reserve 14rem for controls. Stack at 40rem. The request field stops growing at 32svh or 10rem. Use 2.75rem minimum height for sound, microphone and Next, 1.15rem icons on a 24-unit grid, a 1.6-unit stroke and a pill for Next. File tiles take 6rem each. The drop prompt uses 5vw within 2–3rem and review columns wrap below 12rem.
+- The figure uses an 18 × 9 em drawing area, a 3 em label margin on each side and a maximum width of 24rem. Scale labels from a 16-unit em. Use 1px axes and 1.6px paths. Split the opening animation duration equally over the paths. With reduced motion, show the complete figure immediately.
 
 ## Verification and withdrawal
 
-Run `npm run check`. The [upload test](test/upload.test.ts) substitutes synthetic page text at the PDF boundary and scripted model replies. It reopens the resulting file without a key and checks that comparison leaves the file byte-for-byte unchanged. The [route tests](test/course.test.ts) cover blank attempts, stale tokens, identity, malformed requests, unavailable files, source disclosure and maths. Check real devices, local speech support, screen readers and real provider output separately.
-
-To withdraw marked practice alone, remove the `practiceDb` dependency from [the web entry](src/main.ts). Retain the migration and existing records. To withdraw [#624](https://github.com/Mosaic-Labs-Dev/vanilla/pull/624), revert its squash on a reviewed branch from dev. Restore the earlier root diagnostics and upload form together. Keep the existing status and upload APIs, the course file, extraction checkpoints and any SQLite records intact. Keep migration 0013 and the SQLite history when restoring the earlier routes.
+Run `npm run check`. On a fresh demo server, open [the browser check](http://127.0.0.1:3000/check) for keyboard, photo, retry and comparison checks. Run it separately from manual study because the demo uses one local learner. Native camera and speech support depend on the device. See [ADR-0134](../../docs/decisions/0134-guided-activities.md) for rollback.

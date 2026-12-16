@@ -6,6 +6,9 @@ import { TutorLog } from "./db/tutor-log.js";
 import { completeJson } from "./llm/json.js";
 import type { LlmClient } from "./llm/llm.js";
 import type { Item } from "./map/types.js";
+import { Activity, activityText } from "./activity.js";
+import { nextActivity, type LessonContext } from "./guided.js";
+import { markChoice } from "./marking/choice.js";
 import { markFreeText } from "./marking/free-text.js";
 import { startingAbility, updateAbility } from "./model/irt.js";
 import { prepareShortAnswer } from "./questions/short-answer.js";
@@ -119,6 +122,9 @@ export async function openPractice(
   }
 
   return {
+    guided(instruction: string, lesson?: LessonContext) {
+      return nextActivity(store, llm, items, tunables, verify, instruction, lesson);
+    },
     async next() {
       await verify();
       let current = store.pending();
@@ -153,11 +159,34 @@ export async function openPractice(
         if (!current || current.token !== token) throw new PracticeConflict();
         const { spec } = current;
         const itemId = spec.itemIds[0]!;
-        const mark = await markFreeText(
-          llm,
-          { ...spec, itemIds: ["target"], rubric: [{ ...spec.rubric[0]!, itemId: "target" }] },
-          answer,
-        );
+        if (
+          spec.format === "multiple-choice" &&
+          (!/^(0|[1-9]\d*)$/u.test(answer) || Number(answer) >= spec.options.length)
+        ) {
+          throw new PracticeConflict();
+        }
+        const mark =
+          spec.format === "multiple-choice"
+            ? markChoice(spec, Number(answer))
+            : await markFreeText(
+                llm,
+                {
+                  ...spec,
+                  itemIds: ["target"],
+                  rubric: [{ ...spec.rubric[0]!, itemId: "target" }],
+                },
+                answer,
+                current.activity ? (text) => activityText.safeParse(text).success : undefined,
+              );
+        if (spec.format === "multiple-choice" && mark.parts[0]!.score !== 1) {
+          const details = current.activity
+            ? Activity.parse(JSON.parse(current.activity))
+            : undefined;
+          const rule = details?.kind === "choice" ? details.distractors[Number(answer)] : undefined;
+          mark.parts[0]!.feedback = [spec.options[spec.correctOption], rule]
+            .filter(Boolean)
+            .join(" — ");
+        }
         mark.parts[0]!.itemId = itemId;
         await verify();
         result = store.save(token, answer, responseTimeMs, mark);

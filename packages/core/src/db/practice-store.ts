@@ -1,40 +1,95 @@
 import { createHash } from "node:crypto";
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import { markingResultSchema, type MarkingResult } from "../marking/result.js";
 import type { IrtQuestion } from "../model/irt.js";
-import { QuestionSpec } from "../queue/types.js";
+import { Question, questionForChat, QuestionSpec } from "../queue/types.js";
 import { AttemptStore } from "./attempt-store.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
-type ShortAnswer = Extract<QuestionSpec, { format: "free-text" }>;
-type Pending = { token: string; spec: ShortAnswer; difficulty: number };
+type Pending = { token: string; spec: QuestionSpec; difficulty: number; activity?: string };
+type Review = {
+  itemId: string;
+  score: number;
+  question: IrtQuestion;
+  reviewedAt: string;
+  activity?: string;
+};
 type Result = { answer: string; score: number; feedback: string; itemId: string };
 
 export class PracticeConflict extends Error {}
 
-function checkedSpec(input: unknown, difficulty: number): ShortAnswer {
+function checkedSpec(input: unknown, difficulty: number): QuestionSpec {
   const parsed = QuestionSpec.safeParse(input);
-  if (
-    !parsed.success ||
-    parsed.data.format !== "free-text" ||
-    parsed.data.itemIds.length !== 1 ||
-    !Number.isFinite(difficulty)
-  ) {
-    throw new Error("Expected a single-item free-text question with estimated difficulty");
+  if (!parsed.success || parsed.data.itemIds.length !== 1 || !Number.isFinite(difficulty)) {
+    throw new PracticeConflict("Expected a single-item question with estimated difficulty");
   }
   return parsed.data;
 }
 
-// Pin the original criteria and prompt without duplicating them in the binding.
-// QuestionSpec supplies a stable field order on both reads and writes.
-function digest(spec: ShortAnswer, difficulty: number): string {
-  return createHash("sha256")
-    .update(JSON.stringify([spec, difficulty]))
-    .digest("hex");
+// Preserve the two-field digest of existing free-text turns. QuestionSpec
+// supplies a stable field order on both reads and writes.
+function digest(spec: QuestionSpec, difficulty: number, activity?: string): string {
+  const fields = activity === undefined ? [spec, difficulty] : [spec, difficulty, activity];
+  return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
+}
+
+function parsePrivateJson(text: unknown): unknown {
+  if (typeof text !== "string") throw new PracticeConflict("Missing practice data");
+  try {
+    return JSON.parse(text);
+  } catch {
+    // Do not include private JSON excerpts in an error.
+    throw new PracticeConflict("Invalid practice data");
+  }
+}
+
+const questionFields = `p.id AS token, p.question_id, p.spec_digest,
+  q.prompt, q.format, q.source, q.difficulty, q.options, r.item_id, r.marks, r.criteria,
+  g.choice_stem, g.correct_option, g.activity`;
+const questionJoins = `JOIN questions q ON q.learner_id = p.learner_id AND q.id = p.question_id
+  LEFT JOIN guided_activities g ON g.learner_id = p.learner_id AND g.practice_id = p.id`;
+
+// Check the private activity and the displayed copy before resuming or
+// replaying a review. Never try to split a numbered list back into choices.
+function restore(row: Record<string, SQLOutputValue>): Pending {
+  const difficulty = row.difficulty as number;
+  const activity = row.activity as string | null;
+  const spec = checkedSpec(
+    {
+      version: 1,
+      format: row.format,
+      itemIds: [row.item_id],
+      rubric: [{ itemId: row.item_id, marks: row.marks, criteria: row.criteria }],
+      ...(row.format === "multiple-choice"
+        ? {
+            answerType: "single-choice",
+            prompt: row.choice_stem,
+            options: parsePrivateJson(row.options),
+            correctOption: row.correct_option,
+          }
+        : { answerType: "text", prompt: row.prompt }),
+    },
+    difficulty,
+  );
+  if (
+    row.source !== "generated" ||
+    (spec.format === "free-text" && row.correct_option !== null) ||
+    questionForChat(spec).prompt !== row.prompt ||
+    digest(spec, difficulty, activity ?? undefined) !== row.spec_digest
+  ) {
+    throw new PracticeConflict("Practice question changed");
+  }
+  return {
+    token: row.token as string,
+    spec,
+    difficulty,
+    ...(activity === null ? {} : { activity }),
+  };
 }
 
 // Only the explicitly bound mark counts. A chat answer can share a question.
 const completed = `FROM practice_questions p
+  JOIN answers a ON a.learner_id = p.learner_id AND a.id = p.answer_id
   JOIN rubric_parts r ON r.learner_id = p.learner_id AND r.id = p.rubric_part_id
   JOIN answer_part_marks m ON m.learner_id = p.learner_id
     AND m.answer_id = p.answer_id AND m.rubric_part_id = r.id`;
@@ -50,27 +105,34 @@ export class PracticeStore {
     this.attempts = new AttemptStore(db);
   }
 
-  history(): { itemId: string; score: number; question: IrtQuestion }[] {
+  /** Server only. Activity can include private marking data. */
+  history(): Review[] {
     const rows = this.db
       .prepare(
-        `SELECT r.item_id AS itemId, m.score, q.id, q.format, q.difficulty
-         ${completed}
-         JOIN questions q ON q.learner_id = p.learner_id AND q.id = p.question_id
+        `SELECT ${questionFields}, m.score, a.created_at AS reviewedAt
+         ${completed} ${questionJoins}
          WHERE p.learner_id = ? AND p.course_digest = ? ORDER BY p.position`,
       )
       .all(this.learnerId, this.course);
-    return rows.map(({ itemId, score, id, format, difficulty }) => {
-      if (
-        typeof itemId !== "string" ||
-        typeof score !== "number" ||
-        typeof id !== "string" ||
-        format !== "free-text" ||
-        typeof difficulty !== "number" ||
-        !Number.isFinite(difficulty)
-      ) {
+    return rows.map((row) => {
+      const { spec, difficulty, activity } = restore(row);
+      const { question_id: id, score } = row;
+      const reviewedAt = Question.shape.createdAt.safeParse(row.reviewedAt);
+      if (typeof score !== "number" || typeof id !== "string" || !reviewedAt.success) {
         throw new Error("Invalid practice history");
       }
-      return { itemId, score, question: { id, format, difficulty } };
+      return {
+        itemId: spec.itemIds[0]!,
+        score,
+        reviewedAt: reviewedAt.data,
+        ...(activity === undefined ? {} : { activity }),
+        question: {
+          id,
+          format: spec.format,
+          difficulty,
+          ...(spec.format === "multiple-choice" ? { options: spec.options } : {}),
+        },
+      };
     });
   }
 
@@ -82,43 +144,32 @@ export class PracticeStore {
   private current() {
     const rows = this.db
       .prepare(
-        `SELECT p.id AS token, p.session_id, p.question_id, p.rubric_part_id, p.spec_digest,
-           q.prompt, q.format, q.source, q.difficulty, r.id, r.item_id, r.marks, r.criteria
+        `SELECT ${questionFields}, p.session_id, p.rubric_part_id, r.id
          FROM practice_questions p
-         JOIN questions q ON q.learner_id = p.learner_id AND q.id = p.question_id
+         ${questionJoins}
          JOIN rubric_parts r ON r.learner_id = p.learner_id AND r.question_id = q.id
          WHERE p.learner_id = ? AND p.course_digest = ? AND p.answer_id IS NULL`,
       )
       .all(this.learnerId, this.course);
     const row = rows[0];
     if (!row) return undefined;
-    if (rows.length !== 1 || row.id !== row.rubric_part_id || row.source !== "generated") {
+    if (rows.length !== 1 || row.id !== row.rubric_part_id) {
       throw new PracticeConflict("Practice rubric changed");
     }
-    const difficulty = row.difficulty as number;
-    const spec = checkedSpec(
-      {
-        version: 1,
-        format: row.format,
-        answerType: "text",
-        prompt: row.prompt,
-        itemIds: [row.item_id],
-        rubric: [{ itemId: row.item_id, marks: row.marks, criteria: row.criteria }],
-      },
-      difficulty,
-    );
-    if (digest(spec, difficulty) !== row.spec_digest) {
-      throw new PracticeConflict("Practice question changed");
-    }
     return {
-      pending: { token: row.token as string, spec, difficulty },
+      pending: restore(row),
       sessionId: row.session_id as string,
       questionId: row.question_id as string,
       rubricPartId: row.rubric_part_id as string,
     };
   }
 
-  publish(input: ShortAnswer, difficulty: number, expectedCount: number): Pending {
+  publish(
+    input: QuestionSpec,
+    difficulty: number,
+    expectedCount: number,
+    activity?: string,
+  ): Pending {
     return this.write(() => {
       const progress = this.db
         .prepare(
@@ -131,6 +182,7 @@ export class PracticeStore {
       if (existing) return existing;
 
       const spec = checkedSpec(input, difficulty);
+      if (activity !== undefined) parsePrivateJson(activity);
       const sessionId = this.attempts.startSession(this.learnerId);
       const questionId = this.attempts.addGeneratedQuestion(this.learnerId, { spec, difficulty });
       const [part] = this.attempts.rubricParts(this.learnerId, questionId);
@@ -151,10 +203,29 @@ export class PracticeStore {
           sessionId,
           questionId,
           part!.id,
-          digest(spec, difficulty),
+          digest(spec, difficulty, activity),
           now,
           now,
         );
+      const choice = spec.format === "multiple-choice" ? spec : undefined;
+      if (choice || activity !== undefined) {
+        this.db
+          .prepare(
+            `INSERT INTO guided_activities
+               (id, learner_id, practice_id, choice_stem, correct_option, activity, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .run(
+            uuidv7(),
+            this.learnerId,
+            token,
+            choice?.prompt ?? null,
+            choice?.correctOption ?? null,
+            activity ?? null,
+            now,
+            now,
+          );
+      }
       // SQLite text round trips can change malformed Unicode. Roll back before
       // leaving an unreadable pending turn in the learner's course.
       const stored = this.pending();
@@ -168,7 +239,6 @@ export class PracticeStore {
       .prepare(
         `SELECT a.response AS answer, m.score, m.feedback, r.item_id AS itemId
          ${completed}
-         JOIN answers a ON a.learner_id = p.learner_id AND a.id = p.answer_id
          WHERE p.learner_id = ? AND p.course_digest = ? AND p.id = ?`,
       )
       .get(this.learnerId, this.course, token) as Result | undefined;
