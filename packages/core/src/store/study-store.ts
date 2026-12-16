@@ -1,6 +1,6 @@
 // One connection per local installation (ADR-0069, ADR-0082).
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { AttemptStore } from "../db/attempt-store.js";
 import { openDatabase } from "../db/database.js";
 import { LearnerStore } from "../db/learner-store.js";
@@ -17,8 +17,9 @@ export function openStudyStore(options: {
   localStudentId: string;
 }) {
   const { dataDir, dbPath, localStudentId } = options;
-  if (!dbPath) mkdirSync(dataDir, { recursive: true });
-  const db = openDatabase(dbPath || join(dataDir, "synapse.db"));
+  const path = dbPath || join(dataDir, "synapse.db");
+  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+  const db = openDatabase(path);
   const tutorLog = new TutorLog(db);
   const learners = new LearnerStore(db);
   const attempts = new AttemptStore(db);

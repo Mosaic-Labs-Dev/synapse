@@ -22,6 +22,17 @@ describe("shared study store", () => {
     rmSync(dataDir, { recursive: true, force: true });
   });
 
+  it("creates the database parent on first use with a custom file path", () => {
+    const dir = join(dataDir, "fresh");
+    const dbPath = join(dir, "test.db");
+    const store = openStudyStore({ dataDir: dir, dbPath, localStudentId: "local" });
+    const id = store.tutorLog.localLearner();
+    store.close();
+    const db = openDatabase(dbPath);
+    expect(db.prepare("SELECT id FROM learners").all()).toEqual([{ id }]);
+    db.close();
+  });
+
   it("reopens one installation across adapters with every submission and model field, without JSON", async () => {
     const web = openStudyStore({ dataDir, localStudentId: "dev" });
     const id = web.tutorLog.localLearner();
