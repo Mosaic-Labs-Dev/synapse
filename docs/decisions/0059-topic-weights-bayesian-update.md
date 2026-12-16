@@ -5,7 +5,7 @@
 - **Deciders:** vishnu72-dev
 - **Supersedes:** [ADR-0022](0022-item-weight-formula.md); part of [ADR-0021](0021-item-weight-sources-year-aware.md): "recent papers count more" and "a topic appearing less and less often is a signal"; part of [ADR-0030](0030-marks-at-stake.md): "chance of appearing × marks" and the floor on the chance of appearing
 - **Superseded by:** None
-- **Parameters:** [A4](../parameters.md#a4), [C11](../parameters.md#c11) (changed), [C18](../parameters.md#c18) (changed), [C23](../parameters.md#c23) (dropped), [C10](../parameters.md#c10) (dropped), new rows [B11](../parameters.md#b11), [B12](../parameters.md#b12)
+- **Parameters:** [A4](../parameters.md#a4), [B28](../parameters.md#b28), [B29](../parameters.md#b29), [C11](../parameters.md#c11) (changed), [C18](../parameters.md#c18) (changed), [C23](../parameters.md#c23) (dropped), [C10](../parameters.md#c10) (dropped), new rows [B11](../parameters.md#b11), [B12](../parameters.md#b12)
 
 ## Context
 
@@ -15,10 +15,10 @@
 
 For each course, we will estimate each topic's share of the exam's marks, then split a topic's marks among its items.
 
-1. **Prior from the syllabus and lectures.** Each topic on the current syllabus gets a prior share m_k: equal shares across the syllabus's learning outcomes, nudged lightly by lecture time. Practice and supervision questions also shape the prior, not the counts ([C18](../parameters.md#c18)).
+1. **Prior from the syllabus and lectures.** Each topic on the current syllabus gets a prior share m_k: equal shares across the syllabus's topics (`SyllabusTopic`; no learning outcomes are extracted), with no lecture-time nudge until a backtest shows one helps ([research for #283](../research/283-marks-at-stake.md)). Practice and supervision questions also shape the prior, not the counts ([C18](../parameters.md#c18)).
 2. **Past papers update it.** Each paper's marks per topic count as evidence:
    share_k = (κ × m_k + Σ_p w_p × marks_p,k) ÷ (κ + Σ_p w_p × total_p)
-   This is the Dirichlet-multinomial update. κ is the prior's strength, counted in papers' worth of evidence ([B11](../parameters.md#b11)). It starts at **1 paper (a guess)** and is fitted once the student has **3 or more papers**.
+   This is the Dirichlet-multinomial update. κ is the prior's strength, counted in papers' worth of evidence ([B11](../parameters.md#b11)). It starts at **1 paper (a guess)** and is fitted once the student has **3 or more papers** ([B28](../parameters.md#b28)).
 3. **No year-on-year decay ([C11](../parameters.md#c11) = none).** Every paper on the current syllabus and format counts fully (w_p = 1).
 4. **Papers from before the current syllabus or format count less, not zero ([B12](../parameters.md#b12)).** They still show what the course tests, but questions are less likely to take the same form. The discount is a guess until it is fitted.
 5. **The syllabus gate stays ([A4](../parameters.md#a4)).** A topic removed from the current syllabus gets share 0, however often it came up.
@@ -27,7 +27,7 @@ For each course, we will estimate each topic's share of the exam's marks, then s
 
 A topic never seen in a paper keeps a share κ × m_k ÷ (κ + papers seen). That share shrinks as more papers leave it out, but never reaches zero.
 
-**Marks at stake are expected marks, taken straight from this model.** A topic's marks at stake = share_k × the marks on the coming paper. They are split among the topic's items by how past questions on the topic were tagged, and untagged items get an equal slice. This replaces [ADR-0030](0030-marks-at-stake.md)'s "chance the item appears × marks if it does". The two are the same quantity, so estimating them separately counts the evidence twice. The never-zero prior share does the job of ADR-0030's floor ([C10](../parameters.md#c10), now dropped). ADR-0030's point that understanding insures against unseen questions still stands, through [ADR-0052](0052-prerequisites-carry-value.md).
+**Marks at stake are expected marks, taken straight from this model.** A topic's marks at stake = share_k × the marks on the coming paper. They are split among the topic's items by how past questions on the topic were tagged, and untagged items get an equal slice of the topic's prior mass ([B29](../parameters.md#b29)). Only shares are needed: within one course a paper total scales every score equally. This replaces [ADR-0030](0030-marks-at-stake.md)'s "chance the item appears × marks if it does". The two are the same quantity, so estimating them separately counts the evidence twice. The never-zero prior share does the job of ADR-0030's floor ([C10](../parameters.md#c10), now dropped). ADR-0030's point that understanding insures against unseen questions still stands, through [ADR-0052](0052-prerequisites-carry-value.md).
 
 ## Alternatives considered
 
@@ -49,6 +49,6 @@ A topic never seen in a paper keeps a share κ × m_k ÷ (κ + papers seen). Tha
 - Leaving Cert predictability backtest, GitHub project (undated): https://github.com/Aijcoder/leaving-cert-predictability (74 papers over 25 years, each sitting predicted from earlier ones only. Choosing half the topics by past frequency covered 86% of the Physics paper against 76% at random, and 71% against 58% in Maths. Rotation and gap rules added +0.6 points, not significant, and 0.0.) Anonymous, not peer reviewed, LLM-labelled: **unverified**.
 - Ofqual (2020). *Predicting predictability*. https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/940330/6714_1_predicting_predictability_fullreport.pdf (about 25% of teachers' predicted questions were accurate. Topic cycling led to many wrong predictions; frequent topic appearance was among the factors behind accurate ones.)
 - Ofqual. GCSE (9 to 1) qualification-level guidance. https://www.gov.uk/government/publications/gcse-9-to-1-qualification-level-guidance/gcse-9-to-1-qualification-level-guidance (exams must sample the specification over several series and mitigate predictability, so one paper is a sample, not a census)
-- Opportunity to learn, instructional alignment and test preparation: a research review (citing Schmidt et al., 2001). https://www.nko.nl/sites/nro/files/migrate/Opportunity-to-learn-instructional-alignment-and-test-preparation-a-research-review.pdf (curriculum indicators such as teaching time were weak predictors of test coverage, so lecture time is only a light nudge to the prior)
+- Opportunity to learn, instructional alignment and test preparation: a research review (citing Schmidt et al., 2001). https://www.nko.nl/sites/nro/files/migrate/Opportunity-to-learn-instructional-alignment-and-test-preparation-a-research-review.pdf (checked for #283: the Schmidt et al. (2001) results it reports concern **achievement gains**, not test coverage, so they give no basis for a lecture-time nudge; see [the research note](../research/283-marks-at-stake.md#3-the-lecture-time-nudge))
 - Reznik (2026). Optimal power-prior discount (preprint). https://arxiv.org/pdf/2608.12159 (the best discount on older multinomial data depends on how different it is from the current setup, which supports "no decay unless the papers differ", and a discount for pre-syllabus papers). **Unverified.**
 - The prior strength of 1 paper, the pre-syllabus discount and equal shares per learning outcome: team judgement, no source.
