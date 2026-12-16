@@ -15,27 +15,29 @@ export class LlmOutputError extends Error {
   }
 }
 
-/** Pulls the JSON out of a reply, allowing for a ```json fence around it. */
-export function extractJson(reply: string): unknown {
-  const text = reply.trim();
-  // A raw object, array or string can contain its own fenced examples.
-  if (text.startsWith("{") || text.startsWith("[") || text.startsWith('"')) {
-    return JSON.parse(text);
-  }
+const fence = "```";
 
-  const opening = /```(?:json)?/.exec(text);
-  if (!opening) return JSON.parse(text);
-
-  // Locate the end of the first block outside JSON strings. Leave syntax
-  // validation to JSON.parse, even if a later example would parse cleanly.
-  const start = opening.index + opening[0].length;
+// Ignore backticks in a quoted field, both in plain JSON and inside a block.
+function nextFence(text: string, start: number): number {
   let inString = false;
   for (let i = start; i < text.length; i++) {
     if (inString && text[i] === "\\") i++;
     else if (text[i] === '"') inString = !inString;
-    else if (!inString && text.startsWith("```", i)) return JSON.parse(text.slice(start, i).trim());
+    else if (!inString && text.startsWith(fence, i)) return i;
   }
-  throw new SyntaxError("Unclosed JSON code fence");
+  return -1;
+}
+
+/** Pulls the JSON out of a reply, allowing for a ```json fence around it. */
+export function extractJson(reply: string): unknown {
+  const opening = nextFence(reply, 0);
+  if (opening < 0) return JSON.parse(reply.trim());
+
+  // Only the first block is the answer, even if a later example parses.
+  const start = opening + fence.length;
+  const end = nextFence(reply, start);
+  if (end < 0) throw new SyntaxError("Unclosed JSON code fence");
+  return JSON.parse(reply.slice(start, end).replace(/^json/, "").trim());
 }
 
 /**

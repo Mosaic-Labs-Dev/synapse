@@ -14,6 +14,8 @@ describe("JSON replies containing Markdown", () => {
     ["fenced", "```json\n" + json + "\n```"],
     ["unlabelled with prose", "Here it is:\r\n```\r\n" + json + "\r\n```\r\nEnd."],
     ["inline", "Result: ```json " + json + "```."],
+    ["bracketed label", "[Result]\n```json\n" + json + "\n```"],
+    ["quoted label", '"Answer":\n```json\n' + json + "\n```"],
   ])("keeps the full quote on the first attempt (%s)", async (_, reply) => {
     const llm = new FakeLlm([reply]);
     expect(await completeJson(llm, { messages: [] }, schema)).toEqual(quote);
