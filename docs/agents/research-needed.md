@@ -31,6 +31,7 @@ A research issue is an ordinary issue and an agent can work on it.
 2. Then the literature: find primary sources, read what they actually report, and note the population and setting (lab vs classroom, which subject, which age).
 3. Write the note at `docs/research/<issue>-<short-name>.md`: the question, sources with links or DOIs, what each found, how well it applies to our case, and the recommendation. Mark anything unverified.
 4. In the same PR, update the parameter row (value, source, status `Proposed`) and the ADR if one is affected, with links to the note.
-5. Leave the decision to a person: the PR proposes, it doesn't accept. Status stays `Proposed` until someone with authority merges it.
+5. The PR is red-teamed like any other ([red-team.md](red-team.md)): the reviewer checks that every source exists and says what the note claims.
+6. Leave the decision to a person: the PR proposes, it doesn't accept. Status stays `Proposed` until someone with authority merges it.
 
 If the evidence is thin, say so and recommend a way to learn the value from data, rather than forcing a number.

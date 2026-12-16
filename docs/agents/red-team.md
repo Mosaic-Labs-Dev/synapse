@@ -1,10 +1,29 @@
 # Red-team review
 
-Every PR gets a red-team pass before it is marked ready. The question for every line of the diff is **"where did this come from?"**
+Every issue gets a red-team pass before anyone builds it, and every PR gets one before it is marked ready. The question for every line is **"where did this come from?"** Issues need it too: their goals, "Done when" lists and research findings carry values and claims that the code will then take for granted.
 
-Run it on the diff (`git diff origin/main...HEAD`), not on your memory of what you meant. Ideally a separate agent runs it: in Claude Code, the `red-team` subagent; in an unattended run, a reviewer from a different tool than the one that wrote the code (see [overnight-run.md](overnight-run.md)).
+## Red-teaming an issue
 
-## What to flag
+Before planning, read the issue as if someone else wrote it and flag:
+
+1. **Values** the issue asks for or assumes (a threshold, a weight, a time, a size). Is each in `docs/parameters.md` with a source, or the subject of a `research-needed` issue?
+2. **Claims** about learning, students, exams, models or performance. Is there a source, and does it say that?
+3. **Assumptions** in the goal or the "Done when" list. Would the work still be right if they were false?
+4. **Fit with the design.** Does it agree with the accepted ADRs it touches? Is it one issue's worth of work? Are its `Blocked by` lines complete?
+5. **Research findings**, for a `research-needed` issue or any issue that summarises research: does each cited source exist and actually report what the issue says, for a comparable population and setting?
+
+Post the table (format below) on the issue, headed `Red team (issue)`. Then:
+
+- **Fixed** rows: edit the issue text so it is right, and say what changed.
+- **Ticketed** rows: open a `research-needed` (or `type:decision-review`) issue and add `Blocked by #N` to this issue if the work can't be done without it.
+- If any row is still **unsupported**, don't build. Follow "When blocked" in AGENTS.md.
+- If nothing is unsupported, add the `red-teamed` label to the issue.
+
+## Red-teaming a pull request
+
+Run it on the diff (`git diff origin/main...HEAD`, or against the base branch when stacked), not on your memory of what you meant. Ideally a separate agent runs it: in Claude Code, the `red-team` subagent; in an unattended run, a reviewer from a different tool than the one that wrote the code (see [overnight-run.md](overnight-run.md)).
+
+### What to flag in a diff
 
 Go through the diff and list every one of these:
 
@@ -28,7 +47,7 @@ Each finding gets one verdict:
 
 ## Output
 
-Post this on the PR as a comment:
+Post this on the PR (or, for an issue, on the issue) as a comment, then add the `red-teamed` label if there are no unsupported rows:
 
 ```
 Red team

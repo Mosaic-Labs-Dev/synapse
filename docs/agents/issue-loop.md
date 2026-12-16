@@ -25,7 +25,11 @@ Before writing code, read and list in your plan:
 
 If an accepted ADR and the issue disagree, the ADR wins. Stop, comment on the issue, and open a `type:decision-review` issue.
 
-## 3. Plan
+## 3. Red-team the issue
+
+Run the issue review in [red-team.md](red-team.md#red-teaming-an-issue) before planning, and post it on the issue. Build only when no row is unsupported; otherwise fix the issue text, ticket what needs research, or stop.
+
+## 4. Plan
 
 Post the plan as the first comment on the draft PR:
 
@@ -38,7 +42,7 @@ Plan
 - Out of scope: <things noticed but not done, with new issue numbers>
 ```
 
-## 4. Build
+## 5. Build
 
 - Branch `<type>/<issue>-<short-name>` from fresh `main`. When stacking, branch from the blocker's branch instead, target that branch with the PR, and start the PR body with `Stacked on #<PR>`.
 - Shared core first; adapters stay thin ([ADR-0064](../decisions/0064-share-everything-thin-platform-adapters.md)).
@@ -47,17 +51,17 @@ Plan
 - Schema changes are new numbered migrations.
 - Push often. Messy commits are fine; the PR title is what lands.
 
-## 5. Verify
+## 6. Verify
 
 - `npm run check` passes.
 - Each "Done when" item is covered by a test or a stated manual check.
 - If behaviour changed, the README or docs changed in the same PR.
 
-## 6. Red team
+## 7. Red-team the PR
 
 Follow [red-team.md](red-team.md). Post the table on the PR. Every row ends as fixed, or ticketed with a new issue number.
 
-## 7. Hand off
+## 8. Hand off
 
 - Mark the PR ready for review. Don't merge it. A stacked PR is only marked ready once every PR below it is ready.
 - Post the report from AGENTS.md on the issue.

@@ -78,7 +78,7 @@ while true; do
   PROMPT="You are running unattended; nobody can answer questions. Work issue #$ISSUE in $REPO, and only that issue, following AGENTS.md and docs/agents/issue-loop.md exactly. You are in a git worktree at $WT, detached at origin/$BASE.
 $START_NOTE
 $STACK_NOTE
-Red team (step 6): run scripts/overnight/red-team.sh <your PR number> $AGENT and post its output on the PR as a comment unchanged. Fix or ticket every finding, then run it again until there are no unsupported rows.
+Red team, twice. Before planning (step 3): run scripts/overnight/red-team.sh issue $ISSUE $AGENT, post its output on the issue headed 'Red team (issue)', and act on it as docs/agents/red-team.md says; don't build while any row is unsupported. Before marking the PR ready (step 7): run scripts/overnight/red-team.sh pr <your PR number> $AGENT, post its output on the PR unchanged, fix or ticket every finding, and run it again until there are no unsupported rows. After each clean pass, add the red-teamed label (gh issue edit / gh pr edit --add-label red-teamed).
 Never merge, never close issues, never add AI attribution. If you are blocked, follow 'When blocked' in AGENTS.md. Finish by posting the report from AGENTS.md on issue #$ISSUE (its first line starts with 'Status: '), then stop."
 
   LOG="$STATE/logs/issue-$ISSUE.log"

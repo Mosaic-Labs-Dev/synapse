@@ -6,7 +6,7 @@ How coding agents (Claude Code or Codex) work through the open issues on their o
 
 ```
 start:   scripts/overnight/supervise.sh claude      (on the maintainer's own machine)
-loop:    pick the next ready issue ─▶ agent works it in its own worktree ─▶ draft PR ─▶ red team (other tool) ─▶ ready PR ─▶ report on the issue
+loop:    pick the next ready issue ─▶ red-team the issue ─▶ agent works it in its own worktree ─▶ draft PR ─▶ red-team the PR (other tool) ─▶ ready PR ─▶ report on the issue
 stops:   no issue ready, or usage limit ─▶ supervisor tries again every 10 minutes
 morning: scripts/overnight-report.sh ─▶ review, merge stacks bottom up, decide Proposed values
 ```
@@ -74,7 +74,7 @@ The pieces, all in `scripts/overnight/`:
 | `next-issue.mjs` | Picks the next ready issue and its base branch (section 2). Read-only |
 | `run.sh` | Works issues one after another; resumes an unfinished issue first; exits when nothing is ready or the agent stops |
 | `supervise.sh` | Starts `run.sh`, then starts it again every 10 minutes, so the run picks up after a usage limit resets or when a blocker's PR becomes ready |
-| `red-team.sh` | Runs the red-team review of a PR in a fresh session of the other tool |
+| `red-team.sh` | Runs the red-team review of an issue or a PR in a fresh session of the other tool |
 
 State and logs live in `~/.vanilla-agents/`: `run.log` (one line per event), `logs/issue-N.log` (the agent's full output), `current` (the issue in progress), `skip`.
 
@@ -83,7 +83,7 @@ State and logs live in `~/.vanilla-agents/`: `run.log` (one line per event), `lo
 A PR is marked **ready** only when all of these pass; otherwise it stays a **draft**:
 
 1. `npm run check` passes locally and the `check` and `title` CI jobs pass.
-2. A **red-team pass by the other tool**: Codex reviews Claude Code's PRs and Claude Code reviews Codex's, using [red-team.md](red-team.md). A reviewer that didn't write the code is less likely to accept its assumptions. Zero unsupported rows.
+2. A **red-team pass by the other tool**, on the issue before building and on the PR before it is ready: Codex reviews Claude Code's work and Claude Code reviews Codex's, using [red-team.md](red-team.md). A reviewer that didn't write the code is less likely to accept its assumptions. Zero unsupported rows. Clean passes get the `red-teamed` label, so in the morning `is:pr is:open label:red-teamed` lists what's ready to merge.
 3. The issue report from AGENTS.md is posted.
 
 **Nobody merges overnight.** Agents never merge, so every change to `main` is still a person's decision. Stacking (above) keeps dependent work moving without merges.

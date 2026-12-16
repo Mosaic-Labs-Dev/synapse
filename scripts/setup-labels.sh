@@ -53,6 +53,7 @@ label "area:infra"         "6a737d" "CI, build, repo setup"
 
 # Research: a value or claim needs evidence before anyone decides it
 label "research-needed"    "fef2c0" "Research from data and literature before deciding"
+label "red-teamed"         "0e8a16" "Passed red-team review: no unsupported values or claims"
 
 # Size: estimate for planning
 label "size:S"             "c2e0c6" "Under 1 hour"

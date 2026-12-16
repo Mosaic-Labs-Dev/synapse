@@ -1,22 +1,31 @@
 #!/usr/bin/env bash
-# Red-team review of a pull request by a fresh agent session (docs/agents/red-team.md).
+# Red-team review of an issue or a pull request by a fresh agent session (docs/agents/red-team.md).
 # Uses the other tool from the one that wrote the code when it is installed, so the
 # reviewer doesn't share the author's assumptions; otherwise a fresh session of the same tool.
 # Prints the review table. Read-only.
-# Usage: scripts/overnight/red-team.sh <pr-number> [author-tool: claude|codex]
+# Usage: scripts/overnight/red-team.sh <issue|pr> <number> [author-tool: claude|codex]
 set -euo pipefail
-PR="${1:?usage: $0 <pr-number> [claude|codex]}"
-AUTHOR="${2:-claude}"
+KIND="${1:?usage: $0 <issue|pr> <number> [claude|codex]}"
+N="${2:?usage: $0 <issue|pr> <number> [claude|codex]}"
+AUTHOR="${3:-claude}"
 REPO_DIR="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 REPO="${VANILLA_REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-gh api "repos/$REPO/pulls/$PR" -H "Accept: application/vnd.github.diff" >"$TMP/pr.diff"
-
-PROMPT="You are the red-team reviewer for pull request #$PR in $REPO. You did not write it and you don't trust it.
-Read $REPO_DIR/AGENTS.md and $REPO_DIR/docs/agents/red-team.md, then the diff in $TMP/pr.diff, the changed files in full in $REPO_DIR, and the ADRs and docs/parameters.md rows the diff touches.
-Follow red-team.md exactly and print only its output: the table and the count of unsupported rows. Don't edit files or run anything that changes state."
+if [ "$KIND" = pr ]; then
+  gh api "repos/$REPO/pulls/$N" -H "Accept: application/vnd.github.diff" >"$TMP/input.txt"
+  PROMPT="You are the red-team reviewer for pull request #$N in $REPO. You did not write it and you don't trust it.
+Read $REPO_DIR/AGENTS.md and $REPO_DIR/docs/agents/red-team.md, then the diff in $TMP/input.txt, the changed files in full in $REPO_DIR, and the ADRs and docs/parameters.md rows the diff touches.
+Follow 'Red-teaming a pull request' in red-team.md exactly and print only its output: the table and the count of unsupported rows. Don't edit files or run anything that changes state."
+elif [ "$KIND" = issue ]; then
+  gh api "repos/$REPO/issues/$N" --jq '"# #\(.number) \(.title)\nLabels: \([.labels[].name] | join(", "))\n\n\(.body)"' >"$TMP/input.txt"
+  PROMPT="You are the red-team reviewer for issue #$N in $REPO. You did not write it and you don't trust it.
+Read $REPO_DIR/AGENTS.md and $REPO_DIR/docs/agents/red-team.md, then the issue in $TMP/input.txt, and the ADRs, docs/parameters.md rows and code it touches in $REPO_DIR.
+Follow 'Red-teaming an issue' in red-team.md exactly and print only its output: the table and the count of unsupported rows. Don't edit files or run anything that changes state."
+else
+  echo "usage: $0 <issue|pr> <number> [claude|codex]"; exit 1
+fi
 
 REVIEWER=claude
 [ "$AUTHOR" = claude ] && command -v codex >/dev/null && REVIEWER=codex

@@ -71,6 +71,7 @@ Maintainers label new issues. You don't need to set labels yourself.
 | Type | `type:bug` `type:feature` `type:enhancement` `type:task` `type:decision-review` `type:question` `type:docs` `type:spike` `type:chore` | What kind of issue |
 | Area | `area:extraction` `area:student-model` `area:selector` `area:question-generation` `area:marking` `area:simulator` `area:database` `area:apps` `area:docs` `area:infra` | Which part of the project |
 | Research | `research-needed` | A value or claim needs evidence from data or the literature before it is decided |
+| Review | `red-teamed` | The issue or pull request passed a red-team review: every value and claim has a source |
 | Size | `size:S` (under 1h) `size:M` (1 to 3h) `size:L` (over 3h, to be split) | Estimate |
 | Status | `status:needs-triage` `status:blocked` `status:needs-info` | States the project board doesn't show |
 | Newcomers | `good first issue` `help wanted` | Good places to start |
