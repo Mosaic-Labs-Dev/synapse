@@ -85,9 +85,13 @@ Both apps keep student data as JSON files in `.data/` inside the package folder 
 Every value the design depends on is in [`packages/core/tunables.yaml`](packages/core/tunables.yaml), keyed by its ID in [docs/parameters.md](docs/parameters.md) ([ADR-0047](docs/decisions/0047-tunables-file-and-mcp-tool.md)). Read them through `Tunables`, never hard-code them:
 
 ```ts
-const tunables = (await loadTunables()).forStudent(data.learner.tunableOverrides);
-tunables.number("B7"); // 0.9, unless this student has an override
-tunables.get("C13"); // throws TunableNotSetError: still TBD in the register
+import { loadTunables } from "@synapse/core";
+
+const tunables = await loadTunables(); // No student overrides
+console.log(tunables.sourceOf("C13")); // "default"
+console.log(tunables.get("C13")); // 1.0 (proposed, unverified baseline)
+console.log(tunables.sourceOf("C17")); // "unset"
+tunables.get("C17"); // throws TunableNotSetError
 ```
 
 A value of `null` means the register says TBD. To set one, change the file and the register row in the same PR.
