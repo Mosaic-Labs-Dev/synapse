@@ -18,7 +18,7 @@ export class LlmOutputError extends Error {
 /** Pulls the JSON out of a reply, allowing for a ```json fence around it. */
 export function extractJson(reply: string): unknown {
   const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(reply);
-  return JSON.parse((fenced ? fenced[1]! : reply).trim());
+  return parseUniqueJson((fenced ? fenced[1]! : reply).trim());
 }
 
 /**
@@ -58,4 +58,30 @@ function retryMessages(request: LlmRequest, reply: string, problem: string) {
     { role: "assistant" as const, content: reply },
     { role: "user" as const, content: `${problem} Reply again with only the corrected JSON.` },
   ];
+}
+
+// JSON.parse overwrites earlier values before a reviver or schema can see them.
+// Track one set per open object. Only a string followed by a colon is a key.
+function parseUniqueJson(text: string): unknown {
+  const objects: Set<string>[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "{") objects.push(new Set());
+    else if (text[i] === "}") objects.pop();
+    else if (text[i] === '"') {
+      const start = i;
+      for (i++; i < text.length && text[i] !== '"'; i++) {
+        if (text[i] === "\\") i++;
+      }
+      const end = i + 1;
+      while (/\s/.test(text[i + 1] ?? "")) i++;
+      const keys = objects.at(-1);
+      if (!keys || text[i + 1] !== ":") continue;
+
+      // Decode escapes so "itemId" and "item\u0049d" compare equal.
+      const key: string = JSON.parse(text.slice(start, end));
+      if (keys.has(key)) throw new SyntaxError("Duplicate JSON object key");
+      keys.add(key);
+    }
+  }
+  return JSON.parse(text);
 }
