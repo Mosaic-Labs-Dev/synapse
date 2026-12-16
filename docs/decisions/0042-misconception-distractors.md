@@ -13,7 +13,7 @@ Per-item marking records misconceptions ([ADR-0039](0039-per-item-marking.md)). 
 
 ## Decision (proposed)
 
-Each wrong option (distractor) in a generated multiple-choice question targets a **specific misconception**. Picking it records an **observation** of that misconception against the item. It is not, by itself, a diagnosis: a misconception counts as recorded for the learner only under the evidence rule in [C82](../parameters.md#c82), which combines picks across distinct questions and allows for guessing and slips. Until C82 is set, nothing downstream acts on a misconception ([research](../research/386-misconception-distractors.md)).
+Each wrong option (distractor) in a generated multiple-choice question targets a **specific misconception**. Picking it records an **observation** of that misconception against the item. It is not, by itself, a diagnosis: a misconception inferred from picks counts as recorded for the learner only under the evidence rule in [C82](../parameters.md#c82), which combines picks across distinct questions and allows for guessing and slips ([research](../research/386-misconception-distractors.md), [#618](https://github.com/Mosaic-Labs-Dev/vanilla/issues/618)). This is scoped to choice picks. As [ADR-0039](0039-per-item-marking.md) requires, the observation is recorded per item and may shape the next question or explanation for that item. Until C82 is set, picks alone do not become a learner-level misconception that drives targeting across items or teaching. A marker's finding from an explanation follows ADR-0039 unchanged. Whether this scoping fits ADR-0039 is open in [#619](https://github.com/Mosaic-Labs-Dev/vanilla/issues/619).
 
 ## Alternatives considered
 
@@ -23,7 +23,7 @@ Each wrong option (distractor) in a generated multiple-choice question targets a
 
 - Needs a list of likely misconceptions per item. Proposed in [#386](https://github.com/Mosaic-Labs-Dev/vanilla/issues/386), not built:
   - Candidates have a stable identity per item, shared by all its questions, so picks on different questions can be combined. Generating labels fresh with each question would break this.
-  - They are stored per learner and item (ADR-0006, ADR-0069), created the first time a multiple-choice question is written for the item rather than during extraction.
+  - They are stored per learner and item (ADR-0006) as rows of the `misconceptions` table ADR-0069 already plans (per item, first and last seen), not a new table, created the first time a multiple-choice question is written for the item rather than during extraction.
   - Each distractor references a candidate ID, and `answer_part_marks.misconception` stores that ID, or a marker's finding from an explanation with its source, as the observation.
   - Refinement adds candidates, and merges or retires them only by a recorded change, so earlier observations keep pointing at the same thing. Published inventories may seed candidates; pooling other learners' answers may not (ADR-0006).
 - Model-proposed labels are often wrong once the candidate set is realistic in size: GPT-4 picked the right one of 100 about 40% of the time (Liu et al. 2023). They are suitable for writing distractors, not for acting on a single pick.
