@@ -161,22 +161,32 @@ const LIGATURE = "\u0001";
 function normalise(text: string): string {
   return (
     text
-      // NFKC turns ligature characters such as "ﬁ" back into plain letters.
-      .normalize("NFKC")
+      // Compose after joining split comparisons so <= with a combining slash
+      // becomes ≰. Together NFKD and NFC also expand ligatures such as "ﬁ".
+      .normalize("NFKD")
+      // Keep the arrowhead in -> distinct from a greater-than comparison.
+      .replace(/[-−]>/g, "→")
+      // Keep each comparison in one character so a fragment ending in "<"
+      // cannot match the start of "<=", even when a PDF wraps between signs.
+      .replace(/<\s*=/g, "≤")
+      .replace(/>\s*=/g, "≥")
+      // A detached ! can start !=. Keep the attached factorial in "n! ="
+      // separate so a quote can still start at the equals sign.
+      .replace(/(?<!\S)!\s*=/g, "≠")
+      .replace(/!(?!\s*=)/g, "")
+      // A PDF may put the combining slash before the comparison it negates.
+      .replace(/\u0338\s*([<=>≤≥])/g, "$1\u0338")
+      .replace(/([<=>≤≥])\s+\u0338/g, "$1\u0338")
+      .normalize("NFC")
       .toLowerCase()
       // Some PDFs encode a ligature as a control character instead.
       // eslint-disable-next-line no-control-regex -- matching control characters is the point
       .replace(/[\u0000-\u0008\u000e-\u001f]/g, LIGATURE)
       .replace(/ffi|ffl|ff|fi|fl/g, LIGATURE)
-      // Keep each comparison in one character so a fragment ending in "<"
-      // cannot match the start of "<=", even when a PDF wraps between signs.
-      .replace(/<\s*=/g, "≤")
-      .replace(/>\s*=/g, "≥")
-      .replace(/!\s*=/g, "≠")
-      // Keep Unicode math symbols (Sm) so less common pairs like ≮ and ≯
-      // also stay distinct.
+      // Keep equality and ordering signs, including ≮, ≯ and ⩽. Continue
+      // ignoring unrelated symbols such as minus signs and PDF separators.
       // eslint-disable-next-line no-control-regex -- keeps the ligature marker
-      .replace(/[^\p{L}\p{N}\p{Sm}\u0001]+/gu, "")
+      .replace(/[^\p{L}\p{N}\u0001!<=>→\u2243-\u2281\u22d6-\u22e9\u2a66-\u2abc]+/gu, "")
   );
 }
 

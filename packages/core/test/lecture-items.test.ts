@@ -70,6 +70,54 @@ describe("quoteAppears", () => {
     expect(quoteAppears("x != 0", [2], page)).toBe(false);
   });
 
+  it("keeps a factorial attached to its operand and lets a quote start at the equals sign", () => {
+    const page = { name: "counting", pages: ["0! = 1", "n! = n(n−1)!", "(n+1)!\n= k"] };
+    expect(quoteAppears("0 ≠ 1", [1], page)).toBe(false);
+    expect(quoteAppears("0 = 1", [1], page)).toBe(false);
+    expect(quoteAppears("0!=1", [1], page)).toBe(true);
+    expect(quoteAppears("n ≠ n(n−1)!", [2], page)).toBe(false);
+    expect(quoteAppears("= n(n−1)!", [2], page)).toBe(true);
+    expect(quoteAppears("(n+1) ≠ k", [3], page)).toBe(false);
+    expect(quoteAppears("= k", [3], page)).toBe(true);
+  });
+
+  it.each(["!\n=", "\u0338=", "=\u0338", "= \u0338"])("keeps %s distinct from equality", (op) => {
+    const page = { name: "limits", pages: [`x ${op} 0`, "x = 0"] };
+    expect(quoteAppears("x ≠ 0", [1], page)).toBe(true);
+    expect(quoteAppears("x = 0", [1], page)).toBe(false);
+    expect(quoteAppears(`x ${op} 0`, [2], page)).toBe(false);
+  });
+
+  it.each([
+    ["<", "≮"],
+    [">", "≯"],
+    ["<=", "≰"],
+    [">=", "≱"],
+  ])("keeps a combining slash on either side of %s", (op, negated) => {
+    const page = { name: "limits", pages: [`x \u0338${op} 0`, `x ${op}\u0338 0`] };
+    expect(quoteAppears(`x ${negated} 0`, [1], page)).toBe(true);
+    expect(quoteAppears(`x ${negated} 0`, [2], page)).toBe(true);
+    expect(quoteAppears(`x ${op} 0`, [1, 2], page)).toBe(false);
+  });
+
+  it.each([
+    ["p − c", "p - c"],
+    ["A → B", "A -> B"],
+    ["two ∗ words", "two words"],
+    ["two ∙ words", "two words"],
+    ["two | words", "two words"],
+  ])("allows PDF variants of %s without losing comparisons", (printed, plain) => {
+    const page = { name: "symbols", pages: [`${printed} < 0`, `${plain} < 0`] };
+    expect(quoteAppears(`${plain} < 0`, [1], page)).toBe(true);
+    expect(quoteAppears(`${printed} < 0`, [2], page)).toBe(true);
+    expect(quoteAppears(`${plain} > 0`, [1], page)).toBe(false);
+  });
+
+  it("does not read a right arrow as a greater-than sign", () => {
+    const page = { name: "arrows", pages: ["A -> B", "A → B"] };
+    expect(quoteAppears("A > B", [1, 2], page)).toBe(false);
+  });
+
   it("only looks on the cited pages", () => {
     expect(quoteAppears("law of demand", [3], lecture)).toBe(false);
   });
