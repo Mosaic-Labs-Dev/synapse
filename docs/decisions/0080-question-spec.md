@@ -19,11 +19,11 @@ The queue supplies storage metadata. Files from the [previous schema](https://gi
 
 [Whole-file saves](../../packages/core/src/store/json-file-store.ts) use the same compatibility check as reads. With both tags absent, a new entry can look like an old one. Authors must validate new content with `QuestionSpec` before queuing it. A single missing tag or an unsupported version fails validation even in a [mixed queue](../../packages/core/test/question-spec.test.ts). Loading or saving a queue does not certify its contents for marking.
 
-Chat accepts a spec object or plain text. The server returns and logs just the question text and any numbered choices as the displayed prompt ([ADR-0014](0014-confidence-signals.md)). It records the format separately.
+The current chat tools accept a spec object or plain text; this describes the implementation, not guidance on what to send. Before an attempt, send only the learner-visible stem and choices (see the pre-attempt boundary below). The server returns and logs just the question text and any numbered choices as the displayed prompt ([ADR-0014](0014-confidence-signals.md)). It records the format separately.
 
 Both [chat tools](../../packages/mcp/src/tutor-tools.ts) check the question before saving anything, including a previous answer or a note.
 
-- Reject a complete JSON object sent as plain text. Supply the object directly if its contents may be visible to the client.
+- Reject a complete JSON object sent as plain text. This check does not make a spec object safe to send before an attempt; the pre-attempt boundary below governs what a call may carry.
 - Reject displayed text containing a quoted `rubric` or `correctOption` property followed by a colon, including in the stem or choices of a structured question. Check for those names even in code fences, arrays, quoted JSON and incomplete fragments. Also catch bare names after an opening brace or comma in object-like text. The check recognises [JSON escapes](https://www.rfc-editor.org/rfc/rfc8259#section-7) without rewriting the displayed text.
 - Ordinary code such as `What is the key in {"x":1}?` remains usable. A legitimate example using `{"rubric":null}` is ambiguous and will be rejected. Rename the example field. The guard cannot identify arbitrary encodings, misspelled properties or a solution in prose. Authors must keep solutions out of visible text. Existing history stays unchanged.
 
