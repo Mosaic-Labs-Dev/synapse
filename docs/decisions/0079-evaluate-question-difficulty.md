@@ -13,19 +13,22 @@
 
 ## Decision
 
-We will test a correction to the generated question estimate using only [one learner's own history](0006-per-student-data-only.md). Compare the unmodified C4 forecast against a format-specific offset fitted on earlier attempts. Evaluate both on the same later, unassisted questions with the same pre-answer learner state. Keep the exam reference and the production estimate unchanged during evaluation. Retain the baseline if evidence is sparse or inconclusive. The [comparison protocol](../research/155-question-difficulty.md#proposed-comparison) leaves adoption criteria open for human review.
+Test whether difficulty estimates improve forecasts across later questions for [one learner](0006-per-student-data-only.md). Compare unmodified C4 with a format-specific offset and a slope plus offset fitted on earlier attempts. Include a constant difficulty without a question rating and a simple success-rate baseline. Use the same later unaided answers and [the same pre-answer IRT state](../../packages/core/src/model/irt.ts) for each difficulty comparison.
+
+Follow the [evaluation protocol](../research/155-question-difficulty.md#proposed-comparison). Keep the exam reference and production C4 unchanged. The logit mapping is unverified. Discard failed, unbounded and non-unique fits. Treat results as exploratory until [#246](https://github.com/Mosaic-Labs-Dev/vanilla/issues/246) establishes a decision rule and sample-size basis.
 
 ## Alternatives considered
 
 - Keep only the baseline and hand checks. This is cheaper but leaves recurring errors in predicted success untested.
-- Treat every wrong answer as evidence that the question was harder. This can mistake a gap in knowledge or a lapse in recall for a difficulty error.
-- Substitute a rank for a logit estimate. A common shift of all difficulties preserves rank while changing predicted success.
+- Try only an offset. It needs less data, but cannot address wrong spread. A slope adds flexibility at the risk of overfitting. The constant and simple success-rate comparisons test whether the question rating or the full forecast adds value.
+- Infer each question's difficulty from a single answer. Ability and difficulty are confounded, even with a guessing floor.
+- Substitute a rank for a logit estimate. Shifting every estimate preserves rank while changing predicted success.
 
 ## Consequences
 
-This proposal adds no runtime parameter or change to marking. A fitted correction could capture changes in ability, forgetting, selection or marking. Before adoption, check calibration on later attempts and test the effect on exam marks at matched study time under [ADR-0055](0055-simulate-before-shipping-selection-rules.md).
+There is no runtime change. Apparent improvements can reflect ability drift, forgetting, selection or marking. Before adoption, check calibration on later attempts and test the effect on exam marks at matched study time under [ADR-0055](0055-simulate-before-shipping-selection-rules.md).
 
 ## Sources
 
 - Kolesnikova et al. (2026), [Estimating Item Difficulty with Large Language Models as Experts](https://arxiv.org/abs/2605.18562v1), and Brant et al. (2026), [Estimating Exam Item Difficulty with LLMs](https://arxiv.org/abs/2602.06631v1). See [#155 research](../research/155-question-difficulty.md#sources-and-limits) for citations, counterevidence, access limits and the simulation audit.
-- Testing an additive offset is team judgement, **unverified**. No learner-level benefit is assumed.
+- The choice of comparisons is team judgement, **unverified**. No learner-level benefit is assumed.
