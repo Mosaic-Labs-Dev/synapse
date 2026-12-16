@@ -8,6 +8,7 @@ import {
   extractMap,
   initialCourse,
   type Embedder,
+  type ExtractedCourse,
   type LlmClient,
   type Tunables,
   type UploadedDocument,
@@ -32,16 +33,36 @@ export function localUpload(dir: string): Upload {
   };
 }
 
-async function document(file: string | File): Promise<UploadedDocument> {
-  if (typeof file !== "string" && !/[\\/]/.test(file.name)) {
-    if (/\.pdf$/i.test(file.name))
-      return pdfDocument(file.name, new Uint8Array(await file.arrayBuffer()));
-    if (/\.txt$/i.test(file.name)) {
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
-      return { name: file.name, pages: text.split("\f") };
-    }
+function selectFiles(files: (string | File)[]) {
+  const selected: File[] = [];
+  const skipped: string[] = [];
+  for (const file of files) {
+    if (typeof file === "string" || /[\\/]/.test(file.name))
+      throw new CourseInputError("Choose files with plain filenames.");
+    if (/\.(pdf|txt)$/i.test(file.name)) selected.push(file);
+    else skipped.push(file.name);
   }
-  throw new CourseInputError("Choose text-based PDFs or UTF-8 text files.");
+  return { selected, skipped };
+}
+
+async function document(file: File): Promise<UploadedDocument> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (/\.pdf$/i.test(file.name)) return pdfDocument(file.name, bytes);
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  return { name: file.name, pages: text.split("\f") };
+}
+
+// Keep passages, section titles and model-supplied IDs in the local file.
+function coverageReport({ uncoveredSections, papers }: ExtractedCourse): string[] {
+  const counts = new Map<string, number>();
+  for (const { fileName } of uncoveredSections)
+    counts.set(fileName, (counts.get(fileName) ?? 0) + 1);
+  const warnings = Array.from(counts, ([name, n]) => `Sections without items in ${name} (${n})`);
+  for (const { fileName, unmapped, rejectedTags } of papers) {
+    if (unmapped.length) warnings.push(`Unmapped parts in ${fileName} (${unmapped.length})`);
+    if (rejectedTags.length) warnings.push(`Rejected tags in ${fileName} (${rejectedTags.length})`);
+  }
+  return warnings;
 }
 
 export function mountUpload(
@@ -116,8 +137,11 @@ export function mountUpload(
         }
       }
       try {
-        await send({ step: "read" });
-        const files = await Promise.all(form.getAll("files").map(document));
+        const { selected, skipped } = selectFiles(form.getAll("files"));
+        await send({ step: "read", skipped });
+        if (!selected.length)
+          throw new CourseInputError("Choose text-based PDFs or UTF-8 text files.");
+        const files = await Promise.all(selected.map(document));
         await extractMap(llm, files, emptyMap(), {
           tunables,
           embedder,
@@ -128,9 +152,9 @@ export function mountUpload(
           async save(course) {
             await send({ step: "save" });
             await writer.save(course);
+            await send({ done: true, warnings: coverageReport(course) });
           },
         });
-        await send({ done: true });
       } catch (error) {
         if (!out.aborted && !c.req.raw.signal.aborted)
           await out.writeln(

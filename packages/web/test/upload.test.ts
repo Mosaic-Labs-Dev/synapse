@@ -43,6 +43,7 @@ it("streams the whole upload and pauses for one confirmation before creating a r
   const { app, submit, review, dir } = await setup(llm);
   const page = await (await app.request("/")).text();
   expect(page).toContain("Sort files");
+  expect(page).toContain("does not search online for a syllabus");
   expect(page).toContain('role="status"');
   const response = await submit(uploadData());
   expect(response.status).toBe(200);
@@ -65,7 +66,10 @@ it("streams the whole upload and pauses for one confirmation before creating a r
       expect((await review(event.review, event.choices)).status).toBe(204);
       expect((await review(event.review, event.choices)).status).toBe(409);
     }
-    if (event.done) finished = true;
+    if (event.done) {
+      expect(event.warnings).toEqual([]);
+      finished = true;
+    }
   }
   expect(finished).toBe(true);
   expect(steps).toEqual([
@@ -93,13 +97,94 @@ it("streams the whole upload and pauses for one confirmation before creating a r
   expect(await readFile(path, "utf8")).toBe(saved);
 });
 
+it("skips unrelated files and reports saved coverage gaps without exposing passages or IDs", async () => {
+  const { llm, documents, replyCount } = geometryCourse();
+  const { submit, review, dir } = await setup({
+    async complete(request) {
+      const reply = JSON.parse((await llm.complete(request)).text);
+      if (reply.items?.[0].slug === "area") {
+        reply.sections.push({ title: "Private summary", firstPage: 2, lastPage: 2 });
+      }
+      if (reply.parts) {
+        reply.parts[0].primary = [];
+        reply.parts[1].secondary.push("private-id");
+      }
+      return { text: JSON.stringify(reply) };
+    },
+  });
+  const data = uploadData();
+  const extras = [".DS_Store", "notes.png"];
+  for (const name of extras) data.append("files", new Blob(["private unrelated file"]), name);
+  const response = await submit(data);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const stream = response.body!.getReader();
+  const notices = [];
+  for (;;) {
+    const { done, value } = await stream.read();
+    if (done) break;
+    const text = new TextDecoder().decode(value);
+    expect(text).not.toMatch(/private|Calculate its volume/i);
+    const event = JSON.parse(text);
+    expect(event.error).toBeUndefined();
+    if (event.skipped) notices.push(...event.skipped);
+    if (event.review) {
+      expect(event.choices.map((file: { fileName: string }) => file.fileName)).toEqual(
+        documents.map((d) => d.name),
+      );
+      expect((await review(event.review, event.choices)).status).toBe(204);
+    }
+    if (event.done) notices.push(...event.warnings);
+  }
+  expect(notices).toEqual([
+    ...extras,
+    "Sections without items in L1.pdf (1)",
+    "Unmapped parts in Exam.pdf (1)",
+    "Rejected tags in Exam.pdf (1)",
+  ]);
+  expect(llm.requests).toHaveLength(replyCount);
+  expect(JSON.stringify(llm.requests)).not.toMatch(/DS_Store|notes.png|private unrelated file/);
+  const { extraction, map } = JSON.parse(await readFile(join(dir, "dev.json"), "utf8"));
+  expect(map.items).toHaveLength(2);
+  expect(extraction.uncoveredSections).toEqual([
+    { fileName: "L1.pdf", title: "Private summary", firstPage: 2, lastPage: 2 },
+  ]);
+  const paper = extraction.papers[0];
+  expect(paper.unmapped).toEqual(["Q1(a)"]);
+  expect(paper.rejectedTags).toEqual([{ partId: "Q1(b)", itemId: "private-id" }]);
+  expect(paper.tags[1].secondary).toEqual(["l1-area"]);
+  expect(paper.itemShares).toEqual({ "l2-volume": 2 / 3 });
+});
+
+it("names skipped files even when no readable format was selected", async () => {
+  const llm = new FakeLlm();
+  const { submit, dir } = await setup(llm);
+  const data = new FormData();
+  data.append("files", new Blob(["private bytes"]), ".DS_Store");
+  const text = await (await submit(data)).text();
+  expect(text).toContain(".DS_Store");
+  expect(text).toContain("Choose text-based PDFs");
+  expect(text).not.toContain("private bytes");
+  expect(llm.requests).toEqual([]);
+  expect(await readdir(dir)).toEqual([]);
+});
+
 it("keeps crossed origins and unconfigured uploads away from the model", async () => {
   const offline = await setup(null);
   expect((await offline.submit(uploadData())).status).toBe(503);
   expect(await (await offline.app.request("/")).text()).not.toContain("Sort files");
   const llm = new FakeLlm();
-  const { submit } = await setup(llm);
+  const { submit, app } = await setup(llm);
   expect((await submit(uploadData(), "https://other.invalid")).status).toBe(403);
+  // Even a matching Origin is insufficient when the host isn't loopback.
+  const remote = "http://other.invalid";
+  for (const path of ["/api/upload/course", "/api/upload/review/test"]) {
+    const response = await app.request(remote + path, {
+      method: "POST",
+      headers: { Origin: remote, Host: "other.invalid" },
+    });
+    expect(response.status).toBe(403);
+    expect((await app.request(path, { method: "POST" })).status).toBe(403);
+  }
   expect(llm.requests).toEqual([]);
 });
 

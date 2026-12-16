@@ -95,9 +95,11 @@ export function statusPage(
             color: inherit;
           }
           #rows,
+          #notices,
           #progress {
             overflow-wrap: anywhere;
           }
+          #notices:empty,
           #progress:empty {
             margin: 0;
           }

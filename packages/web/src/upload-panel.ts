@@ -9,9 +9,14 @@ export function uploadPanel(ready: boolean) {
       ready
         ? html`
             <p>
-              Your configured model will receive filenames and course text. Calls may cost money.
-              The first run also downloads a local embedding model. A saved course cannot be
+              Your configured model will receive names and text from every PDF and text file you
+              select, including files in subfolders. Other file types are skipped. Calls may cost
+              money. The first run also downloads a local embedding model. A saved course cannot be
               replaced here.
+            </p>
+            <p>
+              This development app does not search online for a syllabus. If you omit it, check the
+              outline inferred from your lectures before saving.
             </p>
             <form id="course">
               <fieldset id="selection">
@@ -24,6 +29,7 @@ export function uploadPanel(ready: boolean) {
               </fieldset>
             </form>
             <p role="status" id="progress"></p>
+            <ul id="notices"></ul>
             <form id="review" hidden>
               <h3 tabindex="-1" id="review-title"></h3>
               <div id="rows"></div>
@@ -43,6 +49,7 @@ export function uploadPanel(ready: boolean) {
 const client = html`<script type="module">
   const get = (id) => document.getElementById(id);
   const progress = get("progress");
+  const notices = get("notices");
   const review = get("review");
   const labels = {
     read: "Reading your files…",
@@ -111,6 +118,12 @@ const client = html`<script type="module">
       ? "Check how your files were sorted"
       : "Check the inferred syllabus";
     const edits = event.choices?.map(fileRow);
+    if (event.topics)
+      addText(
+        get("rows"),
+        "p",
+        "These topics come from your lectures. No online syllabus search was run.",
+      );
     for (const gap of event.gaps ?? []) addText(get("rows"), "p", gap.message);
     for (const topic of event.topics ?? []) addText(get("rows"), "p", topic);
     progress.textContent = "Waiting for your confirmation.";
@@ -143,6 +156,7 @@ const client = html`<script type="module">
   }
   get("course").onsubmit = async (e) => {
     e.preventDefault();
+    notices.replaceChildren();
     const files = get("files").files.length ? get("files").files : get("folder").files;
     if (!files.length) {
       progress.textContent = "Choose files or a folder first.";
@@ -172,13 +186,17 @@ const client = html`<script type="module">
         for (const line of events) {
           const event = JSON.parse(line);
           if (event.step) progress.textContent = labels[event.step];
+          for (const name of event.skipped ?? []) addText(notices, "li", "Skipped " + name);
           if (event.review) await confirmReview(event);
           if (event.error) {
             progress.textContent = event.error;
             return;
           }
           if (event.done) {
-            progress.textContent = "Your course is saved.";
+            for (const message of event.warnings) addText(notices, "li", message);
+            progress.textContent = event.warnings.length
+              ? "Course saved with coverage gaps. Review the flagged entries in dev.json before using the map."
+              : "Your course is saved.";
             get("refresh").hidden = false;
             get("refresh").focus();
             return;

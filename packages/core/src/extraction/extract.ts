@@ -25,6 +25,8 @@ export interface ExtractedCourse {
   map: CourseMap;
   files: FileChoice[];
   syllabus: Syllabus;
+  /** A5 gaps for re-extraction, including the source of each empty section. */
+  uncoveredSections: { fileName: string; title: string; firstPage: number; lastPage: number }[];
   merges: MergeRecord[];
   linkLog: string[];
   papers: PaperResult[];
@@ -113,18 +115,21 @@ export async function extractMap(
     ),
   );
   const ids = new Set<string>();
+  const uncoveredSections: ExtractedCourse["uncoveredSections"] = [];
   for (const lecture of extracted) {
     const grouped = new Set(lecture.sections.flatMap((s) => s.itemIds));
     const pages = byName.get(lecture.fileName)!.pages.length;
     if (
       lecture.ungrounded.length ||
-      lecture.uncoveredSections.length ||
       grouped.size !== lecture.items.length ||
       lecture.sections.some((s) => s.firstPage > s.lastPage || s.lastPage > pages)
     ) {
       throw new CourseInputError(
-        "Lecture passages or section coverage could not be verified. Check the files and retry.",
+        "Lecture passages or section references could not be verified. Check the files and retry.",
       );
+    }
+    for (const { itemIds, ...section } of lecture.sections) {
+      if (!itemIds.length) uncoveredSections.push({ fileName: lecture.fileName, ...section });
     }
     for (const item of lecture.items) {
       if (ids.has(item.id))
@@ -132,6 +137,8 @@ export async function extractMap(
       ids.add(item.id);
     }
   }
+  if (!ids.size)
+    throw new CourseInputError("No lecture items were found. Check the files and retry.");
   await options.progress?.("merge");
   const merged = await mergeLectureItems(llm, options.embedder ?? null, extracted, tunables);
   const items = merged.lectures.flatMap((lecture) => lecture.items);
@@ -154,18 +161,22 @@ export async function extractMap(
   const papers: PaperResult[] = [];
   for (const { fileName, year } of selected("past-paper")) {
     const paper = await readPastPaper(llm, byName.get(fileName)!, year, items);
-    if (
-      paper.unmapped.length ||
-      paper.rejectedTags.length ||
-      new Set(paper.parts.map((p) => p.id)).size !== paper.parts.length
-    ) {
-      throw new CourseInputError(
-        "Paper parts could not be matched uniquely to known items. Check coverage and retry.",
-      );
+    // Keep unmapped parts and rejected tags for review (A6). Duplicate part
+    // IDs are ambiguous because the tagging step joins on that ID.
+    if (new Set(paper.parts.map((p) => p.id)).size !== paper.parts.length) {
+      throw new CourseInputError("Paper part IDs overlap. Check the paper and retry.");
     }
     papers.push(paper);
   }
   const map = CourseMap.parse({ items, edges, learnTogether });
-  await options.save?.({ map, files, syllabus, merges: merged.merges, linkLog: log, papers });
+  await options.save?.({
+    map,
+    files,
+    syllabus,
+    uncoveredSections,
+    merges: merged.merges,
+    linkLog: log,
+    papers,
+  });
   return map;
 }

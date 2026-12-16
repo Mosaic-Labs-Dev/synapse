@@ -84,27 +84,72 @@ it("checks edited choices before the next step", async () => {
   expect(llm.requests).toHaveLength(documents.length);
 });
 
-it.each(["grounding", "coverage", "tagging"] as const)(
-  "keeps %s failures out of storage",
-  async (reason) => {
-    const { llm, documents, files } = geometryCourse();
-    if (reason === "grounding") files.first.pages[1] = "Unrelated text";
-    const client: LlmClient = {
-      async complete(request) {
-        const reply = await llm.complete(request);
-        const data = JSON.parse(reply.text);
-        if (reason === "coverage" && data.items) data.items = [];
-        if (reason === "tagging" && data.parts) data.parts[0].primary = ["unknown"];
-        return { text: JSON.stringify(data) };
+it.each(["mark-scheme", "supervision"])("rejects an unsupported %s after review", async (kind) => {
+  const { llm, documents } = geometryCourse();
+  const save = vi.fn();
+  await expect(
+    extractMap(llm, documents, emptyMap(), {
+      async confirmFiles(choices) {
+        return choices.map((file) => (file.kind === "past-paper" ? { ...file, kind } : file));
       },
-    };
-    const save = vi.fn<(result: ExtractedCourse) => Promise<void>>();
-    await expect(extractMap(client, documents, emptyMap(), { save })).rejects.toThrow(
-      reason === "tagging" ? /Paper parts/ : /passages or section/,
-    );
-    expect(save).not.toHaveBeenCalled();
-  },
-);
+      save,
+    }),
+  ).rejects.toThrow(/not supported/);
+  expect(llm.requests).toHaveLength(documents.length);
+  expect(save).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["grounding", /passages/],
+  ["no items", /No lecture items/],
+  ["invalid section", /section references/],
+  ["invalid pages", /section references/],
+  ["overlapping items", /Item IDs overlap/],
+  ["duplicate paper parts", /Paper part IDs overlap/],
+] as const)("keeps %s failures out of storage", async (reason, problem) => {
+  const { llm, documents, files } = geometryCourse();
+  if (reason === "grounding") files.first.pages[1] = "Unrelated text";
+  // Different filenames can normalise to the same item ID prefix.
+  if (reason === "overlapping items") files.second.name = "l1.pdf";
+  const client: LlmClient = {
+    async complete(request) {
+      const reply = await llm.complete(request);
+      const data = JSON.parse(reply.text);
+      if (data.items) {
+        if (reason === "no items") data.items = [];
+        if (reason === "invalid section") data.items[0].section = data.sections.length;
+        if (reason === "invalid pages") data.sections[0].lastPage = Number.MAX_SAFE_INTEGER;
+        if (reason === "overlapping items") data.items[0].slug = "area";
+      }
+      if (reason === "duplicate paper parts" && data.questions)
+        data.questions[0].parts[1].label = "(a)";
+      return { text: JSON.stringify(data) };
+    },
+  };
+  const save = vi.fn<(result: ExtractedCourse) => Promise<void>>();
+  await expect(extractMap(client, documents, emptyMap(), { save })).rejects.toThrow(problem);
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("keeps unknown tags out of shares and records the part for re-extraction", async () => {
+  const { llm, documents } = geometryCourse();
+  const client: LlmClient = {
+    async complete(request) {
+      const reply = await llm.complete(request);
+      const data = JSON.parse(reply.text);
+      if (data.parts) data.parts[0].primary = ["unknown"];
+      return { text: JSON.stringify(data) };
+    },
+  };
+  const save = vi.fn<(result: ExtractedCourse) => Promise<void>>();
+  await extractMap(client, documents, emptyMap(), { save });
+  expect(save).toHaveBeenCalledOnce();
+  const paper = save.mock.calls[0]![0].papers[0]!;
+  expect(paper.unmapped).toEqual(["Q1(a)"]);
+  expect(paper.rejectedTags).toEqual([{ partId: "Q1(a)", itemId: "unknown" }]);
+  expect(paper.tags[0]).toEqual({ partId: "Q1(a)", primary: [], secondary: [] });
+  expect(paper.itemShares).toEqual({ "l2-volume": 2 / 3 });
+});
 
 it.each([true, false])(
   "asks about inferred topics before saving the course (accept = %s)",

@@ -13,11 +13,15 @@ The development app can [read a course](../../packages/web/src/app.ts). The [off
 
 ## Decision
 
-We will offer a first upload on the local development page. Show the file classifications for confirmation before extraction, and ask for confirmation of an inferred syllabus. Use the [configured model](0016-extraction-on-students-own-model.md) and [local embeddings](0073-local-embedding-model.md). Process incoming file bytes in memory and display only the progress, file review and syllabus review needed to finish the job.
+We will offer a first upload on the local development page. Name skipped files and show the supported files' classifications for confirmation before extraction. Use the [configured model](0016-extraction-on-students-own-model.md) and [local embeddings](0073-local-embedding-model.md). Process incoming file bytes in memory.
+
+The development adapter has no web search. Disclose this before upload. Without an uploaded syllabus, ask the student to confirm an inferred outline after link validation. Keep its source as `inferred`. The [official syllabus search and confirmation](0023-find-missing-syllabus-online.md) still require a search-capable client.
 
 [Shared core](0064-share-everything-thin-platform-adapters.md) will assemble the map and the evidence for it, including [reversible merges](0018-merge-cautiously.md), link checks and paper tags. Publish the complete result once, in the development store's existing format, only if the destination is absent. Never replace an earlier file. The empty learner and queue satisfy the [development reader](../../packages/core/src/store/json-file-store.ts). The [SQLite transition](https://github.com/Mosaic-Labs-Dev/vanilla/issues/233) reads only the map and queue from this file.
 
 See [running the development upload](../../packages/web/UPLOAD.md) for supported file types, limitations and offline checks.
+
+Follow the [coverage checks](0050-extraction-pipeline.md) in [A5](../parameters.md#a5) and [A6](../parameters.md#a6). Save the location of each empty section and keep the [paper reader's flags](../../packages/core/src/extraction/past-papers.ts) for unmatched parts and rejected tags. Show counts by filename after saving. A map can have gaps even after every stage finishes. Preserve the [checks](../../packages/core/test/extract.test.ts) against an empty map, ungrounded quotations, invalid section references and ambiguous IDs.
 
 ## Alternatives considered
 

@@ -2,11 +2,20 @@
 
 For the local development app, use a fresh private data directory. Set `SYNAPSE_DATA_DIR` to that directory and follow [the web setup](../../README.md#run-the-web-app). The server listens on the IPv4 loopback interface. Open [the local page](http://127.0.0.1:3000) in a modern browser.
 
-1. Choose a folder or individual files. Use distinct names, readable text PDFs or UTF-8 text files. Include lectures, optionally a syllabus and past papers. Scans and diagrams require separate work in [#44](https://github.com/Mosaic-Labs-Dev/vanilla/issues/44).
-2. Choose **Sort files**. This sends filenames and excerpts to your configured provider. Full page text for selected materials goes to that provider during extraction. Model calls may cost money, even for a cancelled run. Use only material you can share. [Local embeddings](../../docs/decisions/0073-local-embedding-model.md) need a first download.
+1. Choose a folder or individual files. Use distinct names, readable text PDFs or UTF-8 text files. Include lectures, optionally a syllabus and past papers. The local app lists and skips other file types, including `.DS_Store`. Scans and diagrams require separate work in [#44](https://github.com/Mosaic-Labs-Dev/vanilla/issues/44).
+2. Choose **Sort files**. This sends filenames and excerpts from every `.pdf` and `.txt` file in the selection to your configured provider, including files in subfolders. Remove sensitive files before choosing the folder. Full page text for confirmed materials goes to that provider during extraction. Model calls may cost money, even for a cancelled run. [Local embeddings](../../docs/decisions/0073-local-embedding-model.md) need a first download.
 3. Review file types, lecture numbers, missing files and exam years. Exclude unrelated files, mark schemes and supervision sheets. These last two file types have no dedicated reader in this workflow. Numbered lectures run first. Ties and unnumbered lectures retain their upload order.
-4. Confirm to start extraction. If there is no syllabus, check the inferred topics after prerequisite validation. Cancel if the outline looks wrong. A paper without a year or a lecture without grounded coverage will stop the run. Check the inputs before retrying.
-5. After saving, open **View updated status** for the counts. The app never replaces an existing `dev.json`, even if it has an empty map. Adding later lectures is [#140](https://github.com/Mosaic-Labs-Dev/vanilla/issues/140).
+4. Confirm to start extraction. The development app does not perform the [online syllabus search](../../docs/decisions/0023-find-missing-syllabus-online.md). If you omit the syllabus, check the inferred topics after prerequisite validation. Cancel if the outline looks wrong. The saved syllabus records its source as `inferred`.
+5. Review any coverage warnings by filename before opening **View updated status**. The app never replaces an existing `dev.json`, even if it has an empty map. Adding later lectures is [#140](https://github.com/Mosaic-Labs-Dev/vanilla/issues/140).
+
+## Reviewing coverage
+
+The development page shows counts for each affected file. Inspect the evidence under `extraction` in the private `dev.json` for [re-extraction](../../docs/decisions/0050-extraction-pipeline.md).
+
+- `uncoveredSections` records each section without items, including its filename, title and pages.
+- Each entry in `papers` keeps `unmapped` part IDs and `rejectedTags` for unknown items. A part with no valid primary item contributes no item shares. Other parts keep their shares.
+
+A missing exam year, an ungrounded quote, an invalid section reference, overlapping item IDs, duplicate part IDs in a paper or no lecture items at all will stop publication. Check the files before retrying. To repeat an upload after publication, keep the original course intact and start in a fresh private directory.
 
 ## Data and limitations
 
@@ -18,4 +27,4 @@ This is a local playtest for small trusted courses. Files are buffered in memory
 
 ## Offline checks
 
-Run `npm test -- packages/core/test/extract.test.ts packages/web/test/upload.test.ts` from the repository root. The [synthetic course](../core/test/fixtures/geometry/README.md) supplies model replies and page text. The HTTP tests replace PDF decoding. Neither test needs a key, a model download or real study material. See [ADR-0085](../../docs/decisions/0085-initial-upload.md) for the scope and reversal plan.
+Run `npm test -- packages/core/test/extract.test.ts packages/web/test/upload.test.ts packages/web/test/main.test.ts packages/web/test/llm-anthropic.test.ts` from the repository root. The [synthetic course](../core/test/fixtures/geometry/README.md) supplies model replies and page text. The HTTP tests replace PDF decoding. The Anthropic adapter uses [streaming for long requests](https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/typescript#long-requests). Its tests run the installed SDK against a simulated event stream. These checks need no key, model download or real study material. See [proposed ADR-0085](../../docs/decisions/0085-initial-upload.md) and [#271](https://github.com/Mosaic-Labs-Dev/vanilla/issues/271) for the scope and reversal plan.
