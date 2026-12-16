@@ -2,13 +2,13 @@
 
 [Research question #125](https://github.com/Mosaic-Labs-Dev/vanilla/issues/125) · [Decision review #207](https://github.com/Mosaic-Labs-Dev/vanilla/issues/207) · 2026-12-16
 
-**Prototype Electron first.** Both hosts can reuse the shared screens. Electron supplies a Node process for the TypeScript core. Tauri can ship Node separately and has a credible size advantage. At this stage, avoiding a second runtime to package and a Rust-to-Node protocol carries more weight than the likely disk savings. That trade-off is a judgement, with **moderate** confidence. A complete installer comparison could change it.
+**Prototype Electron first.** Both hosts can reuse the shared screens. Electron supplies a Node process for the TypeScript core. Tauri can ship Node separately and has a credible size advantage. At this stage, avoiding a second runtime to package and a Rust-to-Node protocol carries more weight than the likely disk savings. That trade-off is a judgement, with **moderate** confidence. A complete installer comparison could change it. See [proposed ADR-0075](../decisions/0075-desktop-shell.md).
 
 ## What the store actually needs
 
 At [816acca](https://github.com/Mosaic-Labs-Dev/vanilla/tree/816accaa7a6ecfb7edf398a65252d771eece02e3), [core](../../packages/core/src/index.ts) exports the [SQLite store](../../packages/core/src/db/database.ts) and [tunable loader](../../packages/core/src/tunables/tunables.ts). They import `node:sqlite` and filesystem APIs and resolve migrations and YAML relative to the compiled modules. A browser component alone cannot run that path. [ADR-0069](../decisions/0069-sqlite-store-portable-to-postgres.md) calls for one store implementation. [ADR-0070](../decisions/0070-node-sqlite-library.md) is still proposed, though the code already uses `DatabaseSync`.
 
-On Debian 13 x64, the same probe passed once under each of **stock Node 24.23.0** and **Electron 45.7.0 in Node mode**. Both reported Node 24.23.0, SQLite 3.54.1, migration 1 and 43 tunable IDs. Both enabled WAL and foreign keys and returned the synthetic answer after reopening the database. Strong evidence for these two runs only. Neither run exercised a packaged utility process, Tauri IPC or an installed app.
+On Debian 13 x64, the same probe passed under **stock Node 24.23.0**, **Electron 45.7.0 in Node mode** and **a headless Electron utility process**. Each reported Node 24.23.0, SQLite 3.54.1, migration 1 and 43 tunable IDs. All enabled WAL and foreign keys and returned the synthetic answer after reopening the database. Strong evidence for the tested checkout only. One completed probe per configuration, with no packaged app, Tauri IPC, keychain or renderer test.
 
 <details>
 <summary>Reproduce the store probe with synthetic data</summary>
@@ -38,6 +38,35 @@ console.log(process.versions.node, process.versions.sqlite,
 db.close();
 ```
 
+To test the utility process, put `probe.mjs`, `test.mjs` and `app.cjs` in a temporary directory with an empty `userData` subdirectory and a `node_modules` symlink to the built workspace dependencies. Run `/path/to/electron --ozone-platform=headless /path/to/app.cjs` without `ELECTRON_RUN_AS_NODE`.
+
+```js
+// test.mjs
+import "./probe.mjs";
+process.parentPort.postMessage("probe passed");
+```
+
+```js
+// app.cjs
+const {app, utilityProcess} = require("electron");
+app.disableHardwareAcceleration();
+app.setPath("userData", __dirname + "/userData");
+app.whenReady().then(() => {
+  const worker = utilityProcess.fork(__dirname + "/test.mjs");
+  worker.once("exit", code => {
+    console.error("Utility exited before acknowledgement", code);
+    app.exit(1);
+  });
+  worker.once("message", result => {
+    console.log("Utility message", result);
+    worker.removeAllListeners("exit");
+    app.exit(result === "probe passed" ? 0 : 1);
+  });
+});
+```
+
+The first restricted environment could not launch Chromium's sandbox. On a host supporting the sandbox, earlier harnesses hung waiting for the child to exit or treated a normal shutdown as failure. The harness above received the acknowledgement and exited successfully. D-Bus warnings remained, so this gives no evidence about desktop services.
+
 </details>
 
 ## How much ships?
@@ -54,6 +83,22 @@ The sum is an estimate for a bare Tauri example plus a stock Node executable. It
 
 Both hosts need the same screens, core, dependencies, migrations, tunables and an embedding strategy. On the tested revision, `npm pack --dry-run --json -w @synapse/core` reported 361,106 unpacked bytes including migration 0001 and `tunables.yaml`, excluding dependencies. The [current embedder](../../packages/web/src/embedder-local.ts) runs in the web adapter. Include the target's native ONNX runtime in the comparison if packaging that path, and count the model cache separately. [ADR-0073](../decisions/0073-local-embedding-model.md) describes a first-use download. Test cold and warm caches separately before promising offline extraction.
 
+## Host and release trade-offs
+
+**Electron.** Keep the UI in a sandboxed renderer with context isolation and no Node integration. The host can validate each sender and request and give the renderer a small set of study operations. A Node utility process can run the shared store off the window's event loop. This still needs IPC and supervision. Check native libraries against the shipped runtime, and put writable files outside the read-only app archive. Treat `safeStorage` as an encryption facility. Its Linux providers vary, and the legacy synchronous API can fall back to `basic_text`. [#186](https://github.com/Mosaic-Labs-Dev/vanilla/issues/186) needs an actual OS credential store. If none is available, decline to persist the key. See sources 4–5.
+
+**Tauri 2.** Its Rust host can load the same UI in WebView2 (Windows), WKWebView (macOS) or WebKitGTK (Linux). Bundle the Node runtime for each target with the same core assets. A narrow request/response channel over standard I/O can keep the service local. This adds cross-language message validation, child restart and shutdown handling. Reimplementing the store in Rust would split the shared data path. See source 6.
+
+The following are candidate routes for [#128](https://github.com/Mosaic-Labs-Dev/vanilla/issues/128) and [#187](https://github.com/Mosaic-Labs-Dev/vanilla/issues/187). OS signing and checking an update are separate steps. No credentials, distribution service or automatic network checks are part of this proposal. See sources 5, 7 and 8.
+
+| Target | Electron | Tauri 2 |
+| --- | --- | --- |
+| Windows | Sign the app and installer. Built-in updates use Squirrel.Windows or MSIX according to package format. | Sign the executable and installer. The updater plugin supports signed NSIS and MSI updates. Include the Node helper in release verification. |
+| macOS | For direct distribution, sign and notarize the app. Squirrel.Mac updates require a signed app. | Use Developer ID signing and notarization for direct distribution, checking the sidecar too. The updater verifies a signed app archive. |
+| Linux | No built-in updater. One option is Forge's RPM maker, OpenPGP package signing and verification, then distribution through a package manager. Confirm coverage of target distributions. | An AppImage can carry a GPG signature that needs separate verification. The updater also requires a signed update artifact. Check WebKitGTK availability and runtime compatibility. |
+
+**Before committing to the host**, install comparable builds on clean systems for all three targets. Record download and installed bytes, missing prerequisites and first-use cache growth separately. Exercise a database upgrade and restart with the app directory read-only, real native dependencies, credential-store unavailability, signed updates and interruption recovery. Run the same shared screen with keyboard and screen reader checks ([#183](https://github.com/Mosaic-Labs-Dev/vanilla/issues/183)). Reconsider Tauri if Electron's footprint or packaging fails those checks and a Node sidecar passes them.
+
 ## Evidence and limits
 
 All sources were read on **2026-12-16**. These are engineering measurements, official documentation and source code. None is a peer-reviewed study of students. The upstream projects maintain their own tools and documentation, so their feature claims need independent package tests. Ratings apply to the specific claim in each entry.
@@ -61,3 +106,8 @@ All sources were read on **2026-12-16**. These are engineering measurements, off
 1. **Electron contributors.** [Electron v45.7.0 release](https://github.com/electron/electron/releases/tag/v45.7.0), GitHub Releases, 2026-12-09. **Strong for archive sizes.** Downloaded one official `electron-v45.7.0-<target>.zip` per target (`win32-x64`, `darwin-arm64`, `linux-x64`). Checked SHA-256 against the [asset digests](https://api.github.com/repos/electron/electron/releases/tags/v45.7.0), used file length and the total from `unzip -l`. This measures archive entries, excluding filesystem allocation effects.
 2. **Node.js contributors.** [Node.js v24.23.0 LTS](https://github.com/nodejs/node/releases/tag/v24.23.0), 2026-11-30, [downloads](https://nodejs.org/dist/v24.23.0/) and [checksums](https://nodejs.org/dist/v24.23.0/SHASUMS256.txt). **Strong for executable sizes.** Verified SHA-256 for `win-x64/node.exe` and the Linux x64 and Darwin arm64 `.tar.xz` archives. Counted bytes of `node.exe` or `bin/node` alone. These binaries model one sidecar option, excluding the bridge and JS resources.
 3. **Tauri contributors.** [Benchmark results](https://github.com/tauri-apps/benchmark_results/tree/4b33fff54521e0dadc13d0d7e0cdd2f7daeadbd9), GitHub Actions, 2026-12-15, [workflow](https://github.com/tauri-apps/tauri/blob/11a0020358838c01dd66145d18341934c693cbb0/.github/workflows/bench.yml) and [measurement code](https://github.com/tauri-apps/tauri/blob/11a0020358838c01dd66145d18341934c693cbb0/bench/src/run_benchmark.rs). **Moderate for the example, weak for application size.** Read the final `binary_size.tauri_hello_world` entry in each `tauri-recent-{windows,macos,linux}.json`. One release build per target at the same revision, measured by file length. Excluded the repository's Electron series because its last entry dates to 2023.
+4. **Electron contributors.** [Process Model](https://github.com/electron/electron/blob/v45.7.0/docs/tutorial/process-model.md), [utilityProcess](https://github.com/electron/electron/blob/v45.7.0/docs/api/utility-process.md), [Security](https://github.com/electron/electron/blob/v45.7.0/docs/tutorial/security.md), [ASAR](https://github.com/electron/electron/blob/v45.7.0/docs/tutorial/asar-archives.md) and [native modules](https://github.com/electron/electron/blob/v45.7.0/docs/tutorial/using-native-node-modules.md). Version 45.7.0 reference guides, GitHub. **Moderate.** Document Node utility processes, sandboxing and packaging constraints. The Linux probe covers a subset of this interface.
+5. **Electron contributors.** [safeStorage](https://github.com/electron/electron/blob/v45.7.0/docs/api/safe-storage.md), [code signing](https://github.com/electron/electron/blob/v45.7.0/docs/tutorial/code-signing.md) and [autoUpdater](https://github.com/electron/electron/blob/v45.7.0/docs/api/auto-updater.md). Version 45.7.0 API and distribution guides, GitHub. **Moderate.** Describe platform-specific encryption providers, signing routes and updater support. They cannot establish successful credential access or signature verification on a particular installation.
+6. **Tauri contributors.** [Process Model](https://github.com/tauri-apps/tauri-docs/blob/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/concept/process-model.md), [Node.js as a sidecar](https://github.com/tauri-apps/tauri-docs/blob/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/learn/sidecar-nodejs.mdx) and [Embedding External Binaries](https://github.com/tauri-apps/tauri-docs/blob/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/develop/sidecar.mdx). Tauri v2 guides, GitHub snapshot 2026-12-15. **Moderate.** Explain system WebViews and per-target helpers. The short-lived example leaves the persistent database connection untested.
+7. **Tauri contributors.** [Updater](https://github.com/tauri-apps/tauri-docs/blob/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/plugin/updater.mdx), [Windows installers](https://github.com/tauri-apps/tauri-docs/blob/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/distribute/windows-installer.mdx), [AppImage](https://github.com/tauri-apps/tauri-docs/blob/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/distribute/appimage.mdx) and [platform signing guides](https://github.com/tauri-apps/tauri-docs/tree/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/distribute/Sign). Tauri v2 documentation, GitHub snapshot 2026-12-15. **Moderate** for supported formats and mandatory updater signatures, **weak** for future WebView installer size. No OS install was tested.
+8. **Electron Forge and RPM contributors.** [Forge RPM maker](https://github.com/electron/forge/blob/fd095203fe9a144ca62a6e14e6e9820bf2636c5f/packages/maker/rpm/src/MakerRpm.ts), 2026-12-15, and [rpmsign](https://github.com/rpm-software-management/rpm/blob/b87011b8945fa7a323a48a3717598b1b28595357/docs/man/rpmsign.1.scd) and [rpmkeys](https://github.com/rpm-software-management/rpm/blob/b87011b8945fa7a323a48a3717598b1b28595357/docs/man/rpmkeys.8.scd) manuals, 2026-12-02, GitHub. **Moderate.** Source and tooling references support building, signing and verifying an RPM. This route alone cannot cover all Linux distributions.
