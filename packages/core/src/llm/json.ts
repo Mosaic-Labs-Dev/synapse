@@ -17,8 +17,25 @@ export class LlmOutputError extends Error {
 
 /** Pulls the JSON out of a reply, allowing for a ```json fence around it. */
 export function extractJson(reply: string): unknown {
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(reply);
-  return JSON.parse((fenced ? fenced[1]! : reply).trim());
+  const text = reply.trim();
+  // A raw object, array or string can contain its own fenced examples.
+  if (text.startsWith("{") || text.startsWith("[") || text.startsWith('"')) {
+    return JSON.parse(text);
+  }
+
+  const opening = /```(?:json)?/.exec(text);
+  if (!opening) return JSON.parse(text);
+
+  // Locate the end of the first block outside JSON strings. Leave syntax
+  // validation to JSON.parse, even if a later example would parse cleanly.
+  const start = opening.index + opening[0].length;
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    if (inString && text[i] === "\\") i++;
+    else if (text[i] === '"') inString = !inString;
+    else if (!inString && text.startsWith("```", i)) return JSON.parse(text.slice(start, i).trim());
+  }
+  throw new SyntaxError("Unclosed JSON code fence");
 }
 
 /**
