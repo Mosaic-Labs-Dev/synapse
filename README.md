@@ -35,7 +35,7 @@ Inside core:
 - `src/map/`, `src/learner/`, `src/queue/`: the data shapes, as [zod](https://zod.dev) schemas.
 - `src/store/`: where student data is kept. `MemoryStore` for tests, `JsonFileStore` for local development.
 - `src/tunables/` and [`tunables.yaml`](packages/core/tunables.yaml): every tunable value, keyed by its ID in the parameter register.
-- `src/llm/`: the `LlmClient` interface, and `FakeLlm` for tests.
+- `src/llm/`: the `LlmClient` interface and `FakeLlm` for tests. [`completeJson`](packages/core/src/llm/json.ts) rejects repeated keys within a JSON object before schema validation, even when the spellings differ only by JSON escapes. It asks for one correction and raises `LlmOutputError` if the reply still fails validation.
 - `src/extraction/`, `src/model/`, `src/selector/`: the algorithms. Stubs for now, each linked to its issue.
 
 ## Getting started
