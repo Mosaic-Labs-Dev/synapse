@@ -1,6 +1,7 @@
 import { uploadPanel } from "./upload-panel.js";
 import { html } from "hono/html";
 import { statusSummary, type StatusCounts } from "@synapse/ui";
+import { pageTheme } from "./page-theme.js";
 
 /** The development placeholder, before the study screens are mounted. */
 export function statusPage(
@@ -14,20 +15,14 @@ export function statusPage(
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Synapse</title>
+        ${pageTheme()}
         <style>
           body {
-            font-family: system-ui, sans-serif;
-            max-width: 40rem;
-            margin: 2rem auto;
-            padding: 0 1rem;
-            background: #faf9f5;
-            color: #20201f;
             line-height: 1.5;
           }
           h1,
           h2,
           h3 {
-            font-family: Georgia, serif;
             line-height: 1.15;
           }
           h1 {
@@ -38,7 +33,7 @@ export function statusPage(
             border: 1px solid;
             padding: 1rem;
             margin: 2rem 0;
-            box-shadow: 3px 3px 0 #222;
+            box-shadow: 3px 3px 0 var(--ink-soft);
           }
           section h2 {
             margin-top: 0;
@@ -47,7 +42,7 @@ export function statusPage(
           fieldset {
             min-width: 0;
             margin: 0 0 1rem;
-            border: 1px dashed #888;
+            border: 1px dashed var(--ink-muted);
           }
           legend {
             font-weight: bold;
@@ -63,7 +58,6 @@ export function statusPage(
           input,
           button,
           select {
-            font: inherit;
             box-sizing: border-box;
             width: 100%;
             min-width: 0;
@@ -71,23 +65,27 @@ export function statusPage(
           input,
           select {
             padding: 0.45rem;
-            background: white;
+            background: var(--paper);
             color: inherit;
-            border: 1px solid #888;
+            border: 1px solid var(--ink-muted);
           }
           input[type="file"] {
             font-size: 0.875rem;
           }
-          button {
-            background: #20201f;
-            color: white;
-            border: 1px solid #20201f;
-            padding: 0.65rem 0.8rem;
-            margin: 0.4rem 0;
+          button,
+          input::file-selector-button {
+            background: var(--ink);
+            color: var(--paper);
+            border: 1px solid var(--ink);
             cursor: pointer;
           }
-          button:disabled {
-            background: #595959;
+          button {
+            padding: 0.65rem 0.8rem;
+            margin: 0.4rem 0;
+          }
+          button:disabled,
+          input:disabled::file-selector-button {
+            background: var(--ink-muted);
             cursor: wait;
           }
           #cancel {
