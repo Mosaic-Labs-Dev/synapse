@@ -6,6 +6,7 @@ import {
   checkLinks,
   classifyDocument,
   DEFAULT_OPTIONS,
+  emptyMap,
   extractLectureItems,
   loadTunables,
   MapStore,
@@ -191,6 +192,18 @@ describe("initial SQLite map", () => {
       new Map(ids.map((id) => [id, { marks: 1, difficulty: 0 }])),
     );
     expect([...items.keys()]).toEqual(ids);
+  });
+
+  it("rejects an empty course and still accepts the learner's first complete map", async () => {
+    const course = sample();
+    await expect(store.save({ ...course, map: emptyMap() })).rejects.toThrow(
+      "Cannot publish an empty course",
+    );
+    expect(store.read()).toBeNull();
+    expect(store.readMap()).toBeNull();
+
+    await store.save(course);
+    expect(store.read()).toStrictEqual(course);
   });
 
   it("refuses incomplete or nonnumeric paper allocations before publishing a map", async () => {
