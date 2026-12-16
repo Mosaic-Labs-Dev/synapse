@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 /* global process */
 // Picks the next task for an unattended agent, by role (docs/agents/overnight-run.md).
-// Prints one line "<mode> <number> <base> <stackedOn>" ("-" where empty), or nothing
+// Prints one line "<mode> <number> <base> -" ("-" where empty; the last field is unused), or nothing
 // when there is no work for this role right now. Read-only: it only calls `gh api`.
 //
-//   red-team: "review-pr <pr> - -"         a ready PR not yet red-teamed
+// Work lands in the `dev` branch; a maintainer promotes dev to main.
+//
+//   red-team: "merge <pr> dev -"            a red-teamed PR into dev with green checks
+//             "review-pr <pr> - -"          a ready PR not yet red-teamed
 //             "review-issue <issue> - -"    an issue not yet red-teamed (any kind)
 //   builder:  "fix-pr <pr> <branch> -"      a PR the red team sent back (needs-changes)
-//             "build <issue> <base> <pr>"   a red-teamed issue that is ready to build
-//             "research <issue> main -"     with nothing to build, an open research-needed issue
+//             "build <issue> dev -"         a red-teamed issue whose blockers are all done
+//             "research <issue> dev -"      with nothing to build, an open research-needed issue
 //
 // Usage: node scripts/overnight/next-task.mjs <owner/repo> <builder|red-team> [skip-file]
 import { execFileSync } from "node:child_process";
@@ -36,7 +39,7 @@ const pages = (path) => {
   }
 };
 const has = (item, name) => item.labels.some((l) => l.name === name);
-// Always print four fields (mode, number, base, stackedOn) so run.sh can
+// Always print four fields (mode, number, base, unused) so run.sh can
 // read them positionally; missing ones are "-".
 const out = (...fields) => {
   const four = [0, 1, 2, 3].map((i) => fields[i] ?? "-");
@@ -59,14 +62,18 @@ const issues = pages(`repos/${repo}/issues?state=open`).filter((i) => !i.pull_re
 const openIssues = new Set(issues.map((i) => i.number));
 const pulls = pages(`repos/${repo}/pulls?state=open`);
 
+const closes = (pr) =>
+  [...(pr.body ?? "").matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi)].map((m) =>
+    Number(m[1]),
+  );
 const prFor = new Map(); // issue number -> open PR that closes it
-for (const pr of pulls) {
-  for (const m of (pr.body ?? "").matchAll(
-    /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi,
-  )) {
-    prFor.set(Number(m[1]), pr);
-  }
-}
+for (const pr of pulls) for (const n of closes(pr)) prFor.set(n, pr);
+
+// Issues stay open until dev is promoted to main, so an issue whose PR is already
+// merged into dev counts as done.
+const inDev = new Set();
+for (const pr of pages(`repos/${repo}/pulls?state=closed&base=dev`))
+  if (pr.merged_at) for (const n of closes(pr)) inDev.add(n);
 
 const blockersOf = (issue) => {
   const ids = new Set();
@@ -84,7 +91,7 @@ const blockersOf = (issue) => {
   return [...ids];
 };
 const blockers = new Map(issues.map((i) => [i.number, blockersOf(i)]));
-const openBlockers = (n) => blockers.get(n).filter((b) => openIssues.has(b));
+const openBlockers = (n) => blockers.get(n).filter((b) => openIssues.has(b) && !inDev.has(b));
 const unblocks = (n) => [...blockers.values()].filter((b) => b.includes(n)).length;
 const rank = (item) => {
   const r = RANK.findIndex((p) => has(item, p));
@@ -95,6 +102,18 @@ const order = (a, b) =>
 const free = (item, kind) => !has(item, "claimed") && !skipped.has(`${kind}:${item.number}`);
 
 if (role === "red-team") {
+  // 0. PRs it has passed that can go into dev now (checks green, no conflicts known).
+  for (const p of pulls.filter((p) => p.base.ref === "dev" && has(p, "red-teamed"))) {
+    if (p.draft || has(p, "needs-changes") || !free(p, "pr")) continue;
+    const runs = api(`repos/${repo}/commits/${p.head.sha}/check-runs`).check_runs;
+    const green =
+      runs.length > 0 &&
+      runs.every(
+        (r) => r.status === "completed" && ["success", "skipped", "neutral"].includes(r.conclusion),
+      );
+    if (green) out("merge", p.number, "dev");
+  }
+
   // 1. Ready PRs waiting for review: unblock merges first.
   const prs = pulls
     .filter((p) => !p.draft && free(p, "pr"))
@@ -116,29 +135,21 @@ if (role === "red-team") {
     .sort((a, b) => a.number - b.number);
   if (fixes.length) out("fix-pr", fixes[0].number, fixes[0].head.ref);
 
-  // 2. Red-teamed issues that are ready to build.
+  // 2. Red-teamed issues that are ready to build: every blocker closed or merged into dev.
   const ready = issues
     .filter((i) => has(i, "red-teamed") && free(i, "issue"))
     .filter((i) => !i.labels.some((l) => NOT_BUILT.includes(l.name)))
-    .filter((i) => !prFor.has(i.number))
+    .filter((i) => !prFor.has(i.number) && !inDev.has(i.number))
+    .filter((i) => openBlockers(i.number).length === 0)
     .sort(order);
-  for (const issue of ready) {
-    const open = openBlockers(issue.number);
-    if (open.length === 0) out("build", issue.number, "main");
-    if (open.length === 1) {
-      // Stack on the blocker's PR once the red team has passed it.
-      const pr = prFor.get(open[0]);
-      if (pr && !pr.draft && has(pr, "red-teamed"))
-        out("build", issue.number, pr.head.ref, pr.number);
-    }
-  }
+  if (ready.length) out("build", ready[0].number, "dev");
 
   // 3. Nothing to build: research an open research-needed issue instead. These are
   //    worked even before the red team has reviewed them, so builders are never idle.
   const research = issues
     .filter((i) => has(i, "research-needed") && free(i, "issue"))
     .filter((i) => !["status:blocked", "status:needs-info"].some((l) => has(i, l)))
-    .filter((i) => !prFor.has(i.number))
+    .filter((i) => !prFor.has(i.number) && !inDev.has(i.number))
     .sort(order);
-  if (research.length) out("research", research[0].number, "main");
+  if (research.length) out("research", research[0].number, "dev");
 }

@@ -76,10 +76,18 @@ while true; do
     RESUME=0
   fi
 
+  # Merging needs no agent: merge-to-dev.mjs checks the PR and merges it into dev.
+  if [ "$MODE" = merge ]; then
+    if node "$DIR/merge-to-dev.mjs" "$REPO" "$NUM"; then log "#$NUM: merged into dev"; else log "#$NUM: not merged (see above)"; fi
+    node "$DIR/claim.mjs" "$REPO" "$NUM" "$AGENT" release
+    rm -f "$STATE/current"
+    continue
+  fi
+
   # Each task gets its own worktree, so agents never share a working directory.
   WT="$STATE/worktrees/$MODE-$NUM"
   if [ ! -d "$WT" ]; then
-    REF="origin/main"
+    REF="origin/dev"
     [ -n "${BASE:-}" ] && [ "$BASE" != "-" ] && REF="origin/$BASE"
     if ! git -C "$REPO_DIR" worktree add -q --detach "$WT" "$REF"; then
       log "#$NUM: no worktree from $REF; skipping"
@@ -97,21 +105,19 @@ while true; do
   case "$MODE" in
     review-issue)
       DONE="Red team (issue)"
-      TASK="Red-team issue #$NUM (follow 'Red-teaming an issue' in docs/agents/red-team.md). Don't build it. You are in a worktree of main at $WT; don't commit or push. Post one comment on #$NUM that starts with the line 'Red team (issue)', with the table and the depth you chose. If no row is unsupported, add the red-teamed label and remove needs-changes. If any is, add the needs-changes label, open research-needed issues for what needs evidence and, unless the issue is an epic, decision or question, add 'Blocked by #N' lines for them to the issue. For epics, decisions and questions, comment only." ;;
+      TASK="Red-team issue #$NUM (follow 'Red-teaming an issue' in docs/agents/red-team.md). Don't build it. You are in a worktree of dev at $WT; don't commit or push. Post one comment on #$NUM that starts with the line 'Red team (issue)', with the table and the depth you chose. If no row is unsupported, add the red-teamed label and remove needs-changes. If any is, add the needs-changes label, open research-needed issues for what needs evidence and, unless the issue is an epic, decision or question, add 'Blocked by #N' lines for them to the issue. For epics, decisions and questions, comment only." ;;
     review-pr)
       DONE="Red team (PR)"
-      TASK="Red-team pull request #$NUM (follow 'Red-teaming a pull request' in docs/agents/red-team.md). Check out its branch in $WT (gh pr checkout $NUM) to read it; don't commit or push. Post one comment on the PR that starts with the line 'Red team (PR)', with the table and the depth you chose. If no row is unsupported, add the red-teamed label. If any is, add the needs-changes label so a builder fixes it." ;;
+      TASK="Red-team pull request #$NUM (follow 'Red-teaming a pull request' in docs/agents/red-team.md). Check out its branch in $WT (gh pr checkout $NUM) to read it; don't commit or push. Post one comment on the PR that starts with the line 'Red team (PR)', with the table and the depth you chose. If no row is unsupported, add the red-teamed label; the runner then merges it into dev once its checks pass (don't merge it yourself). If any is, add the needs-changes label so a builder fixes it." ;;
     fix-pr)
       DONE="Status: ready for red team"
-      TASK="The red team sent back pull request #$NUM (branch $BASE). In $WT, check out that branch, read the latest 'Red team (PR)' comment, and answer every unsupported row on its merits, following 'Answering the red team' in docs/agents/issue-loop.md: fix it in the PR, ticket it (a research-needed issue, linked), or reply with a short rebuttal that cites the evidence. If the same point has already gone two rounds, or it is a judgement call, open a type:decision-review issue with both sides and move on. Run npm run check, push, remove the needs-changes and red-teamed labels so the red team reviews it again, and post a PR comment that starts with the line 'Status: ready for red team' and lists what changed." ;;
+      TASK="The red team sent back pull request #$NUM (branch $BASE). In $WT, check out that branch. If the PR has a merge conflict with dev, merge origin/dev into the branch (never rebase) and resolve it. Read the latest 'Red team (PR)' comment, and answer every unsupported row on its merits, following 'Answering the red team' in docs/agents/issue-loop.md: fix it in the PR, ticket it (a research-needed issue, linked), or reply with a short rebuttal that cites the evidence. If the same point has already gone two rounds, or it is a judgement call, open a type:decision-review issue with both sides and move on. Run npm run check, push, remove the needs-changes and red-teamed labels so the red team reviews it again, and post a PR comment that starts with the line 'Status: ready for red team' and lists what changed." ;;
     research)
       DONE="Status: "
-      TASK="Research issue #$NUM following 'Doing the research' in docs/agents/research-needed.md. You are in a worktree of main at $WT. Assign the issue to yourself, branch with the naming in AGENTS.md, and put the findings in a PR against main that closes #$NUM: the research note (with a quality rating for every source), the parameter rows and any ADR changes, all marked Proposed. Don't decide the value for the maintainers. When npm run check passes, mark the PR ready (not before) and post the report from AGENTS.md on issue #$NUM, starting with 'Status: '." ;;
+      TASK="Research issue #$NUM following 'Doing the research' in docs/agents/research-needed.md. You are in a worktree of dev at $WT. Assign the issue to yourself, branch with the naming in AGENTS.md, and put the findings in a PR against dev (gh pr create --draft --base dev) whose body says Closes #$NUM: the research note (with a quality rating for every source), the parameter rows and any ADR changes, all marked Proposed. Don't decide the value for the maintainers. When npm run check passes, mark the PR ready (not before) and post the report from AGENTS.md on issue #$NUM, starting with 'Status: '." ;;
     build)
       DONE="Status: "
-      STACK="Open the draft PR against main."
-      [ "$STACKED" != "-" ] && STACK="This issue is stacked on PR #$STACKED: branch from $BASE, open the draft PR against $BASE (gh pr create --draft --base $BASE), and make the first line of its body: Stacked on #$STACKED"
-      TASK="Build issue #$NUM following docs/agents/issue-loop.md. The red team has already reviewed the issue: read its 'Red team (issue)' comment and respect it. Skip the issue loop's own red-team steps; red-team agents review your PR. You are in a worktree at $WT, detached at $BASE. Create your branch with the naming in AGENTS.md and assign the issue to yourself. $STACK When done and npm run check passes, mark the PR ready (not before) and post the report from AGENTS.md on issue #$NUM, starting with 'Status: '." ;;
+      TASK="Build issue #$NUM following docs/agents/issue-loop.md. The red team has already reviewed the issue: read its 'Red team (issue)' comment and respect it. Skip the issue loop's own red-team steps; red-team agents review your PR. You are in a worktree at $WT, detached at the latest dev. Create your branch with the naming in AGENTS.md, assign the issue to yourself, and open the draft PR against dev (gh pr create --draft --base dev) with Closes #$NUM in the body. When done and npm run check passes, mark the PR ready (not before) and post the report from AGENTS.md on issue #$NUM, starting with 'Status: '." ;;
   esac
 
   LOG="$STATE/logs/$MODE-$NUM.log"

@@ -16,7 +16,7 @@ Everyone researches. How deep to go is each agent's call, scaled to what is at s
 So the flow for one issue is:
 
 ```
-issue ─▶ red team reviews it ─┬─ clean ─▶ red-teamed ─▶ builder builds ─▶ ready PR ─▶ red team reviews PR ─┬─ clean ─▶ red-teamed PR ─▶ maintainer merges
+issue ─▶ red team reviews it ─┬─ clean ─▶ red-teamed ─▶ builder builds ─▶ ready PR ─▶ red team reviews PR ─┬─ clean ─▶ red-teamed PR ─▶ runner merges into dev
                               └─ gaps ──▶ needs-changes + research-needed issues                         └─ gaps ──▶ needs-changes ─▶ builder fixes ─▶ (review again)
 ```
 
@@ -39,38 +39,23 @@ Epics (`type:epic`), decisions (`type:decision-review`), questions (`type:questi
 
 ## Order and dependencies
 
-Within each role's list: `P0`, `critical-path`, `P1`, `P2`, `P3`; then the issues that unblock the most others; then the lowest number. Dependencies come from `Blocked by #N` (or `Depends on #N`) lines and GitHub's "blocked by" relationships. Nothing merges overnight, so work that depends on other work is **stacked**: built on top of its blocker's branch.
+Within each role's list: `P0`, `critical-path`, `P1`, `P2`, `P3`; then the issues that unblock the most others; then the lowest number. Dependencies come from `Blocked by #N` (or `Depends on #N`) lines and GitHub's "blocked by" relationships.
 
-### Which base each issue gets
+## The dev branch
 
-| The issue's blockers | Branch from | PR targets |
-|---|---|---|
-| None, or all merged | fresh `main` | `main` |
-| Exactly one still open, and its PR is ready and labelled `red-teamed` | the blocker's branch | the blocker's branch |
-| One still open, its PR not ready yet | wait | |
-| Two or more still open | wait (a branch can only sit on one other) | |
-
-A chain looks like this. Issue 12 has no blockers, 13 is blocked by 12, 14 by 13, and 15 has no blockers:
+Overnight work lands in `dev`, not `main`. A maintainer promotes `dev` to `main` in the morning.
 
 ```
-main ── PR for #12 (base main) ── PR for #13 (base: #12's branch) ── PR for #14 (base: #13's branch)
-main ── PR for #15 (base main)
+feature branch ─▶ PR into dev ─▶ red team passes it ─▶ runner merges it into dev
+                                                                │
+              dependent issues branch from the latest dev ◀─────┘
+dev ─▶ one PR into main ─▶ maintainer reviews and squash-merges ─▶ sync-dev.sh
 ```
 
-- Each stacked PR shows only its own change, because its base is the branch below it.
-- The PR body says `Stacked on #<PR below>` as its first line, so the chain can be read from any PR in it.
-- If the PR below changes after a stacked PR started (say, a red-team fix), whoever next works on the stacked PR merges the lower branch into its own branch and re-runs `npm run check`. No rebases or force-pushes.
-- If a lower PR is sent back (`needs-changes`), the PRs above it wait for it; the morning report shows where a stack is stuck.
-
-### Merging stacks in the morning
-
-Merge from the bottom of each stack up, one PR at a time:
-
-1. Squash-merge the bottom PR into `main`. Its branch is deleted, and GitHub retargets the next PR in the stack to `main`.
-2. On that next PR, press **Update branch** (or merge `main` into it). The squash commit and the original commits contain the same change, so this is normally clean, and afterwards the diff shows only that PR's own change again.
-3. Wait for its CI, then squash-merge it. Repeat up the stack.
-
-Independent PRs (base `main`) can be merged in any order.
+- Builders branch from the latest `dev` and open their PRs against `dev`. An issue is ready to build once each of its blockers is closed or has its PR merged into `dev`, so dependent work always starts from code that already contains its blockers.
+- When the red team passes a PR (`red-teamed`), the runner merges it into `dev` with [merge-to-dev.mjs](../../scripts/overnight/merge-to-dev.mjs), once its checks are green. The script only merges PRs that target `dev`, are labelled `red-teamed` and not `needs-changes`, and have passing checks. Agents never merge anything themselves, and nothing is merged into `main` overnight.
+- If a PR conflicts with `dev`, the script labels it `needs-changes` and a builder merges `origin/dev` into the branch (never a rebase) and resolves it.
+- Issues stay open until `dev` reaches `main`, because `Closes #N` only takes effect on the default branch. `next-task.mjs` treats an issue whose PR is merged into `dev` as done.
 
 ## Starting and stopping
 
@@ -104,7 +89,7 @@ To stop one agent after its current task: `touch ~/.vanilla-agents/<agent-name>/
 
 Keep the machine awake (Windows: Settings > System > Power, sleep "Never" while plugged in).
 
-The scripts, in `scripts/overnight/`: `next-task.mjs` picks the next task for a role (read-only), `claim.mjs` claims and releases, `run.sh` works tasks one at a time in a fresh worktree each, and `supervise.sh` keeps `run.sh` going. Claude Code runs as `claude -p --permission-mode auto --permission-prompts none` ([headless docs](https://code.claude.com/docs/en/headless)); set `CLAUDE_PERMISSION_MODE` if the plan has no auto mode. Codex runs as `codex exec --approve-for-me` (which uses the workspace-write sandbox) with network access on ([non-interactive docs](https://developers.openai.com/codex/noninteractive)).
+The scripts, in `scripts/overnight/`: `next-task.mjs` picks the next task for a role (read-only), `claim.mjs` claims and releases, `merge-to-dev.mjs` merges passed PRs into `dev`, `run.sh` works tasks one at a time in a fresh worktree each, and `supervise.sh` keeps `run.sh` going. Claude Code runs as `claude -p --permission-mode auto --permission-prompts none` ([headless docs](https://code.claude.com/docs/en/headless)); set `CLAUDE_PERMISSION_MODE` if the plan has no auto mode. Codex runs as `codex exec --approve-for-me` (which uses the workspace-write sandbox) with network access on ([non-interactive docs](https://developers.openai.com/codex/noninteractive)).
 
 ## Failures and how they surface
 
@@ -123,7 +108,8 @@ The scripts, in `scripts/overnight/`: `next-task.mjs` picks the next task for a 
 
 Run `scripts/overnight-report.sh <since-time>` for what changed. Then:
 
-1. Merge PRs labelled `red-teamed` (search `is:pr is:open label:red-teamed`), bottom up through any stacks.
-2. Look at PRs and issues labelled `needs-changes`, and the new `research-needed` issues.
-3. Decide the `Proposed` values and ADRs that research PRs suggest; they stay `Proposed` until a person accepts them.
-4. Check for leftover `claimed` labels from agents that are no longer running.
+1. Review `dev` against `main` and open one PR from `dev` into `main`. List every `Closes #N` from the PRs merged into `dev` in its body, so the issues close when it merges. Squash-merge it once its checks pass.
+2. Run `scripts/overnight/sync-dev.sh`. It merges `main` back into `dev` with an ordinary merge commit (no force-push), so the next `dev` to `main` PR shows only new work.
+3. Look at PRs and issues labelled `needs-changes`, the new `research-needed` issues, and the `type:decision-review` issues agents opened for judgement calls.
+4. Decide the `Proposed` values and ADRs that research PRs suggest; they stay `Proposed` until a person accepts them.
+5. Check for leftover `claimed` labels from agents that are no longer running.

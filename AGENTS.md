@@ -29,18 +29,18 @@ You are a **builder** unless whoever started you said you are a **red team**. Bu
 
 The full version is [docs/agents/issue-loop.md](docs/agents/issue-loop.md). In short:
 
-1. **Claim.** Only work on an issue that is unassigned or assigned to the person you work for (assign it to them when you start), whose blockers (`Blocked by #N`) are merged, or that you can stack on one ready blocker PR ([overnight-run.md](docs/agents/overnight-run.md#which-base-each-issue-gets)). One issue at a time.
+1. **Claim.** Only work on an issue that is unassigned or assigned to the person you work for (assign it to them when you start), whose blockers (`Blocked by #N`) are closed or merged into `dev` ([the dev branch](docs/agents/overnight-run.md#the-dev-branch)). One issue at a time.
 2. **Read first.** The issue, every ADR it links, every ADR for its area, and the rows in `docs/parameters.md` it touches. If the issue contradicts an accepted ADR, stop and hand off.
 3. **Red-team the issue.** Before planning, check the issue's own values, claims and assumptions, as deeply as the stakes call for ([red-team.md](docs/agents/red-team.md#red-teaming-an-issue)) and post the table on the issue. Unsupported rows get fixed in the issue text or ticketed as `research-needed`; build only when none are left. When red-team agents are running ([overnight-run.md](docs/agents/overnight-run.md#roles)), they do this step and builders only build issues labelled `red-teamed`.
 4. **Plan.** Write a short plan as the first comment on your draft PR: files to change, tests to add, values involved and where each comes from.
-5. **Build** on a branch from fresh `main`, in the shared core unless the work is genuinely about one platform.
+5. **Build** on a branch from the latest `dev`, with the PR against `dev`, in the shared core unless the work is genuinely about one platform.
 6. **Verify.** `npm run check` passes locally. Tests cover the acceptance criteria in the issue.
 7. **Red-team the PR.** Run the review in [docs/agents/red-team.md](docs/agents/red-team.md) on your own diff and post its table on the PR. Fix or ticket every finding. When red-team agents are running, they do this once you mark the PR ready.
-8. **Hand off.** Mark the PR ready, comment on the issue in the report format below, and stop. Don't merge your own PR.
+8. **Hand off.** Mark the PR ready, comment on the issue in the report format below, and stop. Don't merge your own PR: once the red team passes it, the runner merges it into `dev`, and a maintainer promotes `dev` to `main`.
 
 ## Hard rules
 
-- Never push to `main`, force-push, or rewrite pushed history. Never merge a PR unless the person you work for told you to merge that PR.
+- Never push to `main` or `dev`, force-push, or rewrite pushed history. Never merge a PR yourself unless the person you work for told you to merge that PR; overnight, only `scripts/overnight/merge-to-dev.mjs` merges, and only red-teamed PRs with green checks into `dev`.
 - Never run `git reset --hard`, `git checkout -- .` or `git clean -fd` on unpushed work.
 - Never commit secrets, API keys, personal data or student data. Keys go in `.env`.
 - Never leave `main` broken. If `main` is red, fixing it is `P0` and comes before anything else.
@@ -90,7 +90,7 @@ This is the rule most likely to be broken, so it comes first among the design ru
 - `research-needed`: a value or claim must be researched from data and literature before anyone decides it. Its findings land in a PR, so they are red-teamed like any other change.
 - Any issue can be red-teamed, including epics, decisions and questions that agents don't build: comment with findings, open `research-needed` issues for gaps, and don't edit issues people own. You decide how deep to go from what is at stake, and do deep research when it matters ([how deep to go](docs/agents/red-team.md#how-deep-to-go)).
 - `red-teamed`: an issue or PR passed its red-team review with no unsupported rows. Agents add it; anyone removes it when the issue or PR changes materially.
-- Branch: `<type>/<issue>-<short-name>` from fresh `main`, or from the blocker's branch when stacking. One issue per branch and per PR, about 1 to 3 hours of work. Split anything bigger.
+- Branch: `<type>/<issue>-<short-name>` from the latest `dev`; PRs target `dev`. One issue per branch and per PR, about 1 to 3 hours of work. Split anything bigger.
 - Commits and PR titles: Conventional Commits, `<type>(<scope>): <imperative summary, lower case, no full stop>`. Types: `feat` `fix` `docs` `refactor` `perf` `test` `build` `ci` `chore` `revert`.
 - PR body: fill in the template, `Closes #N` (or `No issue: <reason>` for small docs or config changes). Open as a draft after the first push. Squash-merge only, CI green.
 

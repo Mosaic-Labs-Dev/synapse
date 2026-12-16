@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Morning summary of an unattended agent run (docs/agents/overnight-run.md).
 # Lists every pull request, issue report and red-team review since a given time,
-# with the branch each PR targets (main, or the branch below it in a stack),
+# with the branch each PR targets (dev, or main),
 # then the issues opened during the run. Read-only: it changes nothing.
 # Usage: scripts/overnight-report.sh [since-ISO-time] [owner/repo]
 #        (default: 24 hours ago)

@@ -14,12 +14,12 @@ const RULES = [
     why: "force-pushing is not allowed",
   },
   {
-    test: (c) => /\bgit\s+push\b[^|;&]*(\s|:)(main|master)(\s|$)/.test(c),
-    why: "pushing to main is not allowed; open a pull request",
+    test: (c) => /\bgit\s+push\b[^|;&]*(\s|:)(main|master|dev)(\s|$)/.test(c),
+    why: "pushing to main or dev is not allowed; open a pull request",
   },
   {
-    test: (c) => /\bgit\s+push\b/.test(c) && /^(main|master)$/.test(currentBranch()),
-    why: "you are on main; create a branch before pushing",
+    test: (c) => /\bgit\s+push\b/.test(c) && /^(main|master|dev)$/.test(currentBranch()),
+    why: "you are on main or dev; create a branch before pushing",
   },
   {
     test: (c) =>
