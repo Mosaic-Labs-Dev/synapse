@@ -35,10 +35,11 @@ const pages = (path) => {
   }
 };
 const has = (item, name) => item.labels.some((l) => l.name === name);
+// Always print four fields (mode, number, base, stackedOn) so run.sh can
+// read them positionally; missing ones are "-".
 const out = (...fields) => {
-  process.stdout.write(
-    fields.map((f) => (f === null || f === undefined ? "-" : f)).join(" ") + "\n",
-  );
+  const four = [0, 1, 2, 3].map((i) => fields[i] ?? "-");
+  process.stdout.write(four.join(" ") + "\n");
   process.exit(0);
 };
 
