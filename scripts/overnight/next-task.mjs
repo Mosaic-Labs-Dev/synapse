@@ -6,7 +6,7 @@
 //
 // Work lands in the `dev` branch; a maintainer promotes dev to main.
 //
-//   red-team: "merge <pr> dev -"            a red-teamed PR into dev with green checks
+//   red-team: "merge <pr> dev -"            a PR into dev, approved by another account, green checks
 //             "review-pr <pr> - -"          a ready PR not yet red-teamed
 //             "review-issue <issue> - -"    an issue not yet red-teamed (any kind)
 //   builder:  "fix-pr <pr> <branch> -"      a PR the red team sent back (needs-changes)
@@ -101,10 +101,22 @@ const order = (a, b) =>
   rank(a) - rank(b) || unblocks(b.number) - unblocks(a.number) || a.number - b.number;
 const free = (item, kind) => !has(item, "claimed") && !skipped.has(`${kind}:${item.number}`);
 
+// dev and main require one approving review, and GitHub doesn't let an account approve
+// its own PR. So a red team on the builders' account reviews and labels, and a red team
+// on its own account also approves; a PR merges into dev once someone else approved it.
+const me = api("user").login;
+const approved = (p) => {
+  const latest = new Map(); // reviewer -> latest review
+  for (const r of pages(`repos/${repo}/pulls/${p.number}/reviews`))
+    if (r.user && r.user.login !== p.user.login && r.state !== "COMMENTED")
+      latest.set(r.user.login, r);
+  return [...latest.values()].some((r) => r.state === "APPROVED" && r.commit_id === p.head.sha);
+};
+
 if (role === "red-team") {
-  // 0. PRs it has passed that can go into dev now (checks green, no conflicts known).
-  for (const p of pulls.filter((p) => p.base.ref === "dev" && has(p, "red-teamed"))) {
-    if (p.draft || has(p, "needs-changes") || !free(p, "pr")) continue;
+  // 0. Approved PRs that can go into dev now (checks green, no conflicts known).
+  for (const p of pulls.filter((p) => p.base.ref === "dev")) {
+    if (p.draft || has(p, "needs-changes") || !free(p, "pr") || !approved(p)) continue;
     const runs = api(`repos/${repo}/commits/${p.head.sha}/check-runs`).check_runs;
     const green =
       runs.length > 0 &&
@@ -114,10 +126,11 @@ if (role === "red-team") {
     if (green) out("merge", p.number, "dev");
   }
 
-  // 1. Ready PRs waiting for review: unblock merges first.
+  // 1. Ready PRs waiting for review: unblock merges first. A red team that can approve
+  //    (not the PR's author) also reviews PRs already labelled red-teamed but not approved.
   const prs = pulls
-    .filter((p) => !p.draft && free(p, "pr"))
-    .filter((p) => !has(p, "red-teamed") && !has(p, "needs-changes"))
+    .filter((p) => !p.draft && free(p, "pr") && !has(p, "needs-changes"))
+    .filter((p) => (p.user.login === me ? !has(p, "red-teamed") : !approved(p)))
     .sort((a, b) => a.number - b.number);
   if (prs.length) out("review-pr", prs[0].number);
 

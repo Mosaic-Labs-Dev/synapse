@@ -53,7 +53,8 @@ dev ─▶ one PR into main ─▶ maintainer reviews and squash-merges ─▶ s
 ```
 
 - Builders branch from the latest `dev` and open their PRs against `dev`. An issue is ready to build once each of its blockers is closed or has its PR merged into `dev`, so dependent work always starts from code that already contains its blockers.
-- When the red team passes a PR (`red-teamed`), the runner merges it into `dev` with [merge-to-dev.mjs](../../scripts/overnight/merge-to-dev.mjs), once its checks are green. The script only merges PRs that target `dev`, are labelled `red-teamed` and not `needs-changes`, and have passing checks. Agents never merge anything themselves, and nothing is merged into `main` overnight.
+- `dev` and `main` require one approving review, and GitHub doesn't let an account approve its own PR. A red team that runs on the builders' GitHub account reviews and labels (`red-teamed` or `needs-changes`) but can't approve. A red team on its own account reviews every ready PR it hasn't approved yet, including ones already labelled `red-teamed`, and approves the ones that pass.
+- Once a PR is approved by an account other than its author on its latest commit, and its checks are green, the runner merges it into `dev` with [merge-to-dev.mjs](../../scripts/overnight/merge-to-dev.mjs). The script refuses anything that doesn't target `dev`, is labelled `needs-changes`, or lacks that approval or green checks. Agents never merge anything themselves, and nothing is merged into `main` overnight.
 - If a PR conflicts with `dev`, the script labels it `needs-changes` and a builder merges `origin/dev` into the branch (never a rebase) and resolves it.
 - Issues stay open until `dev` reaches `main`, because `Closes #N` only takes effect on the default branch. `next-task.mjs` treats an issue whose PR is merged into `dev` as done.
 
