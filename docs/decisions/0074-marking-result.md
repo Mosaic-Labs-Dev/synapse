@@ -25,10 +25,22 @@ Each entry carries the fraction of that part's marks earned (`score`), a supplie
 `markingConfidence` fraction, non-blank `feedback` and an optional non-blank
 `misconception`. Zero is valid for either fraction. There is no default.
 
+Every part needs feedback, including a correct answer. The [multiple-choice
+marker](https://github.com/Mosaic-Labs-Dev/vanilla/issues/103) and [numerical
+marker](https://github.com/Mosaic-Labs-Dev/vanilla/issues/161) can supply a short
+verdict from the check itself, such as “Correct.” or “Outside tolerance.”
+[Generated explanations](https://github.com/Mosaic-Labs-Dev/vanilla/issues/163)
+can describe what was missed and why. A programmatic marker needs no model call.
+
+The [free-text marker](https://github.com/Mosaic-Labs-Dev/vanilla/issues/104)
+can omit `misconception` or supply JSON `null` when it detects none. The validator
+omits the field in either case. Blank text still fails validation.
+
 ## Alternatives considered
 
 - A fixed schema plus a separate coverage check would let a caller omit that check.
 - Pairing entries by position could apply feedback to the wrong item after reordering.
+- Requiring a model to omit an absent diagnosis can exhaust the [JSON retry](../../packages/core/src/llm/json.ts) on two otherwise valid replies with `null`.
 
 ## Consequences
 

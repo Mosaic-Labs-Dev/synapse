@@ -33,6 +33,16 @@ describe("markingResultSchema", () => {
     expect(single.parse(result)).toStrictEqual(result);
   });
 
+  it("accepts short programmatic feedback for correct and incorrect parts", () => {
+    const result = {
+      parts: [
+        { itemId: "units", score: 1, markingConfidence: 1, feedback: "Correct." },
+        { itemId: "working", score: 0, markingConfidence: 1, feedback: "Outside tolerance." },
+      ],
+    };
+    expect(schema.parse(result)).toStrictEqual(result);
+  });
+
   it.each([
     ["empty", []],
     ["missing", [workingMark]],
@@ -53,8 +63,10 @@ describe("markingResultSchema", () => {
   it.each([
     { feedback: "  " },
     { feedback: undefined },
+    { feedback: null },
     { misconception: "" },
-    { misconception: null },
+    { misconception: "  " },
+    { misconception: false },
     { missconception: "A misspelled field would lose the diagnosis" },
   ])("rejects malformed or unrecognised text fields %o", (change) => {
     expect(schema.safeParse({ parts: [unitMark, { ...workingMark, ...change }] }).success).toBe(
@@ -72,6 +84,15 @@ describe("markingResultSchema", () => {
     { ...question, rubric: [units, { ...working, itemId: "other" }] },
   ])("refuses an ambiguous or incomplete question before marking %o", (invalid) => {
     expect(() => markingResultSchema(invalid)).toThrow();
+  });
+
+  it("drops a null misconception without retrying or losing another item's diagnosis", async () => {
+    const reply = { parts: [unitMark, { ...workingMark, misconception: null }] };
+    const llm = new FakeLlm([JSON.stringify(reply)]);
+    const result: MarkingResult = await completeJson(llm, { messages: [] }, schema);
+    expect(llm.requests).toHaveLength(1);
+    expect(result).toStrictEqual(mixed);
+    expect(result.parts[1]).not.toHaveProperty("misconception");
   });
 
   it("lets completeJson retry a duplicate item and validate the corrected reply", async () => {

@@ -5,15 +5,22 @@ import { Question } from "../queue/types.js";
 const fraction = z.number().min(0).max(1);
 const text = z.string().regex(/\S/, "Expected non-blank text");
 
-const ItemMark = z.strictObject({
-  itemId: ItemId,
-  /** Share of this part's available marks earned, as consumed by updateAbility. */
-  score: fraction,
-  /** The marker's confidence in its judgement. Calibration is still open (#164). */
-  markingConfidence: fraction,
-  feedback: text,
-  misconception: text.optional(),
-});
+const ItemMark = z
+  .strictObject({
+    itemId: ItemId,
+    /** Share of this part's available marks earned, as consumed by updateAbility. */
+    score: fraction,
+    /** The marker's confidence in its judgement. Calibration is still open (#164). */
+    markingConfidence: fraction,
+    /** A short verdict is sufficient for a programmatic marker (ADR-0074). */
+    feedback: text,
+    misconception: text.nullish(),
+  })
+  .transform(({ misconception, ...mark }) => ({
+    ...mark,
+    // Model replies may use null for no diagnosis. Keep one representation in core.
+    ...(misconception == null ? {} : { misconception }),
+  }));
 
 const MarkingContext = Question.pick({ itemIds: true, rubric: true });
 
