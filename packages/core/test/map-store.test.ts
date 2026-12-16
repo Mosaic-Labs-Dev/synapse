@@ -164,6 +164,42 @@ describe("initial SQLite map", () => {
     expect(() => storedCourseItems(store, estimates)).toThrow(/reference difficulty/);
   });
 
+  it("keeps property names as ordinary item IDs without paper evidence", async () => {
+    const course = sample();
+    const ids = ["__proto__", "constructor", "area"];
+    course.map = { items: ids.map((id) => ({ id, label: id })), edges: [], learnTogether: [] };
+    await store.save(course);
+    expect(store.read()).toStrictEqual(course);
+    const items = storedCourseItems(
+      store,
+      new Map(ids.map((id) => [id, { marks: 1, difficulty: 0 }])),
+    );
+    expect([...items.keys()]).toEqual(ids);
+  });
+
+  it("refuses incomplete or nonnumeric paper allocations before publishing a map", async () => {
+    const course = sample();
+    course.map = { items: [{ id: "__proto__", label: "Area" }], edges: [], learnTogether: [] };
+    course.files.push({ fileName: "paper", kind: "past-paper", year: null, number: null });
+    course.papers.push({
+      fileName: "paper",
+      year: null,
+      sections: [],
+      parts: [{ id: "Q", question: "Q", label: "", text: "Area?", share: 1 }],
+      tags: [{ partId: "Q", primary: ["__proto__"], secondary: [] }],
+      unmapped: [],
+      rejectedTags: [],
+      itemShares: {},
+    });
+    await expect(store.save(course)).rejects.toThrow(/Paper shares/);
+    expect(store.read()).toBeNull();
+    course.map.items[0]!.id = "area";
+    course.papers[0]!.tags[0]!.primary = ["area"];
+    course.papers[0]!.itemShares = { area: Number.NaN };
+    await expect(store.save(course)).rejects.toThrow();
+    expect(store.readMap()).toBeNull();
+  });
+
   it("permits repeated part keys on different papers and rolls back a bad secondary tag", async () => {
     const data = await extract(async () => {});
     const copy = structuredClone(data.papers[0]!);

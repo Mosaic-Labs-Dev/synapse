@@ -96,10 +96,19 @@ export function checkedMapData(input: unknown): MapData {
     ) {
       throw new Error("Expected one tag list per part in extraction order");
     }
+    // A calculator and its saved output can both omit the same key (#293).
+    // Derive the required IDs independently from the primary tags.
+    const primary = new Set(p.tags.flatMap((t) => t.primary));
     const shares = itemSharesFrom(p.parts, p.tags);
     if (
-      Object.keys(shares).length !== Object.keys(p.itemShares).length ||
-      Object.entries(shares).some(([id, share]) => share !== p.itemShares[id])
+      Object.keys(p.itemShares).length !== primary.size ||
+      [...primary].some(
+        (id) =>
+          !Object.hasOwn(p.itemShares, id) ||
+          !Object.hasOwn(shares, id) ||
+          !Number.isFinite(shares[id]) ||
+          shares[id] !== p.itemShares[id],
+      )
     ) {
       throw new Error("Paper shares do not match primary tags");
     }
