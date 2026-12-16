@@ -38,9 +38,6 @@ a [widget](https://github.com/Mosaic-Labs-Dev/vanilla/issues/129) and a
 [desktop shell](https://github.com/Mosaic-Labs-Dev/vanilla/issues/87) remains open.
 See [proposed ADR-0100](../../docs/decisions/0100-light-theme.md).
 
-Run `npm ci` at the repository root to link the workspace. Run `npm run build -w @synapse/ui`
-to compile the package and `npm test -- packages/ui/test` to test it.
-
 ## Standalone expression input
 
 Load `@synapse/ui/expression` only on the browser screen that needs it.
@@ -57,6 +54,8 @@ form.append(field);
 
 A successful read returns the field's current LaTeX and raw MathJSON.
 Use `parseExpressionAnswer` from `@synapse/core/expression` for literal chat LaTeX.
+Write percentages as `50\%` and decimals as `1.5`. The parser rejects unescaped
+`%` and braced commas between digits to avoid losing part of an answer.
 Keep the original message if conversion fails. The input accepts no marking key.
 See [proposed ADR-0107](../../docs/decisions/0107-expression-input.md).
 
@@ -76,3 +75,8 @@ Open the local page. Expect “Passed” after the label, fraction, placeholder 
 checks. Select all inside the field and type `6/`. Expect “Incomplete”. Type `4`.
 The result must contain `["Divide",6,4]`. The smoke page shows the current value
 for inspection. In an app, convert on submission.
+
+## Build and test
+
+Run `npm ci` at the repository root to link the workspace. Run `npm run build -w @synapse/ui`
+to compile the package and `npm test -- packages/ui/test` to test it.

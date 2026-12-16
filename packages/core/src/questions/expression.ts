@@ -15,8 +15,11 @@ function isSpacing(node: MathJsonExpression): boolean {
 
 // Ignore spacing within a product, but never count it as a whole operand.
 function missingOperand(node: MathJsonExpression): boolean {
+  // A root without a radicand can be a bare symbol instead of a Sqrt array.
   if (!Array.isArray(node))
-    return node === "Nothing" || (typeof node === "string" && /^'\s*'$/.test(node));
+    return (
+      node === "Nothing" || node === "Sqrt" || (typeof node === "string" && /^'\s*'$/.test(node))
+    );
   if (isSpacing(node) || (node[0] === "Delimiter" && node.length === 1)) return true;
   const operands = Array.from<MathJsonExpression>(node).slice(1);
   if (node[0] !== "InvisibleOperator") return operands.some(missingOperand);
@@ -24,9 +27,26 @@ function missingOperand(node: MathJsonExpression): boolean {
   return !factors.length || factors.some(missingOperand);
 }
 
-// Even nested empty groups in a script can disappear from the raw tree.
-function emptyScript(latex: string): boolean {
-  const visible = latex.replace(/\\(?:\s|space\b|text\s*\{\s*\})/g, "");
+function unsupportedSource(latex: string): boolean {
+  // A TeX comment drops the rest of a line. Keep escaped percent signs.
+  if (/(?:^|[^\\])(?:\\\\)*%/.test(latex)) return true;
+  // TeX commands can have a single unbraced digit as their argument.
+  if (/\\(?:placeholder|[hv]?phantom)(?![a-zA-Z])/.test(latex)) return true;
+
+  // Inspect past visual spacing and styles. Always parse the original source.
+  const visible = latex
+    .replace(/\\(?:[\s,;:!]|(?:enskip|enspace|space|q?quad)(?![a-zA-Z])|text\s*\{\s*\})/g, "")
+    .replace(/\\hspace\*?\s*\{[^{}]*\}|\\(?:kern|hskip)\s*[+-]?[\d.]+[a-z]{2}/g, "")
+    .replace(/\\color\s*\{[^{}]*\}|\\smash(?![a-zA-Z])(?:\s*\[[bt]*\])?/g, "")
+    .replace(/\\(?:display|text|script|scriptscript)style(?![a-zA-Z])/g, "");
+  // The parser can join digits across a braced decimal comma, even across {}.
+  if (/\d[\s~]*\{[\s~]*,[\s~]*\}[\s~]*\d/.test(visible.replace(/\{[\s~]*\}/g, ""))) return true;
+  // An empty font command can become a symbol such as "_upright".
+  if (/\\(?:math(?:rm|bf|sf|it|tt|bb|cal|frak|scr|normal)|boldsymbol)\s*\{[\s~]*\}/.test(visible))
+    return true;
+  // A style declaration can leave a script with no operand.
+  if (/(?<!\\)[_^][\s~]*(?=$|\})/.test(visible)) return true;
+  // Even nested empty groups in a script can disappear from the raw tree.
   for (const match of visible.matchAll(/[_^]\s*\{/g)) {
     let depth = 1;
     for (let i = match.index + match[0].length; i < visible.length; i++) {
@@ -43,13 +63,7 @@ function emptyScript(latex: string): boolean {
 /** Convert the final field value or literal chat LaTeX. No evaluation or marking. */
 export function parseExpressionAnswer(latex: string): ExpressionAnswer {
   const message = "Enter a complete mathematical expression";
-  // Raw parsing can silently drop an empty script or use a placeholder's hint.
-  if (
-    typeof latex !== "string" ||
-    !latex.trim() ||
-    /\\(?:placeholder|[hv]?phantom)\b/.test(latex) ||
-    emptyScript(latex)
-  )
+  if (typeof latex !== "string" || !latex.trim() || unsupportedSource(latex))
     throw new Error(message);
   try {
     const parsed = engine.parse(latex, { form: "raw" });

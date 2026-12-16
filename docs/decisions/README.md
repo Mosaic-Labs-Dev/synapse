@@ -79,6 +79,7 @@ Read these in order to see how the design got to where it is.
 | [0029](0029-iterate-from-thin-loop.md) | Build by iterating from a thin end-to-end loop | Accepted |
 | [0030](0030-marks-at-stake.md) | Marks at stake: chance of appearing × marks, with a floor for every syllabus item | Accepted; superseded in part by [0059](0059-topic-weights-bayesian-update.md) |
 | [0031](0031-rich-formats.md) | Rich formats beyond plain text | Accepted |
+| [0107](0107-expression-input.md) | Keep expression input separate from marking | Proposed (pending human review) |
 | [0032](0032-heavy-formats-prepared-ahead.md) | Heavy formats are prepared in the background, ahead of time | Accepted |
 | [0033](0033-onboarding-lesson-richness.md) | Onboarding asks how rich lessons should be | Accepted |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
@@ -115,7 +116,6 @@ Read these in order to see how the design got to where it is.
 | [0063](0063-official-hosted-server-funding.md) | The official hosted server is free in v1, with per-user cost caps; payment comes later | Proposed, on hold |
 | [0064](0064-share-everything-thin-platform-adapters.md) | The standalone app and the MCP app share everything except thin platform adapters | Accepted |
 | [0100](0100-light-theme.md) | Share the light theme as a local stylesheet | Proposed (pending human review) |
-| [0107](0107-expression-input.md) | Keep expression input separate from marking | Proposed (pending human review) |
 | [0065](0065-teaching-and-switching-cost-time.md) | Expected time counts teaching, re-teaching and switching topic, so related questions chain | Accepted (first version, pending simulator validation) |
 | [0066](0066-prior-learning-gain-per-format.md) | Learning gain for each question and teaching format depends on the student's current ability, with research-based starting values | Accepted (first version, pending simulator validation) |
 | [0067](0067-model-quality-cost-picker.md) | In chat, use the chat's model; with an API key, the student picks a quality and cost tier | Accepted |
