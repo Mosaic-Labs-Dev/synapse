@@ -16,10 +16,19 @@ export function openDatabase(path: string, migrationsDir: string = MIGRATIONS_DI
   // Opening can create a file and WAL setup can change an existing header.
   const files = migrationFiles(migrationsDir);
   const db = new DatabaseSync(path);
-  if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
-  db.exec("PRAGMA foreign_keys = ON");
-  migrateFiles(db, migrationsDir, files);
-  return db;
+  try {
+    if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
+    db.exec("PRAGMA foreign_keys = ON");
+    migrateFiles(db, migrationsDir, files);
+    return db;
+  } catch (error) {
+    try {
+      db.close();
+    } catch {
+      // Preserve the startup failure even if SQLite also reports a close error.
+    }
+    throw error;
+  }
 }
 
 /** Applies every migration not yet recorded, in number order. Returns the numbers applied. */
