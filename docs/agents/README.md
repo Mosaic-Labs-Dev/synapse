@@ -7,7 +7,7 @@ These guides back up [AGENTS.md](../../AGENTS.md). AGENTS.md holds the rules eve
 | [issue-loop.md](issue-loop.md) | Starting, working on or handing off any issue |
 | [red-team.md](red-team.md) | Reviewing a diff before a PR is marked ready |
 | [research-needed.md](research-needed.md) | A value or claim has no evidence behind it |
-| [overnight-run.md](overnight-run.md) | Running a batch of issues unattended |
+| [overnight-run.md](overnight-run.md) | Running issues unattended, for example overnight |
 
 ## Why one shared file
 
@@ -24,6 +24,7 @@ Sources: [Claude Code memory docs, "AGENTS.md" and "Share one file with other co
 | `.claude/agents/red-team.md` | Claude Code | The red-team reviewer as a subagent |
 | `.codex/hooks.json` | Codex | The same guard hook (Codex asks you to trust project hooks once, with `/hooks`) |
 | `scripts/agent-guard.mjs` | Both | Blocks pushes to `main`, force-pushes, history rewrites, destructive resets and merges |
+| `scripts/overnight/` | People | Start, revive and feed an unattended run |
 | `scripts/overnight-report.sh` | People | Morning summary of what an unattended run did |
 
 Keep `AGENTS.md` short (Claude Code's docs suggest under 200 lines per instruction file; Codex stops reading project instructions at 32 KiB by default). Put detail here instead.

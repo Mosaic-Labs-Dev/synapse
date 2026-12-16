@@ -4,7 +4,7 @@ The rules are in [AGENTS.md](../../AGENTS.md). This is the procedure, step by st
 
 ## 1. Pick and claim
 
-Eligible issues are open, assigned to the person you work for, labelled `size:S` or `size:M`, and either every issue in their `Blocked by #N` lines (or GitHub's "blocked by" relationship) is closed, or exactly one is open and its PR is ready, so you can stack on it (see [which base each issue gets](overnight-run.md#which-base-each-issue-gets)). Take them in this order:
+Eligible issues are open, unassigned or assigned to the person you work for, labelled `size:S` or `size:M`, and either every issue in their `Blocked by #N` lines (or GitHub's "blocked by" relationship) is closed, or exactly one is open and its PR is ready, so you can stack on it (see [which base each issue gets](overnight-run.md#which-base-each-issue-gets)). Take them in this order:
 
 1. `P0`, then `critical-path`, then `P1`, then `P2`. Skip `P3` unless told otherwise.
 2. Within a priority, issues that unblock the most other open issues first.
@@ -12,7 +12,7 @@ Eligible issues are open, assigned to the person you work for, labelled `size:S`
 
 Skip and comment on an issue that has no "Done when" criteria, or is `size:L` (split it first, or ask for it to be split). Never take an issue that has an open PR linked to it.
 
-Claiming means: comment `Working on this.` on the issue, then create the branch and open a draft PR after the first push. In an unattended run the orchestrator assigns issues, and you take only the one you were given.
+Claiming means: comment `Working on this.` on the issue, then create the branch and open a draft PR after the first push. In an unattended run, `scripts/overnight/next-issue.mjs` picks the issue and its base branch, and you take only the one you were given.
 
 ## 2. Read first
 

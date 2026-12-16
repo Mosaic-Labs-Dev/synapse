@@ -1,21 +1,29 @@
-# Running a batch of issues unattended
+# Running issues unattended
 
-How to hand a batch of issues to coding agents (Claude Code and Codex) and have them worked through overnight without breaking `main` or inventing values. Status: **proposed**; nothing here runs until a maintainer starts it.
+How coding agents (Claude Code or Codex) work through the open issues on their own, for example overnight, without breaking `main` or inventing values. Nothing merges while it runs: a maintainer reviews and merges in the morning.
 
 ## The shape
 
 ```
-evening: pick batch ─▶ readiness check ─▶ fix gaps ─▶ start
-night:   orchestrator ─▶ worker per issue (own worktree) ─▶ draft PR ─▶ CI ─▶ red team (other tool) ─▶ ready PR
-morning: scripts/overnight-report.sh ─▶ review, merge, decide research issues
+start:   scripts/overnight/supervise.sh claude      (on the maintainer's own machine)
+loop:    pick the next ready issue ─▶ agent works it in its own worktree ─▶ draft PR ─▶ red team (other tool) ─▶ ready PR ─▶ report on the issue
+stops:   no issue ready, or usage limit ─▶ supervisor tries again every 10 minutes
+morning: scripts/overnight-report.sh ─▶ review, merge stacks bottom up, decide Proposed values
 ```
 
-## 1. Evening: choose the batch
+## 1. What gets worked
 
-- Put the batch in a GitHub **milestone** named `overnight-YYYY-MM-DD`, and assign every issue in it to the person the agents work for.
-- Each issue needs: a "Done when" list, `size:S` or `size:M`, one area label, a priority, and `Blocked by #N` lines for anything it depends on.
-- `research-needed` issues are good overnight work: they produce a sourced note and a proposed value, and they don't touch running code.
-- Run the **readiness check**: an agent reads every issue in the milestone and lists the ones that fail the list above, plus any dependency cycles and any issue whose blocker is outside the batch and still open. Fix those, or drop them from the milestone, before starting.
+There is no hand-picked batch. The run takes **every open issue** that an agent can finish on its own, in order, until none are ready or the usage limit runs out. It skips:
+
+- epics (`type:epic`), decisions for people (`type:decision-review`), open questions (`type:question`);
+- issues marked `status:blocked` or `status:needs-info`, and `size:L` issues (split them first);
+- issues assigned to someone other than the person the agents work for;
+- issues that already have an open PR;
+- issues it has given up on this run (listed in `~/.vanilla-agents/skip`).
+
+`research-needed` issues are included: they produce a sourced note and a proposed value, and don't touch running code.
+
+To keep an issue out of the run, give it one of the labels above (usually `status:blocked` or `type:decision-review`).
 
 ## 2. Order and dependencies
 
@@ -42,7 +50,7 @@ main ── PR for #15 (base main)
 
 - Each stacked PR shows only its own change, because its base is the branch below it.
 - The PR body says `Stacked on #<PR below>` as its first line, so the chain can be read from any PR in it.
-- If the PR below changes after a stacked PR started (say, a red-team fix), the worker on the stacked PR merges the lower branch into its own branch and re-runs `npm run check`. No rebases or force-pushes.
+- If the PR below changes after a stacked PR started (say, a red-team fix), whoever next works on the stacked PR merges the lower branch into its own branch and re-runs `npm run check`. No rebases or force-pushes.
 - A stacked PR is only ready if every PR below it is ready. If a lower PR gets stuck as a draft, everything above it stays a draft too, and the morning report says which PR the stack is stuck on.
 
 ### Merging stacks in the morning
@@ -55,12 +63,20 @@ Merge from the bottom of each stack up, one PR at a time:
 
 Independent PRs (base `main`) can be merged in any order.
 
-## 3. Parallelism
+## 3. One issue at a time
 
-- One worker per issue, each in its own `git worktree` and branch, so workers never share a working directory.
-- **At most one worker per area label at a time.** Issues in the same area tend to touch the same files; this keeps merge conflicts rare without guessing a number.
-- The total number of workers is set by the budget for the night (each tool's own usage or spend limit), not by a fixed figure. Record the number used in the morning report so the next run can be sized from data.
-- Workers run headless (`claude -p` for Claude Code, `codex exec` for Codex) with the repository's instructions loaded, and with the guard hook active ([scripts/agent-guard.mjs](../../scripts/agent-guard.mjs)).
+The run works one issue at a time, each in a fresh `git worktree` under `~/.vanilla-agents/worktrees/`, so the agent never touches your own checkout. One at a time keeps merge conflicts out of the night and keeps the stacking simple. A lock file stops a second copy starting.
+
+The pieces, all in `scripts/overnight/`:
+
+| Script | Does |
+|---|---|
+| `next-issue.mjs` | Picks the next ready issue and its base branch (section 2). Read-only |
+| `run.sh` | Works issues one after another; resumes an unfinished issue first; exits when nothing is ready or the agent stops |
+| `supervise.sh` | Starts `run.sh`, then starts it again every 10 minutes, so the run picks up after a usage limit resets or when a blocker's PR becomes ready |
+| `red-team.sh` | Runs the red-team review of a PR in a fresh session of the other tool |
+
+State and logs live in `~/.vanilla-agents/`: `run.log` (one line per event), `logs/issue-N.log` (the agent's full output), `current` (the issue in progress), `skip`.
 
 ## 4. Review gates
 
@@ -80,19 +96,38 @@ A PR is marked **ready** only when all of these pass; otherwise it stays a **dra
 | Blocked by another issue | Adds `Blocked by #N`, comments, stops | Issue comment |
 | CI fails on the PR | Fixes it within the issue's scope; if the same failure comes back after one fix, stops | Draft PR with the log in a comment |
 | CI fails on something it didn't change | Opens `type:bug` with the log, stops | New issue |
-| `main` goes red | All workers stop starting new issues; one worker takes the fix as `P0` | Morning report, first line |
+| `main` goes red | The next issue the run picks is the `P0` fix, if one is filed | Morning report, first line |
 | Guard hook blocks a command | Stops and reports; never works around it | Issue report |
-| Worker crashes or runs out of budget | The orchestrator marks the issue `status:blocked` with a comment | Morning report |
+| Usage limit reached | The run stops; the supervisor starts it again every 10 minutes, and it resumes the same issue once the limit resets | `~/.vanilla-agents/run.log` |
+| Agent ends without a report | The run resumes the issue; after `MAX_TRIES` unfinished tries it posts `Status: stopped` and moves on | Issue comment; morning report |
 
 ## 6. Morning
 
-Run `scripts/overnight-report.sh <milestone>`. It lists, per issue: PR and state (ready, draft, none), checks, red-team unsupported count, new issues opened, and minutes taken against the size label. Then:
+Run `scripts/overnight-report.sh` (it reads the run's start time from `~/.vanilla-agents/started`). It lists, per issue: PR and state (ready, draft, none), checks, red-team unsupported count, new issues opened, and minutes taken against the size label. Then:
 
 1. Merge ready PRs bottom up through any stacks (or say which to merge).
 2. Read the drafts' last comments; requeue, split or rewrite those issues.
 3. Decide the research issues' proposed values (they stay `Proposed` until a person accepts them).
-4. Compare minutes taken with `size:` estimates, to size the next batch from data.
+4. Compare minutes taken with `size:` estimates, so size labels come from data.
 
-## Where it runs
+## Starting and stopping
 
-On the maintainer's own machine (WSL, clone under `~/code/`), with `gh` signed in, so the agents use the same credentials and the guard hook runs locally. Cloud runners (Claude Code on the web, Codex cloud) work too, but each needs the repository's hooks trusted and its own GitHub access.
+Run it on your own machine (in WSL on Windows), not from a cloud session, so commits and PRs are made with your own `gh` and git identity.
+
+Once:
+
+1. `gh auth status` shows you signed in, and `git config user.name` / `user.email` are your name and GitHub noreply email.
+2. Claude Code: open `claude` in the repo once and trust the folder. Codex: open `codex` in the repo once, trust it, and approve the project hook with `/hooks` (Codex skips untrusted project hooks).
+3. Keep the machine awake overnight (Windows: Settings > System > Power, sleep "Never" while plugged in).
+
+Each run:
+
+```bash
+cd ~/code/vanilla && git switch main && git pull
+rm -rf ~/.vanilla-agents/STOP ~/.vanilla-agents/started ~/.vanilla-agents/skip
+scripts/overnight/supervise.sh claude      # or: codex
+```
+
+Leave the terminal open. To stop after the current issue: `touch ~/.vanilla-agents/STOP`. To stop at once: Ctrl-C (the issue resumes next time).
+
+`run.sh` uses `claude -p --permission-mode auto --permission-prompts none` ([Claude Code headless docs](https://code.claude.com/docs/en/headless)) or `codex exec --sandbox workspace-write --approve-for-me` with network access on ([Codex non-interactive docs](https://developers.openai.com/codex/noninteractive)). If your plan has no auto mode, set `CLAUDE_PERMISSION_MODE` to another mode.

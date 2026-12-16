@@ -25,7 +25,7 @@ Synapse is an open-source AI tutor that prepares a student for a specific exam. 
 
 The full version is [docs/agents/issue-loop.md](docs/agents/issue-loop.md). In short:
 
-1. **Claim.** Only work on an issue assigned to the person you work for whose blockers (`Blocked by #N`) are merged, or that you can stack on one ready blocker PR ([overnight-run.md](docs/agents/overnight-run.md#which-base-each-issue-gets)). One issue at a time.
+1. **Claim.** Only work on an issue that is unassigned or assigned to the person you work for (assign it to them when you start), whose blockers (`Blocked by #N`) are merged, or that you can stack on one ready blocker PR ([overnight-run.md](docs/agents/overnight-run.md#which-base-each-issue-gets)). One issue at a time.
 2. **Read first.** The issue, every ADR it links, every ADR for its area, and the rows in `docs/parameters.md` it touches. If the issue contradicts an accepted ADR, stop and hand off.
 3. **Plan.** Write a short plan as the first comment on your draft PR: files to change, tests to add, values involved and where each comes from.
 4. **Build** on a branch from fresh `main`, in the shared core unless the work is genuinely about one platform.
@@ -40,7 +40,7 @@ The full version is [docs/agents/issue-loop.md](docs/agents/issue-loop.md). In s
 - Never commit secrets, API keys, personal data or student data. Keys go in `.env`.
 - Never leave `main` broken. If `main` is red, fixing it is `P0` and comes before anything else.
 - Never change labels, branch protection, repo settings or CI to make your work pass. Never skip, delete or loosen a test to get green.
-- Never start work assigned to someone else, and never widen an issue's scope. Unrelated findings become new issues.
+- Never start work assigned to someone else (anyone other than the person you work for), and never widen an issue's scope. Unrelated findings become new issues.
 
 ## No guessed values
 
