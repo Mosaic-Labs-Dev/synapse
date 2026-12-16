@@ -129,11 +129,11 @@ export function designPage() {
           <h2>Type</h2>
           <dl class="type">
             <div>
-              <dt class="heading">Bodoni Moda <em>Italic</em></dt>
+              <dt class="heading">Latin Modern Roman <em>Italic</em></dt>
               <dd><code>--font-heading</code></dd>
             </div>
             <div>
-              <dt>DM Sans</dt>
+              <dt>Latin Modern Roman <strong>Bold</strong></dt>
               <dd><code>--font-interface</code></dd>
             </div>
           </dl>

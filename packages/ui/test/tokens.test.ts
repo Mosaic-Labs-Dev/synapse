@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { inlineTokenCss } from "@synapse/ui/inline";
 
@@ -72,14 +73,40 @@ describe("shared themes", () => {
     expect(reflected.pixels).toEqual(original.pixels);
   });
 
-  it("embeds all fonts, notices and the grain with system fallbacks and a true italic", () => {
+  it("shares one serif for both roles and includes the complete offline font licence", () => {
     expect(css).not.toMatch(/@import|url\((?!"data:)|<\/style/i);
-    expect(css.match(/data:font\/woff2;base64,d09GMg/g)).toHaveLength(3);
-    expect(css).toContain("The Bodoni Moda Project Authors");
-    expect(css).toContain("The DM Sans Project Authors");
-    expect(css).toContain("SIL OPEN FONT LICENSE Version 1.1");
-    expect(css).toMatch(/font-family: "Bodoni Moda";\s*font-style: italic;/);
-    expect(css).toContain('--font-heading: "Bodoni Moda", Georgia, "Times New Roman", serif;');
-    expect(css).toContain('--font-interface: "DM Sans", system-ui, sans-serif;');
+    expect(light).toContain(
+      '--font-heading: "Latin Modern Roman", Georgia, "Times New Roman", serif;',
+    );
+    expect(light).toContain("--font-interface: var(--font-heading);");
+    expect(css).toContain("https://mirrors.ctan.org/fonts/lm.zip");
+    const licence = new URL("../assets/latin-modern/GUST-FONT-LICENSE.TXT", import.meta.url);
+    expect(css).toContain(readFileSync(licence, "utf8"));
+    expect(css.match(/@font-face/g)).toHaveLength(4);
   });
+
+  it.each([
+    ["lmroman10-regular", "Latin Modern Roman", "normal", "normal"],
+    ["lmroman10-italic", "Latin Modern Roman", "italic", "normal"],
+    ["lmroman10-bold", "Latin Modern Roman", "normal", "bold"],
+    ["lmmono10-regular", "Latin Modern Mono", "normal", "normal"],
+  ])(
+    "embeds the original %s OpenType file under its own style and weight",
+    (face, family, style, weight) => {
+      const file = new URL(`../assets/latin-modern/${face}.otf`, import.meta.url);
+      const bytes = readFileSync(file);
+      expect(bytes.toString("ascii", 0, 4)).toBe("OTTO");
+      const rule = css
+        .match(/@font-face\s*\{[^}]*\}/g)
+        ?.find(
+          (block) =>
+            block.includes(`font-family: "${family}";`) &&
+            block.includes(`font-style: ${style};`) &&
+            block.includes(`font-weight: ${weight};`),
+        );
+      expect(rule).toBeDefined();
+      const embedded = /url\("data:font\/otf;base64,([^"]+)"\)/.exec(rule!)![1]!;
+      expect(Buffer.from(embedded, "base64").equals(bytes)).toBe(true);
+    },
+  );
 });

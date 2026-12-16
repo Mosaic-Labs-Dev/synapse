@@ -43,6 +43,9 @@ it("streams the whole upload and pauses for one confirmation before creating a r
   const { app, submit, review, dir } = await setup(llm);
   const page = await (await app.request("/")).text();
   expect(page).toContain("Sort files");
+  expect(page).toMatch(/body\s*\{[^}]*font-family: var\(--font-interface\)/);
+  expect(page).toMatch(/input,\s*button,\s*select,\s*textarea\s*\{\s*font: inherit;/);
+  expect(page).toMatch(/input::file-selector-button\s*\{\s*font: inherit;/);
   expect(page).toContain("@media (prefers-color-scheme: dark)");
   expect(page).toMatch(/input,\s*select\s*\{[^}]*background: var\(--paper\)/);
   expect(page).toMatch(/input::file-selector-button\s*\{[^}]*background: var\(--ink\)/);

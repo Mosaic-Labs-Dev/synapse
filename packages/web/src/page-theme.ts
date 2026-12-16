@@ -16,6 +16,19 @@ export function pageTheme() {
         font-family: var(--font-interface);
         overflow-wrap: anywhere;
       }
+      pre,
+      code {
+        font-family: "Latin Modern Mono", monospace;
+      }
+      input,
+      button,
+      select,
+      textarea {
+        font: inherit;
+      }
+      input::file-selector-button {
+        font: inherit;
+      }
       h1,
       h2,
       h3 {

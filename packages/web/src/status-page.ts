@@ -58,7 +58,6 @@ export function statusPage(
           input,
           button,
           select {
-            font: inherit;
             box-sizing: border-box;
             width: 100%;
             min-width: 0;

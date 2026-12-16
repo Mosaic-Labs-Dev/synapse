@@ -1,5 +1,39 @@
 # Bundled fonts
 
+## Latin Modern Roman and Mono
+
+The theme embeds four unmodified OpenType files from Bogusław Jackowski and
+Janusz M. Nowacki, *Latin Modern*, distribution 2.005. Copyright 2003–2021
+B. Jackowski and J. M. Nowacki on behalf of TeX Users Groups. Donald Knuth
+designed the original Computer Modern family. Keep the
+[GUST Font License](latin-modern/GUST-FONT-LICENSE.TXT) and access to the
+[complete distribution](https://mirrors.ctan.org/fonts/lm.zip) with the fonts.
+See [CTAN](https://ctan.org/pkg/lm) for the package and maintenance status.
+These fonts retain their own licence.
+
+Compare SHA-256 against the files under `fonts/opentype/public/lm` in a TeX
+distribution or the matching names in the archive.
+
+```text
+22deb6d3be3ffcb40b33f0e010afb256c677d97c2a2bdee1f5740cdc97751558  lmmono10-regular.otf
+102fe06c430a8b681b2bf6876b7cd967ae4d47b4b6b41d915eb7913b726d9fb1  lmroman10-bold.otf
+c1fce25075567bb8dbf2151658c3b442690041db17a2d49fc9e55905ea5b7169  lmroman10-italic.otf
+1aa18cfefa58132c52ce5de70db1fd1154201c19cd2b2cdaffba4906a33e6852  lmroman10-regular.otf
+```
+
+The [inline helper](../src/inline.ts) includes this notice of licence and the
+distribution URL in CSS comments. The browser loads only local data URLs.
+CSS size includes the four full fonts, base64 overhead and both grain tiles.
+
+The web app uses Mono for raw diagnostics and token names. To verify the
+fixed pitch, inspect the font's `post` and `hmtx` tables. The `isFixedPitch`
+flag is set and every printable ASCII glyph has the same advance width.
+
+## Earlier specimens
+
+The files below remain available to reproduce [#116](https://github.com/Mosaic-Labs-Dev/vanilla/issues/116).
+The current stylesheet omits them.
+
 The fonts retain the SIL Open Font License 1.1, separate from the project's MIT licence.
 Keep each family's copyright notice and licence with its files. The Latin WOFF2 files
 are unmodified copies from Fontsource at
@@ -20,7 +54,7 @@ The [welcome mockup](../../../docs/design/images/onboarding-welcome.jpg)
 leaves an open patch between the logo and the heading. The tile is its centre
 128 × 128 pixels in sRGB, with no resizing, recolouring or additional opacity.
 The [logo](../../../docs/design/images/logo.jpg) supplies a solid drop and
-two parts of the brush stroke. The sampling windows and font pairing reflect
+two parts of the brush stroke. The sampling windows reflect
 team judgement about the [visual direction](../../../docs/design/README.md).
 The visual match is **unverified** and open for [review](https://github.com/Mosaic-Labs-Dev/vanilla/issues/343).
 
