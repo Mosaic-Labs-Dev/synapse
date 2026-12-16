@@ -49,6 +49,19 @@ describe("SQLite learner record", () => {
     }
   });
 
+  it("retains item IDs that also name JavaScript object properties", () => {
+    const db = openDatabase(":memory:");
+    const learner = new TutorLog(db).localLearner();
+    const store = new LearnerStore(db);
+    const ability = { mean: 0, uncertainty: 1 };
+    store.setAbility(learner, "__proto__", ability);
+    store.setFsrs(learner, "__proto__", state);
+    const record = store.read(learner)!;
+    expect(Object.entries(record.abilities)).toEqual([["__proto__", ability]]);
+    expect(Object.entries(record.fsrs)).toEqual([["__proto__", state]]);
+    db.close();
+  });
+
   it("updates one item or override source without replacing any other state", () => {
     const db = openDatabase(":memory:");
     const log = new TutorLog(db);

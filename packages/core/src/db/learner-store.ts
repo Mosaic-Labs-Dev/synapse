@@ -51,15 +51,27 @@ export class LearnerStore {
       const tunableOverrides: LearnerRecord["tunableOverrides"] = Object.create(null);
       for (const { tunableId, source, valueJson, setAt, note } of overrides) {
         const entry = (tunableOverrides[tunableId] ??= {});
-        entry[source] = { value: JSON.parse(valueJson), setAt, ...(note === null ? {} : { note }) };
+        entry[source] = OverrideValue.parse({
+          value: JSON.parse(valueJson),
+          setAt,
+          ...(note === null ? {} : { note }),
+        });
       }
-      return LearnerRecord.parse({
-        studentId: learnerId,
-        ...(row.examDate === null ? {} : { examDate: row.examDate }),
-        abilities: Object.fromEntries(abilities.map(({ itemId, ...ability }) => [itemId, ability])),
-        fsrs: Object.fromEntries(states.map(({ itemId, ...state }) => [itemId, state])),
+      // Validate each row before indexing it. Parsing the assembled dictionaries
+      // as Zod records would omit a valid ItemId named "__proto__".
+      return {
+        studentId: LearnerRecord.shape.studentId.parse(learnerId),
+        ...(row.examDate === null
+          ? {}
+          : { examDate: LearnerRecord.shape.examDate.parse(row.examDate) }),
+        abilities: Object.fromEntries(
+          abilities.map(({ itemId, ...ability }) => [ItemId.parse(itemId), Ability.parse(ability)]),
+        ),
+        fsrs: Object.fromEntries(
+          states.map(({ itemId, ...state }) => [ItemId.parse(itemId), FsrsState.parse(state)]),
+        ),
         tunableOverrides,
-      });
+      };
     } finally {
       this.db.exec("RELEASE read_learner");
     }
@@ -119,7 +131,8 @@ export class LearnerStore {
     entry: OverrideValue,
   ): void {
     const { value, setAt, note } = OverrideValue.parse(entry);
-    const valueJson = JSON.stringify(z.json().parse(value));
+    z.json().parse(value);
+    const valueJson = JSON.stringify(value);
     const now = utcNow();
     this.db
       .prepare(
