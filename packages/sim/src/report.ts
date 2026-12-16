@@ -153,13 +153,18 @@ export function renderReport(rows: readonly ReportRow[], targets: readonly numbe
   for (const c of COMPARISONS) {
     if (!policies.has(c.rule) || !policies.has(c.against)) continue;
     const { stats, insufficient } = compare(cells, c.rule, c.against);
-    const all = [...stats.values()];
-    const passes = all.every((s) => s.low > 0);
-    const result = insufficient.size ? "incomplete" : passes ? "PASSES" : "does not pass";
+    const outcomes = [...stats.values()].map(verdict);
+    const wins = outcomes.filter((v) => v === "better").length;
+    const losses = outcomes.filter((v) => v === "worse").length;
+    const ties = outcomes.length - wins - losses;
     const cellsCompared = stats.size + insufficient.size;
-    const losses = all.filter((s) => s.high < 0).length;
+    // ADR-0055 requires a win in every cell. Missing pairs cannot undo a tie or loss.
+    const result = losses || ties ? "does not pass" : insufficient.size ? "incomplete" : "PASSES";
+    const counts = [`better in ${wins} of ${cellsCompared} cells`, `worse in ${losses}`];
+    if (ties) counts.push(`tied in ${ties}`);
+    if (insufficient.size) counts.push(`insufficient pairs in ${insufficient.size}`);
     lines.push(
-      `### ${c.label}: ${result} (better in ${all.filter((s) => s.low > 0).length} of ${cellsCompared} cells, worse in ${losses})`,
+      `### ${c.label}: ${result} (${counts.join(", ")})`,
       "",
       "| Student model and scenario | Pairs | Difference | 95% interval | Result |",
       "| --- | --- | --- | --- | --- |",

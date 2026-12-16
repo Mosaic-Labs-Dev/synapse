@@ -25,7 +25,9 @@ Past runs and what they found are in [docs/evidence](../../docs/evidence/README.
 Run `npm run sim -- report first.jsonl second.jsonl` with compatible inputs. Each scenario groups one student model, exam horizon, break rule, stop setting, world, end-on-win setting and sweep name. Legacy rows with an unrecorded world or end-on-win setting stay separate from rows with explicit values.
 
 - **Pairs** counts students with both policy results on the same held-out paper. Different students may have different papers. The summary table counts individual runs.
-- **Incomplete** means at least one scenario has fewer than two pairs for that comparison. It has no paired interval, even if another scenario favours the rule.
+- **Coverage** includes every scenario that contains either policy in a comparison. For example, adding a sweep of full v1 alone to a complete grid leaves the comparison with random incomplete. A sweep containing neither policy has no effect on that comparison. The reporter skips a comparison if either policy is absent from the entire input.
+- **Insufficient pairs** means a scenario has fewer than two matches. It counts toward the total but has no paired interval.
+- **Does not pass** means at least one measured scenario has a loss or a tie. Missing pairs elsewhere still appear in the heading. When every available interval favours the rule, the result is **incomplete** if any scenario lacks enough pairs and **PASSES** otherwise. With no intervals the result is **incomplete**.
 - The reporter rejects a second observation for the same student, policy and scenario. The simulator appends to its output, so use a fresh path for each run. Keep course, seed and tunables consistent and give each sweep a distinct name. The rows omit seeds and raw override values.
 
 Earlier combined sweep verdicts could depend on file order. See [the reproduction and recovery steps](../../docs/research/203-simulator-pairs.md) before citing them.
