@@ -16,7 +16,7 @@ Only studies that assign success at random address the first point. None found a
 
 ## Evidence
 
-**Kornell, N., Klein, P. J. & Rawson, K. A. (2015). [Retrieval attempts enhance learning, but retrieval success (versus failure) does not matter](https://doi.org/10.1037/a0037850). Journal of Experimental Psychology: Learning, Memory, and Cognition 41(1), 283–294.** Read from the [authors' copy](https://sites.williams.edu/nk2/files/2011/08/Kornell.Klein_.Rawson.2015.pdf). Every item first got a 4 to 6 second retrieval attempt. Then, at random, either the whole answer was shown to **copy** (the "failure" condition) or a strong **fragment** was shown to complete (near-certain "success"). Word pairs; final test about 2 minutes later (3a also 24 hours).
+**Kornell, N., Klein, P. J. & Rawson, K. A. (2015). [Retrieval attempts enhance learning, but retrieval success (versus failure) does not matter](https://doi.org/10.1037/a0037850). Journal of Experimental Psychology: Learning, Memory, and Cognition 41(1), 283–294.** The design and directions below follow the [authors' copy](https://sites.williams.edu/nk2/files/2011/08/Kornell.Klein_.Rawson.2015.pdf) as read in an earlier review of this note; that copy returned 403 on 2026-12-16, so the per-experiment figures in the table (n, means, d, F, p) are **unverified** against the paper. Every item first got a 4 to 6 second retrieval attempt. Then, at random, either the whole answer was shown to **copy** (the "failure" condition) or a strong **fragment** was shown to complete (near-certain "success"). Word pairs; final test about 2 minutes later (3a also 24 hours).
 
 | Experiment | n | Copy (failure, then answer) | Fragment (success) | Direction |
 |---|---:|---:|---:|---|
@@ -61,4 +61,4 @@ So parity is a scenario worth testing, not an estimate.
 
 ## Sources and access
 
-Checked 2026-12-16. Pashler et al. (2005) and Fazio et al. (2010) were read from the author's and PubMed Central copies; Kornell et al. (2015) from its abstract only. Rowland (2014) figures are as cited in ADR-0066.
+Checked 2026-12-16. Pashler et al. (2005) and Fazio et al. (2010) were read from the author's and PubMed Central copies; Kornell et al. (2015): the design and directions come from the authors' full-text copy as read in an earlier review; on 2026-12-16 that copy returned 403 and the publisher and index pages were gated, so the table's figures are **unverified**. The conclusion (parity is a scenario, not an estimate) does not depend on them. Rowland (2014) figures are as cited in ADR-0066.
