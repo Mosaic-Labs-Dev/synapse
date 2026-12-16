@@ -117,3 +117,36 @@ describe("runner", () => {
     expect(renderReport(rows, [5])).toContain("ADR-0051 beats random");
   });
 });
+
+describe("worlds and session rules", () => {
+  it("runs both worlds, with and without ending on a win", async () => {
+    const tunables = await loadTunables();
+    const cells = (endOnWin: boolean) =>
+      (["full-v1", "no-teaching-switch-costs"] as const).map((policy) => ({
+        model: "matched" as const,
+        daysToExam: 4,
+        policy,
+        breaks: "fixed" as const,
+        followStopRule: false,
+        endOnWin,
+        sweepName: "none",
+      }));
+    for (const world of ["evidence", "run-001"] as const) {
+      const config = { course, tunables, students: 2, seed: 5, kappa: 1, targets: [5], world };
+      const plain = runCells(config, cells(false));
+      const win = runCells(config, cells(true));
+      for (const row of [...plain, ...win]) {
+        expect(row.world).toBe(world);
+        // The cost ablation still teaches untaught items.
+        expect(row.lessons).toBeGreaterThan(0);
+      }
+      const rate = (rows: typeof plain) =>
+        rows.reduce((s, r) => s + r.sessionsEndingOnWin, 0) /
+        Math.max(
+          1,
+          rows.reduce((s, r) => s + r.sessions, 0),
+        );
+      expect(rate(win)).toBeGreaterThanOrEqual(rate(plain));
+    }
+  });
+});
