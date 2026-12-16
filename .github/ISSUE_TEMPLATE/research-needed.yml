@@ -1,0 +1,69 @@
+name: Research needed
+description: A value or claim has no evidence behind it yet. Research it from data and the literature before anyone decides it.
+labels: ["research-needed", "type:spike", "status:needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        How these issues are worked is in [docs/agents/research-needed.md](https://github.com/Mosaic-Labs-Dev/synapse/blob/main/docs/agents/research-needed.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: Value or claim
+      description: What needs evidence, and its parameter ID in docs/parameters.md if it has one.
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where it is used
+      description: Files, decision records, and what changes if the value is wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Candidate sources
+      description: Data we could measure it from (simulator, extracted maps, past papers, public datasets) and literature to check.
+  - type: textarea
+    id: learn
+    attributes:
+      label: Could it be learned instead?
+      description: Fitted per student, derived from the maths, or tuned in the simulator, rather than fixed.
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      value: |
+        - [ ] Research note in docs/research/ with linked sources
+        - [ ] Recommended value or method, with how confident we are
+        - [ ] Parameter row and decision record updated as Proposed
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Extraction
+        - Student model
+        - Selector
+        - Question generation
+        - Marking
+        - Simulator
+        - Database
+        - Apps (MCP server, widget, standalone app)
+        - Docs
+        - Infra / CI
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: critical-path
+    attributes:
+      label: Does this block other work?
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: true

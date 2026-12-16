@@ -25,4 +25,6 @@ Closes #
 - [ ] Tested locally
 - [ ] Docs or README updated if behaviour changed
 - [ ] New design decision has an ADR, and new or changed hard-coded values are in `docs/parameters.md`
+- [ ] Every new value and claim has a source, or a linked `research-needed` issue
+- [ ] Red-team table posted on this PR ([how](docs/agents/red-team.md)), with no unsupported rows
 - [ ] No secrets, API keys or personal data committed
