@@ -18,6 +18,7 @@ import {
   type FocusSettings,
   type ItemBelief,
   type PickContext,
+  type PracticeFormat,
   type SelectorSettings,
   type StudyTimeForecast,
 } from "@synapse/core";
@@ -29,6 +30,24 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
 
 export type BreakRule = "fixed" | "focus-model" | "none";
+
+/** One answer's hypothetical evidence: a score in [0, 1] for one item. */
+export interface ProbeUpdate {
+  itemId: string;
+  score: number;
+}
+
+/**
+ * What a probe sees at each pick (#493). `nextPick` applies hypothetical
+ * evidence to a copy of the selector's beliefs and returns the pick that would
+ * follow, drawing samples from `random`. It never changes the run.
+ */
+export interface PickProbe {
+  pick: Candidate;
+  /** Every scored candidate at this pick, best first, scored with a fixed draw. */
+  candidates: readonly Candidate[];
+  nextPick(updates: readonly ProbeUpdate[], random: () => number): Candidate | undefined;
+}
 
 export interface RunConfig {
   policy: Policy;
@@ -56,6 +75,8 @@ export interface RunConfig {
   seed: number;
   /** Mark totals to report minutes-to-reach for. */
   targets: readonly number[];
+  /** Called at each regular pick, before the student answers. Leaves the run unchanged. */
+  probe?: (probe: PickProbe) => void;
 }
 
 export interface RunResult {
@@ -163,6 +184,23 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
       const ctx = context(now, previous, believedFocus);
       const pick = choose(config.policy, ctx);
       if (!pick) break;
+      if (config.probe) {
+        const focus = believedFocus;
+        config.probe({
+          pick,
+          candidates: scoreCandidates({ ...ctx, random: seeded(0) }),
+          nextPick(updates, random) {
+            const after = new Map(beliefs);
+            for (const { itemId, score } of updates) {
+              const own = itemId === pick.itemId;
+              const lesson = own ? pick.lessonFormat : undefined;
+              const format = own ? pick.questionFormat : "worded";
+              after.set(itemId, updatedBelief(itemId, lesson, format, score, now, after));
+            }
+            return choose(config.policy, { ...context(now, pick.itemId, focus, after), random });
+          },
+        });
+      }
 
       if (stopSuggestion(pick.score, worth, 1, config.focus) === "below-worth-of-a-minute") {
         result.stopsSuggested++;
@@ -241,13 +279,18 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   result.calibrationError = result.questions > 0 ? calibrationTotal / result.questions : 0;
   return result;
 
-  function context(now: Date, previous: string | undefined, focus: number): PickContext {
+  function context(
+    now: Date,
+    previous: string | undefined,
+    focus: number,
+    beliefMap: ReadonlyMap<string, ItemBelief> = beliefs,
+  ): PickContext {
     const effects = focusEffects(focus, config.focus);
     return {
       now,
       examDate: config.examDate,
       items,
-      beliefs,
+      beliefs: beliefMap,
       ...(previous ? { hopsFromPrevious: hopsFrom(previous, items, s.hopCap) } : {}),
       speedFactor: Math.exp(logSpeed.mean),
       focus: effects,
@@ -344,23 +387,31 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     return factor;
   }
 
-  /** The selector updates its beliefs from the answer alone (ADR-0071, ADR-0051, ADR-0058). */
-  function learnFromAnswer(
-    pick: Candidate,
-    outcome: { correct: boolean; answerMinutes: number },
+  /**
+   * One item's belief after a score in [0, 1] (C69). Only a clear 1 or 0 is an
+   * FSRS review; a partial score leaves memory alone (B24).
+   */
+  function updatedBelief(
+    itemId: string,
+    lessonFormat: Candidate["lessonFormat"],
+    questionFormat: PracticeFormat,
+    score: number,
     now: Date,
-  ) {
-    const item = items.get(pick.itemId)!;
-    const belief = beliefs.get(pick.itemId)!;
-    const guessing = pick.questionFormat === "multiple-choice" ? 0.25 : 0;
+    from: ReadonlyMap<string, ItemBelief>,
+  ): ItemBelief {
+    const item = items.get(itemId)!;
+    const belief = from.get(itemId)!;
+    const guessing = questionFormat === "multiple-choice" ? 0.25 : 0;
     let ability = updateAbilityWith(
       belief.ability,
       { difficulty: item.difficulty, discrimination: s.discrimination, guessing },
-      outcome.correct ? 1 : 0,
+      score,
     );
     let memory = belief.memory;
     if (memory) {
-      memory = s.fsrs.review(memory, outcome.correct ? "good" : "again", now, 0.9);
+      if (score === 1 || score === 0) {
+        memory = s.fsrs.review(memory, score === 1 ? "good" : "again", now, 0.9);
+      }
     } else {
       // The selector's own model of learning: the expected gain it scored with.
       const chance = chanceCorrect(belief.ability.mean, {
@@ -368,22 +419,42 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
         discrimination: s.discrimination,
         guessing: 0,
       });
-      const gain = pick.lessonFormat
+      const gain = lessonFormat
         ? s.lessonGain *
-          (options.formatGains ? s.lessonGainMultiplier[pick.lessonFormat] : 1) *
+          (options.formatGains ? s.lessonGainMultiplier[lessonFormat] : 1) *
           Math.exp(s.assistance.intercept - s.assistance.slope * chance)
         : s.delta *
-          (options.formatGains ? s.questionGainMultiplier[pick.questionFormat] : 1) *
+          (options.formatGains ? s.questionGainMultiplier[questionFormat] : 1) *
           (chance + (1 - chance) * s.wrongAnswerShare);
       ability = { ...ability, mean: ability.mean + gain };
       // C43 (guess): an item counts as learned on its first correct answer.
-      if (outcome.correct) memory = s.fsrs.review(undefined, "good", now, 0.9);
+      if (score === 1) memory = s.fsrs.review(undefined, "good", now, 0.9);
     }
-    beliefs.set(pick.itemId, {
+    return {
       ability,
-      taught: belief.taught || pick.lessonFormat !== undefined,
+      taught: belief.taught || lessonFormat !== undefined,
       ...(memory ? { memory } : {}),
-    });
+    };
+  }
+
+  /** The selector updates its beliefs from the answer alone (ADR-0071, ADR-0051, ADR-0058). */
+  function learnFromAnswer(
+    pick: Candidate,
+    outcome: { correct: boolean; answerMinutes: number },
+    now: Date,
+  ) {
+    const item = items.get(pick.itemId)!;
+    beliefs.set(
+      pick.itemId,
+      updatedBelief(
+        pick.itemId,
+        pick.lessonFormat,
+        pick.questionFormat,
+        outcome.correct ? 1 : 0,
+        now,
+        beliefs,
+      ),
+    );
 
     // Speed factor (B10): normal update of log(actual / predicted), noise 0.3 (guess).
     const predicted =

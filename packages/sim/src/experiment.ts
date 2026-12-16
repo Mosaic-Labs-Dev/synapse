@@ -9,7 +9,7 @@ import {
 import { courseItems, dirichletMarks, paperMarks, type Course } from "./course.js";
 import type { Policy } from "./policies.js";
 import { mixSeed, normal, seeded } from "./random.js";
-import { runStudent, type BreakRule, type RunResult } from "./simulate.js";
+import { runStudent, type BreakRule, type PickProbe, type RunResult } from "./simulate.js";
 import {
   EVIDENCE,
   makeStudent,
@@ -57,6 +57,8 @@ export interface ExperimentConfig {
   targets: readonly number[];
   /** True-world values: "evidence" (default) or "run-001" guesses. */
   world?: World;
+  /** Sees each pick without changing the run (#493). */
+  probe?: (probe: PickProbe, cell: Cell, student: number) => void;
 }
 
 /** Runs every cell for `students` students each. Students are shared across cells. */
@@ -123,6 +125,7 @@ export function runCells(
         startingUncertainty: tunables.number("B1"),
         seed: studentSeed,
         targets: config.targets,
+        ...(config.probe ? { probe: (probe: PickProbe) => config.probe!(probe, cell, k) } : {}),
       });
       const row: Row = {
         ...result,
