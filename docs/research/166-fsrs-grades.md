@@ -1,6 +1,6 @@
 # From an item mark to an FSRS rating
 
-[Research question #166](https://github.com/Mosaic-Labs-Dev/vanilla/issues/166) · [Decision review #209](https://github.com/Mosaic-Labs-Dev/vanilla/issues/209)
+[Research question #166](https://github.com/Mosaic-Labs-Dev/vanilla/issues/166) · [Proposed ADR-0077](../decisions/0077-fsrs-review-grades.md) · [B24](../parameters.md#b24) · [Decision review #209](https://github.com/Mosaic-Labs-Dev/vanilla/issues/209)
 
 **Test a binary baseline on existing memories.** A clear recall gets `good` and a clear failure gets `again`. A partial mark alone cannot distinguish effortful recall from incomplete retrieval. Keep the mark and defer the memory update when the evidence is ambiguous. This is a proposal for evaluation. None of the sources below validates an automatic four-grade conversion for exam questions.
 
@@ -21,7 +21,7 @@ Deferral can undercount practice and bias the sample toward straightforward ques
 
 The [selector](../../packages/core/src/selector/score.ts) projects both `good` and `again` for an existing memory. The [simulator](../../packages/sim/src/simulate.ts) uses the same binary split in `learnFromAnswer`. Its binary outcomes cannot establish a partial-credit rule. The [core](../../packages/core/src/model/fsrs.ts) already accepts all four grades.
 
-A deterministic check on [816acca](https://github.com/Mosaic-Labs-Dev/vanilla/tree/816accaa7a6ecfb7edf398a65252d771eece02e3) starts with the same `good` review in each case and varies only the next grade. These are B6 predictions, **not measured learner outcomes**. Choosing `hard` for a failed retrieval would produce a much longer stability in this example.
+A deterministic check on [816acca](https://github.com/Mosaic-Labs-Dev/vanilla/tree/816accaa7a6ecfb7edf398a65252d771eece02e3) starts with the same `good` review in each case and varies only the next grade. These are B6 predictions. No learner outcomes were measured. Choosing `hard` for a failed retrieval would produce a much longer stability in this example.
 
 | Grade after three days | Stability in days | Predicted recall seven days later |
 | --- | ---: | ---: |
