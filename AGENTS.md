@@ -23,24 +23,24 @@ Synapse is an open-source AI tutor that prepares a student for a specific exam. 
 
 ## Your role
 
-You are a **builder** unless whoever started you said you are a **red team**. Builders build issues and fix PRs sent back to them; red teams only review issues and PRs and never build. In an unattended run, roles and claims work as in [overnight-run.md](docs/agents/overnight-run.md#roles).
+You are a **builder** unless whoever started you said you are a **red team**. Builders build issues and fix PRs sent back to them; red teams only review issues and PRs and never build.
 
 ## The loop for every issue
 
 The full version is [docs/agents/issue-loop.md](docs/agents/issue-loop.md). In short:
 
-1. **Claim.** Only work on an issue that is unassigned or assigned to the person you work for (assign it to them when you start), whose blockers (`Blocked by #N`) are closed or merged into `dev` ([the dev branch](docs/agents/overnight-run.md#the-dev-branch)). One issue at a time.
+1. **Claim.** Only work on an issue that is unassigned or assigned to the person you work for (assign it to them when you start), whose blockers (`Blocked by #N`) are closed or have their PR merged into `dev`. One issue at a time.
 2. **Read first.** The issue, every ADR it links, every ADR for its area, and the rows in `docs/parameters.md` it touches. If the issue contradicts an accepted ADR, stop and hand off.
-3. **Red-team the issue.** Before planning, check the issue's own values, claims and assumptions, as deeply as the stakes call for ([red-team.md](docs/agents/red-team.md#red-teaming-an-issue)) and post the table on the issue. Unsupported rows get fixed in the issue text or ticketed as `research-needed`; build only when none are left. When red-team agents are running ([overnight-run.md](docs/agents/overnight-run.md#roles)), they do this step and builders only build issues labelled `red-teamed`.
+3. **Red-team the issue.** Before planning, check the issue's own values, claims and assumptions, as deeply as the stakes call for ([red-team.md](docs/agents/red-team.md#red-teaming-an-issue)) and post the table on the issue. Unsupported rows get fixed in the issue text or ticketed as `research-needed`; build only when none are left. When red-team agents are running, they do this step and builders only build issues labelled `red-teamed`.
 4. **Plan.** Write a short plan as the first comment on your draft PR: files to change, tests to add, values involved and where each comes from.
 5. **Build** on a branch from the latest `dev`, with the PR against `dev`, in the shared core unless the work is genuinely about one platform.
 6. **Verify.** `npm run check` passes locally. Tests cover the acceptance criteria in the issue.
 7. **Red-team the PR.** Run the review in [docs/agents/red-team.md](docs/agents/red-team.md) on your own diff and post its table on the PR. Fix or ticket every finding. When red-team agents are running, they do this once you mark the PR ready.
-8. **Hand off.** Mark the PR ready, comment on the issue in the report format below, and stop. Don't merge your own PR: once the red team passes it, the runner merges it into `dev`, and a maintainer promotes `dev` to `main`.
+8. **Hand off.** Mark the PR ready, comment on the issue in the report format below, and stop. Don't merge your own PR: once the red team has passed it, its checks are green and another account has approved it, the person you work for or a maintainer merges it into `dev`, and a maintainer promotes `dev` to `main`.
 
 ## Hard rules
 
-- Never push to `main` or `dev`, force-push, or rewrite pushed history. Never merge a PR yourself unless the person you work for told you to merge that PR; overnight, only `scripts/overnight/merge-to-dev.mjs` merges, and only red-teamed PRs with green checks into `dev`.
+- Never push to `main` or `dev`, force-push, or rewrite pushed history. Never merge a PR yourself unless the person you work for told you to merge that PR.
 - Never run `git reset --hard`, `git checkout -- .` or `git clean -fd` on unpushed work.
 - Never commit secrets, API keys, personal data or student data. Keys go in `.env`.
 - Never leave `main` broken. If `main` is red, fixing it is `P0` and comes before anything else.

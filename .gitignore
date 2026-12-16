@@ -19,3 +19,7 @@ Thumbs.db
 .data/
 coverage/
 *.tsbuildinfo
+
+# Local agent runner; kept out of the repository
+scripts/overnight/
+scripts/overnight-report.sh
