@@ -10,6 +10,10 @@ if (!file || !learner || !writer || !count) throw new Error("Missing chat writer
 // the application's lock policy on branches that don't have that change.
 const db = new DatabaseSync(file, { timeout: 5000 });
 try {
+  // This disposable fixture measures lock acquisition and answer ownership.
+  // Keep both processes on the same WAL file, without timing 1,000 disk syncs.
+  // This setting is local to each test connection and cannot test durability.
+  db.exec("PRAGMA synchronous = OFF");
   const log = new TutorLog(db);
   process.send!("ready");
   await once(process, "message");
