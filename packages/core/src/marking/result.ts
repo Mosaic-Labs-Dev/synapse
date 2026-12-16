@@ -10,7 +10,7 @@ const ItemMark = z
     itemId: ItemId,
     /** Share of this part's available marks earned, as consumed by updateAbility. */
     score: fraction,
-    /** The marker's confidence in its judgement. Calibration is still open (#164). */
+    /** The marker's confidence in its judgement. Calibration is still open (#255). */
     markingConfidence: fraction,
     /** A short verdict is sufficient for a programmatic marker (ADR-0074). */
     feedback: text,
