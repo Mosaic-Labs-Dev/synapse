@@ -15,7 +15,7 @@ The owner wants an introduction that asks almost nothing. The [earlier mockups](
 
 If approved, we will end onboarding after three screens.
 
-1. Show only **hi.** Fade into the introduction. Respect reduced motion. Sound can start when playback is permitted. The sequence must work in silence.
+1. Show the large Vanilla mark beside **hi.** Fade into the introduction. Respect reduced motion. Sound can start when playback is permitted. The sequence must work in silence.
 2. Show **tell us about yourself, it’s okay to ramble.** Provide one optional field and **Next**. Accept an empty answer.
 3. Show **drop content** with a keyboard-accessible file target. Finish the introduction here.
 
