@@ -22,6 +22,7 @@ import {
   settingsFromTunables,
   storedCourseItems,
   TutorLog,
+  UncoveredSectionsError,
   utcNow,
   uuidv7,
   type ExtractedCourse,
@@ -385,6 +386,20 @@ describe("section coverage at SQLite publication", () => {
       expect(store.readMap()).toBeNull();
     },
   );
+
+  it("names each gap's file, heading and pages in the refusal", async () => {
+    const course = await geometryWithGaps(["Uncovered", "Also missing"]);
+    const error = await store.save(course).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(UncoveredSectionsError);
+    const { sections, message } = error as UncoveredSectionsError;
+    expect(sections).toEqual(course.uncoveredSections);
+    expect(sections).not.toBe(course.uncoveredSections);
+    for (const s of course.uncoveredSections) {
+      expect(message).toContain(s.fileName);
+      expect(message).toContain(s.title);
+      expect(message).toContain(`pages ${s.firstPage}-${s.lastPage}`);
+    }
+  });
 
   it("rejects malformed diagnostics including an explicitly undefined field", async () => {
     const before = changes();

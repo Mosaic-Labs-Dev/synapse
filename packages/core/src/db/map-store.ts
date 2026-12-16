@@ -7,6 +7,33 @@ import { writeMap } from "./write-map.js";
 
 // Earlier stage-by-stage callers supplied MapData without a coverage check.
 type MapPublication = MapData & Partial<Pick<ExtractedCourse, "uncoveredSections">>;
+type UncoveredSection = ExtractedCourse["uncoveredSections"][number];
+
+/** Refusal of a course whose extraction reported lecture sections without items
+ * (A5, ADR-0122). Carries each gap's file, heading and pages so the upload can
+ * point the learner at what to repair. Nothing was written. */
+export class UncoveredSectionsError extends Error {
+  readonly sections: readonly UncoveredSection[];
+  constructor(sections: readonly UncoveredSection[]) {
+    const where = sections
+      .map((s) => `${s.fileName}: "${s.title}" (pages ${s.firstPage}-${s.lastPage})`)
+      .join("; ");
+    super(`Refused a course with uncoveredSections: ${where}`);
+    this.name = "UncoveredSectionsError";
+    this.sections = sections.map((s) => ({ ...s }));
+  }
+}
+
+function isSection(value: unknown): value is UncoveredSection {
+  if (typeof value !== "object" || value === null) return false;
+  const s = value as Record<string, unknown>;
+  return (
+    typeof s.fileName === "string" &&
+    typeof s.title === "string" &&
+    Number.isInteger(s.firstPage) &&
+    Number.isInteger(s.lastPage)
+  );
+}
 
 /** Each operation reads a single learner's course under one snapshot.
  * The unique initial_course index also arbitrates concurrent uploads. */
@@ -21,8 +48,14 @@ export class MapStore {
     // Migration 0004 cannot retain A5 gaps. Check before MapData strips this field.
     if ("uncoveredSections" in course) {
       const gaps = course.uncoveredSections;
-      if (!Array.isArray(gaps) || gaps.length !== 0) {
+      if (!Array.isArray(gaps)) {
         throw new Error("Expected an empty uncoveredSections array when supplied.");
+      }
+      if (gaps.length !== 0) {
+        if (!gaps.every(isSection)) {
+          throw new Error("Expected an empty uncoveredSections array when supplied.");
+        }
+        throw new UncoveredSectionsError(gaps);
       }
     }
     const data = checkedMapData(course);
