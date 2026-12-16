@@ -1,7 +1,7 @@
 // Initial upload, ADR-0050 and ADR-0085. Core owns the sequence, including
 // validation before publication. The host supplies file and review interfaces.
 import { z } from "zod";
-import { activityText, normalized } from "../activity-text.js";
+import { activityText, courseText, normalized } from "../activity-text.js";
 import type { LlmClient } from "../llm/llm.js";
 import { CourseMap } from "../map/types.js";
 import { loadTunables, type Tunables } from "../tunables/tunables.js";
@@ -9,7 +9,7 @@ import { checkpointKey, tunablesFingerprint, type CheckpointStore } from "./chec
 import { classifyDocument, DocumentKind, findGaps, type Gap } from "./classify.js";
 import type { UploadedDocument } from "./document.js";
 import { inferSyllabus } from "./emergent-syllabus.js";
-import { extractLectureItems } from "./lecture-items.js";
+import { extractLectureItems, quoteAppears, type LectureItems } from "./lecture-items.js";
 import { checkLinks, proposeLinks } from "./links.js";
 import { mergeLectureItems, type Embedder, type MergeRecord, type MergeResult } from "./merge.js";
 import { readPastPaper, type PaperResult } from "./past-papers.js";
@@ -30,6 +30,8 @@ export interface ExtractedCourse {
   syllabus: Syllabus;
   /** A5 gaps for re-extraction, including the source of each empty section. */
   uncoveredSections: { fileName: string; title: string; firstPage: number; lastPage: number }[];
+  /** Automatic uploads only. Absence means this check did not run. */
+  unverifiedPages?: { fileName: string; pages: number[] }[];
   merges: MergeRecord[];
   linkLog: string[];
   papers: PaperResult[];
@@ -105,6 +107,36 @@ function courseOverview(
     previous = labels;
     await send(labels);
   };
+}
+
+// A5 sees only sections named by the model. Compare against the original
+// physical pages as well. A section span or a list of page numbers alone
+// cannot establish that a specific page contributed any usable evidence.
+function pagesWithoutEvidence(doc: UploadedDocument, { items }: LectureItems) {
+  const remaining = new Set<number>();
+  doc.pages.forEach((text, i) => {
+    if (text.trim()) remaining.add(i + 1);
+  });
+  for (const { label, source, sourceQuote, visualQuote } of items) {
+    if (
+      !sourceQuote ||
+      source?.fileName !== doc.name ||
+      !courseText.safeParse(label).success ||
+      !courseText.safeParse(sourceQuote).success
+    )
+      continue;
+    const visual =
+      visualQuote && courseText.safeParse(visualQuote).success ? visualQuote : undefined;
+    for (const page of source.pages) {
+      if (!remaining.has(page)) continue;
+      if (
+        quoteAppears(sourceQuote, [page], doc) ||
+        (visual && doc.pages[page - 1]!.includes(visual))
+      )
+        remaining.delete(page);
+    }
+  }
+  return [...remaining];
 }
 
 async function mergeWithReview(
@@ -322,6 +354,14 @@ export async function extractMap(
       );
     return uncovered;
   });
+  // Count filtered, checked items on both fresh and resumed imports. Do
+  // this before merging so a legitimate duplicate retains its own page.
+  const unverifiedPages = options.automatic
+    ? extracted.flatMap((source) => {
+        const pages = pagesWithoutEvidence(byName.get(source.fileName)!, source);
+        return pages.length ? [{ fileName: source.fileName, pages }] : [];
+      })
+    : undefined;
   await options.progress?.("merge");
   const merged = await mergeWithReview(options, (embedder) =>
     step("merge", [extracted, settings, embedder !== null], () =>
@@ -398,6 +438,7 @@ export async function extractMap(
     files,
     syllabus,
     uncoveredSections,
+    ...(unverifiedPages ? { unverifiedPages } : {}),
     merges: merged.merges,
     linkLog: log,
     papers,

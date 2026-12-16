@@ -20,8 +20,9 @@ Stay on the page. **Retry** keeps the files, scan permission and introduction. I
 
 ## Reviewing coverage
 
-The development page shows counts for each affected file. Inspect the evidence under `extraction` in the private `dev.json` for [re-extraction](../../docs/decisions/0050-extraction-pipeline.md).
+Open **Upload details** to see which pages had no matching study material. Check these against your notes. A cover or reading list can be harmless. A page of problems or a circuit diagram deserves a closer look. Even a match on every page can miss an idea on a page that covers several topics. Inspect the evidence under `extraction` in the private `dev.json` for [re-extraction](../../docs/decisions/0050-extraction-pipeline.md).
 
+- `unverifiedPages` lists readable pages in lectures, supervisions and mark schemes without a matched passage or visual description on any eligible extracted item. Page numbers start at the first page of the file. The check runs before merging and also on resumed uploads. Earlier courses without this field have unknown page coverage. Empty or unreadable PDF pages have a separate notice.
 - `uncoveredSections` records each section without items, including its filename, title and pages.
 - Each entry in `papers` keeps `unmapped` part IDs and `rejectedTags` for unknown items. A part with no valid primary item contributes no item shares. Other parts keep their shares.
 

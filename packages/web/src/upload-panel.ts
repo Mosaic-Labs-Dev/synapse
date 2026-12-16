@@ -274,7 +274,11 @@ const client = html`<script type="module">
             for (const message of event.warnings) addText(notices, "li", message);
             const hasNotes = notices.childElementCount > 0;
             details.hidden = !hasNotes;
-            progress.textContent = "Your course is ready.";
+            progress.textContent = event.unchecked
+              ? event.unchecked === 1
+                ? "One page has no matching study material."
+                : event.unchecked + " pages have no matching study material."
+              : "Your course is ready.";
             const next = get("refresh");
             next.hidden = false;
             const editing =

@@ -9,6 +9,7 @@ import {
   initialCourse,
   JsonFileStore,
   loadTunables,
+  memoryCheckpoints,
   type Embedder,
   type LlmClient,
 } from "@synapse/core";
@@ -518,4 +519,96 @@ it("identifies a textless PDF inside a mixed selection without publishing a part
   ]);
   expect(llm.requests).toHaveLength(0);
   expect(await readdir(dir)).toEqual([]);
+});
+
+it.each(["lecture", "supervision", "mark-scheme"])(
+  "catches an unnamed page in a %s even with inflated citations and section ranges",
+  async (kind) => {
+    const pages = [
+      "A metre is a unit of length.",
+      "A second is a unit of time.",
+      "Private material",
+      "",
+      "Reading list",
+    ];
+    const replies = [
+      {
+        kind,
+        title: "Measurement",
+        description: "Quantities",
+        number: null,
+        numberEnd: null,
+        year: null,
+        confidence: 1,
+        reason: "Title",
+      },
+      {
+        sections: [{ title: "Units", firstPage: 1, lastPage: 5 }],
+        items: [
+          {
+            section: 0,
+            slug: "length",
+            label: "Recognise lengths",
+            subtopic: "Units",
+            pages: [1, 2, 3],
+            sourceQuote: pages[0],
+            exampleQuestion: "What quantity can be expressed in metres?",
+            topicId: null,
+          },
+        ],
+      },
+      { links: [] },
+      {
+        courseTitle: "Measurement",
+        topics: [{ index: 0, title: "Lengths", summary: "Metric units" }],
+      },
+    ];
+    const llm = new FakeLlm(replies.map((r) => JSON.stringify(r)));
+    const { submit, dir } = await setup(llm);
+    const data = new FormData();
+    data.set("automatic", "yes");
+    data.append("files", new Blob([pages.join("\f")]), "units.txt");
+    const text = await (await submit(data)).text();
+    expect(text).not.toContain("Private material");
+    expect(JSON.parse(text.trim().split("\n").at(-1)!)).toEqual({
+      done: true,
+      unchecked: 3,
+      warnings: ["No matching passage on pages 2–3, 5 of units.txt"],
+    });
+    const saved = JSON.parse(await readFile(join(dir, "dev.json"), "utf8"));
+    expect(saved.extraction.unverifiedPages).toEqual([{ fileName: "units.txt", pages: [2, 3, 5] }]);
+    expect(saved.map.items).toHaveLength(1);
+    expect(llm.requests).toHaveLength(replies.length);
+  },
+);
+
+it("checks actual evidence after checkpoint replay and keeps verified diagram and duplicate pages", async () => {
+  const { documents, llm, replyCount } = geometryCourse();
+  const checkpoints = memoryCheckpoints();
+  const recorded: unknown[] = [];
+  const client: LlmClient = {
+    async complete(request) {
+      const reply = await llm.complete(request);
+      const data = JSON.parse(reply.text);
+      if (data.items?.[0]?.slug === "area" && data.items.length === 1) {
+        data.items[0].visualQuote = "Rectangles";
+        data.items[0].pages = [1, 2];
+      }
+      return { text: JSON.stringify(data) };
+    },
+  };
+  for (let i = 0; i < 2; i++)
+    await extractMap(client, documents, emptyMap(), {
+      automatic: true,
+      checkpoints,
+      async save(course) {
+        recorded.push(course.unverifiedPages);
+      },
+    });
+  // L2 page 2 is a duplicate from another document. Only the title on page 1 lacks evidence.
+  expect(recorded).toEqual([
+    [{ fileName: "L2.pdf", pages: [1] }],
+    [{ fileName: "L2.pdf", pages: [1] }],
+  ]);
+  expect(llm.requests).toHaveLength(replyCount);
 });

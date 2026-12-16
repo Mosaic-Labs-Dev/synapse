@@ -351,10 +351,19 @@ async function checkUpload() {
     "Stale topics on retry",
   );
   check(requests.length === 4 && requests[3][1].get("vision") === "yes", "Opt-in missing");
-  send({ done: true, warnings: ["One part could not be mapped."] });
+  send({
+    done: true,
+    unchecked: 1,
+    warnings: ["One part could not be mapped.", "No matching passage on page 2 of <img>.pdf"],
+  });
   await visible("refresh");
   check(
-    !get("details").hidden && !get("details").open && get("notices").children.length === 1,
+    !get("details").hidden &&
+      !get("details").open &&
+      get("notices").children.length === 2 &&
+      get("progress").textContent === "One page has no matching study material." &&
+      get("notices").textContent.includes("page 2 of <img>.pdf") &&
+      !get("notices").querySelector("img"),
     "Missing upload notes",
   );
   check(

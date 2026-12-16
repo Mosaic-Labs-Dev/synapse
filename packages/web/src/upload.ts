@@ -99,9 +99,21 @@ async function document(
   }
 }
 
-// The final report contains counts only. Earlier previews use filtered headings.
+// Source pages arrive in document order. Collapse consecutive pages so
+// a missing chapter takes one line, without exposing any of its text.
+function pageRanges(pages: number[]) {
+  const ranges: string[] = [];
+  for (let i = 0; i < pages.length; i++) {
+    const first = pages[i]!;
+    while (pages[i + 1] === pages[i]! + 1) i++;
+    ranges.push(first === pages[i] ? String(first) : first + "–" + pages[i]);
+  }
+  return ranges.join(", ");
+}
+
+// The final report contains names, page numbers and counts only.
 function coverageReport(
-  { uncoveredSections, papers, files }: ExtractedCourse,
+  { uncoveredSections, papers, files, unverifiedPages }: ExtractedCourse,
   automatic: boolean,
 ): string[] {
   const counts = new Map<string, number>();
@@ -109,6 +121,11 @@ function coverageReport(
     counts.set(fileName, (counts.get(fileName) ?? 0) + 1);
   const warnings = Array.from(counts, ([name, n]) => `Sections without items in ${name} (${n})`);
   if (automatic) {
+    for (const { fileName, pages } of unverifiedPages ?? []) {
+      const prefix =
+        pages.length === 1 ? "No matching passage on page " : "No matching passage on pages ";
+      warnings.push(prefix + pageRanges(pages) + " of " + fileName);
+    }
     const other = files.filter((f) => f.kind === "other");
     for (const file of other) warnings.push("Unused file: " + file.fileName);
     if (files.filter((f) => f.kind === "syllabus").length > 1)
@@ -293,7 +310,11 @@ export function mountUpload(
               if (retry === session) retry = undefined;
               const warnings = [...coverageReport(course, automatic), ...notes];
               if (labelsOnly) warnings.push("Similar topics with different names may repeat.");
-              await send({ done: true, warnings });
+              const unchecked = course.unverifiedPages?.reduce(
+                (n, file) => n + file.pages.length,
+                0,
+              );
+              await send({ done: true, warnings, ...(unchecked ? { unchecked } : {}) });
             },
           });
         } finally {
