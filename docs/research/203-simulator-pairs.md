@@ -15,7 +15,22 @@ Reproduction with eight synthetic rows, two students with one paper each, the ma
 
 The old reporter returned only −2 in this order and only +2 in reverse. Each sweep has two pairs. The regression test uses invented marks to check the arithmetic and makes no estimate of a learning effect. **Strong evidence** for the defect from a deterministic reproduction on the implementation itself.
 
-**Archived report.** Mosaic Labs, [Simulator run 002, sweep results](https://github.com/Mosaic-Labs-Dev/vanilla/blob/7b2efad/docs/evidence/simulator-run-002/report-sweeps.md), 2026-12-15, inspected 2026-12-16. This internal simulation reports 560 runs. Its per-policy table lists seven settings with 16 simulated students each for full v1 and FSRS due-only. Its paired verdict lists one cell of 16. **Strong evidence** for the mismatch in counts. These sources belong to the same project and have no independent replication here. They provide **no evidence** of the missing paired intervals or effects on real learners.
+## Archived sweeps
+
+The [follow-up audit](https://github.com/Mosaic-Labs-Dev/vanilla/issues/239) found the same discrepancy in both reports. Mosaic Labs published these internal Synapse simulations on 2026-12-15. We checked the archived tables on 2026-12-16.
+
+| Sweep report | Runs | Policies | Settings per policy | Simulated students per setting and policy | Cells shown per paired verdict |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Run 001](../evidence/simulator-run-001/report-sweeps.md) | 864 | 6 | 9 | 16 | 1 |
+| [Run 002](../evidence/simulator-run-002/report-sweeps.md) | 560 | 5 | 7 | 16 | 1 |
+
+To check the counts, group the rows under “Every rule, per cell” by policy and count the distinct sweep names. In both reports, for example, full v1 and FSRS due-only cover the same set of settings within each run. Each verdict shows just one interval with 16 pairs and no sweep name. A passing heading cannot establish that the rule won across those settings.
+
+**Which setting might have survived?** Assuming the same students contributed to both means, the paired mean difference equals the difference of the means. For each setting, subtract each comparator's mean from the full v1 mean and compare with the reported differences. All three numbers are rounded to two decimals, so rounding can account for up to 0.015 marks (3 × 0.005).
+
+Only `lesson gain 1.5` in run 001 matches all five differences within rounding. Only `fatigue as run 001` in run 002 matches all four. For example, the latter gives 18.17 − 2.58 = 15.59 against FSRS due-only, compared with the reported 15.58. These are plausible matches. The tables alone cannot confirm which rows survived the overwrite or how they were ordered.
+
+**Strong evidence** for the count mismatch from the reports themselves. These sources belong to the same project and have no independent replication here. They provide **no evidence** of the missing paired intervals or effects on real learners.
 
 ## Recovery
 

@@ -24,10 +24,16 @@ export const POLICIES = [
 export type Policy = (typeof POLICIES)[number];
 
 /** Selector options for the rules that use the core selector. */
-export function optionsFor(policy: Policy): SelectorOptions {
+export function optionsFor(policy: Policy, v1Retention?: number): SelectorOptions {
   switch (policy) {
     case "greedy-no-sampling":
       return { ...DEFAULT_OPTIONS, sampling: "mean" };
+    case "full-v1":
+      if (v1Retention === undefined) return DEFAULT_OPTIONS;
+      if (!(v1Retention > 0 && v1Retention < 1)) {
+        throw new RangeError("v1Retention must be between 0 and 1, exclusive");
+      }
+      return { ...DEFAULT_OPTIONS, plannedRetention: v1Retention };
     case "full-v0":
       return { ...DEFAULT_OPTIONS, projection: "v0" };
     case "no-prerequisite-credit":

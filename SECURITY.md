@@ -8,7 +8,7 @@ Synapse is in early development and has no releases yet. Security fixes go to `m
 
 Please don't report security problems in a public issue.
 
-Report them privately through GitHub instead: open the repository's **Security** tab and choose **Report a vulnerability** ([direct link](https://github.com/Mosaic-Labs-Dev/synapse/security/advisories/new)). Include what you found, how to reproduce it, and what it could affect.
+Report them privately through GitHub instead: open the repository's **Security** tab and choose **Report a vulnerability** ([direct link](https://github.com/Mosaic-Labs-Dev/vanilla/security/advisories/new)). Include what you found, how to reproduce it, and what it could affect.
 
 You can expect an acknowledgement within a few days. We'll keep you updated while we work on a fix, and credit you when it's released unless you'd rather stay anonymous.
 
