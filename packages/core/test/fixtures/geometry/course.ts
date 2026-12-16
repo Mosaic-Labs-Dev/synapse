@@ -157,6 +157,8 @@ const replies = [
         to: "l2-volume",
         confidence: 0.95,
         source: "stated",
+        evidence:
+          "To calculate a cuboid's volume, first find the area of its rectangular base. Multiply that area by the height.",
         ambiguous: false,
         reason: "Lecture 2 explicitly calls for the rectangular base area first.",
       },
