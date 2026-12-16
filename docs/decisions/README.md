@@ -81,6 +81,7 @@ Read these in order to see how the design got to where it is.
 | [0031](0031-rich-formats.md) | Rich formats beyond plain text | Accepted |
 | [0032](0032-heavy-formats-prepared-ahead.md) | Heavy formats are prepared in the background, ahead of time | Accepted |
 | [0033](0033-onboarding-lesson-richness.md) | Onboarding asks how rich lessons should be | Accepted |
+| [0109](0109-skipped-lesson-richness.md) | Use Quick when the learner skips the lesson choice | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |
