@@ -46,6 +46,17 @@ Mean expected marks out of 30 over possible assessment dates with equal weights.
 | 17–28 April | Slow | 15.31419 | 15.30020 | 15.23395 | 15.29257 |
 | 17–28 April | Power | 14.27518 | 14.33971 | 14.43553 | 14.23249 |
 
+**Calendar bounds beat 90 days on the mean only when memory matched the planner.** With equal date weights, the [C78](../parameters.md#c78) calendar policy scored below 90 days in six of eight rows. It ranked last of four in three rows (fast memory over April and power-law memory over both periods).
+
+For each learner subtract the 90-day uniform mean from the calendar uniform mean on the same dates. The calendar policy led for the following counts out of 16 simulated learners, with no ties.
+
+| Dates | Matched | Fast | Slow | Power law |
+| --- | ---: | ---: | ---: | ---: |
+| April | 8 | 2 | 8 | 0 |
+| 17–28 April | 8 | 3 | 6 | 0 |
+
+In the matched April case, individual differences ranged from −0.09684 to +0.08082 marks. The small mean advantage hid losses for half the learners. These differences may be simulation noise. No minimum worthwhile change, superiority claim or adaptive rule is established.
+
 Matched model, whole April. The first two columns reweight exactly the same probes. The last three describe the run through the scheduled assessment. Pool first-study days over started items and gaps over completed reviews only.
 
 | Policy | Earlier dates | Later dates | 28 April | Mean first study day | Mean gap in days |
@@ -55,7 +66,7 @@ Matched model, whole April. The first two columns reweight exactly the same prob
 | 365 | 14.64957 | 14.81192 | 14.94807 | 16.26931 | 27.40079 |
 | Calendar | 14.72554 | 14.88434 | 14.98409 | 16.15031 | 25.42530 |
 
-Every matched policy started 479 of 480 learner-items and completed 1,265 reviews. Averaging only first-study days would conceal the omission. Across all rows the two slow calendar policies reached every item. The others missed one each. Review spacing moved more than first exposure in this near-saturated course. With earlier dates calendar led 30 days by about 0.012 marks in the matched April comparison. With later dates it trailed by about 0.003. Replaying the matched April histories by learner, the calendar beat 90 on 8 of 16 uniform means. Differences ranged from −0.09684 to +0.08082. These differences may be simulation noise. No minimum worthwhile change, superiority claim or adaptive rule is established.
+Every matched policy started 479 of 480 learner-items and completed 1,265 reviews. Averaging only first-study days would conceal the omission. Across all rows the two slow calendar policies reached every item. The others missed one each. Review spacing moved more than first exposure in this near-saturated course. With earlier dates calendar led 30 days by about 0.012 marks in the matched April comparison. With later dates it trailed by about 0.003.
 
 ## What spacing experiments can tell us
 

@@ -19,7 +19,9 @@ Compare rolling horizons with known calendar bounds in an offline simulator. Kee
 
 Use an exact confirmed date when available. Otherwise test an explicit inclusive period or the whole stated month and year. Condition on the remaining possible days. If the dates conflict, expire or lack a year, ask for clarification. Avoid silently rolling an expired date forward. With no date retain the [C44](../parameters.md#c44) 90-day reference and the existing alternatives. Keep [B7](../parameters.md#b7) unchanged.
 
-The [calendar audit and paired simulation](../research/460-exam-windows.md) show how a scheduled date can fall on the boundary. Different hidden memory models favoured different horizons. The asymmetry of spacing costs cited in ADR-0046 concerns prescribed delays after a review. It cannot establish that extending a rolling planning horizon is safer. Treat equal weights in [C78](../parameters.md#c78) as a comparison, pending [human review](https://github.com/Mosaic-Labs-Dev/vanilla/issues/482). The evidence supplies no distribution of reporting error.
+The [calendar audit and paired simulation](../research/460-exam-windows.md) show how a scheduled date can fall on the boundary. In the [equal-weight results](../research/460-exam-windows.md#results), calendar bounds scored below 90 days in six of eight comparisons and ranked last of four in three. Their mean advantage appeared only when the hidden memory model matched the planner. Over April, calendar bounds beat 90 days for 8 of 16 simulated learners with matched memory, 2 with fast memory, 8 with slow memory and none with power-law memory.
+
+The asymmetry of spacing costs cited in ADR-0046 concerns prescribed delays after a review. It cannot establish that extending a rolling planning horizon is safer. Treat equal weights in [C78](../parameters.md#c78) as a comparison, pending [human review](https://github.com/Mosaic-Labs-Dev/vanilla/issues/482). The evidence supplies no distribution of reporting error.
 
 ## Alternatives and consequences
 

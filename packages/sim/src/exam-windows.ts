@@ -149,7 +149,12 @@ export function evaluateWindow(run: { marks: readonly number[] }, first: number,
 
 // #460 calendar fixture. From 9 January 2023 compare the whole calendar month
 // and the stated narrower interval. The precise scheduled day is a probe only.
-export function compareExamWindows(settings: SelectorSettings) {
+// Use run 002's cell size unless replaying a subset of learners.
+export function compareExamWindows(
+  settings: SelectorSettings,
+  seeds: readonly number[] = Array.from({ length: 16 }, (_, i) => mixSeed(460, i)),
+) {
+  if (!seeds.length) throw new RangeError("Expected at least one simulated learner");
   const april = (day: number) => (Date.UTC(2023, 3, day) - start) / dayMs;
   const periods = {
     month: { first: april(1), last: april(30) },
@@ -157,8 +162,7 @@ export function compareExamWindows(settings: SelectorSettings) {
   };
   const rows = [];
   const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
-  // Run 002's cell size. One item per opportunity in the shortest C44 horizon.
-  const seeds = Array.from({ length: 16 }, (_, i) => mixSeed(460, i));
+  // One item per opportunity in the shortest C44 horizon.
   for (const model of ["matched", "fast", "slow", "power"] as const) {
     const run = (policy: ExamWindow, days: number) =>
       seeds.map((seed) => studyWindow(settings, policy, { seed, days, items: horizons[0], model }));
