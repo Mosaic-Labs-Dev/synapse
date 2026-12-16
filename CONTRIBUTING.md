@@ -26,9 +26,24 @@ Issue → branch → small pull request → squash-merge.
 - **When you need an issue first:** for anything over about 30 minutes, or anything someone else might also pick up. Docs fixes and small changes (typos, config, dependency bumps) can go straight to a pull request.
 - **Branch names:** `<type>/<issue-number>-<short-description>`, for example `feat/12-concept-graph` or `fix/31-widget-mic-permission`. Use the commit types below.
 - **One issue per pull request,** about 1 to 3 hours of work. Found something else along the way? Open a separate issue.
-- **Branches:** `main` is the release branch. Automated agents work against `dev`: their pull requests target `dev`, and a maintainer promotes `dev` to `main` through one reviewed pull request. After that pull request is squash-merged, the maintainer brings `main` back into `dev` through a pull request with an ordinary merge commit (no rebase, no force-push), so the next promotion shows only new work. Pull requests into `dev` and `main` need one approving review from someone other than the author.
+- **Branches:** `main` is the release branch. Automated agents work against `dev`: their pull requests target `dev`, and a maintainer promotes `dev` to `main` through one reviewed pull request. Pull requests into `dev` and `main` need one approving review from someone other than the author. See [Promoting `dev` to `main`](#promoting-dev-to-main).
 
 [docs/WORKFLOW.md](docs/WORKFLOW.md) has more on keeping pull requests small, resolving merge conflicts and not losing work.
+
+### Promoting `dev` to `main`
+
+Only squash merges are enabled, so a promotion never gives `dev` and `main` a shared commit, and a pull request straight from `dev` would show earlier promotions again and can conflict with them. Open each promotion from its own branch instead:
+
+```bash
+git fetch origin
+git switch -c promote/<yyyy-mm-dd> origin/dev
+git merge -X ours origin/main   # records main as a parent; in conflicting hunks dev's version wins
+git diff origin/dev             # empty unless something reached main without going through dev
+```
+
+Push the branch and open its pull request into `main`; it shows only the work that is new since the last promotion. `dev` itself needs no sync step, and nothing is force-pushed.
+
+`-X ours` is safe only while `main` changes through promotions alone. If a fix landed on `main` directly, run the merge without `-X ours` and resolve the conflicts by hand so the fix is kept.
 
 ## Commits: Conventional Commits
 
