@@ -7,7 +7,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { QuestionSpec, questionForChat, type TutorLog } from "@synapse/core";
 import { z } from "zod";
 
-// A serialized spec must never bypass the safe display projection as plain text.
+// A complete JSON object belongs on the structured path (ADR-0080).
 const plainQuestion = z
   .string()
   .regex(/\S/)
@@ -23,6 +23,22 @@ const plainQuestion = z
     }
   }, "Send a question object directly instead of a JSON string");
 
+// Check the displayed text, even inside prose, code fences and incomplete JSON.
+// Normalize escapes only for matching. Never rewrite the learner's question.
+function containsMarkingField(text: string): boolean {
+  // JSON escapes use four hex digits per code unit (RFC 8259 §7).
+  const visible = text
+    .replace(/\\[nrt]/g, " ")
+    .replace(/\\u([\da-fA-F]{4})/g, (_, hex: string) =>
+      String.fromCharCode(Number.parseInt(hex, 16)),
+    )
+    .replaceAll("\\", "");
+  return (
+    /["'](?:rubric|correctOption)["']\s*:/.test(visible) ||
+    (visible.includes("{") && /[{,]\s*(?:rubric|correctOption)\s*:/.test(visible))
+  );
+}
+
 const questionInput = z
   .union([plainQuestion, QuestionSpec], {
     error(issue) {
@@ -34,8 +50,14 @@ const questionInput = z
         : "Expected a plain question or question object";
     },
   })
+  .refine(
+    (question) => !containsMarkingField(questionForChat(question).prompt),
+    "Remove marking fields from the text. Send a structured question as a JSON object.",
+  )
   .describe(
-    "MCP clients may show tool arguments. Use plain text including any choices to hide the answer key and rubric. Send a structured spec as an object.",
+    "MCP clients may show tool arguments. Use plain text including any choices to hide the answer key and rubric. " +
+      "Send a structured spec as an object. Text containing rubric or correctOption properties can be rejected, even in code. " +
+      "Keep solutions out of the prompt and choices. Other text is shown verbatim.",
   );
 
 /** Sent to the chat model when it connects, so it uses these tools for quizzing. */
@@ -103,7 +125,8 @@ export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: 
       title: "Save the learner's answer",
       description:
         "Save the learner's answer to a question. Use this for the last answer of a session; " +
-        "otherwise pass the answer to ask_question as previousAnswer.",
+        "otherwise pass the answer to ask_question as previousAnswer. " +
+        "For a plain question, repeat the full text including any choices.",
       inputSchema: z.object({ question: questionInput, answer: z.string() }),
     },
     async ({ question, answer }) => {
