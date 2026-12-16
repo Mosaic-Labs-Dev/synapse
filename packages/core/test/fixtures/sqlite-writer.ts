@@ -9,10 +9,12 @@ async function barrier() {
 }
 
 const [path, learnerId, label] = process.argv.slice(2);
+if (!path) throw new Error("Missing test database path");
 await barrier();
-const db = openDatabase(path!);
+const db = openDatabase(path);
 try {
   if (learnerId) {
+    if (!label) throw new Error("Missing writer label");
     const log = new TutorLog(db);
     await barrier();
     for (let i = 0; i < 200; i++) log.addNote(learnerId, label + i);
