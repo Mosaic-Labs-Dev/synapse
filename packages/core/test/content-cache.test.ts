@@ -176,6 +176,38 @@ describe("ContentCache", () => {
     ).toBe(undefined);
   });
 
+  it("returns each entry's difficulty and lists unshown entries for a key", () => {
+    const { cache, learner } = setup();
+    const easy = cache.put(learner, key, { kind: "question", spec: choice, difficulty: -1 });
+    const hard = cache.put(learner, key, { kind: "question", spec: choice, difficulty: 1.5 });
+    expect(cache.find(learner, key)).toMatchObject({ id: easy, difficulty: -1 });
+    expect(cache.list(learner, key).map(({ id, difficulty }) => ({ id, difficulty }))).toEqual([
+      { id: easy, difficulty: -1 },
+      { id: hard, difficulty: 1.5 },
+    ]);
+    cache.show(learner, hard);
+    expect(cache.list(learner, key).map(({ id }) => id)).toEqual([easy]);
+  });
+
+  it("returns its own entry when two prepare calls for one key overlap", async () => {
+    const { cache, learner } = setup();
+    const release: Array<() => void> = [];
+    const generate = (difficulty: number) => () =>
+      new Promise<{ kind: "question"; spec: QuestionSpec; difficulty: number }>((resolve) => {
+        release.push(() => resolve({ kind: "question", spec: choice, difficulty }));
+      });
+    const first = cache.prepare(learner, key, generate(0));
+    const second = cache.prepare(learner, key, generate(1));
+    expect(release).toHaveLength(2);
+    release[0]!();
+    release[1]!();
+    const [a, b] = await Promise.all([first, second]);
+    expect(a.difficulty).toBe(0);
+    expect(b.difficulty).toBe(1);
+    expect(a.id).not.toBe(b.id);
+    expect(cache.list(learner, key).map(({ id }) => id)).toEqual([a.id, b.id]);
+  });
+
   it("leaves the answer key out of the display read", () => {
     const { cache, learner } = setup();
     const id = cache.put(learner, key, { kind: "question", spec: choice, difficulty: null });
@@ -202,6 +234,24 @@ describe("ContentCache", () => {
     const id = cache.put(learner, lessonKey, { kind: "lesson", spec: lesson, difficulty: null });
     const hit = cache.find(learner, lessonKey)!;
     expect(JSON.stringify(hit.display)).not.toMatch(/rubric|Give 8 m/);
+    expect(hit.display).toEqual({
+      kind: "lesson",
+      lesson: {
+        version: 1,
+        format: "text",
+        itemId: "a",
+        prerequisites: { required: [], anyOf: [] },
+        learnTogether: [],
+        text: "Add the four equal sides.",
+        check: {
+          version: 1,
+          format: "free-text",
+          answerType: "text",
+          prompt: check.prompt,
+          itemIds: ["a"],
+        },
+      },
+    });
     const { questionId } = cache.show(learner, id);
     expect(db.prepare("SELECT prompt FROM questions WHERE id = ?").get(questionId)).toEqual({
       prompt: check.prompt,

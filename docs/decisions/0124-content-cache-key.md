@@ -16,8 +16,8 @@
 We will (proposed):
 
 - Compute the generator version as a SHA-256 digest of the exact instructions sent to the model, the spec schema version, the student's model ID and **the item content as sent to the model**. If extraction revises an item's wording under the same ID, entries generated from the old wording stop matching.
-- Leave **target difficulty out** of the key. Each entry stores its own C4 estimate ([ADR-0093](0093-question-irt-inputs.md)), and the selector can read it. Putting it in the key would turn every small change in the requested difficulty into a miss and a new paid generation.
-- Store the full spec, answer key included, in one row. The display read strips the rubric and the correct option ([ADR-0080](0080-question-spec.md)); a separate read returns them for the marker.
+- Leave **target difficulty out** of the key. Each entry stores its own C4 estimate ([ADR-0093](0093-question-irt-inputs.md)), returned with every hit. `list` returns all unshown entries for a key, so the selector can choose one by difficulty before showing it. Putting it in the key would turn every small change in the requested difficulty into a miss and a new paid generation.
+- Store the full spec, answer key included, in one row. The display read copies only the fields a learner may see, so the rubric, the correct option and any answer-key field added later stay out ([ADR-0080](0080-question-spec.md)); a separate read returns the key for the marker.
 - Showing an entry records a new question row with a new ID (for a lesson, its worded check, [ADR-0103](0103-text-lesson.md)) and marks the entry shown in the same transaction. A shown entry is never served again. An entry stays until its learner is deleted; there is no eviction, expiry or size limit, so no value is needed.
 
 ## Alternatives considered
@@ -30,7 +30,7 @@ We will (proposed):
 ## Consequences
 
 - Callers must pass the same instructions, model ID and item content they send to the model, or the cache never hits. A digest is opaque, so a debugging view has to show its inputs separately.
-- Learner export is not implemented in the store yet; when it is, it must include `content_cache` rows.
+- Learner export is not implemented in the store yet; [#590](https://github.com/Mosaic-Labs-Dev/vanilla/issues/590) builds it and must include `content_cache` rows.
 - Rollback: the table is new and nothing else reads it. Withdraw the code through a reviewed PR and add a migration that drops `content_cache`; merged migrations stay as they are.
 
 ## Sources

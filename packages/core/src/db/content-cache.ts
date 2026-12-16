@@ -34,18 +34,39 @@ export type CachedContent =
   | { kind: "question"; spec: QuestionSpec; difficulty: number | null }
   | { kind: "lesson"; spec: LessonSpec; difficulty: number | null };
 
-/** What may be displayed or sent to a tool: no rubric and no correct option. */
+/** A question as it may be displayed or sent to a tool: no rubric and no correct option. */
+export type DisplayQuestion = {
+  version?: 1;
+  answerType?: string;
+  format: QuestionSpec["format"];
+  prompt: string;
+  itemIds: string[];
+  options?: string[];
+};
+
+/** A lesson as it may be displayed: its check carries no answer key. */
+export type DisplayLesson = {
+  version: 1;
+  format: "text";
+  itemId: string;
+  prerequisites: LessonSpec["prerequisites"];
+  learnTogether: string[];
+  text: string;
+  check: DisplayQuestion;
+};
+
+/** What may be displayed or sent to a tool. */
 export type DisplayContent =
-  | { kind: "question"; question: Omit<QuestionSpec, "rubric" | "correctOption"> }
-  | {
-      kind: "lesson";
-      lesson: Omit<LessonSpec, "check"> & { check: Omit<QuestionSpec, "rubric" | "correctOption"> };
-    };
+  { kind: "question"; question: DisplayQuestion } | { kind: "lesson"; lesson: DisplayLesson };
 
 /** Read only by the marker. */
 export type AnswerKey = { rubric: RubricPart[]; correctOption?: number };
 
-export type CacheHit = { id: string; display: DisplayContent };
+/**
+ * An unshown entry. `difficulty` is its stored C4 estimate (ADR-0093), so a
+ * caller can choose among entries by difficulty before showing one (ADR-0124).
+ */
+export type CacheHit = { id: string; difficulty: number | null; display: DisplayContent };
 
 type Row = { id: string; kind: "question" | "lesson"; spec: string; difficulty: number | null };
 
@@ -70,14 +91,29 @@ export function generatorVersion(input: {
   return `sha256:${createHash("sha256").update(canonical).digest("hex")}`;
 }
 
-function withoutKey(spec: QuestionSpec): Omit<QuestionSpec, "rubric" | "correctOption"> {
+function displayQuestion(spec: QuestionSpec): DisplayQuestion {
   // Copy only the fields a learner may see, so a new answer-key field can't leak.
-  const { rubric: _rubric, ...rest } = spec;
-  if (rest.format === "multiple-choice") {
-    const { correctOption: _correct, ...shown } = rest;
-    return shown;
-  }
-  return rest;
+  const shown: DisplayQuestion = {
+    format: spec.format,
+    prompt: spec.prompt,
+    itemIds: [...spec.itemIds],
+  };
+  if (spec.version !== undefined) shown.version = spec.version;
+  if (spec.answerType !== undefined) shown.answerType = spec.answerType;
+  if (spec.format === "multiple-choice") shown.options = [...spec.options];
+  return shown;
+}
+
+function displayLesson(lesson: LessonSpec): DisplayLesson {
+  return {
+    version: lesson.version,
+    format: lesson.format,
+    itemId: lesson.itemId,
+    prerequisites: lesson.prerequisites,
+    learnTogether: [...lesson.learnTogether],
+    text: lesson.text,
+    check: displayQuestion(lesson.check),
+  };
 }
 
 function parseSpec(kind: Row["kind"], json: string): QuestionSpec | LessonSpec {
@@ -86,9 +122,16 @@ function parseSpec(kind: Row["kind"], json: string): QuestionSpec | LessonSpec {
 }
 
 function display(kind: Row["kind"], spec: QuestionSpec | LessonSpec): DisplayContent {
-  if (kind === "question") return { kind, question: withoutKey(spec as QuestionSpec) };
-  const lesson = spec as LessonSpec;
-  return { kind, lesson: { ...lesson, check: withoutKey(lesson.check) } };
+  if (kind === "question") return { kind, question: displayQuestion(spec as QuestionSpec) };
+  return { kind, lesson: displayLesson(spec as LessonSpec) };
+}
+
+function hit(row: Row): CacheHit {
+  return {
+    id: row.id,
+    difficulty: row.difficulty,
+    display: display(row.kind, parseSpec(row.kind, row.spec)),
+  };
 }
 
 function checkFits(key: z.output<typeof ContentKey>, content: CachedContent) {
@@ -110,6 +153,10 @@ export class ContentCache {
 
   /** Store prepared content under its key. Returns the entry ID. */
   put(learnerId: string, keyInput: ContentKey, content: CachedContent): string {
+    return this.insert(learnerId, keyInput, content).id;
+  }
+
+  private insert(learnerId: string, keyInput: ContentKey, content: CachedContent): CacheHit {
     const key = ContentKey.parse(keyInput);
     const spec =
       content.kind === "question"
@@ -140,14 +187,17 @@ export class ContentCache {
         now,
         now,
       );
-    return id;
+    return { id, difficulty, display: display(key.kind, spec) };
   }
 
   /** The oldest unshown entry for this learner and key, for display. */
   find(learnerId: string, keyInput: ContentKey): CacheHit | undefined {
-    const row = this.findRow(learnerId, ContentKey.parse(keyInput));
-    if (!row) return undefined;
-    return { id: row.id, display: display(row.kind, parseSpec(row.kind, row.spec)) };
+    return this.list(learnerId, keyInput)[0];
+  }
+
+  /** Every unshown entry for this learner and key, oldest first, so a caller can choose by difficulty. */
+  list(learnerId: string, keyInput: ContentKey): CacheHit[] {
+    return this.findRows(learnerId, ContentKey.parse(keyInput)).map(hit);
   }
 
   /** Use an unshown entry if there is one; otherwise generate, store and use the new one. */
@@ -159,10 +209,9 @@ export class ContentCache {
     const hit = this.find(learnerId, keyInput);
     if (hit) return hit;
     const content = await generate();
-    const id = this.put(learnerId, keyInput, content);
-    const stored = this.find(learnerId, keyInput);
-    if (stored?.id !== id) throw new Error("Expected the stored entry to be found");
-    return stored;
+    // Return the entry just stored. An overlapping call for the same key may
+    // have stored an older one, which stays available to later calls.
+    return this.insert(learnerId, keyInput, content);
   }
 
   /**
@@ -217,16 +266,16 @@ export class ContentCache {
       : { rubric: question.rubric };
   }
 
-  private findRow(learnerId: string, key: z.output<typeof ContentKey>): Row | undefined {
+  private findRows(learnerId: string, key: z.output<typeof ContentKey>): Row[] {
     return this.db
       .prepare(
         `SELECT id, kind, spec, difficulty FROM content_cache
          WHERE learner_id = ? AND kind = ? AND format = ? AND origin = ?
            AND paper_part_id IS ? AND generator_version = ? AND item_ids = ?
            AND shown_at IS NULL
-         ORDER BY id LIMIT 1`,
+         ORDER BY id`,
       )
-      .get(
+      .all(
         learnerId,
         key.kind,
         key.format,
@@ -234,6 +283,6 @@ export class ContentCache {
         key.origin.type === "isomorph" ? key.origin.paperPartId : null,
         key.generatorVersion,
         JSON.stringify(key.itemIds),
-      ) as Row | undefined;
+      ) as Row[];
   }
 }
