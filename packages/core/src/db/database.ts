@@ -38,11 +38,11 @@ function enableWal(db: DatabaseSync) {
   db.exec(`PRAGMA busy_timeout = ${waitMs}`);
 }
 
-/** Opens (or creates) the store at `path`, or in memory for ":memory:", and migrates it. */
+/** Open and migrate a named store, a private temporary store ("") or ":memory:". */
 export function openDatabase(path: string, migrationsDir: string = MIGRATIONS_DIR): DatabaseSync {
   const db = new DatabaseSync(path);
   try {
-    if (path !== ":memory:") enableWal(db);
+    if (path !== "" && path !== ":memory:") enableWal(db);
     db.exec("PRAGMA foreign_keys = ON");
     migrate(db, migrationsDir);
     return db;

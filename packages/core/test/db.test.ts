@@ -28,6 +28,26 @@ describe("migrations", () => {
     }
   });
 
+  it("opens a private temporary store for an empty path", () => {
+    const db = openDatabase("");
+    try {
+      expect(db.prepare("PRAGMA database_list").get()).toMatchObject({ name: "main", file: "" });
+      expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+      const log = new TutorLog(db);
+      const learner = log.localLearner();
+      log.addNote(learner, "Temporary");
+      expect(log.notes(learner)).toHaveLength(1);
+    } finally {
+      db.close();
+    }
+    const next = openDatabase("");
+    try {
+      expect(next.prepare("SELECT * FROM notes").all()).toEqual([]);
+    } finally {
+      next.close();
+    }
+  });
+
   it("opens the real store with its tables", () => {
     const db = openDatabase(":memory:");
     const tables = (

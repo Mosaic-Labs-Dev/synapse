@@ -129,6 +129,41 @@ describe("two processes sharing one database", () => {
     }
   });
 
+  it("retries a busy WAL switch before applying migrations", () => {
+    const file = fixture();
+    const holder = new DatabaseSync(file.path);
+    const prepare = DatabaseSync.prototype.prepare;
+    let attempts = 0;
+    // Let SQLite report a real lock on the first switch. Release it only
+    // when the opener retries, independently of process scheduling.
+    const spy = vi.spyOn(DatabaseSync.prototype, "prepare").mockImplementation(function (
+      this: DatabaseSync,
+      sql,
+    ) {
+      if (sql === "PRAGMA journal_mode = WAL" && ++attempts === 2) holder.exec("ROLLBACK");
+      return prepare.call(this, sql);
+    });
+    try {
+      holder.exec("BEGIN IMMEDIATE");
+      const db = openDatabase(file.path);
+      try {
+        expect(attempts).toBe(2);
+        expect(db.prepare("PRAGMA journal_mode").get()).toMatchObject({ journal_mode: "wal" });
+        expect(db.prepare("SELECT version FROM schema_migrations WHERE version = 1").get()).toEqual(
+          {
+            version: 1,
+          },
+        );
+      } finally {
+        db.close();
+      }
+    } finally {
+      spy.mockRestore();
+      holder.close();
+      file.close();
+    }
+  });
+
   it("fails on a persistent WAL lock and can reopen after release", () => {
     const file = fixture();
     const holder = new DatabaseSync(file.path);
