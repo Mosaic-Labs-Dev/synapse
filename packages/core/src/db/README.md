@@ -2,6 +2,8 @@
 
 ## Running migrations
 
+The caller owns a connection only after `openDatabase` returns. If setup or migration fails after opening, the opener must close that handle before propagating the failure. A retry opens a new connection. A caller passing its own connection to `migrate` keeps ownership even on failure.
+
 `openDatabase` applies the numbered [SQL files](../../migrations/) and returns a connection with foreign keys enabled. Call `migrate(db)` outside any transaction. It manages one transaction per file and restores the connection's original foreign key setting before returning or throwing.
 
 Each eligible SQL file must have a unique four-digit version. Gaps are allowed. If two filenames share a version, startup reports both names before creating the migration ledger or running a pending file. This check also covers files whose number is already recorded. Compare the release's file list with the database's recorded versions and names. Return to the last compatible build while the discrepancy is investigated. Keep all data and receipts intact. Never renumber applied SQL. A single file that reuses a recorded number under another name needs a [separate compatibility review](https://github.com/Mosaic-Labs-Dev/vanilla/issues/507).
