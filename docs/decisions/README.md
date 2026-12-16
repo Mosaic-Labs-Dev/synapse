@@ -18,7 +18,7 @@ Read these in order to see how the design got to where it is.
 
 **How does it work?** A map of examinable items built from uploads, a loop that picks an item and a way to present it, evaluates the answer and updates, and a calendar planned to the exam date ([ADR-0008](0008-architecture-map-loop-calendar.md)). The map is a web of prerequisites between small, testable items, built by an LLM and checked by code ([ADR-0009](0009-map-prerequisite-web.md)).
 
-**Building the map.** Inferred links are the default, and links the lecturer states get a boost ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)). Items are merged cautiously ([ADR-0018](0018-merge-cautiously.md)); near-duplicates stay as separate items, since a "similar to" link between them was dropped for v1 ([ADR-0019](0019-similar-to-edges.md), Rejected). Embeddings shortlist candidates and the LLM judges ([ADR-0026](0026-embeddings-shortlist-then-llm-judge.md), Proposed). Questions are generated from chosen items so their tags are known ([ADR-0027](0027-generate-questions-from-chosen-items.md)). [ADR-0079](0079-evaluate-question-difficulty.md) proposes testing whether difficulty estimates improve forecasts across one learner’s later questions. Students don't edit the map ([ADR-0020](0020-no-student-map-editing.md)).
+**Building the map.** Inferred links are the default, and links the lecturer states get a boost ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)). Items are merged cautiously ([ADR-0018](0018-merge-cautiously.md)); near-duplicates stay as separate items, since a "similar to" link between them was dropped for v1 ([ADR-0019](0019-similar-to-edges.md), Rejected). Embeddings shortlist candidates and the LLM judges ([ADR-0026](0026-embeddings-shortlist-then-llm-judge.md), Proposed). Questions are generated from chosen items so their tags are known ([ADR-0027](0027-generate-questions-from-chosen-items.md)). [ADR-0106](0106-format-eligibility.md) proposes checking whether the format preserves the chosen skill before scoring it. [ADR-0079](0079-evaluate-question-difficulty.md) proposes testing whether difficulty estimates improve forecasts across one learner’s later questions. Students don't edit the map ([ADR-0020](0020-no-student-map-editing.md)).
 
 **What is worth the most marks?** Weights come from past papers, then practice or supervision questions, then the syllabus, then lecture emphasis, with recent papers counting more and topics off the current syllabus excluded ([ADR-0021](0021-item-weight-sources-year-aware.md)). The first formula for combining them ([ADR-0022](0022-item-weight-formula.md)) is replaced by a proposed Bayesian update: the syllabus sets a prior over topic shares, and past papers update it, with no yearly decay and a reduced weight for papers from before the current syllabus ([ADR-0059](0059-topic-weights-bayesian-update.md)). If the syllabus is missing, the model finds it online and the student confirms it ([ADR-0023](0023-find-missing-syllabus-online.md)). Missing past papers can be searched for too, with safeguards ([ADR-0028](0028-search-for-missing-past-papers.md), Proposed).
 
@@ -56,6 +56,7 @@ Read these in order to see how the design got to where it is.
 | [0010](0010-student-model-irt.md) | Student model: item response theory per item, with FSRS for forgetting | Accepted |
 | [0011](0011-uncertainty-tracking.md) | Track uncertainty: store a mean and an uncertainty per ability | Proposed |
 | [0012](0012-placement-diagnostic.md) | Start with a short adaptive placement diagnostic | Accepted |
+| [0110](0110-placement-evidence.md) | Evaluate placement against immediate study | Proposed (pending human review) |
 | [0013](0013-imported-context-weak-prior.md) | Imported chat history is a weak prior, not evidence of mastery | Accepted |
 | [0014](0014-confidence-signals.md) | Read confidence from correctness and response time, not a self-report question | Accepted |
 | [0015](0015-optional-guessing-toggle.md) | Optional one-tap "I'm guessing" toggle | Proposed |
@@ -73,6 +74,7 @@ Read these in order to see how the design got to where it is.
 | [0025](0025-propagation-decay-by-hops.md) | Propagation fades over 1 to 2 hops | Proposed |
 | [0026](0026-embeddings-shortlist-then-llm-judge.md) | Embeddings shortlist candidates; the LLM judges | Proposed |
 | [0027](0027-generate-questions-from-chosen-items.md) | Generate questions from chosen items, so their tags are known | Accepted |
+| [0106](0106-format-eligibility.md) | Check whether a format preserves the chosen skill before scoring it | Proposed |
 | [0080](0080-question-spec.md) | Share a versioned question specification | Proposed (pending human review) |
 | [0092](0092-chat-request-id.md) | Identify retried chat requests within one learner’s history | Proposed (pending human review) |
 | [0028](0028-search-for-missing-past-papers.md) | Search for missing past papers, with safeguards | Proposed |
@@ -115,9 +117,12 @@ Read these in order to see how the design got to where it is.
 | [0062](0062-local-by-default-hosted-option.md) | Run locally by default; a hosted server for clients that can't reach a local one | Accepted, partly superseded by 0068 |
 | [0063](0063-official-hosted-server-funding.md) | The official hosted server is free in v1, with per-user cost caps; payment comes later | Proposed, on hold |
 | [0064](0064-share-everything-thin-platform-adapters.md) | The standalone app and the MCP app share everything except thin platform adapters | Accepted |
+| [0104](0104-shared-maths.md) | Typeset shared LaTeX with native MathML | Proposed (pending human review) |
 | [0100](0100-light-theme.md) | Share the light theme as a local stylesheet | Proposed (pending human review) |
+| [0108](0108-ink-transitions.md) | Keep ink transitions optional | Proposed (pending human review) |
 | [0065](0065-teaching-and-switching-cost-time.md) | Expected time counts teaching, re-teaching and switching topic, so related questions chain | Accepted (first version, pending simulator validation) |
 | [0066](0066-prior-learning-gain-per-format.md) | Learning gain for each question and teaching format depends on the student's current ability, with research-based starting values | Accepted (first version, pending simulator validation) |
+| [0114](0114-programming-assessment.md) | Defer executable programming answers | Proposed |
 | [0067](0067-model-quality-cost-picker.md) | In chat, use the chat's model; with an API key, the student picks a quality and cost tier | Accepted |
 | [0068](0068-local-and-self-hosted-only-for-now.md) | Local and self-hosted only for now; no official hosted server until there is demand | Accepted |
 | [0069](0069-sqlite-store-portable-to-postgres.md) | Store everything in one SQLite file, with conventions that port cleanly to Postgres | Accepted |
@@ -128,6 +133,7 @@ Read these in order to see how the design got to where it is.
 | [0072](0072-selector-v1-working-choices.md) | Working choices in the first selector code | Proposed |
 | [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Accepted |
 | [0074](0074-marking-result.md) | Validate marking results against the rubric in [ADR-0039](0039-per-item-marking.md) | Proposed (pending human review) |
+| [0115](0115-expression-equivalence.md) | Require domain evidence before accepting equivalent expressions | Proposed |
 | [0084](0084-choice-marking.md) | Mark a choice only when the key identifies the item score | Proposed (pending human review) |
 | [0075](0075-desktop-shell.md) | Prototype the standalone desktop app with Electron under [ADR-0064](0064-share-everything-thin-platform-adapters.md) | Proposed (pending human review) |
 | [0076](0076-attempt-ownership.md) | Check learner ownership when storing attempts | Proposed (pending human review) |
@@ -136,6 +142,8 @@ Read these in order to see how the design got to where it is.
 | [0079](0079-evaluate-question-difficulty.md) | Test a learner-specific correction to generated question difficulty | Proposed (pending human review) |
 | [0081](0081-stated-link-evidence.md) | Cite the target passage for stated prerequisites | Proposed (pending human review) |
 | [0101](0101-simulator-intervals.md) | Compare selector rules with paired intervals over complete paper rotations | Proposed (pending human review) |
+| [0103](0103-text-lesson.md) | Draft a text lesson and its worded check together | Proposed (pending human review) |
+| [0118](0118-lesson-prose.md) | Check decoded prose in generated text lessons | Proposed (pending human review) |
 
 ## Statuses
 
