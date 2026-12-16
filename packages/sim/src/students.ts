@@ -51,9 +51,11 @@ export const EVIDENCE = {
   lessonTargetLogit: { mean: 0.62, studentSd: 0.7 },
   /**
    * Learning per practice opportunity, logits: 0.09 median over 27 datasets
-   * (Koedinger et al. 2023) to 0.48 (MATHia replication, ERIC ED675636).
-   * Where this course sits is unknown, so each student draws log-uniformly
-   * across the range.
+   * (Koedinger et al. 2023) up to 0.48, the highest of six MATHia workspace
+   * slopes (0.16 to 0.48; ERIC ED675636, Table 4). Where this course sits is
+   * unknown, so each student draws log-uniformly across the range. The range
+   * mixes content and student differences: a scenario assumption, unverified
+   * (docs/research/69-learning-step.md).
    */
   deltaRange: [0.09, 0.48] as const,
   /**
