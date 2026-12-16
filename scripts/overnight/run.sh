@@ -42,7 +42,7 @@ run_agent() { # dir prompt logfile
   if [ "$TOOL" = claude ]; then
     (cd "$1" && claude -p "$2" --permission-mode "$CLAUDE_PERMISSION_MODE" --permission-prompts none) >>"$3" 2>&1
   else
-    (cd "$1" && codex exec --sandbox workspace-write -c sandbox_workspace_write.network_access=true --approve-for-me "$2") >>"$3" 2>&1
+    (cd "$1" && codex exec -c sandbox_workspace_write.network_access=true --approve-for-me "$2") >>"$3" 2>&1
   fi
 }
 
@@ -54,7 +54,7 @@ finished() { # number since marker
     --jq "[.[] | select(.body | startswith(\"$3\"))] | length" 2>/dev/null | grep -qv '^0$'
 }
 
-COMMON="You are $AGENT, an unattended $ROLE agent; nobody can answer questions. Other agents work on this repository at the same time, sharing one GitHub account: touch only the item you were given, and never remove another agent's 'Claimed by' comment or the 'claimed' label from anything else. Follow AGENTS.md and docs/agents/. Everyone researches: decide how deep to go from what is at stake (docs/agents/red-team.md, 'How deep to go'), and go deep when it matters. Never merge, never close issues, never add AI attribution."
+COMMON="You are $AGENT, an unattended $ROLE agent; nobody can answer questions. Other agents work on this repository at the same time, sharing one GitHub account: touch only the item you were given, and never remove another agent's 'Claimed by' comment or the 'claimed' label from anything else. Follow AGENTS.md and docs/agents/. Everyone researches: decide how deep to go from what is at stake (docs/agents/red-team.md, 'How deep to go'), and go deep when it matters. Never merge, never close issues, never add AI attribution. Never guess a value; when you make any other judgement call that the docs don't settle, keep it easy to undo and open a type:decision-review issue with the options, your choice and why, and how to roll it back (docs/agents/issue-loop.md, 'Judgement calls')."
 
 while true; do
   [ -f "$STATE/STOP" ] && { log "STOP file found; stopping"; exit 0; }
@@ -103,7 +103,10 @@ while true; do
       TASK="Red-team pull request #$NUM (follow 'Red-teaming a pull request' in docs/agents/red-team.md). Check out its branch in $WT (gh pr checkout $NUM) to read it; don't commit or push. Post one comment on the PR that starts with the line 'Red team (PR)', with the table and the depth you chose. If no row is unsupported, add the red-teamed label. If any is, add the needs-changes label so a builder fixes it." ;;
     fix-pr)
       DONE="Status: ready for red team"
-      TASK="The red team sent back pull request #$NUM (branch $BASE). In $WT, check out that branch, read the latest 'Red team (PR)' comment, and fix or ticket every unsupported row (fix in the PR, or open a research-needed issue and link it). Run npm run check, push, remove the needs-changes and red-teamed labels so the red team reviews it again, and post a PR comment that starts with the line 'Status: ready for red team' and lists what changed." ;;
+      TASK="The red team sent back pull request #$NUM (branch $BASE). In $WT, check out that branch, read the latest 'Red team (PR)' comment, and answer every unsupported row on its merits, following 'Answering the red team' in docs/agents/issue-loop.md: fix it in the PR, ticket it (a research-needed issue, linked), or reply with a short rebuttal that cites the evidence. If the same point has already gone two rounds, or it is a judgement call, open a type:decision-review issue with both sides and move on. Run npm run check, push, remove the needs-changes and red-teamed labels so the red team reviews it again, and post a PR comment that starts with the line 'Status: ready for red team' and lists what changed." ;;
+    research)
+      DONE="Status: "
+      TASK="Research issue #$NUM following 'Doing the research' in docs/agents/research-needed.md. You are in a worktree of main at $WT. Assign the issue to yourself, branch with the naming in AGENTS.md, and put the findings in a PR against main that closes #$NUM: the research note (with a quality rating for every source), the parameter rows and any ADR changes, all marked Proposed. Don't decide the value for the maintainers. When npm run check passes, mark the PR ready (not before) and post the report from AGENTS.md on issue #$NUM, starting with 'Status: '." ;;
     build)
       DONE="Status: "
       STACK="Open the draft PR against main."

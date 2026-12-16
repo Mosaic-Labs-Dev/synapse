@@ -8,6 +8,7 @@
 //             "review-issue <issue> - -"    an issue not yet red-teamed (any kind)
 //   builder:  "fix-pr <pr> <branch> -"      a PR the red team sent back (needs-changes)
 //             "build <issue> <base> <pr>"   a red-teamed issue that is ready to build
+//             "research <issue> main -"     with nothing to build, an open research-needed issue
 //
 // Usage: node scripts/overnight/next-task.mjs <owner/repo> <builder|red-team> [skip-file]
 import { execFileSync } from "node:child_process";
@@ -131,4 +132,13 @@ if (role === "red-team") {
         out("build", issue.number, pr.head.ref, pr.number);
     }
   }
+
+  // 3. Nothing to build: research an open research-needed issue instead. These are
+  //    worked even before the red team has reviewed them, so builders are never idle.
+  const research = issues
+    .filter((i) => has(i, "research-needed") && free(i, "issue"))
+    .filter((i) => !["status:blocked", "status:needs-info"].some((l) => has(i, l)))
+    .filter((i) => !prFor.has(i.number))
+    .sort(order);
+  if (research.length) out("research", research[0].number, "main");
 }

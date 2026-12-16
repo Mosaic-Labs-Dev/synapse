@@ -9,7 +9,7 @@ Each agent has one role. **Every agent is a builder unless it is told to be a re
 | Role | Picks up, in this order | Leaves behind |
 |---|---|---|
 | **red-team** | 1. Ready PRs not yet reviewed. 2. Issues not yet reviewed, of every kind (epics, decisions and questions included), by priority. An issue sent back is reviewed again once the research issues blocking it are closed | A `Red team (issue)` or `Red team (PR)` comment with the table and the depth chosen; the `red-teamed` label if nothing is unsupported, otherwise `needs-changes` plus `research-needed` issues for the gaps |
-| **builder** | 1. PRs the red team sent back (`needs-changes`). 2. Issues labelled `red-teamed` that are ready to build (below), by priority | A PR (draft while working, ready when `npm run check` passes) and the report on the issue; for a sent-back PR, the fixes and a `Status: ready for red team` comment |
+| **builder** | 1. PRs the red team sent back (`needs-changes`). 2. Issues labelled `red-teamed` that are ready to build (below), by priority. 3. With nothing to build, open `research-needed` issues, reviewed or not | A PR (draft while working, ready when `npm run check` passes) and the report on the issue; for a sent-back PR, the fixes or rebuttals and a `Status: ready for red team` comment; a `type:decision-review` issue with rollback steps for each judgement call |
 
 Everyone researches. How deep to go is each agent's call, scaled to what is at stake ([how deep to go](red-team.md#how-deep-to-go)): deep, with primary sources and our own data, when the work changes what students are taught or how they are marked, or when a person will decide from it.
 
@@ -104,7 +104,7 @@ To stop one agent after its current task: `touch ~/.vanilla-agents/<agent-name>/
 
 Keep the machine awake (Windows: Settings > System > Power, sleep "Never" while plugged in).
 
-The scripts, in `scripts/overnight/`: `next-task.mjs` picks the next task for a role (read-only), `claim.mjs` claims and releases, `run.sh` works tasks one at a time in a fresh worktree each, and `supervise.sh` keeps `run.sh` going. Claude Code runs as `claude -p --permission-mode auto --permission-prompts none` ([headless docs](https://code.claude.com/docs/en/headless)); set `CLAUDE_PERMISSION_MODE` if the plan has no auto mode. Codex runs as `codex exec --sandbox workspace-write --approve-for-me` with network access on ([non-interactive docs](https://developers.openai.com/codex/noninteractive)).
+The scripts, in `scripts/overnight/`: `next-task.mjs` picks the next task for a role (read-only), `claim.mjs` claims and releases, `run.sh` works tasks one at a time in a fresh worktree each, and `supervise.sh` keeps `run.sh` going. Claude Code runs as `claude -p --permission-mode auto --permission-prompts none` ([headless docs](https://code.claude.com/docs/en/headless)); set `CLAUDE_PERMISSION_MODE` if the plan has no auto mode. Codex runs as `codex exec --approve-for-me` (which uses the workspace-write sandbox) with network access on ([non-interactive docs](https://developers.openai.com/codex/noninteractive)).
 
 ## Failures and how they surface
 

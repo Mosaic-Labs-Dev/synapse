@@ -29,7 +29,11 @@ A research issue is an ordinary issue and an agent can work on it. Scale the eff
 
 1. Prefer measuring over reading: fit the value from real data where we have it.
 2. Then the literature: find primary sources, read what they actually report, and note the population and setting (lab vs classroom, which subject, which age).
-3. Write the note at `docs/research/<issue>-<short-name>.md`: the question, sources with links or DOIs, what each found, how well it applies to our case, and the recommendation. Mark anything unverified.
+3. Write the note at `docs/research/<issue>-<short-name>.md`: the question, the sources, and the recommendation. Mark anything unverified. For each source give:
+   - the full citation, a link or DOI, and the date you read it;
+   - its type and quality: peer-reviewed or preprint, venue, method, sample size, setting (lab or classroom, subject, age), recency and any conflict of interest;
+   - what it actually found, stated accurately, and its limitations;
+   - how well it applies to Vanilla, and an evidence rating: **strong** (several good studies agree, or our own data), **moderate** (one good study, or several weaker ones), **weak** (indirect, small or contested) or **none**.
 4. In the same PR, update the parameter row (value, source, status `Proposed`) and the ADR if one is affected, with links to the note.
 5. The PR is red-teamed like any other ([red-team.md](red-team.md)): the reviewer checks that every source exists and says what the note claims.
 6. Leave the decision to a person: the PR proposes, it doesn't accept. Status stays `Proposed` until someone with authority merges it.
