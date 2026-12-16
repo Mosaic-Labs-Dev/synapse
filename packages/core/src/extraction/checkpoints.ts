@@ -13,6 +13,8 @@ export interface CheckpointStore {
   get(key: string): Promise<unknown>;
   /** Store a finished step's output. Must not leave a partial value behind. */
   put(key: string, value: unknown): Promise<void>;
+  /** Forget a stored output, so the step runs again next time. */
+  delete(key: string): Promise<void>;
 }
 
 export function checkpointKey(step: string, inputs: unknown): string {
@@ -47,6 +49,9 @@ export function memoryCheckpoints(): CheckpointStore & { readonly size: number }
     },
     async put(key, value) {
       values.set(key, JSON.stringify(value));
+    },
+    async delete(key) {
+      values.delete(key);
     },
   };
 }

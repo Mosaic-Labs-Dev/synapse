@@ -37,6 +37,7 @@ export * from "./extraction/emergent-syllabus.js";
 export * from "./extraction/past-papers.js";
 export * from "./extraction/extract.js";
 export * from "./extraction/checkpoints.js";
+export * from "./extraction/step-contracts.js";
 
 export { openDatabase, migrate, MIGRATIONS_DIR } from "./db/database.js";
 export { uuidv7, utcNow } from "./db/ids.js";

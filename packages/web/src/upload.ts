@@ -42,6 +42,7 @@ export function localUpload(dir: string): Upload {
     checkpoints: {
       get: async (key) => (await checkpoints()).get(key),
       put: async (key, value) => (await checkpoints()).put(key, value),
+      delete: async (key) => (await checkpoints()).delete(key),
     },
     embedder: {
       async embed(texts) {

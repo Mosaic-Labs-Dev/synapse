@@ -12,6 +12,7 @@ import { extractLectureItems } from "./lecture-items.js";
 import { checkLinks, proposeLinks } from "./links.js";
 import { mergeLectureItems, type Embedder, type MergeRecord } from "./merge.js";
 import { readPastPaper, type PaperResult } from "./past-papers.js";
+import { STEP_CONTRACTS, type CheckpointedStep } from "./step-contracts.js";
 import { readSyllabus, type Syllabus } from "./syllabus.js";
 
 const FileChoice = z.strictObject({
@@ -79,13 +80,19 @@ export async function extractMap(
 
   const tunables = options.tunables ?? (await loadTunables());
   const settings = tunablesFingerprint(tunables);
-  // Reuse a finished step only when everything it read is unchanged. Live
-  // and stored results both pass through JSON, so a resumed run sees exactly
-  // what an uninterrupted one would.
-  async function step<T>(name: string, inputs: unknown, run: () => Promise<T>): Promise<T> {
+  // Reuse a finished step only when everything it read, including what it
+  // asks the model, is unchanged. Live and stored results both pass through
+  // JSON, so a resumed run sees exactly what an uninterrupted one would.
+  const used = new Set<string>();
+  async function step<T>(
+    name: CheckpointedStep,
+    inputs: unknown[],
+    run: () => Promise<T>,
+  ): Promise<T> {
     const store = options.checkpoints;
     if (!store) return run();
-    const key = checkpointKey(name, inputs);
+    const key = checkpointKey(name, [...inputs, STEP_CONTRACTS[name]]);
+    used.add(key);
     if (!options.force) {
       const stored = await store.get(key);
       if (stored !== undefined) return stored as T;
@@ -93,6 +100,17 @@ export async function extractMap(
     const value = JSON.parse(JSON.stringify(await run())) as T;
     await store.put(key, value);
     return value;
+  }
+  // A check across step outputs failed, so those outputs are the cause.
+  // Forget every step this run used, so a retry asks the model again instead
+  // of replaying the same rejected replies.
+  async function checked<T>(check: () => T): Promise<T> {
+    try {
+      return check();
+    } catch (error) {
+      for (const key of used) await options.checkpoints?.delete(key);
+      throw error;
+    }
   }
 
   await options.progress?.("classify");
@@ -162,20 +180,23 @@ export async function extractMap(
       });
     }),
   );
-  const ids = new Set<string>();
-  const uncoveredSections: ExtractedCourse["uncoveredSections"] = [];
-  for (const lecture of extracted) {
-    for (const { itemIds, ...section } of lecture.sections) {
-      if (!itemIds.length) uncoveredSections.push({ fileName: lecture.fileName, ...section });
+  const uncoveredSections = await checked(() => {
+    const ids = new Set<string>();
+    const uncovered: ExtractedCourse["uncoveredSections"] = [];
+    for (const lecture of extracted) {
+      for (const { itemIds, ...section } of lecture.sections) {
+        if (!itemIds.length) uncovered.push({ fileName: lecture.fileName, ...section });
+      }
+      for (const item of lecture.items) {
+        if (ids.has(item.id))
+          throw new CourseInputError("Item IDs overlap. Rename the lecture files and retry.");
+        ids.add(item.id);
+      }
     }
-    for (const item of lecture.items) {
-      if (ids.has(item.id))
-        throw new CourseInputError("Item IDs overlap. Rename the lecture files and retry.");
-      ids.add(item.id);
-    }
-  }
-  if (!ids.size)
-    throw new CourseInputError("No lecture items were found. Check the files and retry.");
+    if (!ids.size)
+      throw new CourseInputError("No lecture items were found. Check the files and retry.");
+    return uncovered;
+  });
   await options.progress?.("merge");
   const embedder = options.embedder ?? null;
   const merged = await step("merge", [extracted, settings, embedder !== null], () =>
@@ -214,7 +235,9 @@ export async function extractMap(
     });
     papers.push(paper);
   }
-  const map = CourseMap.parse({ items, edges, learnTogether });
+  // Any final validation of the whole course before save (#513) belongs in
+  // this check too, so a rejected course is not rebuilt from the same replies.
+  const map = await checked(() => CourseMap.parse({ items, edges, learnTogether }));
   await options.save?.({
     map,
     files,

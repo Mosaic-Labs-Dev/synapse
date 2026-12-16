@@ -29,4 +29,10 @@ export class ExtractionCheckpoints implements CheckpointStore {
       )
       .run(uuidv7(), this.learnerId, key, JSON.stringify(value), now, now);
   }
+
+  async delete(key: string): Promise<void> {
+    this.db
+      .prepare("DELETE FROM extraction_checkpoints WHERE learner_id = ? AND step_key = ?")
+      .run(this.learnerId, key);
+  }
 }

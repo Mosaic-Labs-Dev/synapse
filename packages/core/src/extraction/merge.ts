@@ -44,7 +44,7 @@ export interface MergeResult {
   judged: number;
 }
 
-const Judgement = z.object({
+export const MergeJudgement = z.object({
   decisions: z.array(
     z.object({
       itemId: z.string(),
@@ -55,7 +55,7 @@ const Judgement = z.object({
   ),
 });
 
-const SYSTEM = `You find duplicate items in a course map. Each new item is listed with candidate
+export const MERGE_SYSTEM = `You find duplicate items in a course map. Each new item is listed with candidate
 existing items. Say which candidate, if any, is the SAME testable idea: a student who knows one
 knows the other, and one question would test both. Related, overlapping, more general or more
 specific items are NOT the same. If unsure, say not the same: a missed duplicate costs little,
@@ -107,11 +107,11 @@ export async function mergeLectureItems(
       const { decisions } = await completeJson(
         llm,
         {
-          system: SYSTEM,
+          system: MERGE_SYSTEM,
           messages: [{ role: "user", content: judgePrompt(batch) }],
           maxTokens: 16000,
         },
-        Judgement,
+        MergeJudgement,
       );
       for (const { item, candidates } of batch) {
         const decision = decisions.find((d) => d.itemId === item.id);

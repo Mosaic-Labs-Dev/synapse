@@ -7,8 +7,10 @@ import {
   emptyMap,
   ExtractionCheckpoints,
   extractMap,
+  LECTURE_ITEMS_SYSTEM,
   memoryCheckpoints,
   openDatabase,
+  STEP_CONTRACTS,
   TutorLog,
   type ExtractedCourse,
   type ExtractionOptions,
@@ -183,4 +185,55 @@ it("keeps each learner's checkpoints apart and removes them with the learner", a
   expect(db.prepare("SELECT count(*) AS n FROM extraction_checkpoints").get()).toEqual({ n: 1 });
   db.prepare("DELETE FROM learners WHERE id = ?").run(a);
   expect(db.prepare("SELECT count(*) AS n FROM extraction_checkpoints").get()).toEqual({ n: 0 });
+});
+
+it("asks the model again on retry when every stored lecture reply had no items", async () => {
+  const full = await baseline();
+  const path = join(await mkdtemp(join(tmpdir(), "synapse-checkpoints-")), "synapse.db");
+  // The lecture replies pass the per-step check but contain no items.
+  const empty = replay(full.replies);
+  const emptyLectures: LlmClient = {
+    async complete(request) {
+      if (request.system !== LECTURE_ITEMS_SYSTEM) return empty.llm.complete(request);
+      return {
+        text: JSON.stringify({
+          sections: [{ title: "All", firstPage: 1, lastPage: 1 }],
+          items: [],
+        }),
+      };
+    },
+  };
+  await expect(run(emptyLectures, full.documents, { checkpoints: reopen(path) })).rejects.toThrow(
+    /No lecture items/,
+  );
+
+  // The model is healthy on the retry, which must not replay the empty replies.
+  const retry = replay(full.replies);
+  const resumed = await run(retry.llm, full.documents, { checkpoints: reopen(path) });
+  const lectureCalls = full.order.filter((r) => r.includes(JSON.stringify(LECTURE_ITEMS_SYSTEM)));
+  expect(lectureCalls.length).toBeGreaterThan(0);
+  expect(retry.requests).toEqual(expect.arrayContaining(lectureCalls));
+  expect(resumed.saved).toEqual(full.saved);
+});
+
+it("recomputes a step when its prompt changes", async () => {
+  const full = await baseline();
+  const checkpoints = memoryCheckpoints();
+  await run(replay(full.replies).llm, full.documents, { checkpoints });
+  const original = STEP_CONTRACTS.classify;
+  STEP_CONTRACTS.classify = { ...original, prompts: [original.prompts[0] + "\nUpdated."] };
+  try {
+    const seen: string[] = [];
+    const llm: LlmClient = {
+      async complete(request) {
+        seen.push(keyOf(request));
+        throw new Error("Unexpected request");
+      },
+    };
+    await expect(run(llm, full.documents, { checkpoints })).rejects.toThrow(/Unexpected request/);
+    // Classification is asked for again rather than read from a checkpoint.
+    expect(seen.length).toBeGreaterThan(0);
+  } finally {
+    STEP_CONTRACTS.classify = original;
+  }
 });

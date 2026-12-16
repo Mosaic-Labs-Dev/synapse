@@ -27,11 +27,13 @@ On the answer, supply only observed `responseTimeMs`, `marks` (awarded points), 
 
 ## Resuming an extraction
 
-Pass `new ExtractionCheckpoints(db, learnerId)` as the `checkpoints` option of `extractMap` ([#137](https://github.com/Mosaic-Labs-Dev/vanilla/issues/137)). Each model-backed step (classify, syllabus, lecture items, merge, links, inferred syllabus, past papers) stores its checked output under a SHA-256 of the step name and everything it read: the file's name and page text, upstream results and the tunable values. A rerun with the same inputs skips the step; changed content under the same file name, or a changed upstream result, recomputes that step and everything after it.
+Pass `new ExtractionCheckpoints(db, learnerId)` as the `checkpoints` option of `extractMap` ([#137](https://github.com/Mosaic-Labs-Dev/vanilla/issues/137)). Each model-backed step (classify, syllabus, lecture items, merge, links, inferred syllabus, past papers) stores its checked output under a SHA-256 of the step name and everything it read: the file's name and page text, upstream results, the tunable values, and the step's system prompts and reply schemas. A rerun with the same inputs skips the step; changed content under the same file name, or a changed upstream result, recomputes that step and everything after it.
 
 - Rows are separate from the published course and belong to one learner; deleting the learner deletes them.
 - Confirmations (file kinds, an inferred syllabus) are always asked again. Only model output is reused.
 - A reply that fails its checks (ungrounded passages, overlapping paper parts) is not stored, so a rerun asks the model again.
+- A check across stored outputs that fails (no lecture items at all, overlapping item IDs, the final course map check) deletes every row the run used, so a retry asks the model again instead of replaying the rejected replies.
+- An update that changes a prompt or reply schema misses the old rows. A change to the code that checks or reshapes a reply does not; it needs a `CHECKPOINT_VERSION` bump in `extraction/checkpoints.ts`.
 - `force: true` reruns every step and replaces the stored rows. It does not allow replacing a saved course.
 - Rows are kept after a successful upload. No retention period is set.
 - A crash between a model reply and its row being written repeats that one call on resume.
