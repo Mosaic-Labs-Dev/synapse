@@ -119,7 +119,7 @@ describe("stated prerequisites", () => {
   async function replay(target: LectureItemSet, ...links: unknown[]) {
     const llm = new FakeLlm([JSON.stringify({ links: [] }), JSON.stringify({ links })]);
     const proposals = await proposeLinks(llm, [first, target]);
-    const { edges } = checkLinks([...first.items, ...target.items], proposals);
+    const { edges } = checkLinks([first, target], proposals);
     return { proposals, edges, requests: llm.requests };
   }
 
@@ -215,9 +215,16 @@ describe("stated prerequisites", () => {
     ]);
   });
 
-  it("rechecks the citation against the target when validating saved proposals", () => {
+  it("rechecks saved citations even when only the page verification changed", async () => {
+    const previous = await replay(second, stated);
+    const saved: ProposedLink[] = JSON.parse(JSON.stringify(previous.proposals));
+    expect(checkLinks([first, second], saved).edges[0]!.source).toBe("stated");
+
+    const failed = { ...second, ungrounded: [volume.id] };
     const changed = { ...volume, sourceQuote: "Volume is measured in cubic units." };
-    const result = checkLinks([...first.items, changed], [stated]);
-    expect(result.edges[0]!.source).toBe("inferred");
+    const inferred = [{ from: "area", to: "volume", confidence: 0.95, source: "inferred" }];
+    expect(checkLinks([first, failed], saved).edges).toEqual(inferred);
+    expect(checkLinks([first, { ...second, items: [changed] }], saved).edges).toEqual(inferred);
+    expect(checkLinks([...first.items, volume], saved).edges).toEqual(inferred);
   });
 });

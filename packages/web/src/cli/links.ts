@@ -32,7 +32,7 @@ const items = lectures.flatMap((l) => l.items);
 const outDir = resolve(values.out ?? dirname(resolve(itemsPath)));
 
 const proposed = await proposeLinks(llm, lectures);
-const result = checkLinks(items, proposed);
+const result = checkLinks(lectures, proposed);
 console.log(
   `${proposed.length} links proposed: ${result.edges.length} kept (${result.edges.filter((e) => e.ambiguous).length} ambiguous), ${result.indirect.length} indirect, ` +
     `${result.rejected.length} rejected, ${result.learnTogether.length} learn-together groups.`,

@@ -91,12 +91,7 @@ function checkedPassages(lecture: LectureItemSet): Map<string, string> {
 
 // Exact matching checks provenance. A reviewer still needs to judge the dependency.
 function cited(link: ProposedLink, passage: string | undefined): boolean {
-  return (
-    link.source === "stated" &&
-    typeof passage === "string" &&
-    !!passage.trim() &&
-    link.evidence === passage
-  );
+  return link.source === "stated" && passage !== undefined && link.evidence === passage;
 }
 
 /** Step 4: asks the model for links into each lecture, from it or earlier lectures. */
@@ -144,17 +139,27 @@ export interface LinkCheck {
   log: string[];
 }
 
-/** Step 5: validates proposed links in code. */
-export function checkLinks(items: Item[], proposed: ProposedLink[]): LinkCheck {
-  const known = new Map(items.map((i) => [i.id, i]));
+/**
+ * Step 5: recheck even saved proposals against the current lectures. A flat item
+ * list still supports graph validation but lacks the page checks for stated links.
+ */
+export function checkLinks(course: LectureItemSet[] | Item[], proposed: ProposedLink[]): LinkCheck {
+  const known = new Map<string, string | undefined>();
+  for (const entry of course) {
+    if ("items" in entry) {
+      const passages = checkedPassages(entry);
+      for (const item of entry.items) known.set(item.id, passages.get(item.id));
+    } else {
+      known.set(entry.id, undefined);
+    }
+  }
   const rejected: LinkCheck["rejected"] = [];
   const log: string[] = [];
 
   // 1. Schema: both ends exist, no self-links, one link per pair (keep the most confident).
   const byPair = new Map<string, Edge>();
   for (const link of proposed) {
-    const target = known.get(link.to);
-    if (!known.has(link.from) || !target) {
+    if (!known.has(link.from) || !known.has(link.to)) {
       rejected.push({ link, reason: "unknown item ID" });
       continue;
     }
@@ -169,10 +174,7 @@ export function checkLinks(items: Item[], proposed: ProposedLink[]): LinkCheck {
         from: link.from,
         to: link.to,
         confidence: link.confidence,
-        source:
-          cited(link, target.sourceQuote) && SourcePointer.safeParse(target.source).success
-            ? "stated"
-            : "inferred",
+        source: cited(link, known.get(link.to)) ? "stated" : "inferred",
         ...(link.ambiguous ? { ambiguous: true } : {}),
       });
     }

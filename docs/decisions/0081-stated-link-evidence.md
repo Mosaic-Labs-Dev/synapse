@@ -17,6 +17,8 @@
 
 Ask the model for `stated` only when the passage explicitly describes that dependency. Require it to copy the target's full quote into `evidence`. If the citation is missing or fails to match, keep the link as `inferred` with its original [C47 confidence](../parameters.md#c47). The proposal retains a matched citation. Follow a kept edge's `to` ID to the item for its quote, file and pages. This leaves [C19](../parameters.md#c19) unset.
 
+[Replaying saved proposals](https://github.com/Mosaic-Labs-Dev/vanilla/pull/234#issuecomment-7756139065) can leave a matching quote even when a fresh check fails. Pass the current lectures to `checkLinks` so it checks the citation again. A flat item list lacks those page checks and can support only inferred edges.
+
 ## Alternatives considered
 
 - A free-text reason can paraphrase a passage that was never supplied.
