@@ -54,6 +54,36 @@ describe("partsFrom", () => {
 });
 
 describe("itemSharesFrom", () => {
+  it.each(Object.getOwnPropertyNames(Object.prototype))(
+    "keeps %s as a numeric primary share across parts and a JSON round trip",
+    (id) => {
+      const parts = [
+        { id: "Q1", question: "1", label: "", text: "Area?", share: 0.5 },
+        { id: "Q2", question: "2", label: "", text: "Volume?", share: 0.5 },
+      ];
+      const shares = itemSharesFrom(parts, [
+        { partId: "Q1", primary: [id], secondary: ["unit"] },
+        { partId: "Q2", primary: [id, "volume"], secondary: ["unit"] },
+      ]);
+
+      for (const totals of [shares, JSON.parse(JSON.stringify(shares))]) {
+        expect(Object.hasOwn(totals, id)).toBe(true);
+        expect(totals[id]).toBe(0.75);
+        expect(totals.volume).toBe(0.25);
+        expect(Object.hasOwn(totals, "unit")).toBe(false);
+      }
+    },
+  );
+
+  it("never reads an inherited property as a secondary-only item's share", () => {
+    const shares = itemSharesFrom(
+      [{ id: "Q", question: "Q", label: "", text: "Area?", share: 1 }],
+      [{ partId: "Q", primary: ["area"], secondary: ["constructor"] }],
+    );
+    expect(shares["constructor"]).toBeUndefined();
+    expect(JSON.stringify(shares)).toBe('{"area":1}');
+  });
+
   it("gives a part's share to its primary items only, split equally (C36)", () => {
     const parts = [
       { id: "Q1(a)", question: "1", label: "a", text: "", share: 0.2 },

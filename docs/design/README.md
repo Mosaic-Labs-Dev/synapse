@@ -15,6 +15,7 @@ The mockups use the new name, **Vanilla**. Code, package names and the other doc
 ![The Vanilla logo: a "V" drawn as a black ink drop and a grainy brush stroke, above the name](images/logo.jpg)
 
 The direction is black ink shapes and soft, grainy gradients on off-white paper.
+See the [light theme preview](../../packages/ui/README.md#light-theme) for the sampled colours, grain and type roles.
 
 Most of the screen mockups share these elements:
 
