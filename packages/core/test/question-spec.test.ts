@@ -111,6 +111,25 @@ describe("QuestionSpec", () => {
     );
   });
 
+  it("preserves untagged legacy entries but rejects a partially tagged record", () => {
+    const { version, answerType, ...legacy } = choice;
+    const old = { ...metadata, ...legacy, rubric: [] };
+    expect(QuestionQueue.parse([old])).toStrictEqual([old]);
+    expect(Question.safeParse(old).success).toBe(false);
+    expect(QuestionSpec.safeParse(legacy).success).toBe(false);
+    // With a complete rubric, either missing tag alone must still fail.
+    for (const partial of [{ ...legacy, version }, { ...legacy, answerType }]) {
+      expect(QuestionSpec.safeParse(partial).success).toBe(false);
+      expect(QuestionQueue.safeParse([{ ...metadata, ...partial }]).success).toBe(false);
+    }
+  });
+
+  it("requires item tags even on an unversioned queue entry", () => {
+    const { version: _version, answerType: _answer, itemIds: _ids, ...untagged } = written;
+    expect(QuestionQueue.safeParse([{ ...metadata, ...untagged }]).success).toBe(false);
+    expect(QuestionSpec.safeParse({ ...written, itemIds: undefined }).success).toBe(false);
+  });
+
   it("keeps prompt text and formatting without copying marking fields", () => {
     expect(questionForChat(written.prompt)).toStrictEqual({ prompt: written.prompt });
     expect(questionForChat(written)).toStrictEqual({ format: "free-text", prompt: written.prompt });

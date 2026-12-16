@@ -264,6 +264,25 @@ describe("MCP server", () => {
     },
   );
 
+  it("requires the full plain question to match choices logged as free text", async () => {
+    const { db, tool } = await successiveTurns();
+    await tool("ask_question", { question: displayed });
+    await tool("record_answer", { question: written.prompt, answer: "second" });
+    await tool("record_answer", { question: displayed, answer: "Ohm" });
+    expect(
+      db
+        .prepare(
+          `SELECT q.prompt, q.format, a.response FROM answers a
+           JOIN questions q ON q.id = a.question_id ORDER BY a.id`,
+        )
+        .all(),
+    ).toEqual([
+      { prompt: written.prompt, format: "free-text", response: "second" },
+      { prompt: displayed, format: "free-text", response: "Ohm" },
+    ]);
+    expect(db.prepare("SELECT id FROM questions").all()).toHaveLength(2);
+  });
+
   it("keeps prefixes and explicit free-text specs distinct from a displayed stem", async () => {
     const { db, tool } = await successiveTurns();
     await tool("ask_question", {
