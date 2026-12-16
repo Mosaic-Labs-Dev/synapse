@@ -1,21 +1,48 @@
 # Red-team review
 
-Every PR gets a red-team pass before it is marked ready. The question for every line of the diff is **"where did this come from?"**
+Any issue and any PR can be red-teamed: issues before anyone builds them (including epics, decision reviews and questions, which are reviewed but not built), and PRs before they are marked ready. The question throughout is **"where did this come from?"** Issues need it as much as code: their goals, "Done when" lists and research findings carry values and claims that the work will then take for granted.
 
-Run it on the diff (`git diff origin/main...HEAD`), not on your memory of what you meant. Ideally a separate agent runs it: in Claude Code, the `red-team` subagent; in an unattended run, a reviewer from a different tool than the one that wrote the code (see [overnight-run.md](overnight-run.md)).
+## How deep to go
 
-## What to flag
+There is no fixed depth. Decide it from what is at stake, and say in the output what depth you chose and why.
 
-Go through the diff and list every one of these:
+- **Go deep** when a value or claim drives what the tutor does for students (selection, marking, the student model, exam weights), when other issues depend on it (`critical-path`, many `Blocked by` links), when it is a decision a person will make from your findings, or when it can't easily be changed later. Deep means research: find the primary sources and read what they actually report, look for evidence against as well as for, check whether the population and setting match ours, and measure from our own data (the simulator, extracted maps, past papers) where you can.
+- **Stay light** for low-stakes or easily reversed work (docs wording, tooling, display-only values): check the obvious claims and values and move on.
+- If going deep would take far longer than the issue itself, do what the stakes justify now and open a `research-needed` issue for the rest.
 
-1. **Numbers.** Every literal that isn't 0, 1, an index or a unit conversion: thresholds, weights, priors, limits, timeouts, defaults, sample sizes. Does it have a row in `docs/parameters.md`? Does that row cite a source?
-2. **Claims.** Every statement in an ADR, comment, docstring or PR body that says something is true about learning, students, exams, models or performance. Is there a link or DOI? Does the source actually say that?
-3. **Assumptions.** Things the code takes for granted: independence, distributions, input shapes, that a model's output is correct, that a student behaves a certain way. Is it stated in an ADR? Is it tested or marked as untested?
-4. **Design drift.** Anything that contradicts or quietly extends an accepted ADR, reintroduces a dropped idea, or adds hosted, account or telemetry behaviour ([ADR-0068](../decisions/0068-local-and-self-hosted-only-for-now.md)).
-5. **Shared-core breaks.** Logic placed in one app's adapter that the other app would need ([ADR-0064](../decisions/0064-share-everything-thin-platform-adapters.md)).
-6. **Store rules.** IDs that aren't UUIDv7, rows without `learner_id` or UTC time, non-portable types, edited merged migrations ([ADR-0069](../decisions/0069-sqlite-store-portable-to-postgres.md)).
-7. **Tests.** "Done when" items with no test; tests that assert the implementation rather than the behaviour; skipped or loosened tests.
-8. **Scope.** Changes not needed for the issue.
+The lists below are prompts for what to look at, not a checklist to fill in. Skip what doesn't apply and add what does.
+
+## Red-teaming an issue
+
+Read the issue as if someone else wrote it. Things worth questioning:
+
+- **Values** it asks for or assumes (a threshold, a weight, a time, a size). Are they in `docs/parameters.md` with a source, or the subject of a `research-needed` issue?
+- **Claims** about learning, students, exams, models or performance. Is there a source, and does it say that?
+- **Assumptions** in the goal or "Done when". Would the work still be right if they were false?
+- **Fit with the design.** Does it agree with the accepted ADRs it touches? Is it the right size? Are its dependencies complete?
+- **Research findings** in the issue: does each source exist and report what the issue says, for a comparable population and setting?
+- **For an epic, decision or question:** are the options and their evidence complete and fair? What is missing that a person would need to decide?
+
+Post the table (format below) on the issue, headed `Red team (issue)`. Then:
+
+- **Issues to be built:** fix what's wrong in the issue text and say what changed; open a `research-needed` issue for what needs evidence, with a `Blocked by #N` line if the work can't go ahead without it. Don't build while any row is unsupported.
+- **Epics, decisions and questions:** comment only. Don't edit the text or the dependencies; people own these. Open `research-needed` issues for gaps worth researching and link them.
+- If nothing is unsupported, add the `red-teamed` label.
+
+## Red-teaming a pull request
+
+Run it on the diff (`git diff origin/main...HEAD`, or against the base branch when stacked), not on your memory of what you meant. Ideally a separate agent runs it: in Claude Code, the `red-team` subagent; in an unattended run, a separate red-team agent (see [overnight-run.md](overnight-run.md)).
+
+Things worth questioning in a diff:
+
+- **Numbers:** literals other than 0, 1, indexes and unit conversions. Do they have a `docs/parameters.md` row with a source?
+- **Claims** in ADRs, comments, docstrings and the PR body. Is there a source, and does it say that?
+- **Assumptions** the code takes for granted (independence, distributions, input shapes, that a model's output is right, how students behave). Stated in an ADR? Tested, or marked untested?
+- **Design drift** from accepted ADRs, dropped ideas coming back, or hosted, account or telemetry behaviour ([ADR-0068](../decisions/0068-local-and-self-hosted-only-for-now.md)).
+- **Shared-core breaks:** logic in one app's adapter that the other app would need ([ADR-0064](../decisions/0064-share-everything-thin-platform-adapters.md)).
+- **Store rules:** UUIDv7 IDs, `learner_id` and UTC time, portable types, no edits to merged migrations ([ADR-0069](../decisions/0069-sqlite-store-portable-to-postgres.md)).
+- **Tests:** "Done when" items with no test, tests of the implementation rather than the behaviour, skipped or loosened tests.
+- **Scope:** changes the issue didn't need.
 
 ## Verdicts
 
@@ -28,10 +55,11 @@ Each finding gets one verdict:
 
 ## Output
 
-Post this on the PR as a comment:
+Post this on the PR (or, for an issue, on the issue) as a comment, then add the `red-teamed` label if there are no unsupported rows:
 
 ```
 Red team
+Depth: <light | deep>, because <what is at stake>
 
 | # | Where | What | Where did it come from? | Verdict |
 |---|---|---|---|---|

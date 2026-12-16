@@ -1,35 +1,52 @@
-# Running a batch of issues unattended
+# Running agents unattended
 
-How to hand a batch of issues to coding agents (Claude Code and Codex) and have them worked through overnight without breaking `main` or inventing values. Status: **proposed**; nothing here runs until a maintainer starts it.
+How several coding agents work through the open issues on their own, for example overnight, without breaking `main`, clashing with each other or inventing values. Nothing merges while they run: a maintainer reviews and merges in the morning.
 
-## The shape
+## Roles
+
+Each agent has one role, given when it starts. Any number of agents can run at once, with Claude Code or Codex, on different accounts; they coordinate only through GitHub.
+
+| Role | Picks up, in this order | Leaves behind |
+|---|---|---|
+| **red-team** | 1. Ready PRs not yet reviewed. 2. Issues not yet reviewed, of every kind (epics, decisions and questions included), by priority. An issue sent back is reviewed again once the research issues blocking it are closed | A `Red team (issue)` or `Red team (PR)` comment with the table and the depth chosen; the `red-teamed` label if nothing is unsupported, otherwise `needs-changes` plus `research-needed` issues for the gaps |
+| **builder** | 1. PRs the red team sent back (`needs-changes`). 2. Issues labelled `red-teamed` that are ready to build (below), by priority | A PR (draft while working, ready when `npm run check` passes) and the report on the issue; for a sent-back PR, the fixes and a `Status: ready for red team` comment |
+
+Everyone researches. How deep to go is each agent's call, scaled to what is at stake ([how deep to go](red-team.md#how-deep-to-go)): deep, with primary sources and our own data, when the work changes what students are taught or how they are marked, or when a person will decide from it.
+
+So the flow for one issue is:
 
 ```
-evening: pick batch ─▶ readiness check ─▶ fix gaps ─▶ start
-night:   orchestrator ─▶ worker per issue (own worktree) ─▶ draft PR ─▶ CI ─▶ red team (other tool) ─▶ ready PR
-morning: scripts/overnight-report.sh ─▶ review, merge, decide research issues
+issue ─▶ red team reviews it ─┬─ clean ─▶ red-teamed ─▶ builder builds ─▶ ready PR ─▶ red team reviews PR ─┬─ clean ─▶ red-teamed PR ─▶ maintainer merges
+                              └─ gaps ──▶ needs-changes + research-needed issues                         └─ gaps ──▶ needs-changes ─▶ builder fixes ─▶ (review again)
 ```
 
-## 1. Evening: choose the batch
+Builders don't build anything the red team hasn't passed, and don't run their own red-team steps: the red-team agents do both reviews. Research issues go through the same flow: a builder does the research and opens a PR with the findings, and the red team checks every source says what the PR claims.
 
-- Put the batch in a GitHub **milestone** named `overnight-YYYY-MM-DD`, and assign every issue in it to the person the agents work for.
-- Each issue needs: a "Done when" list, `size:S` or `size:M`, one area label, a priority, and `Blocked by #N` lines for anything it depends on.
-- `research-needed` issues are good overnight work: they produce a sourced note and a proposed value, and they don't touch running code.
-- Run the **readiness check**: an agent reads every issue in the milestone and lists the ones that fail the list above, plus any dependency cycles and any issue whose blocker is outside the batch and still open. Fix those, or drop them from the milestone, before starting.
+## Claims: how agents avoid clashing
 
-## 2. Order and dependencies
+All agents share one GitHub account, so they claim work with a label and a comment ([scripts/overnight/claim.mjs](../../scripts/overnight/claim.mjs)):
 
-Nothing merges overnight, so work that depends on other work is **stacked**: built on top of its blocker's branch instead of on `main`.
+1. An agent picks the next item for its role that isn't labelled `claimed`.
+2. It adds the `claimed` label and a comment `Claimed by <agent-name>`.
+3. It re-reads the comments. If its claim is the oldest, the item is its own; otherwise it deletes its comment and picks again.
+4. When it finishes, it deletes its claim comment and removes the label.
 
-- Build the dependency graph from the `Blocked by #N` lines (and GitHub's "blocked by" relationships if set).
-- Within what's ready: `P0`, `critical-path`, `P1`, `P2`; then issues that unblock the most others; then the lowest number.
+An agent that stops part way (a usage limit) keeps its claim and resumes the same item when it starts again. If an agent is retired for good, remove the `claimed` label from whatever it held.
+
+## What builders don't build
+
+Epics (`type:epic`), decisions (`type:decision-review`), questions (`type:question`), `status:blocked`, `status:needs-info`, `size:L`, and anything that already has an open PR. The red team still reviews them. To keep an issue out of building, give it one of these labels; to skip its review as well, add `red-teamed`.
+
+## Order and dependencies
+
+Within each role's list: `P0`, `critical-path`, `P1`, `P2`, `P3`; then the issues that unblock the most others; then the lowest number. Dependencies come from `Blocked by #N` (or `Depends on #N`) lines and GitHub's "blocked by" relationships. Nothing merges overnight, so work that depends on other work is **stacked**: built on top of its blocker's branch.
 
 ### Which base each issue gets
 
 | The issue's blockers | Branch from | PR targets |
 |---|---|---|
 | None, or all merged | fresh `main` | `main` |
-| Exactly one still open, and its PR is **ready** (CI green, red team clean) | the blocker's branch | the blocker's branch |
+| Exactly one still open, and its PR is ready and labelled `red-teamed` | the blocker's branch | the blocker's branch |
 | One still open, its PR not ready yet | wait | |
 | Two or more still open | wait (a branch can only sit on one other) | |
 
@@ -42,8 +59,8 @@ main ── PR for #15 (base main)
 
 - Each stacked PR shows only its own change, because its base is the branch below it.
 - The PR body says `Stacked on #<PR below>` as its first line, so the chain can be read from any PR in it.
-- If the PR below changes after a stacked PR started (say, a red-team fix), the worker on the stacked PR merges the lower branch into its own branch and re-runs `npm run check`. No rebases or force-pushes.
-- A stacked PR is only ready if every PR below it is ready. If a lower PR gets stuck as a draft, everything above it stays a draft too, and the morning report says which PR the stack is stuck on.
+- If the PR below changes after a stacked PR started (say, a red-team fix), whoever next works on the stacked PR merges the lower branch into its own branch and re-runs `npm run check`. No rebases or force-pushes.
+- If a lower PR is sent back (`needs-changes`), the PRs above it wait for it; the morning report shows where a stack is stuck.
 
 ### Merging stacks in the morning
 
@@ -55,44 +72,58 @@ Merge from the bottom of each stack up, one PR at a time:
 
 Independent PRs (base `main`) can be merged in any order.
 
-## 3. Parallelism
+## Starting and stopping
 
-- One worker per issue, each in its own `git worktree` and branch, so workers never share a working directory.
-- **At most one worker per area label at a time.** Issues in the same area tend to touch the same files; this keeps merge conflicts rare without guessing a number.
-- The total number of workers is set by the budget for the night (each tool's own usage or spend limit), not by a fixed figure. Record the number used in the morning report so the next run can be sized from data.
-- Workers run headless (`claude -p` for Claude Code, `codex exec` for Codex) with the repository's instructions loaded, and with the guard hook active ([scripts/agent-guard.mjs](../../scripts/agent-guard.mjs)).
+Run the agents on a machine you control (in WSL on Windows), not from a cloud session, so commits and PRs are made with your own `gh` and git identity. Each agent runs in its own terminal or tmux window, with its own login:
 
-## 4. Review gates
+| Tool | Pick the account with | Log in once with |
+|---|---|---|
+| Claude Code | `CLAUDE_CONFIG_DIR=<folder>` | `CLAUDE_CONFIG_DIR=<folder> claude`, then `/login` |
+| Codex | `CODEX_HOME=<folder>` | `CODEX_HOME=<folder> codex login` |
 
-A PR is marked **ready** only when all of these pass; otherwise it stays a **draft**:
+Without the variable each tool uses its default login. Once per login: open the tool in the repository and trust the folder; for Codex, approve the project hook with `/hooks`.
 
-1. `npm run check` passes locally and the `check` and `title` CI jobs pass.
-2. A **red-team pass by the other tool**: Codex reviews Claude Code's PRs and Claude Code reviews Codex's, using [red-team.md](red-team.md). A reviewer that didn't write the code is less likely to accept its assumptions. Zero unsupported rows.
-3. The issue report from AGENTS.md is posted.
+Start each agent with:
 
-**Nobody merges overnight.** Agents never merge, so every change to `main` is still a person's decision. Stacking (above) keeps dependent work moving without merges.
+```bash
+scripts/overnight/supervise.sh <claude|codex> <builder|red-team> [agent-name]
+```
 
-## 5. Failures and how they surface
+For example, two builders and two red teams on four accounts:
+
+```bash
+tmux new-session -d -s claude-builder  'scripts/overnight/supervise.sh claude builder'
+tmux new-session -d -s codex-builder   'scripts/overnight/supervise.sh codex builder'
+tmux new-session -d -s claude-red-team 'CLAUDE_CONFIG_DIR=~/.claude-redteam scripts/overnight/supervise.sh claude red-team'
+tmux new-session -d -s codex-red-team  'CODEX_HOME=~/.codex-redteam scripts/overnight/supervise.sh codex red-team'
+```
+
+`supervise.sh` starts `run.sh` and starts it again every 10 minutes, so an agent picks up after its usage limit resets, and finds new work as other agents create it. Smaller plans hit their limits sooner; the others carry on meanwhile.
+
+To stop one agent after its current task: `touch ~/.vanilla-agents/<agent-name>/STOP` (the default name is `<tool>-<role>`). To stop at once: Ctrl-C in its window, or `tmux kill-session -t <name>`; it resumes the same task next time. Logs: `~/.vanilla-agents/<agent-name>/run.log` and `logs/`.
+
+Keep the machine awake (Windows: Settings > System > Power, sleep "Never" while plugged in).
+
+The scripts, in `scripts/overnight/`: `next-task.mjs` picks the next task for a role (read-only), `claim.mjs` claims and releases, `run.sh` works tasks one at a time in a fresh worktree each, and `supervise.sh` keeps `run.sh` going. Claude Code runs as `claude -p --permission-mode auto --permission-prompts none` ([headless docs](https://code.claude.com/docs/en/headless)); set `CLAUDE_PERMISSION_MODE` if the plan has no auto mode. Codex runs as `codex exec --sandbox workspace-write --approve-for-me` with network access on ([non-interactive docs](https://developers.openai.com/codex/noninteractive)).
+
+## Failures and how they surface
 
 | What happens | What the agent does | Where it shows up |
 |---|---|---|
-| A value or claim has no source | Opens `research-needed`, stops or uses a `TBD` tunable as the issue allows | Issue report; morning report lists new research issues |
+| A value or claim has no source | Opens `research-needed`; a builder stops or uses a `TBD` tunable as the issue allows | Issue or PR comment |
 | Blocked by another issue | Adds `Blocked by #N`, comments, stops | Issue comment |
-| CI fails on the PR | Fixes it within the issue's scope; if the same failure comes back after one fix, stops | Draft PR with the log in a comment |
+| CI fails on the PR | The builder fixes it within the issue's scope; if the same failure comes back after one fix, stops | Draft PR with the log in a comment |
 | CI fails on something it didn't change | Opens `type:bug` with the log, stops | New issue |
-| `main` goes red | All workers stop starting new issues; one worker takes the fix as `P0` | Morning report, first line |
-| Guard hook blocks a command | Stops and reports; never works around it | Issue report |
-| Worker crashes or runs out of budget | The orchestrator marks the issue `status:blocked` with a comment | Morning report |
+| Guard hook blocks a command | Stops and reports; never works around it | Issue or PR comment |
+| Usage limit reached | That agent stops and keeps its claim; its supervisor retries every 10 minutes and it resumes the same task | `~/.vanilla-agents/<agent>/run.log` |
+| Task ends without its closing comment | Resumed; after `MAX_TRIES` unfinished tries the agent releases it and skips it | `run.log` |
+| Two agents pick the same item | The older claim wins; the other picks again | Nothing to do |
 
-## 6. Morning
+## Morning
 
-Run `scripts/overnight-report.sh <milestone>`. It lists, per issue: PR and state (ready, draft, none), checks, red-team unsupported count, new issues opened, and minutes taken against the size label. Then:
+Run `scripts/overnight-report.sh <since-time>` for what changed. Then:
 
-1. Merge ready PRs bottom up through any stacks (or say which to merge).
-2. Read the drafts' last comments; requeue, split or rewrite those issues.
-3. Decide the research issues' proposed values (they stay `Proposed` until a person accepts them).
-4. Compare minutes taken with `size:` estimates, to size the next batch from data.
-
-## Where it runs
-
-On the maintainer's own machine (WSL, clone under `~/code/`), with `gh` signed in, so the agents use the same credentials and the guard hook runs locally. Cloud runners (Claude Code on the web, Codex cloud) work too, but each needs the repository's hooks trusted and its own GitHub access.
+1. Merge PRs labelled `red-teamed` (search `is:pr is:open label:red-teamed`), bottom up through any stacks.
+2. Look at PRs and issues labelled `needs-changes`, and the new `research-needed` issues.
+3. Decide the `Proposed` values and ADRs that research PRs suggest; they stay `Proposed` until a person accepts them.
+4. Check for leftover `claimed` labels from agents that are no longer running.
