@@ -25,4 +25,4 @@ Scale each item's update by **how confident the marking is** ([C29](../parameter
 
 ## Sources
 
-- Deng, Farber et al. (2025). Rubric-conditioned LLM grading: alignment, uncertainty, and robustness. https://arxiv.org/abs/2601.08843 (model agreement as a confidence signal)
+- Deng, H., Farber, C., Lee, J. & Tang, D. (2025). *Rubric-Conditioned LLM Grading: Alignment, Uncertainty, and Robustness.* arXiv:2601.08843v1, submitted 21 December 2025 and announced January 2026. https://arxiv.org/abs/2601.08843v1 (model agreement as a confidence signal)

@@ -53,5 +53,5 @@ Bayesian knowledge tracing treats each item as a switch: learned or not. It trea
 - Piech et al. (2015). Deep knowledge tracing. *Advances in Neural Information Processing Systems 28* (NeurIPS 2015). https://proceedings.neurips.cc/paper/2015/hash/bac9162b47c56fc8a4d2a519803d51b3-Abstract.html
 - Wilson, Shenhav, Straccia & Cohen (2019). The eighty five percent rule for optimal learning. *Nature Communications*, 10, 4646. https://doi.org/10.1038/s41467-019-12552-4
 - Benedetto et al. (2023). A survey on recent approaches to question difficulty estimation from text. *ACM Computing Surveys*, 55(9). https://doi.org/10.1145/3556538 (estimating difficulty from question text is possible but imprecise; predates most LLM work)
-- Rubric-conditioned LLM grading can be inconsistent and sensitive to rewording: Deng, Farber et al. (2025). Rubric-conditioned LLM grading: alignment, uncertainty, and robustness. https://arxiv.org/abs/2601.08843
+- Rubric-conditioned LLM grading can be inconsistent and sensitive to rewording: Deng, H., Farber, C., Lee, J. & Tang, D. (2025). *Rubric-Conditioned LLM Grading: Alignment, Uncertainty, and Robustness.* arXiv:2601.08843v1, submitted 21 December 2025 and announced January 2026. https://arxiv.org/abs/2601.08843v1
 - FSRS: see [ADR-0011](0011-uncertainty-tracking.md) and register [B6](../parameters.md#b6).
