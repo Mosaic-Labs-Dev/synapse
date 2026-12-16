@@ -117,6 +117,7 @@ Read these in order to see how the design got to where it is.
 | [0071](0071-ability-update-moment-matching.md) | Update ability by exact Bayes, kept as a mean and an uncertainty | Proposed |
 | [0072](0072-selector-v1-working-choices.md) | Working choices in the first selector code | Proposed |
 | [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Accepted |
+| [0074](0074-marking-result.md) | Validate marking results against the rubric in [ADR-0039](0039-per-item-marking.md) | Proposed (pending human review) |
 | [0076](0076-attempt-ownership.md) | Check learner ownership when storing attempts | Proposed (pending human review) |
 | [0082](0082-local-learner-record.md) | Read the local learner from SQLite during the map transition | Proposed (pending human review) |
 
