@@ -29,6 +29,7 @@ Outcome probabilities use the selector's own predicted chance right. For rubric 
 ### Measures
 
 - **Distinct next picks (stored draw):** one random draw shared by every outcome, as if the draw were stored and reused. This is the number of questions to prepare so that one is always right, so it is the cost relative to preparing one.
+  Here "stored" means **replaying the same random stream** for every outcome. [#490](https://github.com/Mosaic-Labs-Dev/vanilla/issues/490) (PR [#563](https://github.com/Mosaic-Labs-Dev/vanilla/pull/563)) shows this is not the same as storing a standard-normal draw per item: `PickView` draws lazily after the C39 guardrail, so a changed guardrail result can hand an item a different draw. The core selector can't yet take per-item draws, so this study can't measure that variant; it is the one to re-run once it can.
 - **One prepared, stored draw:** the chance that the question prepared for the most likely outcome is the pick after the actual outcome.
 - **One prepared, fresh draw:** the question is prepared from one draw for the most likely outcome; after the answer a new draw picks.
 - **One per outcome, fresh draw:** a question is prepared from one draw for each outcome; after the answer a new draw picks.
