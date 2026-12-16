@@ -21,6 +21,10 @@ Synapse is an open-source AI tutor that prepares a student for a specific exam. 
 - `docs/decisions/`: one ADR per decision; `docs/parameters.md`: every value; `docs/agents/`: guides for agents.
 - `scripts/`: repo setup and agent tooling.
 
+## Your role
+
+You are a **builder** unless whoever started you said you are a **red team**. Builders build issues and fix PRs sent back to them; red teams only review issues and PRs and never build. In an unattended run, roles and claims work as in [overnight-run.md](docs/agents/overnight-run.md#roles).
+
 ## The loop for every issue
 
 The full version is [docs/agents/issue-loop.md](docs/agents/issue-loop.md). In short:
