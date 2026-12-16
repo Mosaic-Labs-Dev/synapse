@@ -42,6 +42,7 @@ export { uuidv7, utcNow } from "./db/ids.js";
 export { MapStore } from "./db/map-store.js";
 export type { MapData } from "./db/map-data.js";
 export { TutorLog, type LoggedAnswer, type LoggedNote } from "./db/tutor-log.js";
+export * from "./db/learner-export.js";
 export * from "./db/attempt-store.js";
 export {
   chanceCorrect,
