@@ -343,6 +343,17 @@ describe("MCP server", () => {
 });
 
 describe("ask_question request identity", () => {
+  it("explains request ID lifetime and the stale replay exception", async () => {
+    const { handler } = await setup();
+    const { tools } = await call(handler, "tools/list");
+    const ask = tools.find((t: { name: string }) => t.name === "ask_question");
+    const help = ask.inputSchema.properties.requestId.description;
+    expect(help).toMatch(/unique across chats/i);
+    expect(help).toMatch(/do not expire/i);
+    expect(help).toMatch(/identical retry/i);
+    expect(ask.description).toMatch(/do not show.*stale/i);
+  });
+
   it("replays the original display without reassigning an answer, even after another turn", async () => {
     const { db, tool } = await successiveTurns();
     const first = { requestId: "start", question: "First?" };
@@ -358,7 +369,18 @@ describe("ask_question request identity", () => {
     expect(result.structuredContent).toEqual({ question: displayed });
     expect(await tool("ask_question", next)).toEqual(result);
     await tool("ask_question", { requestId: "third", question: "Third?" });
-    expect(await tool("ask_question", next)).toEqual(result);
+    const replay = await tool("ask_question", next);
+    expect(replay.structuredContent).toEqual({ question: displayed, stale: true });
+    const text = replay.content[0].text;
+    expect(text).toContain(displayed);
+    expect(text).toMatch(/no longer the latest/i);
+    expect(text).toMatch(/do not show/i);
+    expect(text).toMatch(/unsaved answer.*learner/i);
+    expect(text).toMatch(/fresh requestId.*without previousAnswer or note/i);
+    expect(text).not.toMatch(/when they answer|with their answer as previousAnswer/i);
+    expect(JSON.stringify(replay)).not.toMatch(
+      /Third\?|First answer|first note|correctOption|rubric|resistance-unit|Names the ohm/,
+    );
     expect(db.prepare("SELECT prompt FROM questions ORDER BY id").all()).toEqual([
       { prompt: "First?" },
       { prompt: displayed },
@@ -373,6 +395,19 @@ describe("ask_question request identity", () => {
         .all(),
     ).toEqual([{ prompt: "First?", response: "First answer" }]);
     expect(db.prepare("SELECT id FROM chat_requests").all()).toHaveLength(3);
+    db.close();
+  });
+
+  it("recognises a stale ID even when the latest question has the same text", async () => {
+    const { db, tool } = await successiveTurns();
+    const first = { requestId: "first", question: "2 + 2?" };
+    const initial = await tool("ask_question", first);
+    expect(await tool("ask_question", first)).toEqual(initial);
+    await tool("ask_question", { question: first.question });
+    const replay = await tool("ask_question", first);
+    expect(replay.structuredContent).toEqual({ question: first.question, stale: true });
+    expect(db.prepare("SELECT id FROM questions").all()).toHaveLength(2);
+    expect(db.prepare("SELECT id FROM chat_requests").all()).toHaveLength(1);
     db.close();
   });
 
@@ -409,10 +444,14 @@ describe("ask_question request identity", () => {
       const error = await tool("ask_question", { ...turn, ...change });
       expect(error.isError).toBe(true);
       expect(JSON.stringify(error)).not.toMatch(/private-id|private-note|Names the ohm/);
+      if (!("requestId" in change)) {
+        expect(error.content[0].text).toMatch(/retry.*original inputs.*fresh ID.*new turn/i);
+      }
     }
     expect(db.prepare("SELECT id FROM questions").all()).toHaveLength(1);
     expect(db.prepare("SELECT body FROM notes").all()).toEqual([{ body: turn.note }]);
     expect(db.prepare("SELECT id FROM answers").all()).toHaveLength(0);
+    expect(await tool("ask_question", turn)).toEqual(result);
     expect(JSON.stringify(db.prepare("SELECT * FROM chat_requests").all())).not.toMatch(
       /private-id|private-note|Names the ohm/,
     );

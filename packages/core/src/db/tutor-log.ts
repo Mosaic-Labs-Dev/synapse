@@ -1,7 +1,7 @@
 // Questions, answers and notes from the chat tutor, in the SQLite store
 // (ADR-0069). Every row carries the learner's ID and UTC times.
 
-import { askQuestion, type ChatTurn } from "./chat-turn.js";
+import { askQuestion, type ChatResult, type ChatTurn } from "./chat-turn.js";
 import type { DatabaseSync } from "node:sqlite";
 import type { QuestionFormat } from "../queue/types.js";
 import { utcNow, uuidv7 } from "./ids.js";
@@ -109,7 +109,7 @@ export class TutorLog {
   }
 
   /** Show a new question, or recover a previously completed request (A17). */
-  askQuestion(learnerId: string, turn: ChatTurn): string {
+  askQuestion(learnerId: string, turn: ChatTurn): ChatResult {
     return askQuestion(this.db, this, learnerId, turn);
   }
 

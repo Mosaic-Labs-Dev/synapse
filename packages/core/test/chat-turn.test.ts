@@ -52,12 +52,15 @@ it("rolls back every turn write if the receipt fails, preserving a caller's tran
   expect(log.askQuestion(learner, turn)).toBe("Next?");
 });
 
-it("retries from a fresh snapshot after a competing commit and replays after reopening", () => {
+function competingWriters() {
   const dir = mkdtempSync(join(tmpdir(), "chat-retry-"));
   const path = join(dir, "chat.db");
   const db = openDatabase(path);
   const other = openDatabase(path);
+  // Avoid timestamp ties until #238 lands. These tests exercise writer locking.
+  vi.useFakeTimers({ toFake: ["Date"] });
   onTestFinished(() => {
+    vi.useRealTimers();
     if (other.isOpen) other.close();
     if (db.isOpen) db.close();
     rmSync(dir, { recursive: true, force: true });
@@ -65,6 +68,34 @@ it("retries from a fresh snapshot after a competing commit and replays after reo
   const log = new TutorLog(db);
   const learner = log.localLearner();
   const first = log.addQuestion(learner, "First?");
+  vi.advanceTimersByTime(1);
+  return { db, other, path, log, learner, first };
+}
+
+it("reserves the writer before reading and releases it for a competing retry", () => {
+  const { db, other, log, learner } = competingWriters();
+  // Both connections run on this thread. Waiting cannot release the first lock.
+  other.exec("PRAGMA busy_timeout = 0");
+  const competitor = new TutorLog(other);
+  const original = log.lastQuestion.bind(log);
+  vi.spyOn(log, "lastQuestion").mockImplementationOnce((id) => {
+    const previous = original(id);
+    expect(() => competitor.askQuestion(learner, turn)).toThrow(/locked|busy/i);
+    expect(other.isTransaction).toBe(false);
+    return previous;
+  });
+  expect(log.askQuestion(learner, turn)).toBe("Next?");
+  expect(db.isTransaction).toBe(false);
+  expect(competitor.askQuestion(learner, turn)).toBe("Next?");
+  expect(db.prepare("SELECT id FROM questions").all()).toHaveLength(2);
+  expect(db.prepare("SELECT id FROM chat_requests").all()).toHaveLength(1);
+  expect(log.answers(learner)).toMatchObject([{ question: "First?", answer: "42" }]);
+  expect(log.notes(learner)).toMatchObject([{ note: "Practised" }]);
+});
+
+it("lets a caller restart a stale transaction after a competing commit and replays after reopening", () => {
+  const { db, other, path, log, learner, first } = competingWriters();
+  db.exec("BEGIN");
   const original = log.lastQuestion.bind(log);
   vi.spyOn(log, "lastQuestion").mockImplementationOnce((id) => {
     const previous = original(id);
@@ -72,6 +103,8 @@ it("retries from a fresh snapshot after a competing commit and replays after reo
     return previous;
   });
   expect(() => log.askQuestion(learner, turn)).toThrow(/locked|busy/i);
+  expect(db.isTransaction).toBe(true);
+  db.exec("ROLLBACK");
   expect(db.isTransaction).toBe(false);
   expect(log.askQuestion(learner, turn)).toBe("Next?");
   other.close();
