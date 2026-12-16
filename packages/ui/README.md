@@ -1,6 +1,6 @@
 # @synapse/ui
 
-Shared presentation for Synapse, following [ADR-0064](../../docs/decisions/0064-share-everything-thin-platform-adapters.md).
+Shared presentation for Vanilla, following [ADR-0064](../../docs/decisions/0064-share-everything-thin-platform-adapters.md).
 The default entry point stays host-independent. Its `statusSummary` takes counts for
 map items, links, queued questions and tunables. The development page and MCP status
 tool show the same text.
