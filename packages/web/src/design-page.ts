@@ -33,8 +33,15 @@ export function designPage() {
             border-bottom: thin solid;
             padding-bottom: 1rem;
           }
-          a {
-            color: inherit;
+          header a {
+            color: var(--ink-muted);
+            border-bottom: thin solid var(--ink-muted);
+            text-decoration: none;
+          }
+          header a:hover,
+          header a:focus-visible {
+            color: var(--ink);
+            border-color: var(--ink);
           }
           h1,
           h2,
@@ -87,7 +94,10 @@ export function designPage() {
         </style>
       </head>
       <body>
-        <header><a href="/">Synapse</a><span>Design tokens · Light</span></header>
+        <header>
+          <a href="/" class="synapse-motion-ink synapse-motion-rule">Synapse</a>
+          <span>Design tokens · Light</span>
+        </header>
         <main>
           <h1>Ink on <em>paper.</em></h1>
           <h2>Paper</h2>

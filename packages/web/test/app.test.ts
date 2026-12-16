@@ -49,6 +49,22 @@ describe("web app", () => {
     expect(llm.requests).toEqual([]);
   });
 
+  it("previews both helpers on a native link without waiting for motion", async () => {
+    const app = createApp({ store: new MemoryStore(), tunables: await loadTunables(), llm: null });
+    const page = await app.request("/design");
+    const preview = (await page.text()).replace(inlineTokenCss(), "").replace(/\s+/g, " ");
+    expect(preview).toContain(
+      '<a href="/" class="synapse-motion-ink synapse-motion-rule">Synapse</a>',
+    );
+    expect(preview).toContain(
+      "header a { color: var(--ink-muted); border-bottom: thin solid var(--ink-muted);",
+    );
+    expect(preview).toContain(
+      "header a:hover, header a:focus-visible { color: var(--ink); border-color: var(--ink);",
+    );
+    expect(preview).not.toMatch(/<script|transition|animation|outline:\s*none/i);
+  });
+
   it("reports a configured model without calling it", async () => {
     const llm = new FakeLlm([]);
     const app = createApp({ store: new MemoryStore(), tunables: await loadTunables(), llm });
