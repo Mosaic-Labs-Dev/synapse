@@ -85,6 +85,7 @@ Read these in order to see how the design got to where it is.
 | [0033](0033-onboarding-lesson-richness.md) | Onboarding asks how rich lessons should be | Accepted |
 | [0132](0132-minimal-first-run.md) | End the first run when the learner drops their material | Proposed (pending human review) |
 | [0133](0133-marked-practice.md) | Offer voluntary practice on saved course material | Proposed (pending human review) |
+| [0135](0135-attempt-consistency.md) | Keep study marks consistent with the answered rubric | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |

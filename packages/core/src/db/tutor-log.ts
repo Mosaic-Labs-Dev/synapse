@@ -45,22 +45,57 @@ export class TutorLog {
     return id;
   }
 
-  /** The question most recently shown, if any. */
+  // A log can stay open across migration 0002. Filter before ordering so
+  // a study question cannot displace a chat turn, even when UUID times tie.
+  private chatQuestionFilter(): string {
+    const hasStudy = this.db
+      .prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'rubric_parts'")
+      .get();
+    if (!hasStudy) return "";
+    return `AND source = 'chat'
+      AND NOT EXISTS (SELECT 1 FROM rubric_parts r
+        WHERE r.learner_id = questions.learner_id AND r.question_id = questions.id)
+      AND NOT EXISTS (SELECT 1 FROM answers a
+        WHERE a.learner_id = questions.learner_id AND a.question_id = questions.id
+        AND a.session_id IS NOT NULL)`;
+  }
+
+  /** The chat question most recently shown, if any. */
   lastQuestion(learnerId: string): { id: string; prompt: string; format: QuestionFormat } | null {
     const row = this.db
       .prepare(
-        "SELECT id, prompt, format FROM questions WHERE learner_id = ? ORDER BY id DESC LIMIT 1",
+        `SELECT id, prompt, format FROM questions WHERE learner_id = ?
+         ${this.chatQuestionFilter()} ORDER BY id DESC LIMIT 1`,
       )
       .get(learnerId) as { id: string; prompt: string; format: QuestionFormat } | undefined;
     return row ?? null;
   }
 
   /**
-   * Reuses the latest question with this prompt and, if supplied, format.
-   * Plain replies have no format and can refer to any displayed question.
+   * Reuses the latest matching chat question, excluding study records.
+   * Plain replies have no format and can refer to any displayed chat question.
    * Saves consecutive identical answers to one question once.
    */
   addAnswer(
+    learnerId: string,
+    questionPrompt: string,
+    response: string,
+    format?: QuestionFormat,
+  ): boolean {
+    // Keep the choice of question and the reply in one snapshot, including
+    // when called inside a keyed chat turn.
+    this.db.exec("SAVEPOINT chat_answer");
+    try {
+      const saved = this.saveChatAnswer(learnerId, questionPrompt, response, format);
+      this.db.exec("RELEASE chat_answer");
+      return saved;
+    } catch (error) {
+      this.db.exec("ROLLBACK TO chat_answer; RELEASE chat_answer");
+      throw error;
+    }
+  }
+
+  private saveChatAnswer(
     learnerId: string,
     questionPrompt: string,
     response: string,
@@ -75,17 +110,19 @@ export class TutorLog {
         questionPrompt = latest.prompt;
       }
     }
+    const chatOnly = this.chatQuestionFilter();
     const known = this.db
       .prepare(
         `SELECT id FROM questions
          WHERE learner_id = ? AND prompt = ? AND format = COALESCE(?, format)
-         ORDER BY id DESC LIMIT 1`,
+         ${chatOnly} ORDER BY id DESC LIMIT 1`,
       )
       .get(learnerId, questionPrompt, format ?? null) as { id: string } | undefined;
     const questionId = known?.id ?? this.addQuestion(learnerId, questionPrompt, format);
     const previous = this.db
       .prepare(
-        "SELECT question_id, response FROM answers WHERE learner_id = ? ORDER BY id DESC LIMIT 1",
+        `SELECT question_id, response FROM answers WHERE learner_id = ?
+         ${chatOnly ? "AND session_id IS NULL" : ""} ORDER BY id DESC LIMIT 1`,
       )
       .get(learnerId) as { question_id: string; response: string } | undefined;
     if (previous && previous.question_id === questionId && previous.response === response)
