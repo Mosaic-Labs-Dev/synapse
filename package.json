@@ -9,6 +9,7 @@
   },
   "workspaces": [
     "packages/core",
+    "packages/ui",
     "packages/web",
     "packages/mcp",
     "packages/sim"
