@@ -1,0 +1,51 @@
+# ADR-0103: Draft a text lesson and its worded check together
+
+- **Status:** Proposed (pending human review in [#418](https://github.com/Mosaic-Labs-Dev/vanilla/issues/418))
+- **Date:** 2026-12-16
+- **Deciders:** Pending review
+- **Supersedes:** None
+- **Superseded by:** None
+- **Parameters:** None added. The check uses [A12](../parameters.md#a12).
+
+## Context
+
+For an item with no recorded lesson, the [selector](0072-selector-v1-working-choices.md)
+can choose [text](0066-prior-learning-gain-per-format.md) followed by a worded
+question. That question is the lesson's check. [B17](../parameters.md#b17)
+estimates teaching time for [scoring](0065-teaching-and-switching-cost-time.md).
+It sets no limit on how much text to generate.
+
+## Decision
+
+We will build a private `LessonSpec` v1 in [shared core](0064-share-everything-thin-platform-adapters.md).
+Core takes the selected item and its [map](0009-map-prerequisite-web.md). It keeps
+every direct incoming prerequisite, preserving alternatives by group ID, and
+lists [learn-together partners](0050-extraction-pipeline.md) separately.
+The lesson assumes the prerequisites. It requires the item's source quote,
+file name and page numbers as evidence for the model.
+
+Ask for the lesson text and reuse the [short-answer generator](../../packages/core/src/questions/short-answer.ts)
+for the check. The embedded [free-text question](0080-question-spec.md) tests
+[only the selected item](0027-generate-questions-from-chosen-items.md) and has
+[one rubric part](0039-per-item-marking.md). Build both requests and validate
+their replies independently of the transport ([#354](https://github.com/Mosaic-Labs-Dev/vanilla/issues/354)).
+Return a lesson only when both pass.
+
+## Alternatives considered
+
+One model reply for the entire spec would save a call but would also ask the
+model to reproduce the map and duplicate the existing question generation path.
+
+## Consequences
+
+Two requests can cost more time and tokens. Keep the rubric private before
+an attempt ([#224](https://github.com/Mosaic-Labs-Dev/vanilla/issues/224)).
+Structural validation leaves the accuracy of both drafts **unverified**.
+Review [the lesson](https://github.com/Mosaic-Labs-Dev/vanilla/issues/404)
+and [the question](https://github.com/Mosaic-Labs-Dev/vanilla/issues/154)
+before display. Generation does not record that teaching occurred.
+
+## Sources
+
+- [#101](https://github.com/Mosaic-Labs-Dev/vanilla/issues/101) specifies the text format, version and check.
+- [#418](https://github.com/Mosaic-Labs-Dev/vanilla/issues/418) records the design judgement on deriving map fields and requiring source evidence.

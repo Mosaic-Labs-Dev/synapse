@@ -41,6 +41,81 @@ describe("IRT ability update (ADR-0071)", () => {
     }
   });
 
+  // #326. Independent Python Decimal calculation (400 digits) on the ADR-0071 grid.
+  // Direct probabilities, weights exp(-z²/2) p^s (1-p)^(1-s) and centered variance.
+  it.each([
+    // difficulty, guessing, score, posterior mean, posterior standard deviation
+    [-28, 0, 0, -2.24998325559101, 1.49996162517942],
+    [-28, 0, 0.5, -1.12499959401143, 1.49999891680396],
+    [-28, 0, 1, 0.00000000000479, 1.49999996588984],
+    [-28, 0.25, 0, -2.24998325559101, 1.49996162517942],
+    [-28, 0.25, 0.5, -1.12499959401327, 1.49999891680534],
+    [-28, 0.25, 1, 0.00000000000359, 1.49999996589073],
+    [756, 0, 0, 0, 1.49999996589343],
+    [756, 0, 0.5, 1.12499959402619, 1.49999891681502],
+    [756, 0, 1, 2.24998325563633, 1.49996162521316],
+    [756, 0.25, 0, 0, 1.49999996589343],
+    [756, 0.25, 0.5, 0, 1.49999996589343],
+    [756, 0.25, 1, 0, 1.49999996589343],
+  ])(
+    "matches grid moments for difficulty %d, floor %d and score %d",
+    (difficulty, guessing, score, mean, sd) => {
+      const q = { ...freeText(difficulty), guessing };
+      const post = updateAbilityWith({ mean: 0, uncertainty: 1.5 }, q, score);
+      expect(post.mean).toBeCloseTo(mean, 12);
+      expect(post.uncertainty).toBeCloseTo(sd, 12);
+    },
+  );
+
+  it("preserves the relative weights even when adding the grid offset rounds away", () => {
+    const prior = { mean: 0, uncertainty: 1.5 };
+    const right = updateAbilityWith(prior, freeText(Number.MAX_VALUE), 1);
+    const wrong = updateAbilityWith(prior, freeText(-Number.MAX_VALUE), 0);
+    // Same limiting weights as at 756 above, reflected for a wrong answer.
+    expect(right.mean).toBeCloseTo(2.24998325563633, 12);
+    expect(wrong.mean).toBeCloseTo(-right.mean, 12);
+    expect(right.uncertainty).toBeCloseTo(1.49996162521316, 12);
+    expect(wrong.uncertainty).toBeCloseTo(right.uncertainty, 12);
+  });
+
+  it("keeps uncertainty when ability and difficulty share a large offset", () => {
+    const mean = Number.MAX_VALUE;
+    const post = updateAbilityWith({ mean, uncertainty: 1.5 }, freeText(mean), 1);
+    expect(post.mean).toBe(mean);
+    expect(post.uncertainty).toBeCloseTo(1.2718246982921653, 6);
+  });
+
+  it("preserves a tiny standard deviation and rejects underflow to false certainty", () => {
+    const prior = { mean: 0, uncertainty: 1.5 };
+    // At half credit, make the nearest point's likelihood roughly Number.MIN_VALUE.
+    const step = (2 * 6 * prior.uncertainty) / (81 - 1);
+    const discrimination = (-2 * Math.log(Number.MIN_VALUE)) / step;
+    const post = updateAbilityWith(prior, { ...freeText(0), discrimination }, 0.5);
+    expect(post.uncertainty).toBeGreaterThan(0);
+    expect(post.uncertainty ** 2).toBe(0);
+    const steeper = { ...freeText(0), discrimination: Math.sqrt(Number.MAX_VALUE) };
+    expect(() => updateAbilityWith(prior, steeper, 0.5)).toThrow(RangeError);
+  });
+
+  it("rejects invalid inputs even on the fully known ability path", () => {
+    const known = { mean: 0, uncertainty: 0 };
+    const q = freeText(0);
+    expect(() => updateAbilityWith({ ...known, mean: NaN }, q, 1)).toThrow(RangeError);
+    expect(() => updateAbilityWith({ ...known, uncertainty: -1 }, q, 1)).toThrow(RangeError);
+    expect(() => updateAbilityWith(known, freeText(Infinity), 1)).toThrow(RangeError);
+    expect(() => updateAbilityWith(known, { ...q, discrimination: -1 }, 1)).toThrow(RangeError);
+    expect(() => updateAbilityWith(known, { ...q, guessing: 1 }, 1)).toThrow(RangeError);
+  });
+
+  it("rejects overflow of the grid or the posterior mean", () => {
+    const max = Number.MAX_VALUE;
+    const q = { ...freeText(max), discrimination: 1 / max };
+    expect(() => updateAbilityWith({ mean: 0, uncertainty: max }, freeText(0), 1)).toThrow(
+      RangeError,
+    );
+    expect(() => updateAbilityWith({ mean: max, uncertainty: max / 2 }, q, 1)).toThrow(RangeError);
+  });
+
   it("moves an uncertain estimate more than a confident one", () => {
     const wide = updateAbilityWith({ mean: 0, uncertainty: 1.5 }, freeText(0), 1);
     const narrow = updateAbilityWith({ mean: 0, uncertainty: 0.3 }, freeText(0), 1);
@@ -115,6 +190,19 @@ describe("updateAbility with a stored question", () => {
     expect(start).toEqual({ mean: 0, uncertainty: 1.5 });
     const post = updateAbility(start, question, 1, tunables);
     expect(post.mean).toBeCloseTo(0.7952747555493619, 6);
+  });
+
+  it("can apply another answer after full credit on a saturated question", async () => {
+    const tunables = await loadTunables();
+    const first = updateAbility(
+      startingAbility(tunables),
+      { ...question, difficulty: -28 },
+      1,
+      tunables,
+    );
+    const next = updateAbility(first, question, 1, tunables);
+    expect(next.mean).toBeCloseTo(0.7952747555493619, 6);
+    expect(next.uncertainty).toBeCloseTo(1.2718246982921653, 6);
   });
 
   it("refuses a question with no difficulty estimate", async () => {

@@ -28,6 +28,7 @@
 
 ## Consequences
 
+- **B1 is proposed (pending human review in [#332](https://github.com/Mosaic-Labs-Dev/vanilla/issues/332)).** Keep 1.5 logits at C13 = 1 as an **unverified** comparator before topic sharing. The [sensitivity study](../research/286-initial-uncertainty.md) finds different minima under different simulated assumptions. Calibration requires later answers from the same student. Revisit the width when the topic layer changes what the prior must cover. The refit threshold [C17](../parameters.md#c17) remains unset.
 - One rule handles multiple choice, free text and partial credit.
 - Cheap: 81 likelihood evaluations per answer, and the same grid gives the expected chance correct over our uncertainty, which the selector needs.
 - The grid ignores the 0.0000002% of prior mass beyond 6 standard deviations, which is negligible.
@@ -38,4 +39,5 @@
 - Herbrich, R., Minka, T., & Graepel, T. (2007). TrueSkill: A Bayesian skill rating system. *NeurIPS 19*. https://papers.nips.cc/paper/3079-trueskilltm-a-bayesian-skill-rating-system
 - Minka, T. P. (2001). *A family of algorithms for approximate Bayesian inference* (PhD thesis, MIT), on assumed-density filtering. https://tminka.github.io/papers/ep/minka-thesis.pdf
 - Lord, F. M. (1980). *Applications of item response theory to practical testing problems*. Erlbaum (3PL guessing parameter).
-- Grid size, B1 = 1.5, C13 = 1.0 and the partial-credit rule: team judgement, no source.
+- Grid size, B1 = 1.5 and the partial-credit rule are team judgement.
+- C13 = 1.0 remains an **unverified** common baseline for updates and selection, proposed (pending human review in [#327](https://github.com/Mosaic-Labs-Dev/vanilla/issues/327)). The [scale and sensitivity study](../research/287-discrimination.md) compares tutor settings with fixed hidden slopes and exam scoring. Transferring a published slope requires matching both the logistic multiplier and the ability units.

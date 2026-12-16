@@ -32,6 +32,92 @@ describe("quoteAppears", () => {
     ).toBe(true);
   });
 
+  it.each([
+    ["<", ">", "≤"],
+    [">", "<", "≥"],
+    ["≤", "≥", "<"],
+    ["≥", "≤", ">"],
+    ["<=", ">=", "<"],
+    [">=", "<=", ">"],
+    ["≮", "≯", "<"],
+    ["≫", "≪", ">"],
+    ["⩽", "⩾", "<"],
+  ])("checks direction and strictness of %s on the cited page", (op, reversed, changed) => {
+    const page = { name: "limits", pages: [`x ${op} 0`, `x ${reversed} 0`] };
+    expect(quoteAppears(`X\n${op}0`, [1], page)).toBe(true);
+    expect(quoteAppears(`x ${reversed} 0`, [1], page)).toBe(false);
+    expect(quoteAppears(`x ${changed} 0`, [1], page)).toBe(false);
+    expect(quoteAppears("x0", [1], page)).toBe(false);
+  });
+
+  it.each([
+    ["<", "≤"],
+    [">", "≥"],
+  ])("recognises a spaced %s= without matching just one half", (op, inclusive) => {
+    const page = { name: "limits", pages: [`x ${op}\n= 0`, `x ${inclusive} 0`] };
+    expect(quoteAppears(`x ${inclusive} 0`, [1], page)).toBe(true);
+    expect(quoteAppears(`x ${op} = 0`, [2], page)).toBe(true);
+    expect(quoteAppears(`x ${op}`, [1], page)).toBe(false);
+    expect(quoteAppears("= 0", [1], page)).toBe(false);
+    expect(quoteAppears("x", [1], page)).toBe(true);
+    expect(quoteAppears(inclusive, [2], page)).toBe(false);
+  });
+
+  it("keeps equality distinct from inequality", () => {
+    const page = { name: "limits", pages: ["x != 0", "x = 0"] };
+    expect(quoteAppears("x ≠ 0", [1], page)).toBe(true);
+    expect(quoteAppears("x = 0", [1], page)).toBe(false);
+    expect(quoteAppears("x != 0", [2], page)).toBe(false);
+  });
+
+  it("keeps a factorial attached to its operand and lets a quote start at the equals sign", () => {
+    const page = { name: "counting", pages: ["0! = 1", "n! = n(n−1)!", "(n+1)!\n= k"] };
+    expect(quoteAppears("0 ≠ 1", [1], page)).toBe(false);
+    expect(quoteAppears("0 = 1", [1], page)).toBe(false);
+    expect(quoteAppears("0!=1", [1], page)).toBe(true);
+    expect(quoteAppears("n ≠ n(n−1)!", [2], page)).toBe(false);
+    expect(quoteAppears("= n(n−1)!", [2], page)).toBe(true);
+    expect(quoteAppears("(n+1) ≠ k", [3], page)).toBe(false);
+    expect(quoteAppears("= k", [3], page)).toBe(true);
+  });
+
+  it.each(["!\n=", "\u0338=", "=\u0338", "= \u0338"])("keeps %s distinct from equality", (op) => {
+    const page = { name: "limits", pages: [`x ${op} 0`, "x = 0"] };
+    expect(quoteAppears("x ≠ 0", [1], page)).toBe(true);
+    expect(quoteAppears("x = 0", [1], page)).toBe(false);
+    expect(quoteAppears(`x ${op} 0`, [2], page)).toBe(false);
+  });
+
+  it.each([
+    ["<", "≮"],
+    [">", "≯"],
+    ["<=", "≰"],
+    [">=", "≱"],
+  ])("keeps a combining slash on either side of %s", (op, negated) => {
+    const page = { name: "limits", pages: [`x \u0338${op} 0`, `x ${op}\u0338 0`] };
+    expect(quoteAppears(`x ${negated} 0`, [1], page)).toBe(true);
+    expect(quoteAppears(`x ${negated} 0`, [2], page)).toBe(true);
+    expect(quoteAppears(`x ${op} 0`, [1, 2], page)).toBe(false);
+  });
+
+  it.each([
+    ["p − c", "p - c"],
+    ["A → B", "A -> B"],
+    ["two ∗ words", "two words"],
+    ["two ∙ words", "two words"],
+    ["two | words", "two words"],
+  ])("allows PDF variants of %s without losing comparisons", (printed, plain) => {
+    const page = { name: "symbols", pages: [`${printed} < 0`, `${plain} < 0`] };
+    expect(quoteAppears(`${plain} < 0`, [1], page)).toBe(true);
+    expect(quoteAppears(`${printed} < 0`, [2], page)).toBe(true);
+    expect(quoteAppears(`${plain} > 0`, [1], page)).toBe(false);
+  });
+
+  it("does not read a right arrow as a greater-than sign", () => {
+    const page = { name: "arrows", pages: ["A -> B", "A → B"] };
+    expect(quoteAppears("A > B", [1, 2], page)).toBe(false);
+  });
+
   it("only looks on the cited pages", () => {
     expect(quoteAppears("law of demand", [3], lecture)).toBe(false);
   });
@@ -43,6 +129,18 @@ describe("checkLectureItems", () => {
     { title: "Elasticity", firstPage: 3, lastPage: 3 },
     { title: "Applications", firstPage: 4, lastPage: 4 },
   ];
+
+  it("flags only the item whose inequality reverses the cited page", () => {
+    const result = checkLectureItems(
+      { name: "Limits.pdf", pages: ["x < 0", "x > 0"] },
+      {
+        sections: [{ title: "Signs", firstPage: 1, lastPage: 2 }],
+        items: [item("correct", 0, [1], "x < 0"), item("reversed", 0, [2], "x < 0")],
+      },
+      new Set(),
+    );
+    expect(result.ungrounded).toEqual(["limits-reversed"]);
+  });
 
   it("builds items with source pointers and flags ungrounded quotes and empty sections", () => {
     const result = checkLectureItems(

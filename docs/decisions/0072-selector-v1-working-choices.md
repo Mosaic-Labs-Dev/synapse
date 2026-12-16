@@ -5,7 +5,7 @@
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
 - **Superseded by:** None
-- **Parameters:** [B3](../parameters.md#b3), [B13](../parameters.md#b13), [B14](../parameters.md#b14), [B15](../parameters.md#b15), [B16](../parameters.md#b16), [B17](../parameters.md#b17), [B18](../parameters.md#b18), [B19](../parameters.md#b19), [C39](../parameters.md#c39), [C59](../parameters.md#c59), [C60](../parameters.md#c60)
+- **Parameters:** [B3](../parameters.md#b3), [B6](../parameters.md#b6), [B7](../parameters.md#b7), [B13](../parameters.md#b13), [B14](../parameters.md#b14), [B15](../parameters.md#b15), [B16](../parameters.md#b16), [B17](../parameters.md#b17), [B18](../parameters.md#b18), [B19](../parameters.md#b19), [C37](../parameters.md#c37), [C39](../parameters.md#c39), [C59](../parameters.md#c59), [C60](../parameters.md#c60)
 
 ## Context
 
@@ -18,7 +18,7 @@ We will build the selector in `packages/core/src/selector/score.ts` as pure func
 - **Never-taught items are always offered with a lesson** (any of the five lesson formats), followed by a worded question. Taught items are offered as questions in the five practice formats.
 - **An item with no FSRS memory yet** is valued as if its memory starts now with a correct answer, both when asked and when not, so only the ability gain differs.
 - **Reviews of learned items** change only the FSRS memory, as ADR-0051 says. The format then affects only time, not the gain.
-- **Projection version 1 ([C37](../parameters.md#c37))** assumes every planned review succeeds, and plans an overdue item for tomorrow at the earliest, so asking now is compared with asking a day later. Planned reviews use the retention the planner passes in (0.9 until it sets its own).
+- **Projection version 1 ([C37](../parameters.md#c37))** assumes every planned review succeeds, and plans an overdue item for tomorrow at the earliest, so asking now is compared with asking a day later. Before a planner exists, test the existing 0.9 assumption for hypothetical reviews. It gives one [B6 stability interval](../../packages/core/src/model/fsrs.ts) before rounding. Propose sourcing this option from C37 in `tunables.yaml` when wired. It sets no real review date or learner target ([B7](../parameters.md#b7)). Keep the simulator's due-only threshold separate. A future planner could supply feasible item dates in its place.
 - **Prerequisites ([A8](../parameters.md#a8))** use the direct prerequisites' own exam-day chances (ability × recall), one level deep, consistent with [C38](../parameters.md#c38).
 - **Guardrail ([C39](../parameters.md#c39))** uses the same combination with chances right now, at 0.05.
 - **Map hops ([C58](../parameters.md#c58))** go through prerequisite links in either direction; "similar to" links were dropped ([ADR-0019](0019-similar-to-edges.md)).
@@ -43,9 +43,10 @@ We will build the selector in `packages/core/src/selector/score.ts` as pure func
 ## Consequences
 
 - The simulator can run every rule in ADR-0055 from one code path.
-- Version 1 may undervalue early reviews, because it assumes the planned later review always succeeds. The simulator's version 0 versus version 1 comparison will show this.
+- Version 1 may undervalue early reviews, because it assumes the planned later review always succeeds. [The sensitivity study](../research/284-planned-retention.md) found both gains and losses against version 0. It cannot isolate the cause. Selection of a projection for release remains open ([review #391](https://github.com/Mosaic-Labs-Dev/vanilla/issues/391)).
 - Every number here is a guess the simulator should stress.
 
 ## Sources
 
-- Team judgement, no source, for every choice above. The underlying evidence is in the ADRs linked above.
+- [Projection study, sources and limits](../research/284-planned-retention.md). Using stability as a reference is team judgement, **unverified**.
+- Other working choices are team judgement. The underlying evidence is in the ADRs linked above.

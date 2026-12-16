@@ -31,17 +31,14 @@ Without these, the score treats a question on a never-taught topic as being as c
   - Questions close to the last one are cheaper, so sessions tend to chain through related items.
   - A distant topic is still picked when its marks per minute are higher even after the cost.
 
-### Interleaving: why this does not turn into blocked practice
+### Interleaving and the risk of blocked practice
 
-Mixing related problem types helps learning. A meta-analysis found a moderate overall benefit of interleaving (Hedges' g = 0.42). The benefit was larger when categories were similar to each other, small for maths (g = 0.34), and reversed for word lists (g = −0.39) (Brunmair & Richter 2019). A classroom randomised trial with 787 seventh-grade students found interleaved maths practice raised scores on a delayed test from 38% to 62% (Rohrer et al. 2020). The benefit is thought to come from learning to tell similar problems apart (Birnbaum et al. 2013).
+The [interleaving evidence and selector check](../research/172-interleaving.md) found support for mixing maths problems on some delayed classroom tests. Choosing a method is one possible benefit. Spacing between attempts can change too. How much either helps on a student's exam remains **unverified**.
 
-This cost does not penalise that kind of mixing:
+- [ADR-0019](0019-similar-to-edges.md) rejected “similar to” links for v1. [ADR-0072](0072-selector-v1-working-choices.md) and [the score](../../packages/core/src/selector/score.ts) use prerequisite links in either direction. A direct neighbour costs one hop. Two confusable problems with no path between them cost the full [C58](../parameters.md#c58) cap when switching. Any positive [B19](../parameters.md#b19) can therefore make mixed practice more expensive.
+- [Same-day reviews](0051-score-by-change-in-exam-day-marks.md) may have little value for a fresh memory. This does not ensure that the next question requires a different method.
 
-- Related items are one hop apart, through a prerequisite or "similar to" edge ([ADR-0019](0019-similar-to-edges.md)), so switching between them costs little or nothing. It costs nothing if the student's own times show no extra time.
-- The cost grows only for jumps to unrelated parts of the course, which is not what the interleaving evidence supports.
-- Spacing already makes an immediate repeat of the same item worth little ([ADR-0051](0051-score-by-change-in-exam-day-marks.md), same-day repeats). So the selector still moves between nearby items rather than drilling one.
-
-The score does not yet credit the benefit of telling similar items apart. If the simulator shows the selector blocking too much, the next step is a gain term for "similar to" pairs, in a new ADR.
+The score has no gain term for telling similar items apart. If the simulator shows excessive blocking, a gain term for similar pairs would need a new ADR.
 
 ### Check against the pull of sampling
 
@@ -79,8 +76,8 @@ Other assumed values were answer time 1.5 min, lesson 5 min, re-teach 2 min, 0.5
 
 ## Sources
 
-- Brunmair & Richter (2019). Similarity matters: a meta-analysis of interleaved learning and its moderators. *Psychological Bulletin*, 145(11), 1029–1052. https://doi.org/10.1037/bul0000209 (g = 0.42 overall; larger for similar categories; maths 0.34; words −0.39)
-- Rohrer, Dedrick, Hartwig & Cheung (2020). A randomized controlled trial of interleaved mathematics practice. *Journal of Educational Psychology*, 112(1), 40–52. https://ies.ed.gov/ncee/wwc/Study/88770 (787 seventh-graders, delayed test 62% vs 38%)
-- Birnbaum, Kornell, Bjork & Bjork (2013). Why interleaving enhances inductive learning: the roles of discrimination and retrieval. *Memory & Cognition*, 41(3), 392–402. https://doi.org/10.3758/s13421-012-0272-7
+- Brunmair & Richter (2019). Similarity matters: a meta-analysis of interleaved learning and its moderators. *Psychological Bulletin*, 145(11), 1029–1052. https://doi.org/10.1037/bul0000209 (background on moderators, effect sizes **unverified** in the [follow-up](../research/172-interleaving.md))
+- Rohrer, Dedrick, Hartwig & Cheung (2020). A randomized controlled trial of interleaved mathematics practice. *Journal of Educational Psychology*, 112(1), 40–52. https://ies.ed.gov/ncee/wwc/Study/88770 ([WWC finding 28513](../research/172-interleaving.md#delayed-maths-tests), delayed grade 7 maths test)
+- Birnbaum, Kornell, Bjork & Bjork (2013). Why interleaving enhances inductive learning: the roles of discrimination and retrieval. *Memory & Cognition*, 41(3), 392–402. https://doi.org/10.3758/s13421-012-0272-7 (proposed mechanism, applicability to exam problems **unverified**)
 - Monsell (2003). Task switching. *Trends in Cognitive Sciences*, 7(3), 134–140. https://pubmed.ncbi.nlm.nih.gov/12639695/ (lab switch costs are fractions of a second. The minutes-scale re-orientation cost assumed here is a different, larger effect, and its size is **unverified**.)
 - Starting teaching, re-teach and per-hop times, and how distance is counted: team judgement, no source.

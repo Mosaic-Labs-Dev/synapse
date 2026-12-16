@@ -2,6 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { loadTunables, MemoryStore, openDatabase, TutorLog } from "@synapse/core";
 import { statusSummary } from "@synapse/ui";
+import { inlineTokenCss } from "@synapse/ui/inline";
 import { createServer } from "../src/server.js";
 
 /** Sends one JSON-RPC request to the handler and returns its result. */
@@ -107,6 +108,9 @@ describe("MCP server", () => {
       expect(tool.inputSchema.properties.question.description).toMatch(
         /clients may show tool arguments/i,
       );
+      expect(tool.inputSchema.properties.question.description).toMatch(/rubric or correctOption/);
+      if (name === "record_answer")
+        expect(tool.description).toMatch(/full text including any choices/);
       expect(tool.inputSchema.properties.question.anyOf).toMatchObject([
         { type: "string" },
         {
@@ -221,6 +225,54 @@ describe("MCP server", () => {
     },
   );
 
+  const serialized = JSON.stringify(choice);
+  it.each([
+    { kind: "fence", question: "```json\n" + serialized + "\n```" },
+    { kind: "array", question: JSON.stringify([written]) },
+    { kind: "twice encoded", question: JSON.stringify(serialized) },
+    { kind: "prose", question: `Here is the question: ${serialized} Go ahead.` },
+    { kind: "truncated", question: serialized.slice(0, -1) },
+    { kind: "single quoted", question: "Show {'rubric': 'Names the ohm'}" },
+    { kind: "bare field", question: "Show {correctOption: 1}" },
+    { kind: "escaped name", question: String.raw`Show [{"\u0072ubric": "Names the ohm"}]` },
+    { kind: "programming example with a reserved name", question: 'Read {"rubric": null}' },
+    { kind: "malformed nested key", question: 'Key: {"correctOption": 1,' },
+    { kind: "structured stem", question: { ...written, prompt: serialized } },
+    { kind: "structured option", question: { ...choice, options: ["Ampere", serialized] } },
+  ])("rejects a wrapped marking field ($kind) before either tool writes", async ({ question }) => {
+    const { db, tool } = await setup();
+    await tool("ask_question", { question: "First?" });
+    const ask = await tool("ask_question", { question, previousAnswer: "2", note: "note" });
+    const answer = await tool("record_answer", { question, answer: "2" });
+    for (const result of [ask, answer]) {
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toMatch(/JSON/);
+      expect(result.structuredContent).toBeUndefined();
+      expect(JSON.stringify(result)).not.toMatch(
+        /correctOption|rubric|Names the ohm|resistance-unit/,
+      );
+    }
+    expect(db.prepare("SELECT prompt FROM questions").all()).toEqual([{ prompt: "First?" }]);
+    expect((await tool("get_learner_record")).content[0].text).toMatch(/new learner/);
+  });
+
+  it.each([
+    'Parse the examples:\n```json\n[{"prompt":"x","options":["rubric"]}]\n```',
+    'What does {"rubrics":[],"correctOptionCount":1} mean?',
+    "Which is the correctOption variable?\n1. index\n2. text",
+    "Explain this rubric: report the unit and the quantity.",
+    "Question: give an example, rubric: include the unit.",
+    String.raw`Write a JSON string with an escaped quote and a newline (\n).`,
+  ])("retains ordinary examples in the display and history: %s", async (question) => {
+    const { tool } = await setup();
+    const ask = await tool("ask_question", { question });
+    expect(ask.structuredContent).toEqual({ question });
+    expect(ask.content[0].text).toContain(question);
+    await tool("record_answer", { question, answer: "My answer" });
+    const record = (await tool("get_learner_record")).content[0].text;
+    expect(JSON.parse(record).answers).toMatchObject([{ question, answer: "My answer" }]);
+  });
+
   it("keeps literal braces and JSON examples in ordinary prompts", async () => {
     const { tool } = await setup();
     for (const question of ["{1, 2} is a subset of which set?", 'What is the key in {"x":1}?']) {
@@ -230,6 +282,7 @@ describe("MCP server", () => {
   });
 
   it.each([
+    { field: "itemIds", change: { itemIds: undefined } },
     { field: "prompt", change: { prompt: undefined } },
     { field: "format", change: { format: undefined } },
     { field: "options", change: { options: undefined } },
@@ -263,6 +316,25 @@ describe("MCP server", () => {
       expect(db.prepare("SELECT id FROM questions").all()).toHaveLength(older ? 2 : 1);
     },
   );
+
+  it("requires the full plain question to match choices logged as free text", async () => {
+    const { db, tool } = await successiveTurns();
+    await tool("ask_question", { question: displayed });
+    await tool("record_answer", { question: written.prompt, answer: "second" });
+    await tool("record_answer", { question: displayed, answer: "Ohm" });
+    expect(
+      db
+        .prepare(
+          `SELECT q.prompt, q.format, a.response FROM answers a
+           JOIN questions q ON q.id = a.question_id ORDER BY a.id`,
+        )
+        .all(),
+    ).toEqual([
+      { prompt: written.prompt, format: "free-text", response: "second" },
+      { prompt: displayed, format: "free-text", response: "Ohm" },
+    ]);
+    expect(db.prepare("SELECT id FROM questions").all()).toHaveLength(2);
+  });
 
   it("keeps prefixes and explicit free-text specs distinct from a displayed stem", async () => {
     const { db, tool } = await successiveTurns();
@@ -326,6 +398,18 @@ describe("MCP server", () => {
     expect(text).toContain("Knows the RMS definition.");
   });
 
+  it("lists the stylesheet and sends its assets only on an explicit resource read", async () => {
+    const { handler } = await setup();
+    const uri = "synapse://ui/tokens.css";
+    const listing = await call(handler, "resources/list");
+    expect(listing.resources).toContainEqual(
+      expect.objectContaining({ uri, mimeType: "text/css" }),
+    );
+    expect(JSON.stringify(listing)).not.toContain("base64,");
+    const result = await call(handler, "resources/read", { uri });
+    expect(result.contents).toEqual([{ uri, mimeType: "text/css", text: inlineTokenCss() }]);
+  });
+
   it("reports status from core", async () => {
     const { deps, tool } = await setup();
     const result = await tool("synapse_status");
@@ -339,5 +423,122 @@ describe("MCP server", () => {
       { type: "text", text: JSON.stringify(result.structuredContent) },
       { type: "text", text: statusSummary(result.structuredContent) },
     ]);
+  });
+});
+
+describe("ask_question request identity", () => {
+  it("explains request ID lifetime and the stale replay exception", async () => {
+    const { handler } = await setup();
+    const { tools } = await call(handler, "tools/list");
+    const ask = tools.find((t: { name: string }) => t.name === "ask_question");
+    const help = ask.inputSchema.properties.requestId.description;
+    expect(help).toMatch(/unique across chats/i);
+    expect(help).toMatch(/do not expire/i);
+    expect(help).toMatch(/identical retry/i);
+    expect(ask.description).toMatch(/do not show.*stale/i);
+  });
+
+  it("replays the original display without reassigning an answer, even after another turn", async () => {
+    const { db, tool } = await successiveTurns();
+    const first = { requestId: "start", question: "First?" };
+    await tool("ask_question", first);
+    await tool("ask_question", first);
+    const next = {
+      requestId: "second",
+      question: choice,
+      previousAnswer: "First answer",
+      note: "first note",
+    };
+    const result = await tool("ask_question", next);
+    expect(result.structuredContent).toEqual({ question: displayed });
+    expect(await tool("ask_question", next)).toEqual(result);
+    await tool("ask_question", { requestId: "third", question: "Third?" });
+    const replay = await tool("ask_question", next);
+    expect(replay.structuredContent).toEqual({ question: displayed, stale: true });
+    const text = replay.content[0].text;
+    expect(text).toContain(displayed);
+    expect(text).toMatch(/no longer the latest/i);
+    expect(text).toMatch(/do not show/i);
+    expect(text).toMatch(/unsaved answer.*learner/i);
+    expect(text).toMatch(/fresh requestId.*without previousAnswer or note/i);
+    expect(text).not.toMatch(/when they answer|with their answer as previousAnswer/i);
+    expect(JSON.stringify(replay)).not.toMatch(
+      /Third\?|First answer|first note|correctOption|rubric|resistance-unit|Names the ohm/,
+    );
+    expect(db.prepare("SELECT prompt FROM questions ORDER BY id").all()).toEqual([
+      { prompt: "First?" },
+      { prompt: displayed },
+      { prompt: "Third?" },
+    ]);
+    expect(db.prepare("SELECT body FROM notes").all()).toEqual([{ body: "first note" }]);
+    expect(
+      db
+        .prepare(
+          "SELECT q.prompt, a.response FROM answers a JOIN questions q ON q.id = a.question_id",
+        )
+        .all(),
+    ).toEqual([{ prompt: "First?", response: "First answer" }]);
+    expect(db.prepare("SELECT id FROM chat_requests").all()).toHaveLength(3);
+    db.close();
+  });
+
+  it("recognises a stale ID even when the latest question has the same text", async () => {
+    const { db, tool } = await successiveTurns();
+    const first = { requestId: "first", question: "2 + 2?" };
+    const initial = await tool("ask_question", first);
+    expect(await tool("ask_question", first)).toEqual(initial);
+    await tool("ask_question", { question: first.question });
+    const replay = await tool("ask_question", first);
+    expect(replay.structuredContent).toEqual({ question: first.question, stale: true });
+    expect(db.prepare("SELECT id FROM questions").all()).toHaveLength(2);
+    expect(db.prepare("SELECT id FROM chat_requests").all()).toHaveLength(1);
+    db.close();
+  });
+
+  it("allows real repetitions with equal answers and new IDs", async () => {
+    const { db, tool } = await successiveTurns();
+    const turn = { question: "Again?", previousAnswer: "yes", note: "repeated" };
+    await tool("ask_question", { question: turn.question });
+    for (const requestId of ["first", "second"]) {
+      await tool("ask_question", { ...turn, requestId });
+      await tool("ask_question", { ...turn, requestId });
+    }
+    const ids = db.prepare("SELECT id FROM questions ORDER BY id").all();
+    expect(ids).toHaveLength(3);
+    expect(db.prepare("SELECT question_id AS id FROM answers ORDER BY answers.id").all()).toEqual(
+      ids.slice(0, 2),
+    );
+    expect(db.prepare("SELECT id FROM notes").all()).toHaveLength(2);
+    expect(db.prepare("SELECT id FROM chat_requests").all()).toHaveLength(2);
+    db.close();
+  });
+
+  it("rejects empty IDs and changes to the validated payload without echoing private fields", async () => {
+    const { db, tool } = await successiveTurns();
+    const turn = { requestId: "private-id", question: choice, note: "private-note" };
+    const result = await tool("ask_question", turn);
+    expect(result.structuredContent).toEqual({ question: displayed });
+    for (const change of [
+      { requestId: " " },
+      { question: "Other?" },
+      { question: { ...choice, correctOption: 0 } },
+      { note: "changed" },
+      { previousAnswer: "changed" },
+    ]) {
+      const error = await tool("ask_question", { ...turn, ...change });
+      expect(error.isError).toBe(true);
+      expect(JSON.stringify(error)).not.toMatch(/private-id|private-note|Names the ohm/);
+      if (!("requestId" in change)) {
+        expect(error.content[0].text).toMatch(/retry.*original inputs.*fresh ID.*new turn/i);
+      }
+    }
+    expect(db.prepare("SELECT id FROM questions").all()).toHaveLength(1);
+    expect(db.prepare("SELECT body FROM notes").all()).toEqual([{ body: turn.note }]);
+    expect(db.prepare("SELECT id FROM answers").all()).toHaveLength(0);
+    expect(await tool("ask_question", turn)).toEqual(result);
+    expect(JSON.stringify(db.prepare("SELECT * FROM chat_requests").all())).not.toMatch(
+      /private-id|private-note|Names the ohm/,
+    );
+    db.close();
   });
 });

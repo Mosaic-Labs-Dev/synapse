@@ -17,7 +17,7 @@ A new student has no answers. The student model keeps an ability estimate with a
 - **With wide uncertainty** ([B1](../parameters.md#b1), [B2](../parameters.md#b2)), so the first few answers move the estimates a lot.
 - **Placement asks about the most uncertain, best-connected items first** ([ADR-0012](0012-placement-diagnostic.md)). One answer on an advanced item also informs its prerequisites and its topic, so the map fills in quickly.
 - **Weak hints only nudge the starting point.** Imported chat history ([ADR-0013](0013-imported-context-weak-prior.md)) and prerequisite strength shift the starting estimate a little and leave the uncertainty wide.
-- **The starting widths are guesses.** The simulator ([ADR-0055](https://github.com/Mosaic-Labs-Dev/synapse/pull/20), proposed) tunes them, and once a student has enough answers they are re-fitted to that student's own spread (empirical Bayes, [C17](../parameters.md#c17)).
+- **The starting widths are guesses.** The simulator ([ADR-0055](https://github.com/Mosaic-Labs-Dev/vanilla/pull/20), proposed) tunes them, and once a student has enough answers they are re-fitted to that student's own spread (empirical Bayes, [C17](../parameters.md#c17)).
 
 ## Alternatives considered
 
@@ -28,7 +28,7 @@ A new student has no answers. The student model keeps an ability estimate with a
 ## Consequences
 
 - Early predictions sit near 50%, which is honest about what we don't know.
-- Thompson sampling ([ADR-0053](https://github.com/Mosaic-Labs-Dev/synapse/pull/20), proposed) will explore a lot at first, which suits placement.
+- Thompson sampling ([ADR-0053](https://github.com/Mosaic-Labs-Dev/vanilla/pull/20), proposed) will explore a lot at first, which suits placement.
 - Too wide a start makes early estimates jumpy; too narrow makes them slow. That is what the simulator checks.
 
 ## Sources
