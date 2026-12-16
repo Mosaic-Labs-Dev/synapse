@@ -135,6 +135,58 @@ describe("LessonSpec", () => {
 });
 
 describe("text lesson generation", () => {
+  it.each([
+    String.raw`{"text":"Use \frac{1}{2}"}`,
+    String.raw`{"text":"Use \times"}`,
+    String.raw`{"text":"Use \beta"}`,
+    String.raw`{"text":"Use \rho"}`,
+    String.raw`{"text":"Use \u0000"}`,
+    String.raw`{"text":"Use \u007f"}`,
+    String.raw`{"text":"Use \u0085"}`,
+  ])("rejects decoded controls before requesting a check (%s)", async (bad) => {
+    const prepared = prepareTextLesson(map, target.id);
+    expect(() => prepared.parse(bad, checkReply)).toThrow();
+    expect(LessonSpec.safeParse({ ...expected, ...JSON.parse(bad) }).success).toBe(false);
+    const model = new FakeLlm([bad, bad]);
+    await expect(generateTextLesson(model, map, target.id)).rejects.toThrow(LlmOutputError);
+    expect(model.requests).toHaveLength(2);
+  });
+
+  it("preserves correctly escaped maths and line endings on correction", async () => {
+    const reply = String.raw`{"text":"Use \\frac{1}{2}\r\nthen \\times\nand \\beta"}`;
+    const valid = { ...expected, text: "Use \\frac{1}{2}\r\nthen \\times\nand \\beta" };
+    const prepared = prepareTextLesson(map, target.id);
+    expect(prepared.parse(reply, checkReply)).toStrictEqual(valid);
+    const model = new FakeLlm([String.raw`{"text":"Use \frac{1}{2}"}`, reply, checkReply]);
+    await expect(generateTextLesson(model, map, target.id)).resolves.toStrictEqual(valid);
+    expect(model.requests).toHaveLength(3);
+    expect(model.requests[1]!.messages.at(-1)?.content).toContain("backslashes");
+    expect(model.requests[2]).toStrictEqual(prepared.check);
+  });
+
+  it.each([
+    { ...check, prompt: "Use \times" },
+    { ...check, rubric: [{ ...check.rubric[0]!, criteria: "Use \frac" }] },
+  ])("corrects only the embedded check when it contains controls", async (bad) => {
+    const prepared = prepareTextLesson(map, target.id);
+    const badReply = JSON.stringify(bad);
+    expect(() => prepared.parse(lessonReply, badReply)).toThrow();
+    expect(LessonSpec.safeParse({ ...expected, check: bad }).success).toBe(false);
+    const model = new FakeLlm([lessonReply, badReply, checkReply]);
+    await expect(generateTextLesson(model, map, target.id)).resolves.toStrictEqual(expected);
+    expect(model.requests).toHaveLength(3);
+    expect(model.requests[2]!.messages.at(-1)?.content).toContain("backslashes");
+  });
+
+  it("keeps tabs in the supplied source quote", () => {
+    const item = { ...target, sourceQuote: "Header\tValue" };
+    const { lesson } = prepareTextLesson(
+      { ...map, items: [item, ...map.items.slice(1)] },
+      target.id,
+    );
+    expect(JSON.parse(lesson.messages[0]!.content).item.sourceQuote).toBe(item.sourceQuote);
+  });
+
   it("uses only direct links, keeps alternatives and partners separate, and reuses the short-answer request", async () => {
     const model = new FakeLlm([lessonReply, checkReply]);
     const result = await generateTextLesson(model, map, target.id);

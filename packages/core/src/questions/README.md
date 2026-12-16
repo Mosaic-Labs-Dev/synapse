@@ -42,6 +42,14 @@ current map as well. Members of each `prerequisites.anyOf` group are
 alternatives. Every `prerequisites.required` item is assumed known. The
 `learnTogether` list contains partners introduced alongside the target.
 
+Use spaces for indentation and double literal backslashes in JSON. The
+lesson text, embedded prompt and rubric criteria preserve LF and CRLF but
+reject other Unicode control characters. A single backslash before a maths
+command can decode to a tab or form feed. A mistaken line feed can still
+look like a valid newline. See [ADR-0118](../../../../docs/decisions/0118-lesson-prose.md)
+and the [escape examples](../../../../docs/research/101-lesson-escapes.md).
+Source quotes and standalone question generation are unchanged.
+
 Keep the draft and model replies private. Review the lesson
 ([#404](https://github.com/Mosaic-Labs-Dev/vanilla/issues/404)) and question
 ([#154](https://github.com/Mosaic-Labs-Dev/vanilla/issues/154)) before display.
