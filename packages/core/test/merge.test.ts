@@ -52,6 +52,26 @@ describe("mergeLectureItems", async () => {
     }
   });
 
+  it("reports embedding failures when items from different lectures can match", async () => {
+    const unavailable: Embedder = {
+      async embed() {
+        throw new Error("No local model");
+      },
+    };
+    await expect(
+      mergeLectureItems(
+        new FakeLlm([]),
+        unavailable,
+        [
+          { fileName: "Area", items: [item("a", "Rectangle area")] },
+          { fileName: "Empty", items: [] },
+          { fileName: "Box", items: [item("b", "Base of a cuboid")] },
+        ],
+        tunables,
+      ),
+    ).rejects.toThrow("No local model");
+  });
+
   it("merges exact labels for free and keeps the earliest ID", async () => {
     const llm = new FakeLlm([]);
     const result = await mergeLectureItems(
