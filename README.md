@@ -13,7 +13,7 @@ An open-source AI tutor that prepares a student for a specific exam. It aims for
 
 LLM work runs on the student's own model or API key. Each student's data is used only for that student.
 
-The reasoning behind every design choice is in [docs/decisions/](docs/decisions/README.md), and every value it depends on is in [docs/parameters.md](docs/parameters.md).
+The reasoning behind every design choice is in [docs/decisions/](docs/decisions/README.md), and every value it depends on is in [docs/parameters.md](docs/parameters.md). Screen mockups and format notes are in [docs/design/](docs/design/README.md).
 
 ## Contributing
 
