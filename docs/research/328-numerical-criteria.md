@@ -1,0 +1,12 @@
+# When should a numerical answer earn credit?
+
+[Research question #328](https://github.com/Mosaic-Labs-Dev/vanilla/issues/328) concerns the criteria a [question author](https://github.com/Mosaic-Labs-Dev/vanilla/issues/156) must supply to the [numerical marker](https://github.com/Mosaic-Labs-Dev/vanilla/issues/161).
+
+**Keep the value, how it is written and the units separate.** A student who writes `12.3` has given the same value as `12.30` but has missed a request for exactly two decimal places. Conversely, `12.31` has the required form but can still be wrong. Neither test alone decides the marks.
+
+## What existing markers can express
+
+Both open projects below publish their own technical material. These are reproducible examples of design choices, with no independent evaluation of grading accuracy, learner sample or age group. The projects have an interest in their own tools. Read on 2026-12-16 at the revisions linked below.
+
+- **STACK project (2026).** [Numerical answer tests](https://github.com/maths/moodle-qtype_stack/blob/e8f0e2ec25599a1dd47585803c39bbe587580ba4/doc/en/Authoring/Answer_Tests/Numerical.md#L24-L78), [Scientific units](https://github.com/maths/moodle-qtype_stack/blob/e8f0e2ec25599a1dd47585803c39bbe587580ba4/doc/en/Topics/Units.md#L52-L95) and [Numerical rounding](https://github.com/maths/moodle-qtype_stack/blob/e8f0e2ec25599a1dd47585803c39bbe587580ba4/doc/en/CAS/Numerical_rounding.md). Maths assessment authoring manuals. The decimal test requires trailing zeros. Strict significant-figure checks can examine form alone. Authors can distinguish matching units from permitted conversion, but the documented units input can reject omission before partial credit is considered. Preserve the submitted text and check whether omission affects validity or credit. **Moderate** for design feasibility, **none** for a default tolerance.
+- **Numbas project (2026).** [Number entry marking script](https://github.com/numbas/Numbas/blob/2f3a0d33ead5b392626096f23fd2b887660d195f/marking_scripts/numberentry.jme#L45-L119). Primary implementation for online maths assessments, inspected without executing it. The script can round bounds according to precision, checks an inclusive range, then branches to fraction reduction or a precision check with configurable credit. This shows how precision can affect both the comparison and the award. The algorithm can change literal limits, so a scheme that fixes its endpoints needs a separate rule. **Moderate** for feasibility, **none** for an examiner’s policy.
