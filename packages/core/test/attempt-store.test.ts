@@ -1,4 +1,4 @@
-import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
@@ -24,12 +24,13 @@ function addLearner(db: DatabaseSync) {
   return id;
 }
 
-// Exercise the real 0001 schema, version ledger and chat inserts before upgrading.
-function legacyDatabase() {
+// Pin the starting version even after later migrations ship.
+function legacyDatabase(...additionalFiles: string[]) {
   const dir = mkdtempSync(join(tmpdir(), "synapse-0001-"));
   try {
-    const file = "0001_learners_questions_answers_notes.sql";
-    copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
+    for (const file of ["0001_learners_questions_answers_notes.sql", ...additionalFiles]) {
+      copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
+    }
     return openDatabase(":memory:", dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -80,13 +81,54 @@ describe("session and marking migration", () => {
     expect(db.prepare("SELECT version FROM schema_migrations").all()).toEqual([{ version: 1 }]);
     expect(db.prepare("SELECT * FROM answers ORDER BY id").all()).toEqual(history);
     expect(db.prepare("SELECT name, sql FROM sqlite_schema ORDER BY name").all()).toEqual(schema);
+    expect(db.isTransaction).toBe(false);
+    expect(() => db.exec("UPDATE answers SET question_id = 'missing'")).toThrow(/FOREIGN KEY/);
+  });
+
+  it("keeps the answer, rubric and marks when a migration rebuilds questions", () => {
+    const db = legacyDatabase("0002_sessions_attempts_marks.sql");
+    const dir = mkdtempSync(join(tmpdir(), "synapse-rebuild-"));
+    try {
+      const { learner, store, input } = setup(db);
+      store.addAttempt(learner, input);
+      const tables = ["questions", "answers", "rubric_parts", "answer_part_marks"];
+      const rows = () => tables.map((table) => db.prepare(`SELECT * FROM ${table}`).all());
+      const before = rows();
+      for (const records of before) expect(records).toHaveLength(1);
+
+      writeFileSync(
+        join(dir, "0003_rebuild_questions.sql"),
+        `CREATE TABLE new_questions (
+          id TEXT PRIMARY KEY,
+          learner_id TEXT NOT NULL REFERENCES learners(id) ON DELETE CASCADE,
+          format TEXT NOT NULL,
+          prompt TEXT NOT NULL,
+          source TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        ) STRICT;
+        INSERT INTO new_questions SELECT * FROM questions;
+        DROP TABLE questions;
+        ALTER TABLE new_questions RENAME TO questions;
+        CREATE INDEX questions_learner_created ON questions (learner_id, created_at);
+        CREATE UNIQUE INDEX questions_learner_id ON questions (learner_id, id);`,
+      );
+
+      expect(migrate(db, dir)).toEqual([3]);
+      expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+      // The check is also clean if DROP TABLE cascaded through every child.
+      expect(rows()).toEqual(before);
+      expect(() => db.exec("UPDATE answers SET question_id = 'missing'")).toThrow(/FOREIGN KEY/);
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
 const part = { itemId: "units", marks: 1, criteria: "Give the correct unit" };
 
-function setup() {
-  const db = openDatabase(":memory:");
+function setup(db = openDatabase(":memory:")) {
   const log = new TutorLog(db);
   const learner = log.localLearner();
   const store = new AttemptStore(db);

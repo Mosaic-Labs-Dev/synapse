@@ -48,6 +48,66 @@ describe("migrations", () => {
     }
   });
 
+  it("checks each file even if the caller started with foreign keys off", () => {
+    const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+    const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints: false });
+    try {
+      writeFileSync(
+        join(dir, "0001_parent.sql"),
+        "CREATE TABLE parent (id TEXT PRIMARY KEY) STRICT;",
+      );
+      writeFileSync(
+        join(dir, "0002_orphan.sql"),
+        "CREATE TABLE child (p TEXT REFERENCES parent(id)) STRICT; INSERT INTO child VALUES ('a');",
+      );
+      writeFileSync(join(dir, "0003_later.sql"), "INSERT INTO parent VALUES ('a');");
+
+      expect(() => migrate(db, dir)).toThrow(/0002_orphan.*FOREIGN KEY/);
+      expect(db.prepare("SELECT version FROM schema_migrations").all()).toEqual([{ version: 1 }]);
+      expect(db.prepare("SELECT name FROM sqlite_schema WHERE name = 'child'").all()).toEqual([]);
+      expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 0 });
+      expect(db.isTransaction).toBe(false);
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects an existing transaction before touching the ledger or caller's work", () => {
+    const db = new DatabaseSync(":memory:");
+    try {
+      db.exec("BEGIN; CREATE TABLE pending (id TEXT PRIMARY KEY) STRICT;");
+      expect(() => migrate(db)).toThrow(/transaction/);
+      expect(db.isTransaction).toBe(true);
+      expect(db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all()).toEqual([
+        { name: "pending" },
+      ]);
+      db.exec("ROLLBACK");
+      expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+    } finally {
+      db.close();
+    }
+  });
+
+  it("restores enforcement and reports the failed file when SQLite rolls it back", () => {
+    const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+    const db = new DatabaseSync(":memory:");
+    try {
+      writeFileSync(
+        join(dir, "0001_duplicate.sql"),
+        `CREATE TABLE parent (id TEXT PRIMARY KEY) STRICT;
+         INSERT OR ROLLBACK INTO parent VALUES ('a'), ('a');`,
+      );
+      expect(() => migrate(db, dir)).toThrow(/0001_duplicate.*UNIQUE/);
+      expect(db.prepare("SELECT version FROM schema_migrations").all()).toEqual([]);
+      expect(db.isTransaction).toBe(false);
+      expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("opens the real store with its tables", () => {
     const db = openDatabase(":memory:");
     const tables = (

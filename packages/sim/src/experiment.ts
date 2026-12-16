@@ -50,6 +50,8 @@ export interface ExperimentConfig {
   tunables: Tunables;
   students: number;
   seed: number;
+  /** C37 sensitivity study. Only full-v1 uses this value for hypothetical reviews. */
+  v1Retention?: number;
   /** Prior weight of the even syllabus prior, in papers (B11). */
   kappa: number;
   targets: readonly number[];
@@ -107,6 +109,7 @@ export function runCells(
       });
       const result = runStudent(student, {
         policy: cell.policy,
+        v1Retention: config.v1Retention,
         breaks: cell.breaks,
         followStopRule: cell.followStopRule,
         endOnWin: cell.endOnWin ?? false,
@@ -129,7 +132,10 @@ export function runCells(
         breaks: cell.breaks,
         followStopRule: cell.followStopRule,
         endOnWin: cell.endOnWin ?? false,
-        sweepName: cell.sweepName,
+        sweepName:
+          config.v1Retention === undefined
+            ? cell.sweepName
+            : JSON.stringify([cell.sweepName, "v1Retention", config.v1Retention]),
         student: k,
         heldOutPaper: heldOut.name,
         world,

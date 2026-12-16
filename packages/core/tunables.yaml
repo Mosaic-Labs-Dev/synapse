@@ -18,7 +18,7 @@
 
 B1:
   name: Starting uncertainty for an untested item
-  description: Standard deviation of ability for an item with no answers yet, in logits. 1.5 is a guess, tuned by the simulator (ADR-0055). Re-fit per student by empirical Bayes once there are enough answers (C17).
+  description: Standard deviation of ability for an item with no answers yet, in logits. The 1.5 starting value at C13 = 1 remains unverified. Tune the starting width in simulation. Once the student has enough answers, re-fit it by empirical Bayes from the spread of that student's own estimates (ADR-0057). The threshold (C17) is undecided.
   group: B
   type: number
   min: 0

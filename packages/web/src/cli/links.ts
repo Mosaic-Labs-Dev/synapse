@@ -47,6 +47,7 @@ const lectureOf = new Map(lectures.flatMap((l) => l.items.map((i) => [i.id, shor
 const key = (e: Edge) => JSON.stringify([e.from, e.to, e.confidence, e.source]);
 const reasonOf = new Map<string, string>();
 for (const proposal of proposed) {
+  if (proposal.scope?.rejection) continue;
   if (!reasonOf.has(key(proposal))) reasonOf.set(key(proposal), proposal.reason);
 }
 const row = (e: Edge, n?: number) =>

@@ -29,3 +29,12 @@ each call reaches the model. If a new pipeline changes that order or awaits
 other work first, match replies to document content or adapt the script
 before reusing it. The fixture checks the successful grounding path.
 [Lecture item tests](../../lecture-items.test.ts) exercise rejected quotes.
+
+## Checking the paper shares
+
+The paper replay checks the [C36 allocation](../../../../../docs/parameters.md#c36).
+Only primary tags get a direct share. The [paper tests](../../past-papers.test.ts)
+also cover item IDs such as `constructor` and `__proto__` that an imported map
+can contain. When reading `itemShares` from JSON, use `Object.entries` to list
+allocations or `Object.hasOwn` to check one ID. An inherited name on a parsed
+object does not indicate that the paper assigned that item a share.
