@@ -4,7 +4,13 @@
 
 `openDatabase` applies the numbered [SQL files](../../migrations/) and returns a connection with foreign keys enabled. Call `migrate(db)` outside any transaction. It manages one transaction per file and restores the connection's original foreign key setting before returning or throwing.
 
-For a [table rebuild](https://www.sqlite.org/lang_altertable.html#otheralter), create the replacement, copy the rows, drop the old table, rename the replacement and recreate its indexes. Leave transaction control to the runner. Foreign key actions are suspended during migrations, so write any intended changes to child rows explicitly. A [foreign key violation](https://www.sqlite.org/pragma.html#pragma_foreign_key_check) rolls back the file and its ledger entry. Test that child rows survive as well. A clean check alone missed the lost history in [#251](https://github.com/Mosaic-Labs-Dev/vanilla/issues/251).
+For a [table rebuild](https://www.sqlite.org/lang_altertable.html#otheralter), leave transaction control to the runner. Foreign key actions are suspended during migrations, so write any intended changes to child rows explicitly.
+
+1. Record the definitions of affected indexes, triggers and views from [`sqlite_schema`](https://www.sqlite.org/schematab.html). Include views and triggers on other tables that reference the table being rebuilt.
+2. Create the replacement and copy the rows. Drop dependent views and triggers that would refer to a missing table during the swap. Drop the old table and rename the replacement.
+3. Recreate the indexes, views and triggers in dependency order, adapting their definitions to the new schema. Test that the views still work, new writes fire the triggers and existing child rows survive. A clean foreign key check alone missed the lost history in [#251](https://github.com/Mosaic-Labs-Dev/vanilla/issues/251).
+
+Before committing each pending file, [the runner](database.ts) runs [`PRAGMA foreign_key_check`](https://www.sqlite.org/pragma.html#pragma_foreign_key_check) across the entire main database. If even one orphan remains, including one left by another tool in an unrelated table, the runner rolls back that file and its ledger entry and stops before later migrations. The error names the migration file and the first reported child table. It omits the row identifier. Run `PRAGMA foreign_key_check` to inspect pre-existing violations. Violations introduced by the failed file disappear on rollback, so reproduce those on a test copy and inspect them before rollback.
 
 ## Recording a study attempt
 
