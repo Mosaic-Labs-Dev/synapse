@@ -3,6 +3,7 @@
 export * from "./map/types.js";
 export * from "./learner/types.js";
 export * from "./queue/types.js";
+export { markingResultSchema, type MarkingResult } from "./marking/result.js";
 
 export * from "./store/store.js";
 export { MemoryStore } from "./store/memory-store.js";
@@ -29,6 +30,7 @@ export { extractMap } from "./extraction/extract.js";
 export { openDatabase, migrate, MIGRATIONS_DIR } from "./db/database.js";
 export { uuidv7, utcNow } from "./db/ids.js";
 export { TutorLog, type LoggedAnswer, type LoggedNote } from "./db/tutor-log.js";
+export * from "./db/attempt-store.js";
 export {
   chanceCorrect,
   expectedChanceCorrect,
