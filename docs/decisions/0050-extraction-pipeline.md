@@ -15,7 +15,7 @@
 - inferred links are the default ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md));
 - merges are cautious ([ADR-0018](0018-merge-cautiously.md)) and use an embeddings shortlist ([ADR-0026](0026-embeddings-shortlist-then-llm-judge.md));
 - a missing syllabus or missing past papers are searched for online ([ADR-0023](0023-find-missing-syllabus-online.md), [ADR-0028](0028-search-for-missing-past-papers.md));
-- recent past papers can be saved for timed conditions ([ADR-0044](0044-reserve-past-papers-use-isomorphs.md)).
+- past papers can be saved for timed conditions ([ADR-0044](0044-reserve-past-papers-use-isomorphs.md)).
 
 Nothing yet says how these fit together, in what order, or what the student sees. Students will not sort their files, so extraction starts from **one unsorted folder**. Extraction is the first thing to build (#4), so the steps need agreeing first.
 
@@ -25,11 +25,13 @@ Extraction runs in the steps below. **The student never sees the map and never h
 
 ### Step 0: sort the files
 
-- The student drops everything into one folder. The model **classifies each file** as lecture, supervision, past paper, **mark scheme or answers**, syllabus or other. A mark scheme or set of answers is linked to its paper by **year**, so step 6 can split marks by it. It also reads off details such as the **year** of a past paper ([ADR-0021](0021-item-weight-sources-year-aware.md)) and the **lecture number**.
+- The student drops everything into one folder. The model **classifies each file** as lecture, supervision, past paper, **mark scheme or answers**, syllabus or other. It also reads off details such as the **year** of a past paper ([ADR-0021](0021-item-weight-sources-year-aware.md)) and the **lecture number**.
 - A **confirmation screen** shows one row per file, with dropdowns to fix the type and details.
   - It **flags files the model is unsure about** ([C34](../parameters.md#c34)).
   - It **flags gaps**, for example "no syllabus" or "lecture 6 missing".
-- Each past paper row has the **"save for timed revision"** tickbox from [ADR-0044](0044-reserve-past-papers-use-isomorphs.md). It is ticked by default for the most recent few ([C30](../parameters.md#c30)).
+- For each new paper, ask **“Save for timed conditions”** or **“Allow direct practice”** on this screen. Neither is preselected ([C30](../parameters.md#c30)). Ask for missing years. An uploaded paper whose year stays unknown gets the same choice. Keep earlier choices on later uploads.
+- Only publish a paper once the student chooses. Withhold undecided papers and their answers. This adds time to confirmation ([ADR-0044](0044-reserve-past-papers-use-isomorphs.md), [evidence](../research/405-paper-reservation.md), [review #431](https://github.com/Mosaic-Labs-Dev/vanilla/issues/431)).
+- **Year** suggests a match for answers or a mark scheme. Verify the paper and form before using the link to split marks in step 6. Missing or shared years alone cannot establish a match. Withhold unresolved answers from practice.
 - **In testing, score classification first.** Every later step depends on it.
 - **Why a mark-scheme type:** the first run on the test course sorted four "study aid" files, which are abridged answers to the 2022 to 2025 papers, as "other". There was no type for them, though step 6 needs mark schemes (#29, decided by V on 2026-12-15).
 
@@ -105,10 +107,10 @@ There are still no prerequisite cycles in the map ([A2](../parameters.md#a2)). "
 - **Tag each part** with the items it needs:
   - there is **no cap** on the number of items per part (this changes [C9](../parameters.md#c9));
   - the **primary** items, the ones the part is mainly testing, are marked as such.
-- **Give a part's marks to its primary items.** Follow the mark scheme if there is one; otherwise split the marks equally across the primary items ([C36](../parameters.md#c36)). The other tagged items get no marks directly. They earn value as prerequisites, through the marks they help unlock (proposed in [PR 20](https://github.com/Mosaic-Labs-Dev/synapse/pull/20)), so counting them here as well would count them twice.
+- **Give a part's marks to its primary items.** Follow the mark scheme if there is one; otherwise split the marks equally across the primary items ([C36](../parameters.md#c36)). The other tagged items get no marks directly. They earn value as prerequisites, through the marks they help unlock (proposed in [PR 20](https://github.com/Mosaic-Labs-Dev/vanilla/pull/20)), so counting them here as well would count them twice.
 - Ideas needed across many questions **accumulate weight** from all of them ([ADR-0021](0021-item-weight-sources-year-aware.md)).
 - **Parts that map to no item are flagged.** This is the coverage check from step 2.
-- Papers **saved for timed revision** are tagged and weighted like any other, but their questions are **never shown** ([ADR-0044](0044-reserve-past-papers-use-isomorphs.md)).
+- Papers **saved for timed conditions** keep their tags and weights. Withhold their questions and linked answers from practice and style examples ([ADR-0044](0044-reserve-past-papers-use-isomorphs.md)).
 
 ### Step 7: outputs
 
@@ -162,7 +164,7 @@ None.
 - **Needs the student's model to read images,** for slides with diagrams. Check this works in Claude and ChatGPT ([ADR-0036](0036-target-platforms.md)).
 - **An inferred syllabus is weaker at spotting dropped topics,** so weights may favour topics no longer examined. Marking it "inferred" lets us measure this.
 - **Only primary items carry a part's marks,** so uncapped tags don't spread marks thinly. The primary flag now matters more: an item wrongly left unflagged gets no direct marks. Hand-check the flags in testing.
-- **Depends on prerequisites carrying value** ([PR 20](https://github.com/Mosaic-Labs-Dev/synapse/pull/20)). If that is not accepted, revisit this split, because supporting items would then get no value from past papers at all.
+- **Depends on prerequisites carrying value** ([PR 20](https://github.com/Mosaic-Labs-Dev/vanilla/pull/20)). If that is not accepted, revisit this split, because supporting items would then get no value from past papers at all.
 
 ## Register changes
 
@@ -173,4 +175,4 @@ Added to the [parameter register](../parameters.md) in the same PR: A5 and A6 (c
 - Yang, Yang et al. (2024). Graphusion. https://arxiv.org/abs/2407.10794 (LLMs are better at listing concepts than linking them, so links get the strictest checks)
 - Tamboli, Maddala et al. (2026). Curriculum Brain. https://arxiv.org/abs/2610.05860 (agent loops produce mutual-prerequisite pairs, so cycles must be handled in code)
 - The file sorting, cycle rule, uncapped tagging and coverage checks: team judgement from a design walkthrough on 2026-12-15, no source.
-- Giving a part's marks to its primary items only ([C36](../parameters.md#c36)): team judgement from 2026-12-15, no source. **Unverified**: we found no study of how to split marks across the skills a question tests. The reason is internal to this design, to avoid counting supporting items twice once prerequisites carry value (proposed as ADR-0052 in [PR 20](https://github.com/Mosaic-Labs-Dev/synapse/pull/20)).
+- Giving a part's marks to its primary items only ([C36](../parameters.md#c36)): team judgement from 2026-12-15, no source. **Unverified**: we found no study of how to split marks across the skills a question tests. The reason is internal to this design, to avoid counting supporting items twice once prerequisites carry value (proposed as ADR-0052 in [PR 20](https://github.com/Mosaic-Labs-Dev/vanilla/pull/20)).

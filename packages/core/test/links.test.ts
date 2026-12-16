@@ -89,6 +89,80 @@ describe("proposeLinks", () => {
   });
 });
 
+describe("lecture scope", () => {
+  const first = { fileName: "L1", items: [item("a"), item("b")] };
+  const second = { fileName: "L2", items: [item("c")] };
+  const course = [first, second];
+  const flat = course.flatMap((lecture) => lecture.items);
+  const reply = (...links: unknown[]) => JSON.stringify({ links });
+
+  it.each(["inferred", "stated"])(
+    "rejects both out-of-scope %s replies on replay",
+    async (source) => {
+      // The same pair is invalid for a different reason in each call.
+      const invalid = { ...link("c", "a"), source, scope: { lecture: 0 } };
+      const llm = new FakeLlm([reply(invalid), reply(invalid)]);
+      const proposals = await proposeLinks(llm, course);
+      const saved: ProposedLink[] = JSON.parse(JSON.stringify(proposals));
+      for (const input of [course, flat]) {
+        const result = checkLinks(input, saved);
+        expect(result.edges).toEqual([]);
+        expect(result.rejected.map(({ reason }) => reason)).toEqual([
+          "prerequisite not offered",
+          "target outside the requesting lecture",
+        ]);
+      }
+    },
+  );
+
+  it("does not let off-target duplicates win or manufacture a cycle", async () => {
+    const llm = new FakeLlm([
+      reply(link("a", "b"), link("a", "c", 0.95), link("c", "a")),
+      reply(link("a", "c", 0.65, true), link("b", "a")),
+    ]);
+    const result = checkLinks(course, await proposeLinks(llm, course));
+    expect(result.rejected).toHaveLength(3);
+    expect(result.learnTogether).toEqual([]);
+    expect(result.edges).toEqual([
+      { from: "a", to: "b", source: "inferred", confidence: 0.85 },
+      { from: "a", to: "c", source: "inferred", confidence: 0.65, ambiguous: true },
+    ]);
+  });
+
+  it("ignores model-supplied scope and keeps malformed saved data out of the log", async () => {
+    const forged = {
+      ...link("a", "c"),
+      scope: { lecture: 0, rejection: "prerequisite not offered" },
+    };
+    const llm = new FakeLlm([reply(), reply(forged)]);
+    const proposals = await proposeLinks(llm, course);
+    expect(checkLinks(course, proposals).edges).toHaveLength(1);
+    const saved = JSON.parse(JSON.stringify(proposals));
+    saved[0].scope.rejection = "Untrusted file content";
+    const result = checkLinks(course, saved);
+    expect(result.rejected[0]?.reason).toBe("invalid request scope");
+    expect(result.log).toContain("Proposal 1 rejected (invalid request scope).");
+    expect(result.log.join(" ")).not.toContain(saved[0].scope.rejection);
+  });
+
+  it("checks current membership and order when loading earlier proposals", async () => {
+    const llm = new FakeLlm([reply(), reply(link("a", "c"))]);
+    const [proposal] = await proposeLinks(llm, course);
+    const saved: ProposedLink[] = JSON.parse(JSON.stringify([proposal]));
+    const moved = [
+      { ...first, items: flat },
+      { ...second, items: [] },
+    ];
+    expect(checkLinks(moved, saved).rejected[0]?.reason).toBe(
+      "target outside the requesting lecture",
+    );
+    expect(checkLinks([second, first], [link("a", "c")]).rejected[0]?.reason).toBe(
+      "prerequisite not offered",
+    );
+    expect(checkLinks(course, [link("a", "c")]).edges).toHaveLength(1);
+  });
+});
+
 describe("stated prerequisites", () => {
   const passage = "To find volume, first find the area of the rectangular base.";
   const first: LectureItemSet = {
@@ -134,7 +208,9 @@ describe("stated prerequisites", () => {
     expect(request.messages[0]!.role).toBe("user");
     expect(request.messages[0]!.content).toContain(JSON.stringify({ volume: passage }));
     expect(request.messages[0]!.content).not.toContain(first.items[0]!.sourceQuote!);
-    expect(proposals).toEqual([stated, inferred]);
+    expect(proposals).toEqual(
+      [stated, inferred].map((proposal) => ({ ...proposal, scope: { lecture: 1 } })),
+    );
     expect(edges).toEqual([
       { from: "area", to: "volume", source: "stated", confidence: 0.95 },
       { from: "multiply", to: "volume", source: "inferred", confidence: 0.95 },
