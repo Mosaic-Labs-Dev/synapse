@@ -21,8 +21,8 @@ and field types. A valid reply can still give the wrong mark or follow an
 instruction embedded in the answer.
 
 For a contested answer, a fresh call with the same inputs yields a separate
-assessment. The marker has no access to the earlier result or the learner
-record. The caller decides how to handle the disagreement
+assessment. The request omits the earlier verdict. The same model may repeat
+its error. The caller decides how to handle the disagreement
 ([#146](https://github.com/Mosaic-Labs-Dev/vanilla/issues/146)).
 Neither agreement nor stated confidence establishes accuracy
 ([#164](https://github.com/Mosaic-Labs-Dev/vanilla/issues/164),
