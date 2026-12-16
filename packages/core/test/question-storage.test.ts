@@ -1,7 +1,7 @@
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
   AttemptStore,
   guessingFloor,
@@ -212,7 +212,42 @@ it("fails explicitly on corrupt options without breaking the existing history re
   for (const options of ["invalid JSON", "[]", "null", '["ohm", " ohm "]']) {
     db.prepare("UPDATE questions SET options = ? WHERE id = ?").run(options, questionId);
     expect(() => store.attemptsWithQuestions(learner)).toThrow();
+    expect(db.isTransaction).toBe(false);
     expect(store.attempts(learner)).toHaveLength(1);
   }
   db.close();
+});
+
+it("keeps the history order and snapshot across tied attempts and a concurrent change", () => {
+  const dir = mkdtempSync(join(tmpdir(), "synapse-history-"));
+  const path = join(dir, "study.db");
+  const db = openDatabase(path);
+  const writer = openDatabase(path);
+  try {
+    const learner = new TutorLog(db).localLearner();
+    const store = new AttemptStore(db);
+    const questionId = store.addGeneratedQuestion(learner, { spec: choice, difficulty: 0 });
+    const sessionId = store.startSession(learner);
+    for (const response of ["volt", "ohm"]) {
+      store.addAttempt(learner, { sessionId, questionId, response });
+    }
+    db.prepare("UPDATE answers SET created_at = ?").run(utcNow());
+    const history = store.attempts(learner);
+    const read = store.attempts.bind(store);
+    vi.spyOn(store, "attempts").mockImplementationOnce((id) => {
+      const result = read(id);
+      writer.prepare("UPDATE questions SET difficulty = ? WHERE id = ?").run(-1, questionId);
+      return result;
+    });
+    const rows = store.attemptsWithQuestions(learner);
+    expect(rows.map((a) => a.id)).toEqual(history.map((a) => a.id));
+    expect(rows.map((a) => a.question.difficulty)).toEqual([0, 0]);
+    expect(store.attemptsWithQuestions(learner).map((a) => a.question.difficulty)).toEqual([
+      -1, -1,
+    ]);
+  } finally {
+    writer.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

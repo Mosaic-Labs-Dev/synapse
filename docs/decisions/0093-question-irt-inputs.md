@@ -15,7 +15,7 @@ The [ability update](https://github.com/Mosaic-Labs-Dev/vanilla/issues/165) need
 
 We will record a generated question when it is shown. [AttemptStore](../../packages/core/src/db/attempt-store.ts) validates the spec and estimate, saves the displayed prompt, and registers all rubric parts in one savepoint. [Migration 0007](../../packages/core/migrations/0007_question_irt_inputs.sql) adds a nullable REAL estimate and a nullable TEXT field for ordered JSON options as permitted by [ADR-0069](0069-sqlite-store-portable-to-postgres.md). Preserve zero logits. Leave both fields null for existing rows and plain chat writes.
 
-We will offer a separate history query joining on learner and question IDs. It adds only the question ID, format, difficulty and available choices for [the model](../../packages/core/src/model/irt.ts). Read C13 from the learner's tunables when applying the update. Skip missing C4 before calling the model.
+We will offer a [separate history read](../../packages/core/src/db/generated-questions.md) that pairs attempts with their questions using learner and question IDs. Both queries share a snapshot and preserve the order from `attempts`. The read adds only the question ID, format, difficulty and available choices for [the model](../../packages/core/src/model/irt.ts). Read C13 from the learner's tunables when applying the update. Skip missing C4 before calling the model.
 
 ## Alternatives considered
 

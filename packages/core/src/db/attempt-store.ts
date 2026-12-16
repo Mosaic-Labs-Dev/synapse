@@ -1,11 +1,12 @@
+import type { IrtQuestion } from "../model/irt.js";
+import { generatedQuestion, questionForModel, type QuestionRow } from "./stored-question.js";
+
 // Shared study history (ADR-0069, ADR-0076). TutorLog retains its separate
 // chat retry policy. Here every submission is a distinct attempt.
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { RubricPart } from "../queue/types.js";
-import type { IrtQuestion } from "../model/irt.js";
 import { utcNow, uuidv7 } from "./ids.js";
-import { generatedQuestion, questionForModel, type QuestionRow } from "./stored-question.js";
 
 export type StudySession = {
   id: string;
@@ -64,16 +65,35 @@ export type StoredPartMark = {
 
 type AttemptRow = Omit<StoredAttempt, "guessing"> & { guessing: 0 | 1 | null };
 
-const attemptColumns = `a.id, a.question_id AS questionId, a.session_id AS sessionId, a.response,
-  a.created_at AS createdAt, a.response_time_ms AS responseTimeMs, a.marks,
-  a.marking_confidence AS markingConfidence, a.guessing`;
-
-function storedAttempt(row: AttemptRow): StoredAttempt {
-  return { ...row, guessing: row.guessing === null ? null : Boolean(row.guessing) };
-}
-
 export class AttemptStore {
   constructor(private readonly db: DatabaseSync) {}
+
+  /** Preserve attempts() order and read the questions in the same snapshot. */
+  attemptsWithQuestions(learnerId: string): AttemptWithQuestion[] {
+    this.db.exec("SAVEPOINT read_attempts");
+    try {
+      const history = this.attempts(learnerId);
+      const rows = this.db
+        .prepare(
+          `SELECT id, format, difficulty, options FROM questions
+           WHERE learner_id = ? AND id IN (
+             SELECT question_id FROM answers WHERE learner_id = ?
+           )`,
+        )
+        .all(learnerId, learnerId) as (QuestionRow & { id: string })[];
+      const questions = new Map(rows.map((row) => [row.id, row]));
+      const result = history.map((attempt) => {
+        const row = questions.get(attempt.questionId);
+        if (!row) throw new Error("Missing question for this learner's attempt");
+        return { ...attempt, question: questionForModel(attempt.questionId, row) };
+      });
+      this.db.exec("RELEASE read_attempts");
+      return result;
+    } catch (error) {
+      this.db.exec("ROLLBACK TO read_attempts; RELEASE read_attempts");
+      throw error;
+    }
+  }
 
   startSession(learnerId: string): string {
     const id = uuidv7();
@@ -215,25 +235,15 @@ export class AttemptStore {
   attempts(learnerId: string): StoredAttempt[] {
     const rows = this.db
       .prepare(
-        `SELECT ${attemptColumns} FROM answers a
-         WHERE a.learner_id = ? ORDER BY a.created_at, a.id`,
+        `SELECT id, question_id AS questionId, session_id AS sessionId, response,
+           created_at AS createdAt, response_time_ms AS responseTimeMs,
+           marks, marking_confidence AS markingConfidence, guessing
+         FROM answers WHERE learner_id = ? ORDER BY created_at, id`,
       )
       .all(learnerId) as AttemptRow[];
-    return rows.map(storedAttempt);
-  }
-
-  /** Same history, with each question's inputs for A1 and C4. Skip null C4 before updating. */
-  attemptsWithQuestions(learnerId: string): AttemptWithQuestion[] {
-    const rows = this.db
-      .prepare(
-        `SELECT ${attemptColumns}, q.format, q.difficulty, q.options
-         FROM answers a JOIN questions q ON q.learner_id = a.learner_id AND q.id = a.question_id
-         WHERE a.learner_id = ? ORDER BY a.created_at, a.id`,
-      )
-      .all(learnerId) as (AttemptRow & QuestionRow)[];
-    return rows.map(({ format, difficulty, options, ...row }) => ({
-      ...storedAttempt(row),
-      question: questionForModel(row.questionId, { format, difficulty, options }),
+    return rows.map((row) => ({
+      ...row,
+      guessing: row.guessing === null ? null : Boolean(row.guessing),
     }));
   }
 
