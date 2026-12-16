@@ -47,7 +47,7 @@ it("compares C43 on identical held-out probes and exam-oriented picks", async ()
   // One latent world requires correct recall. Another leaves a memory
   // after feedback even on failure. A third uses the simulator's power law.
   const power = new PowerLawMemory();
-  function traces({ initial, second }: History) {
+  function traces({ second }: History) {
     const start = power.start(first);
     return second ? power.review(start, second, repeat) : start;
   }
