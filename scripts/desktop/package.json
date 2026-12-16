@@ -1,0 +1,15 @@
+{
+  "name": "vanilla-study",
+  "productName": "Vanilla",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "window.mjs",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron test/check.mjs"
+  },
+  "dependencies": {
+    "electron": "45.7.0"
+  }
+}

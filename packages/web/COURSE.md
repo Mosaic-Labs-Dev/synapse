@@ -2,7 +2,9 @@
 
 ## Use your own course
 
-Install Node.js 24 or newer. On Windows, use **Extract All** on the application ZIP and open the folder inside it. Place a private file named `.env` beside `package.json` with `OPENAI_API_KEY` set to your key. Check that the filename does not end in `.txt`. Stop any running demo. Double-click **Vanilla Study.cmd**, confirm the first install with **Y** and open the printed address. Keep the same folder to resume your work. Use a fresh extraction and a new private data directory for another course.
+Install Node.js 24 or newer. On Windows, use **Extract All** on the application ZIP and open the folder inside it. Place a private file named `.env` beside `package.json` with `OPENAI_API_KEY` set to your key. Check that the filename does not end in `.txt`. Stop any running demo. For a separate application window, double-click **[Vanilla Desktop.cmd](../../scripts/desktop/README.md)**. For a local browser, open **Vanilla Study.cmd** and use the printed address. Confirm the first installation with **Y**. Keep the same folder to resume your work. Use a fresh extraction and a new private data directory for another course.
+
+Both options use paid API requests. Claude Pro does not cover them. For Anthropic set `SYNAPSE_LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` instead.
 
 For manual setup, follow the [web setup](../../README.md#run-the-web-app) and [upload guide](UPLOAD.md). Run `npm.cmd run dev:web` in PowerShell or `npm run dev:web` in another shell. Keep any local development credentials private. Live extraction, generation and marking can incur charges. Reopening the page alone makes no model request.
 
