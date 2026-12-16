@@ -105,7 +105,7 @@ There are still no prerequisite cycles in the map ([A2](../parameters.md#a2)). "
 - **Tag each part** with the items it needs:
   - there is **no cap** on the number of items per part (this changes [C9](../parameters.md#c9));
   - the **primary** items, the ones the part is mainly testing, are marked as such.
-- **Give a part's marks to its primary items.** Follow the mark scheme if there is one; otherwise split the marks equally across the primary items ([C36](../parameters.md#c36)). The other tagged items get no marks directly. They earn value as prerequisites, through the marks they help unlock (proposed in [PR 20](https://github.com/Mosaic-Labs-Dev/synapse/pull/20)), so counting them here as well would count them twice.
+- **Give a part's marks to its primary items.** Follow the mark scheme if there is one; otherwise split the marks equally across the primary items ([C36](../parameters.md#c36)). The other tagged items get no marks directly. They earn value as prerequisites, through the marks they help unlock (proposed in [PR 20](https://github.com/Mosaic-Labs-Dev/vanilla/pull/20)), so counting them here as well would count them twice.
 - Ideas needed across many questions **accumulate weight** from all of them ([ADR-0021](0021-item-weight-sources-year-aware.md)).
 - **Parts that map to no item are flagged.** This is the coverage check from step 2.
 - Papers **saved for timed revision** are tagged and weighted like any other, but their questions are **never shown** ([ADR-0044](0044-reserve-past-papers-use-isomorphs.md)).
@@ -162,7 +162,7 @@ None.
 - **Needs the student's model to read images,** for slides with diagrams. Check this works in Claude and ChatGPT ([ADR-0036](0036-target-platforms.md)).
 - **An inferred syllabus is weaker at spotting dropped topics,** so weights may favour topics no longer examined. Marking it "inferred" lets us measure this.
 - **Only primary items carry a part's marks,** so uncapped tags don't spread marks thinly. The primary flag now matters more: an item wrongly left unflagged gets no direct marks. Hand-check the flags in testing.
-- **Depends on prerequisites carrying value** ([PR 20](https://github.com/Mosaic-Labs-Dev/synapse/pull/20)). If that is not accepted, revisit this split, because supporting items would then get no value from past papers at all.
+- **Depends on prerequisites carrying value** ([PR 20](https://github.com/Mosaic-Labs-Dev/vanilla/pull/20)). If that is not accepted, revisit this split, because supporting items would then get no value from past papers at all.
 
 ## Register changes
 
@@ -173,4 +173,4 @@ Added to the [parameter register](../parameters.md) in the same PR: A5 and A6 (c
 - Yang, Yang et al. (2024). Graphusion. https://arxiv.org/abs/2407.10794 (LLMs are better at listing concepts than linking them, so links get the strictest checks)
 - Tamboli, Maddala et al. (2026). Curriculum Brain. https://arxiv.org/abs/2610.05860 (agent loops produce mutual-prerequisite pairs, so cycles must be handled in code)
 - The file sorting, cycle rule, uncapped tagging and coverage checks: team judgement from a design walkthrough on 2026-12-15, no source.
-- Giving a part's marks to its primary items only ([C36](../parameters.md#c36)): team judgement from 2026-12-15, no source. **Unverified**: we found no study of how to split marks across the skills a question tests. The reason is internal to this design, to avoid counting supporting items twice once prerequisites carry value (proposed as ADR-0052 in [PR 20](https://github.com/Mosaic-Labs-Dev/synapse/pull/20)).
+- Giving a part's marks to its primary items only ([C36](../parameters.md#c36)): team judgement from 2026-12-15, no source. **Unverified**: we found no study of how to split marks across the skills a question tests. The reason is internal to this design, to avoid counting supporting items twice once prerequisites carry value (proposed as ADR-0052 in [PR 20](https://github.com/Mosaic-Labs-Dev/vanilla/pull/20)).
