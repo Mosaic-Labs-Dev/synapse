@@ -80,7 +80,7 @@ while true; do
   WT="$STATE/worktrees/$MODE-$NUM"
   if [ ! -d "$WT" ]; then
     REF="origin/main"
-    [ "$BASE" != "-" ] && REF="origin/$BASE"
+    [ -n "${BASE:-}" ] && [ "$BASE" != "-" ] && REF="origin/$BASE"
     if ! git -C "$REPO_DIR" worktree add -q --detach "$WT" "$REF"; then
       log "#$NUM: no worktree from $REF; skipping"
       node "$DIR/claim.mjs" "$REPO" "$NUM" "$AGENT" release
