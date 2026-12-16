@@ -24,6 +24,7 @@ import { mountStudyMenu } from "/design/study.mjs";
 const root = document.querySelector("[data-study]");
 const sheet = root.querySelector(".study-sheet");
 const menu = mountStudyMenu(root, {
+  productName: "Vanilla",
   welcome: true,
   onFeedback: (text) => showLocalNote(sheet, text),
   onSoundChange: (enabled) => player.setEnabled(enabled),
@@ -38,7 +39,7 @@ function enterStudy() {
 
 Here the host supplies `showLocalNote` and `player`. Render learner text with `textContent`. Leave out a handler to hide the corresponding control. Give the trigger at least one action. Pass `soundOn` to initialise the switch. Reflect actual playback with `menu.setSound(false)` if playback is denied. Starting audio may require a gesture. There is no bundled soundtrack or recording permission.
 
-Use local transparent art approved for the host. Set `--study-symbol` and optionally `--study-name` to CSS image URLs and only then add `data-artwork` to the root. Both marks share these layers. Otherwise the visible label is Vanilla. Distribution of separate logo files remains under [#515](https://github.com/Mosaic-Labs-Dev/vanilla/issues/515).
+Use local transparent art approved for the host. Pass `artwork: { symbol, wordmark }` with same-origin or embedded image URLs. The wordmark is optional. Leave the product name as plain text in the welcome mark. Only the controller enables `data-artwork` after decoding both requested layers. If either fails, `await menu.artworkReady` returns false and the text stays visible. The host supplies the name under [#133](https://github.com/Mosaic-Labs-Dev/vanilla/issues/133). An unnamed trigger says Settings. Distribution of separate logo files remains under [#515](https://github.com/Mosaic-Labs-Dev/vanilla/issues/515).
 
 ## Moving between screens
 
@@ -48,6 +49,17 @@ Replace the contents of the sheet, keeping the menu mounted. Keep the fixed cont
 - For different prompts call `menu.close()` before switching context. Supply `getDraft()` and `onDraft(text)` keyed by the current prompt. Submission clears that draft. Keep answer state separate. A request to repeat a question is never a score.
 - `decorateInput(field)` can attach a dictation control. Dispatch an input event after editing the field. Use `onClose` to stop listening. The host owns permission, disclosure, disposal and any audio, photo or model processing. Keep typing available. See [the capture study](https://github.com/Mosaic-Labs-Dev/vanilla/issues/379).
 - Call `menu.destroy()` on unmount to remove the controls and document listeners. To withdraw the specimen remove the two development routes and their imports, then remove the unused exports. No learner records or settings need migration.
+
+The proposed layout and contrast rules are recorded in [A30–A32](../../docs/parameters.md#a30). Only the paper frame uses translucent ink. Use muted ink or stronger for boundaries that identify an answer field or control.
+
+## Layout details
+
+[Register A31](../../docs/parameters.md#a31) groups the following proposed dimensions. The owner specified the arrangement in [#612](https://github.com/Mosaic-Labs-Dev/vanilla/issues/612). The exact numbers below are unverified design choices for the specimen.
+
+- Welcome mark width is the least of 32vw, 42svh and 21rem. Its fallback is 2–6rem at 7vw. The greeting uses the least of 23vw, 35svh and 17rem at single spacing. The gap is 2–11rem at 10vw. Fit the symbol above the name on a transparent canvas.
+- Keep the trigger 3.25–4.5rem wide at 5vw, 3.5–4.75rem high at 5.3vw with 0.35rem padding. Allow 0.5rem beside or below it. The sound switch uses 0.4rem by 0.75rem padding and a 0.6rem gap. Both use 1rem text. Sound line height is 1.25.
+- Use 0.3rem vertical, 1rem left and 0.42rem right padding for the composer, radius 1.55rem. Feedback text is 1.0625rem with line height 1.45, vertical padding 0.45rem and right padding 0.25rem. Grow from 2.5rem to the lesser of 32svh and 10rem. Give ordinary answers 0.5rem vertical padding.
+- The circular send arrow sits 0.125rem above the baseline edge. The two [inline symbols](assets/study.mjs) use a 24-unit square at 1.15rem and 1.6-unit strokes. Next uses 1.08rem type, 0.5rem by 1.5rem padding, 1rem vertical margins plus the bottom frame inset and a 100rem radius to keep the ends round.
 
 ## Verification
 

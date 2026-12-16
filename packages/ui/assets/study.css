@@ -1,7 +1,8 @@
 /* Import after the theme. Keep the corner controls outside the content scrollport. */
 [data-study] {
   --study-edge: clamp(0.75rem, 2.2vw, 2.25rem);
-  --study-line: color-mix(in srgb, var(--ink) 34%, transparent);
+  --study-line: var(--ink-muted);
+  --study-frame: color-mix(in srgb, var(--ink) 34%, transparent);
   --study-gap: clamp(1rem, 3svh, 2rem);
   --study-pad: clamp(2rem, 6vw, 6.5rem);
   --study-top: max(var(--study-edge), env(safe-area-inset-top));
@@ -22,7 +23,7 @@
   pointer-events: none;
   position: absolute;
   inset: var(--study-top) var(--study-edge) max(var(--study-edge), env(safe-area-inset-bottom));
-  border: 1px solid var(--study-line);
+  border: 1px solid var(--study-frame);
   z-index: -1;
 }
 [data-study] [hidden] {
@@ -121,7 +122,6 @@
   color: var(--ink);
   padding: 0.3rem 0.42rem 0.3rem 1rem;
   border-radius: 1.55rem;
-  box-shadow: 0 0.25rem 1.5rem #16140a0c;
 }
 [data-study] .study-entry {
   display: flex;
@@ -133,7 +133,7 @@
   border-bottom: 1px solid var(--study-line);
 }
 [data-study] .study-entry:focus-within {
-  border-color: var(--ink-muted);
+  border-color: var(--ink);
 }
 [data-study] .study-entry textarea {
   font: inherit;
@@ -151,7 +151,7 @@
   outline: none;
 }
 [data-study] .study-composer:focus-within {
-  border-color: var(--ink-muted);
+  border-color: var(--ink);
 }
 [data-study] .study-composer .study-entry {
   border: 0;

@@ -5,8 +5,8 @@ export function mountStudyMenu(root, options = {}) {
   const tools = doc.createElement("div");
   tools.className = "study-tools";
   tools.innerHTML = `
-    <button type="button" class="study-logo" aria-expanded="false" aria-label="Vanilla settings and feedback">
-      <span class="study-mark" aria-hidden="true">Vanilla</span>
+    <button type="button" class="study-logo" aria-expanded="false">
+      <span class="study-mark" aria-hidden="true"></span>
     </button>
     <div class="study-panel" role="group" aria-label="Feedback and sound" hidden>
       <div class="study-composer">
@@ -25,6 +25,43 @@ export function mountStudyMenu(root, options = {}) {
       </button>
     </div>`;
   const logo = tools.querySelector(".study-logo");
+  const name = options.productName?.trim();
+  logo.querySelector(".study-mark").textContent = name || "Settings";
+  logo.setAttribute("aria-label", name ? name + " settings and feedback" : "Settings and feedback");
+
+  // Keep the text until every requested local layer is available.
+  root.removeAttribute("data-artwork");
+  let disposed = false;
+  async function loadArtwork() {
+    const art = options.artwork;
+    if (!art?.symbol) return false;
+    try {
+      const layers = await Promise.all(
+        [art.symbol, art.wordmark].map(async (source) => {
+          if (!source) return "none";
+          const url = new globalThis.URL(source, doc.baseURI);
+          if (
+            !url.href.startsWith("data:image/") &&
+            !(url.origin === doc.location.origin && ["http:", "https:"].includes(url.protocol))
+          ) {
+            throw new Error("Expected a local image");
+          }
+          const image = doc.createElement("img");
+          image.src = url.href;
+          await image.decode();
+          return "url(" + JSON.stringify(image.src) + ")";
+        }),
+      );
+      if (disposed) return false;
+      root.style.setProperty("--study-symbol", layers[0]);
+      root.style.setProperty("--study-name", layers[1]);
+      root.setAttribute("data-artwork", "");
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  const artworkReady = loadArtwork();
   const panel = tools.querySelector(".study-panel");
   const field = panel.querySelector("textarea");
   const sound = panel.querySelector(".study-sound");
@@ -103,6 +140,7 @@ export function mountStudyMenu(root, options = {}) {
   tools.addEventListener("keydown", keys);
   return {
     tools,
+    artworkReady,
     logo,
     field,
     panel,
@@ -113,6 +151,12 @@ export function mountStudyMenu(root, options = {}) {
     setWelcome,
     setSound,
     destroy() {
+      disposed = true;
+      if (root.hasAttribute("data-artwork")) {
+        root.removeAttribute("data-artwork");
+        root.style.removeProperty("--study-symbol");
+        root.style.removeProperty("--study-name");
+      }
       close();
       tools.removeEventListener("keydown", keys);
       doc.removeEventListener("pointerdown", outside, true);

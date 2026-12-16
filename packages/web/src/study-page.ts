@@ -67,6 +67,7 @@ const client = html`<script type="module">
     true,
   );
   mountStudyMenu(main, {
+    productName: "Vanilla",
     soundOn,
     onSoundChange(enabled) {
       soundOn = enabled;
