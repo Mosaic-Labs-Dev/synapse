@@ -1,6 +1,6 @@
 # Does a connected first question buy more learning time?
 
-**A better forecast can cost exam marks.** In this small paired experiment, prioritising advanced items improved one measure of forecast error while leaving less time to practise. Keep the [C6 range](../parameters.md#c6) as the accepted comparison design. Its optimality remains unverified. Leave [C16](../parameters.md#c16) open. See [proposed ADR-0110](../decisions/0110-placement-evidence.md) and [review #478](https://github.com/Mosaic-Labs-Dev/vanilla/issues/478).
+**A better forecast can cost exam marks.** Compared with immediate practice, a 15-question diagnostic prioritising advanced items reduced squared forecast error in the matched comparison below. It left 15 fewer slots for practice. With equal diagnostic lengths, both targeting methods leave the same time. Keep the [C6 range](../parameters.md#c6) as the accepted comparison design. Its optimality remains unverified. Leave [C16](../parameters.md#c16) open. See [proposed ADR-0110](../decisions/0110-placement-evidence.md) and [review #478](https://github.com/Mosaic-Labs-Dev/vanilla/issues/478).
 
 ## A check against real responses
 

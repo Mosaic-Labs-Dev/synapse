@@ -32,6 +32,13 @@ describe("equal-time placement comparison", () => {
       discrimination: settings.discrimination,
       guessing: 0,
     };
+    // Equality stops this policy even though another item offers more information.
+    const floor = reductionRate(prior, q, minutes);
+    expect(trial(world, settings, { ...config, floor })).toMatchObject({
+      length: 0,
+      censored: false,
+      missedAlternative: true,
+    });
     const p = expectedChanceCorrect(prior, q);
     const reduction = [0, 1].reduce(
       (sum, y) =>
