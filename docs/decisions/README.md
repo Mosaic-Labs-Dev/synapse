@@ -83,7 +83,6 @@ Read these in order to see how the design got to where it is.
 | [0037](0037-runtime-model-bursts.md) | Runtime model: the app runs continuously, the AI works in bursts | Proposed |
 | [0038](0038-untested-items-stay-uncertain.md) | Untested items stay uncertain until they are asked about | Accepted |
 | [0039](0039-per-item-marking.md) | Mark each item within an answer separately | Accepted |
-| [0074](0074-marking-result.md) | Validate marking results against the rubric in [ADR-0039](0039-per-item-marking.md) | Proposed (pending human review) |
 | [0040](0040-show-share-of-items-tested.md) | Show the share of items actually tested | Proposed |
 | [0041](0041-multi-item-to-confirm-single-to-diagnose.md) | Multi-item questions to confirm, single-item questions to diagnose | Proposed |
 | [0042](0042-misconception-distractors.md) | Design each multiple-choice distractor around a misconception | Proposed |
@@ -118,6 +117,7 @@ Read these in order to see how the design got to where it is.
 | [0071](0071-ability-update-moment-matching.md) | Update ability by exact Bayes, kept as a mean and an uncertainty | Proposed |
 | [0072](0072-selector-v1-working-choices.md) | Working choices in the first selector code | Proposed |
 | [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Accepted |
+| [0074](0074-marking-result.md) | Validate marking results against the rubric in [ADR-0039](0039-per-item-marking.md) | Proposed (pending human review) |
 
 ## Statuses
 
