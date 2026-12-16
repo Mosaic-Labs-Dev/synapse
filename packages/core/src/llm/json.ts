@@ -9,6 +9,8 @@ export class LlmOutputError extends Error {
   constructor(
     message: string,
     readonly reply: string,
+    /** Only completeJson identifies the check that rejected the final reply. */
+    readonly failure?: "json" | "schema",
   ) {
     super(message);
     this.name = "LlmOutputError";
@@ -35,6 +37,7 @@ export async function completeJson<T>(
   let messages = request.messages;
   let lastReply = "";
   let lastProblem = "";
+  let failure: LlmOutputError["failure"];
   for (let attempt = 0; attempt < 2; attempt++) {
     const { text } = await llm.complete({ ...request, messages });
     lastReply = text;
@@ -42,16 +45,18 @@ export async function completeJson<T>(
     try {
       parsed = extractJson(options.wholeReply ? unwrapWholeReply(text) : text);
     } catch {
+      failure = "json";
       lastProblem = "The reply was not valid JSON.";
       messages = retryMessages(request, text, lastProblem);
       continue;
     }
     const result = schema.safeParse(parsed);
     if (result.success) return result.data;
+    failure = "schema";
     lastProblem = `The JSON did not match the required shape: ${result.error.message}`;
     messages = retryMessages(request, text, lastProblem);
   }
-  throw new LlmOutputError(lastProblem, lastReply);
+  throw new LlmOutputError(lastProblem, lastReply, failure);
 }
 
 function unwrapWholeReply(reply: string): string {
