@@ -2,9 +2,18 @@ import { mkdtemp, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
-import { FakeLlm, initialCourse, JsonFileStore, loadTunables, type LlmClient } from "@synapse/core";
+import {
+  emptyMap,
+  extractMap,
+  FakeLlm,
+  initialCourse,
+  JsonFileStore,
+  loadTunables,
+  type LlmClient,
+} from "@synapse/core";
 import { geometryCourse } from "../../core/test/fixtures/geometry/course.js";
 import { createApp } from "../src/app.js";
+import { localUpload } from "../src/upload.js";
 
 // The fixture begins at page text. Replace only PDF decoding at this boundary.
 vi.mock("../src/pdf.js", () => ({
@@ -15,10 +24,14 @@ vi.mock("../src/pdf.js", () => ({
 }));
 
 const origin = "http://localhost";
-async function setup(llm: LlmClient | null) {
+async function setup(llm: LlmClient | null, resumable = false) {
   const dir = await mkdtemp(join(tmpdir(), "synapse-web-upload-"));
   const store = new JsonFileStore(dir);
-  const upload = { writer: initialCourse(dir, "dev"), embedder: null };
+  const upload = {
+    writer: initialCourse(dir, "dev"),
+    embedder: null,
+    ...(resumable ? { checkpoints: localUpload(dir).checkpoints! } : {}),
+  };
   const app = createApp({ llm, store, tunables: await loadTunables(), upload });
   const submit = (data: FormData, from = origin) =>
     app.request("/api/upload/course", { method: "POST", headers: { Origin: from }, body: data });
@@ -215,4 +228,55 @@ it("cancels an upload at file review without further model calls", async () => {
   }
   expect(llm.requests).toHaveLength(documents.length);
   expect(await readdir(dir)).toEqual([]);
+});
+
+it("resumes a failed upload from its finished steps", async () => {
+  // Record the fixture's reply to each request, so replies can come in any order.
+  const fixture = geometryCourse();
+  const replies = new Map<string, string>();
+  await extractMap(
+    {
+      async complete(request) {
+        const reply = await fixture.llm.complete(request);
+        replies.set(JSON.stringify(request), reply.text);
+        return reply;
+      },
+    },
+    fixture.documents,
+    emptyMap(),
+  );
+  const requests: string[] = [];
+  let failAfter = Infinity;
+  const llm: LlmClient = {
+    async complete(request) {
+      if (requests.length >= failAfter) throw new Error("Network down");
+      requests.push(JSON.stringify(request));
+      return { text: replies.get(JSON.stringify(request))! };
+    },
+  };
+  const { submit, review, dir } = await setup(llm, true);
+  async function upload() {
+    const stream = (await submit(uploadData())).body!.getReader();
+    const events = [];
+    for (;;) {
+      const { done, value } = await stream.read();
+      if (done) break;
+      const event = JSON.parse(new TextDecoder().decode(value));
+      if (event.review) await review(event.review, event.choices);
+      events.push(event);
+    }
+    return events;
+  }
+  // Fail after the classifications, the syllabus and both lectures.
+  failAfter = fixture.documents.length + 3;
+  expect((await upload()).at(-1).error).toMatch(/Could not finish/);
+  // Finished steps are in the store; no course was published.
+  expect(await readdir(dir)).toContain("synapse.db");
+  expect(await readdir(dir)).not.toContain("dev.json");
+  failAfter = Infinity;
+  expect((await upload()).at(-1).done).toBe(true);
+  // Every model call happened exactly once across both attempts.
+  expect(requests).toHaveLength(replies.size);
+  expect(new Set(requests).size).toBe(replies.size);
+  expect(await readdir(dir)).toContain("dev.json");
 });

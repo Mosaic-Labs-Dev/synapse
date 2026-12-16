@@ -1,12 +1,18 @@
 import type { File } from "node:buffer";
 import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import type { Hono } from "hono";
 import { stream } from "hono/streaming";
 import {
   CourseInputError,
   emptyMap,
   extractMap,
+  ExtractionCheckpoints,
   initialCourse,
+  openDatabase,
+  TutorLog,
+  type CheckpointStore,
   type Embedder,
   type ExtractedCourse,
   type LlmClient,
@@ -18,12 +24,25 @@ import { pdfDocument } from "./pdf.js";
 export interface Upload {
   writer: ReturnType<typeof initialCourse>;
   embedder: Embedder | null;
+  /** Finished extraction steps, kept apart from the course so a retry resumes (#137). */
+  checkpoints?: CheckpointStore;
 }
 
 export function localUpload(dir: string): Upload {
+  // Open the store on first use, so a status-only visit creates no file.
+  let store: Promise<ExtractionCheckpoints> | undefined;
+  const checkpoints = () =>
+    (store ??= mkdir(dir, { recursive: true }).then(() => {
+      const db = openDatabase(process.env.SYNAPSE_DB_PATH || join(dir, "synapse.db"));
+      return new ExtractionCheckpoints(db, new TutorLog(db).localLearner());
+    }));
   // Avoid loading the native embedding runtime on a status-only visit.
   return {
     writer: initialCourse(dir, "dev"),
+    checkpoints: {
+      get: async (key) => (await checkpoints()).get(key),
+      put: async (key, value) => (await checkpoints()).put(key, value),
+    },
     embedder: {
       async embed(texts) {
         const { defaultEmbedder } = await import("./embedder-local.js");
@@ -67,7 +86,7 @@ function coverageReport({ uncoveredSections, papers }: ExtractedCourse): string[
 
 export function mountUpload(
   app: Hono,
-  { writer, embedder }: Upload,
+  { writer, embedder, checkpoints }: Upload,
   llm: LlmClient | null,
   tunables: Tunables,
 ) {
@@ -145,6 +164,7 @@ export function mountUpload(
         await extractMap(llm, files, emptyMap(), {
           tunables,
           embedder,
+          ...(checkpoints ? { checkpoints } : {}),
           progress: (step) => send({ step }),
           confirmFiles: (choices, gaps) => review({ choices, gaps }),
           confirmInferred: async (syllabus) =>

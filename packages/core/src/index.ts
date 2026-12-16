@@ -36,10 +36,12 @@ export * from "./extraction/merge.js";
 export * from "./extraction/emergent-syllabus.js";
 export * from "./extraction/past-papers.js";
 export * from "./extraction/extract.js";
+export * from "./extraction/checkpoints.js";
 
 export { openDatabase, migrate, MIGRATIONS_DIR } from "./db/database.js";
 export { uuidv7, utcNow } from "./db/ids.js";
 export { MapStore } from "./db/map-store.js";
+export { ExtractionCheckpoints } from "./db/extraction-checkpoints.js";
 export type { MapData } from "./db/map-data.js";
 export { TutorLog, type LoggedAnswer, type LoggedNote } from "./db/tutor-log.js";
 export * from "./db/attempt-store.js";
