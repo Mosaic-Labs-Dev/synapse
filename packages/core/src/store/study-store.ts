@@ -21,6 +21,18 @@ export function openStudyStore(options: {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const db = openDatabase(path);
   const tutorLog = new TutorLog(db);
+  // Resolve the installation alias before either transport starts. Otherwise
+  // MCP turns an identity failure into an opaque error on every request.
+  try {
+    tutorLog.localLearner();
+  } catch (error) {
+    db.close();
+    console.error(
+      "Cannot select the local learner. If this file contains multiple learners, keep it intact. " +
+        "Set SYNAPSE_DB_PATH to a verified single-learner database and restart.",
+    );
+    throw error;
+  }
   const learners = new LearnerStore(db);
   const attempts = new AttemptStore(db);
 

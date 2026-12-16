@@ -13,9 +13,9 @@ The [JSON store](../../packages/core/src/store/json-file-store.ts) bundles a lea
 
 ## Decision
 
-Use the [local learner UUID](../../packages/core/src/db/tutor-log.ts) for the web development alias `dev` and MCP alias `local` in their respective installations. Refuse an ambiguous local alias when the database contains several learners. Keep the optional exam date on the learner until courses have exams. Keep ability and FSRS rows per item, and override rows per tunable and source. Manual and learned entries can coexist. Only the small override value uses JSON inside SQLite.
+Use the [local learner UUID](../../packages/core/src/db/tutor-log.ts) for the web development alias `dev` and MCP alias `local` in their respective installations. Check the alias before serving requests. If several learners exist, stop and write recovery guidance to standard error. The oldest row alone cannot establish ownership. Keep the optional exam date on the learner until courses have exams. Keep ability and FSRS rows per item, and override rows per tunable and source. Manual and learned entries can coexist. Only the small override value uses JSON inside SQLite.
 
-Explicit submissions use the [session and attempt store](../../packages/core/src/db/attempt-store.ts) on the same connection. Each submission has its own identity. For a complete [marking result](0074-marking-result.md), match the supplied item IDs to that question’s stored rubric before writing. Overall marks and confidence remain separate observations. Chat tools without session IDs retain [their existing retry rule](0076-attempt-ownership.md). Neither path estimates missing measurements.
+The core accepts explicit submissions through the [session and attempt store](../../packages/core/src/db/attempt-store.ts). Connecting that path to [MCP](https://github.com/Mosaic-Labs-Dev/vanilla/issues/142) and [web](https://github.com/Mosaic-Labs-Dev/vanilla/issues/143) follows separately. Each submission has its own identity. For a complete [marking result](0074-marking-result.md), match the supplied item IDs to that question’s stored rubric before writing. Overall marks and confidence remain separate observations. Chat tools without session IDs retain [their existing retry rule](0076-attempt-ownership.md). Neither path estimates missing measurements.
 
 Read only map and queue fields from legacy files for status. Warn when a legacy file is present. Leave it unchanged. Keep model data out of public status responses.
 
@@ -25,6 +25,8 @@ Read only map and queue fields from legacy files for status. Warn when a legacy 
 - Ignoring every file hides existing maps. Automatic import bypasses the dry run in #149.
 
 ## Consequences
+
+If an alias is ambiguous, keep the original file intact and select a verified single-learner database as described in the [startup instructions](../../README.md#local-study-data). Concurrent access remains open in [#254](https://github.com/Mosaic-Labs-Dev/vanilla/issues/254).
 
 Old JSON learner state remains on disk and needs explicit import before it contributes to study. Until then, SQLite can have an empty model alongside a populated legacy map. Keep both when reverting the adapters. [#233](https://github.com/Mosaic-Labs-Dev/vanilla/issues/233) covers rollback and how to review this boundary.
 

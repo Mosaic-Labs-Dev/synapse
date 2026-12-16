@@ -33,6 +33,30 @@ describe("shared study store", () => {
     db.close();
   });
 
+  it("stops before serving an ambiguous database and explains recovery without exposing IDs", () => {
+    const dbPath = join(dataDir, "ambiguous.db");
+    const db = openDatabase(dbPath);
+    const add = db.prepare("INSERT INTO learners (id, created_at, updated_at) VALUES (?, ?, ?)");
+    const now = utcNow();
+    const ids = [uuidv7(), uuidv7()];
+    for (const id of ids) add.run(id, now, now);
+    const original = db.prepare("SELECT * FROM learners ORDER BY id").all();
+    db.close();
+
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const localStudentId of ["dev", "local"]) {
+      expect(() => openStudyStore({ dataDir, dbPath, localStudentId })).toThrow(/ambiguous/i);
+      expect(log).toHaveBeenLastCalledWith(
+        expect.stringMatching(/multiple learners.*SYNAPSE_DB_PATH.*restart/),
+      );
+    }
+    for (const id of ids) expect(JSON.stringify(log.mock.calls)).not.toContain(id);
+
+    const check = openDatabase(dbPath);
+    expect(check.prepare("SELECT * FROM learners ORDER BY id").all()).toEqual(original);
+    check.close();
+  });
+
   it("reopens one installation across adapters with every submission and model field, without JSON", async () => {
     const web = openStudyStore({ dataDir, localStudentId: "dev" });
     const id = web.tutorLog.localLearner();

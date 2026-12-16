@@ -69,7 +69,11 @@ To try it in a chat client, expose the HTTP server through a tunnel and add it a
 
 ### Local study data
 
-Both apps use the [shared SQLite store](docs/decisions/0069-sqlite-store-portable-to-postgres.md) for the learner model, questions, answers and notes. By default each app uses `.data/synapse.db` inside its own package folder. Set `SYNAPSE_DATA_DIR` to change the folder or `SYNAPSE_DB_PATH` to choose a database file. Use the same absolute database path only for apps serving the same learner.
+The web and MCP status handlers load the learner model from [SQLite](docs/decisions/0069-sqlite-store-portable-to-postgres.md) and report counts. MCP also stores chat questions, answers and notes. The shared core can save marked attempts. The [MCP study tools](https://github.com/Mosaic-Labs-Dev/vanilla/issues/142) and [web study page](https://github.com/Mosaic-Labs-Dev/vanilla/issues/143) still need to connect that step.
+
+Each app defaults to `.data/synapse.db` in its package folder. Set `SYNAPSE_DATA_DIR` to change the folder or `SYNAPSE_DB_PATH` to choose a file. Use a single database only for the same learner. Run one app at a time against that file while [concurrent access](https://github.com/Mosaic-Labs-Dev/vanilla/issues/254) is unresolved.
+
+If a database already contains multiple learners, startup stops before choosing anyone. Keep the original file and its companion files intact. Set `SYNAPSE_DB_PATH` to a verified single-learner database and restart. If no such copy exists, preserve the original for ownership review. A new path starts a separate history.
 
 Keep any existing JSON files. Status still reads their map and queue while [map storage](https://github.com/Mosaic-Labs-Dev/vanilla/issues/148) is pending. Old JSON learner state stays in the file and needs [an explicit import](https://github.com/Mosaic-Labs-Dev/vanilla/issues/149). A new database starts with an empty learner record. See [the proposed transition](docs/decisions/0082-local-learner-record.md).
 
