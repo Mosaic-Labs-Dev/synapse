@@ -26,6 +26,24 @@ With Node 24, run this from the repository root after `npm ci`. Open http://127.
 
 The [scripted provider](test/geometry-practice.mjs) uses two synthetic, single-point questions at equal fixture difficulty. It accepts the requested numeric answer. It has no network access requirements. The demo keeps everything in memory and loses its history when stopped. Try a wrong area and a correct volume. The next pass starts with area. Reverse the two outcomes in a fresh demo to check the difference.
 
+### Windows
+
+1. Install [Node.js](https://nodejs.org/) 24 or newer with npm. In File Explorer, right-click the source ZIP and select **Extract All**. Open the folder containing both `package.json` and `package-lock.json`.
+2. Double-click **Vanilla Demo.cmd**. Press **Y** to download the locked dependencies on the first run. The launcher reuses an existing installation. If setup was interrupted, extract a fresh copy into a new folder.
+3. Leave the window open and visit the printed address, normally <http://127.0.0.1:3000/>. Select the corner logo, **Marked practice**, then **Next**. Try `12` for the rectangle and `30` for the box. Stop with Ctrl+C.
+
+For manual setup, type `powershell` in the address bar of that same folder and press Enter. Run these commands in a fresh copy. The first checks the location and the second installs the dependencies.
+
+```powershell
+Get-Item .\package-lock.json
+npm.cmd ci --include=dev
+npm.cmd run demo
+```
+
+Stop if any command fails. If the lockfile is missing, open the extracted folder containing it before trying again. The explicit `.cmd` runs without changing PowerShell's execution policy. On later launches, only run `npm.cmd run demo`.
+
+The demo uses scripted examples. To try uploads and model-generated questions instead, stop the demo and follow the [web app setup](../../README.md#run-the-web-app). Live requests can cost money.
+
 ## What happens to learner input
 
 - The welcome fades or can be skipped with a click. The optional introduction is discarded on leaving the screen. Selecting files stages them in the browser. Review the disclosure before choosing **Next**. Only this action starts upload and can incur model charges. Confirm the sorted files and any inferred syllabus separately. A cancelled review cannot undo provider calls.

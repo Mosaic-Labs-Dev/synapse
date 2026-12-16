@@ -11,11 +11,12 @@ where.exe npm.cmd >nul 2>&1
 if errorlevel 1 goto :node
 
 if exist "node_modules" goto :run
-for /d %%D in ("packages\*") do if exist "%%D\node_modules" goto :partial
+for /d %%D in ("packages\*") do if exist "%%~D\node_modules" goto :partial
 choice /C YN /M "Install the packages locked by Vanilla with npm.cmd ci and start the local demo"
+if errorlevel 255 goto :prompt
 if errorlevel 2 goto :done
 if not errorlevel 1 goto :done
-call npm.cmd ci
+call npm.cmd ci --include=dev
 if errorlevel 1 goto :install
 
 :run
@@ -37,11 +38,15 @@ goto :failed
 :partial
 echo An existing installation was found. Extract the ZIP into a new folder and try there.
 goto :failed
+:prompt
+echo Could not ask for confirmation. Open PowerShell in this folder and run npm.cmd ci --include=dev then npm.cmd run demo.
+goto :failed
 :install
 echo Installation failed. Check the npm error above, then retry in a fresh folder.
 goto :failed
 :runFailed
 echo The demo stopped. Check the error above. If the port is busy, close the earlier demo.
+echo If the installation was interrupted, try a fresh extraction.
 :failed
 popd
 goto :stop
