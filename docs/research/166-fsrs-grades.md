@@ -2,20 +2,29 @@
 
 [Research question #166](https://github.com/Mosaic-Labs-Dev/vanilla/issues/166) · [Proposed ADR-0077](../decisions/0077-fsrs-review-grades.md) · [B24](../parameters.md#b24) · [Decision review #209](https://github.com/Mosaic-Labs-Dev/vanilla/issues/209)
 
-**Test a binary baseline on existing memories.** A clear recall gets `good` and a clear failure gets `again`. A partial mark alone cannot distinguish effortful recall from incomplete retrieval. Keep the mark and defer the memory update when the evidence is ambiguous. This is a proposal for evaluation. None of the sources below validates an automatic four-grade conversion for exam questions.
+**Test Good for clear unassisted recall and Again for clear failure on existing memories.** Anki defines these self-ratings. Translating automated marks into either rating and deciding when to defer are both team judgement, **unverified**. The benchmark below suggests self-ratings can carry information that two grades lose.
 
 ## What counts as an observation?
 
-Apply the rule to each directly tested rubric item ([ADR-0039](../decisions/0039-per-item-marking.md)). For example, an answer that recalls a formula and then fails to recall a required identity can yield `good` and `again` respectively. A combined half mark hides both observations.
+Apply the rule to each directly tested rubric item ([ADR-0039](../decisions/0039-per-item-marking.md)). An answer that recalls a formula and then fails to recall a required identity can yield `good` and `again` respectively. A combined half mark hides both observations.
 
 | Evidence about this item | Candidate for [#167](https://github.com/Mosaic-Labs-Dev/vanilla/issues/167) |
 | --- | --- |
-| The rubric unambiguously shows unassisted recall or failure, such as full or zero credit on a direct recall task | Use `good` or `again` respectively, even without timing. Keep missing time distinct from zero. |
-| Partial credit | Use an explicit rubric verdict on recall if available. Otherwise defer. A correct method with an arithmetic slip and a missing method can earn the same mark. |
-| No mark, disputed judgement, help, a flagged guess or no direct test of the item | Defer. Preserve the observation and reason. Leave the prior memory, including its last review time, unchanged. |
-| Time alone, or timing shared across several parts | Never infer a part's grade from it. Fast answers can be guesses and slow answers can include interruptions. |
+| Missing or disputed mark, indirect test, or unknown evidence needed for a grade | Defer. Preserve the observation and reason. Leave the prior memory and last review time unchanged. |
+| Direct recall rubric establishes failure, including failure despite a hint | Use `again`. An independent failed attempt before help still counts even if the learner later succeeds with help. Count the same failure once. |
+| Direct rubric establishes unassisted recall without a guess signal | Use `good`. Success only after help does not establish unaided recall. Defer it unless the earlier failure is known. |
+| Partial credit | Require a separate recall verdict under the same rules. Otherwise defer. A correct method with an arithmetic slip and a missing method can earn the same mark. |
+| Multiple choice | A correct option alone is insufficient for `good`. Under [A1](../parameters.md#a1) a blind guess has probability 1/k of success (0.25 for four options). Require separate recall evidence, such as a rubric-checked unaided explanation. Evaluate a wrong option against the same failure criterion. |
+| [Self-flagged guess](../decisions/0015-optional-guessing-toggle.md) or a future [B4](../parameters.md#b4) rapid-guess flag | Defer the guessed response whether right or wrong. A click without trying can be wrong even when the learner remembers. A separately established failed retrieval still gets `again`. |
+| Missing time or time shared across several parts | Keep missing time distinct from zero. Never infer a part's grade from elapsed time alone. A clear verdict still counts without timing. |
 
-Deferral can undercount practice and bias the sample toward straightforward questions. Keep uncertain cases available for replay. A marker's confidence concerns the mark, while a rating concerns the learner's retrieval. [C29](../parameters.md#c29) and [C69](../parameters.md#c69) address evidence for updating ability. Neither defines an FSRS grade. [C43](../parameters.md#c43) separately decides when to start a memory ([#205](https://github.com/Mosaic-Labs-Dev/vanilla/issues/205)).
+A hint does not erase a demonstrated failure. Conversely, a wrong final result can reflect a slip or disengagement. Deferring a true failure can leave recall too high, while assigning every wrong guess `again` could underestimate recall. Compare these policies on later unaided tests, separating assisted and guessed cases. The reduced weight for suspected rapid guesses in [ADR-0014](../decisions/0014-confidence-signals.md) motivates testing deferral. It prescribes no FSRS grade. The baseline uses available flags only. Once a detector is available, the timing candidate defers flagged responses of both signs. The detector and minimum evidence remain open in [#168](https://github.com/Mosaic-Labs-Dev/vanilla/issues/168).
+
+A marker's confidence concerns the mark, while a rating concerns the learner's retrieval. [C29](../parameters.md#c29) and [C69](../parameters.md#c69) address evidence for updating ability. Neither defines an FSRS grade. [C43](../parameters.md#c43) separately decides when to start a memory ([#205](https://github.com/Mosaic-Labs-Dev/vanilla/issues/205)).
+
+### Missing observations
+
+[The marking contract](../decisions/0074-marking-result.md) records per-item fractions, confidence, feedback and optional misconceptions. [Migration 0002](../../packages/core/migrations/0002_sessions_attempts_marks.sql) has an answer-level guessing field. Neither records a separate retrieval verdict, per-item assistance or the reason for deferral. Partial scores alone therefore defer today. Missing assistance data cannot certify an unaided response. [#244](https://github.com/Mosaic-Labs-Dev/vanilla/issues/244) tracks these inputs for [live updates](https://github.com/Mosaic-Labs-Dev/vanilla/issues/167) and [replay](https://github.com/Mosaic-Labs-Dev/vanilla/issues/169). Preserve unknowns on older attempts.
 
 ## Why the distinction matters
 
@@ -25,6 +34,7 @@ A deterministic check on [816acca](https://github.com/Mosaic-Labs-Dev/vanilla/tr
 
 | Grade after three days | Stability in days | Predicted recall seven days later |
 | --- | ---: | ---: |
+| Deferred (no review) | 2.3065 | 0.774 |
 | `again` | 0.637 | 0.684 |
 | `hard` | 9.235 | 0.918 |
 | `good` | 13.827 | 0.940 |
@@ -37,6 +47,8 @@ node --import tsx --input-type=module <<'JS'
 import { Fsrs, loadTunables } from "./packages/core/src/index.ts";
 const model = Fsrs.fromTunables(await loadTunables());
 const first = model.review(undefined, "good", new Date("2026-01-01T09:00Z"), 0.9);
+// A deferred attempt leaves ten days from the original review to the probe.
+console.log("deferred", first.stability, model.recall(first.stability, 10));
 for (const grade of ["again", "hard", "good", "easy"]) {
   const next = model.review(first, grade, new Date("2026-01-04T09:00Z"), 0.9);
   console.log(grade, next.stability, model.recall(next.stability, 7));
@@ -44,12 +56,40 @@ for (const grade of ["again", "hard", "good", "easy"]) {
 JS
 ```
 
+### Could deferral lead to repeat picks?
+
+Yes. The [selector](../../packages/core/src/selector/score.ts) projects a successful or failed review. A deferred attempt leaves that memory untouched, so the projected gain may still look attractive immediately afterward. In a synthetic check adapted from [the fading and fresh memory test](../../packages/core/test/score.test.ts), the same item won three consecutive picks when only the clock advanced. Projection v0 picked the fading item each time. With v1, the fresh item won each time. This establishes that repeats are possible. It cannot estimate their frequency under live changes in ability, focus, switching costs or sampling.
+
+Reproduce on [d4c197d](https://github.com/Mosaic-Labs-Dev/vanilla/tree/d4c197d) with the same Node command as above. The three clock readings are synthetic inputs. No repeat limit is proposed.
+
+```js
+import { DEFAULT_OPTIONS, loadTunables, pickNext, settingsFromTunables } from "./packages/core/src/index.ts";
+const settings = settingsFromTunables(await loadTunables());
+const now = new Date("2026-12-01T09:00Z");
+const items = new Map(["fading", "fresh"].map(id =>
+  [id, { id, marks: 1, difficulty: 0, prerequisites: [], dependents: [] }]));
+const beliefs = new Map([...items.keys()].map(id => [id, {
+  ability: { mean: 2, uncertainty: 0.5 }, taught: true,
+  memory: settings.fsrs.review(undefined, "good",
+    id === "fading" ? new Date("2026-11-21T09:00Z") : now, 0.9),
+}]));
+for (const projection of ["v0", "v1"]) {
+  const ctx = { items, beliefs, settings, speedFactor: 1, focus: { gain: 1, accuracy: 1 },
+    examDate: new Date("2026-12-22T09:00Z"), random: Math.random,
+    options: { ...DEFAULT_OPTIONS, sampling: "mean", projection } };
+  for (const minute of [0, 1, 2]) {
+    const at = new Date(now.getTime() + minute * 60000);
+    console.log(projection, minute, pickNext({ ...ctx, now: at }).itemId);
+  }
+}
+```
+
 ## Learning and testing an alternative
 
 1. **Start with the same history.** Use only this learner's own scored attempts ([#93](https://github.com/Mosaic-Labs-Dev/vanilla/issues/93)) and observed timing ([#144](https://github.com/Mosaic-Labs-Dev/vanilla/issues/144)). Keep the memory start rule, B6 weights and ability estimator fixed across comparisons. Retain the original marks, model version, format, help and guess flags, missing timing and delays.
 2. **Fit on earlier sessions.** Compare binary grades with a candidate that learns when to defer a very fast response, relative to the learner's earlier times for comparable formats and difficulty ([ADR-0014](../decisions/0014-confidence-signals.md), [ADR-0058](../decisions/0058-expected-time-per-question.md)). Select a candidate from observed times using earlier validation windows. Never use the current answer to set its own pace baseline. Leave [B4](../parameters.md#b4) and the minimum evidence required TBD pending [#168](https://github.com/Mosaic-Labs-Dev/vanilla/issues/168). Keep the binary baseline if timing is unavailable or evidence is sparse.
 3. **Score before seeing the next answer.** Replay a later, untouched period in order. Use the same subsequent unassisted, directly marked recall tests for every candidate, even after a deferral. Predict success with ability and projected recall together ([ADR-0051](../decisions/0051-score-by-change-in-exam-day-marks.md)). An incorrect answer can also reflect question difficulty. Exclude ambiguous *targets* consistently and report their count.
-4. **Report trade-offs.** Compare log loss, predicted versus observed success, update coverage and uncertainty by item, format and delay. Separate same-day repeats from delayed probes. Check multi-step questions separately. Historical replay reflects which questions the previous selector asked. Test downstream exam marks at equal study time across the student models in [ADR-0055](../decisions/0055-simulate-before-shipping-selection-rules.md) before changing selection.
+4. **Report trade-offs.** Compare log loss, predicted versus observed success, update coverage and uncertainty by item, format and delay. Count immediate repeat picks after deferrals, time spent and items displaced in simulation. Check whether withholding ambiguous successes while counting clear failures shifts predictions downward. Separate same-day repeats from delayed probes. Check multi-step questions separately. Historical replay reflects which questions the previous selector asked. Test downstream exam marks at equal study time across the student models in [ADR-0055](../decisions/0055-simulate-before-shipping-selection-rules.md) before changing selection.
 
 ## Evidence and limits
 
@@ -73,12 +113,13 @@ Recomputing the unweighted mean of each collection's reported metrics gives the 
 | `LSTM-short-secs` | 10,000 | 519,296,315 | 0.313654 | 0.052153 |
 | `LSTM-short-secs-duration` | 10,000 | 519,296,315 | 0.314024 | 0.051997 |
 
-The four-grade FSRS file has lower mean loss. Only 471 of the 9,999 shared collection IDs have equal review counts between the FSRS files. [Outlier filtering](https://github.com/open-spaced-repetition/srs-benchmark/blob/57c0b0700c8a63cc7b68ffb9c8270271db8fd021/features/base.py#L398-L432) depends on first ratings. Even equal counts would not establish identical trials. The LSTM duration comparison gives mixed results across metrics and includes same-day targets, unlike the FSRS rows. Compare within each pair only. **Weak for choosing a mapping.** Self-reported distinctions may carry information. These artifacts cannot isolate the effect of buttons, establish that speed recovers those distinctions, or measure exam gains.
+The four-grade FSRS file has lower mean loss. Across the 9,937 collection IDs with finite AUC in both FSRS files, mean AUC was **0.703435** for four grades and **0.684962** for two. Higher AUC indicates better ranking. Exclude non-finite AUCs only from this comparison. Only 471 of the 9,999 shared collection IDs have equal review counts between the FSRS files. [Outlier filtering](https://github.com/open-spaced-repetition/srs-benchmark/blob/57c0b0700c8a63cc7b68ffb9c8270271db8fd021/features/base.py#L398-L432) depends on first ratings. Even equal counts would not establish identical trials. The LSTM duration comparison gives mixed results across metrics and includes same-day targets, unlike the FSRS rows. Compare within each pair only. **Weak for choosing a mapping.** Self-reported distinctions may carry information. These artifacts cannot isolate the effect of buttons, establish that speed recovers those distinctions, or measure exam gains.
 
 To check the arithmetic, use the four JSONL files from the pinned [result directory](https://github.com/open-spaced-repetition/srs-benchmark/tree/57c0b0700c8a63cc7b68ffb9c8270271db8fd021/result) in one directory and run this Python snippet there. This repeats the aggregation only. Training was not repeated.
 
 ```python
 import json
+from math import isfinite
 from statistics import fmean
 
 def summarise(name):
@@ -89,12 +130,15 @@ def summarise(name):
     print(name, len(rows), sum(sizes.values()),
           *(round(fmean(r["metrics"][m] for r in rows), 6)
             for m in ("LogLoss", "RMSE(bins)")))
-    return sizes
+    auc = {r["user"]: r["metrics"]["AUC"] for r in rows if isfinite(r["metrics"]["AUC"])}
+    return sizes, auc
 
-a = summarise("FSRS-6-short")
-b = summarise("FSRS-6-binary-short")
+a, four = summarise("FSRS-6-short")
+b, two = summarise("FSRS-6-binary-short")
 assert a.keys() == b.keys()
 print(sum(a[k] == b[k] for k in a))
+shared = four.keys() & two.keys()
+print(len(shared), *(round(fmean(scores[k] for k in shared), 6) for scores in [four, two]))
 summarise("LSTM-short-secs")
 summarise("LSTM-short-secs-duration")
 ```
@@ -106,7 +150,8 @@ summarise("LSTM-short-secs-duration")
 
 ### What response time can and cannot tell us
 
-Both entries below use **abstracts only**. Participant counts, ages, materials for replication and conflicts of interest were not verified. Both are **weak for FSRS grading**.
+The findings below come from **abstracts only**. Participant counts, ages, materials for replication and conflicts of interest remain unverified. All three are **weak for FSRS grading**. None of the abstracts reports a score-to-grade calibration for FSRS.
 
 - **Maddox, G. B., Pyc, M. A., Kauffman, Z. S., Gatewood, J. D. & Schonhoff, A. M. (2018). [Examining the contributions of desirable difficulty and reminding to the spacing effect](https://doi.org/10.3758/s13421-018-0843-3). Memory & Cognition, November.** Peer-reviewed journal article. Across three experiments on word lists, latency for detecting repetitions served as a proxy for reminding difficulty. The authors report spacing effects on final performance but found no modulation by that difficulty in this paradigm. Recognition of prior presentation differs from solving an exam problem. Do not equate time spent with future memory strength.
-- **Rushkin, I., Chuang, I. & Tingley, D. (2018). [Modelling and Using Response Times in Online Courses](https://arxiv.org/abs/1801.07618v3). arXiv:1801.07618v3.** Preprint, peer review unverified. In self-paced online courses, learners who tended to take longer to submit had higher grades and completion rates. This observational comparison between people cannot identify an individual learner's effort on one item. Neither 2018 study tests modern FSRS.
+- **Rushkin, I., Chuang, I. L. & Tingley, D. H. (2019). [Modelling and Using Response Times in Online Courses](https://doi.org/10.18608/jla.2019.63.10). Journal of Learning Analytics, 6(3).** Journal publication verified against [OpenAlex](https://openalex.org/W2784478250). Findings checked in the [preprint abstract](https://arxiv.org/abs/1801.07618v3). In self-paced online courses, learners who tended to take longer to submit had higher grades and completion rates. This observational comparison between people cannot identify an individual learner's effort on one item.
+- **Mettler, E. W., Massey, C. M. & Kellman, P. J. (2016). [A comparison of adaptive and fixed schedules of practice](https://doi.org/10.1037/xge0000170). Journal of Experimental Psychology: General, 145(7), 897–917.** Peer-reviewed journal article. The [PubMed abstract](https://pubmed.ncbi.nlm.nih.gov/27123574/) reports that schedules adapted to accuracy and response time outperformed fixed schedules on immediate and delayed tests in two experiments. The second compared schedules copied from other participants to match average spacing. **Moderate for testing individual adaptation.** Together these inputs can help schedule practice. This comparison cannot isolate the contribution of timing over accuracy alone or identify an FSRS grade threshold.

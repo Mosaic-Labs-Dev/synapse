@@ -13,19 +13,26 @@ Synapse marks each tested item separately ([ADR-0039](0039-per-item-marking.md))
 
 ## Decision
 
-We will test **Good for clear, unassisted recall and Again for clear failure** as a baseline for [#167](https://github.com/Mosaic-Labs-Dev/vanilla/issues/167). Only use a partial mark if the rubric separately establishes the retrieval outcome. If the mark is missing, disputed or ambiguous, the answer was assisted or a guess is flagged, keep the observation and leave the memory unchanged.
+Test **Good for clear, unassisted recall and Again for clear failure** in [#167](https://github.com/Mosaic-Labs-Dev/vanilla/issues/167). Both the conversion of automatic marks to ratings and the deferrals below are team judgement, **unverified**.
 
-A missing duration leaves the rubric verdict intact. Keep [B4](../parameters.md#b4) unset pending [#168](https://github.com/Mosaic-Labs-Dev/vanilla/issues/168). Test a personal rapid-guess rule on later, unseen attempts following [ADR-0014](0014-confidence-signals.md) and [ADR-0006](0006-per-student-data-only.md). The first memory event remains open under [C43](../parameters.md#c43).
+- Use Again when a direct rubric establishes failed retrieval, including failure despite a hint. A later assisted success cannot erase an independent earlier failure. Count that failure once.
+- A correct multiple-choice option by itself cannot establish recall. A blind guess can succeed with probability 1/k ([A1](../parameters.md#a1)). Require separate evidence of unassisted recall for Good. Partial credit also needs a separate retrieval verdict.
+- Defer a missing or disputed mark, ambiguous evidence, success only after help, or a guessed response of either sign. Keep the observation and reason. Leave the prior memory and last review timestamp unchanged. A separately established failed retrieval still counts.
+
+Missing duration alone does not disqualify an otherwise clear verdict. Test a rapid-guess detector against the learner's own pace under [ADR-0014](0014-confidence-signals.md) and [ADR-0006](0006-per-student-data-only.md). The candidate defers flagged responses, including wrong ones, because a hurried click may reveal little about memory. Keep [B4](../parameters.md#b4) unset pending [#168](https://github.com/Mosaic-Labs-Dev/vanilla/issues/168). The first memory event remains open under [C43](../parameters.md#c43).
 
 ## Alternatives considered
 
+- **Count every wrong guess as Again.** This avoids missing genuine failures but could penalize disengagement as forgetting. Compare both options on later unaided trials.
 - **Map all partial credit to Hard.** A failure would then follow the success branch.
 - **Assign Hard and Easy from speed.** Task demands, guesses and interruptions can affect elapsed time. The transfer from flashcard self-ratings to timed exam answers is **unverified**.
 - **Ask for a rating on every answer.** This conflicts with [ADR-0014](0014-confidence-signals.md).
 
 ## Consequences
 
-The baseline can miss practice and discard information about successful recall. Compare update coverage and prediction error on identical later tests, including outcomes after skipped updates. The deferral policy is team judgement, **unverified**. This proposal changes no runtime behaviour.
+The [current marker](0074-marking-result.md) and [attempt store](../../packages/core/migrations/0002_sessions_attempts_marks.sql) lack a separate retrieval verdict, per-item assistance and the reason for deferral. [#244](https://github.com/Mosaic-Labs-Dev/vanilla/issues/244) tracks these inputs for replay. Do not assume a missing flag means no help.
+
+Deferral may leave recall too high after a missed failure. It can also leave the same item attractive to the selector. Compare update coverage, repeated picks and prediction error on identical later tests, including outcomes after skipped updates. The [benchmark](../research/166-fsrs-grades.md#evidence-against-assuming-two-grades-lose-nothing) suggests that four self-ratings may carry additional information. This proposal changes no runtime behaviour.
 
 ## Sources
 
