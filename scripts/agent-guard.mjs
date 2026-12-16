@@ -46,6 +46,13 @@ const RULES = [
   },
   {
     test: (c) =>
+      /co-authored-by:\s*(claude|codex|chatgpt|copilot)|noreply@anthropic\.com|generated (with|by) \[?(claude|codex)|claude\.ai\/code|chatgpt\.com\/codex|claude-projects-attribution/i.test(
+        c,
+      ),
+    why: "AI attribution (co-author trailers, 'Generated with' lines, session links) is not allowed; author everything as the person you work for",
+  },
+  {
+    test: (c) =>
       /(^|[\s;&|<>])(cat|less|more|head|tail|cp|source|\.)\s+\S*\.env(\.[a-z]+)?(\s|$)/.test(c) &&
       !/\.env\.example/.test(c),
     why: "reading .env files is not allowed; secrets stay out of the session",
