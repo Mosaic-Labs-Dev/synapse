@@ -37,13 +37,14 @@ Only squash merges are enabled, so a promotion never gives `dev` and `main` a sh
 ```bash
 git fetch origin
 git switch -c promote/<yyyy-mm-dd> origin/dev
-git merge -X ours origin/main   # records main as a parent; in conflicting hunks dev's version wins
-git diff origin/dev             # empty unless something reached main without going through dev
+git merge -s ours origin/main   # records main as a parent and keeps dev's files exactly
 ```
 
-Push the branch and open its pull request into `main`; it shows only the work that is new since the last promotion. `dev` itself needs no sync step, and nothing is force-pushed.
+Use the `ours` merge strategy (`-s ours`), not the `-X ours` option. `-X ours` only picks `dev`'s side in conflicting hunks, so something that `dev` deleted or reverted after an earlier promotion would come back without a conflict.
 
-`-X ours` is safe only while `main` changes through promotions alone. If a fix landed on `main` directly, run the merge without `-X ours` and resolve the conflicts by hand so the fix is kept.
+Push the branch and open its pull request into `main`; it shows only the work that is new since the last promotion. In the pull request's description, add a `Closes #N` line for each issue whose pull request merged into `dev` since the last promotion: closing keywords only act on pull requests into the default branch ([GitHub docs](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)).
+
+Every change reaches `main` through `dev`, including fixes. A promotion makes `main` match `dev`, so anything that is only on `main` is removed by the next promotion. As long as this holds, `dev` needs no sync step, and nothing is force-pushed.
 
 ## Commits: Conventional Commits
 
