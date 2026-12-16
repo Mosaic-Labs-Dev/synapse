@@ -338,3 +338,159 @@ it("ends without sending anything when every candidate has a local path", async 
     s.db.close();
   }
 });
+
+it.each([false, true])(
+  "ends consecutive partial reviews, including after restart (unseen item: %s)",
+  async (unseen) => {
+    const s = await setup((items) => {
+      if (unseen) items.push({ ...items[0]!, id: "third", label: "Area in square units" });
+    });
+    try {
+      function grade(score: number) {
+        s.complete.mockResolvedValueOnce({
+          text: JSON.stringify({
+            parts: [
+              {
+                itemId: "target",
+                score,
+                markingConfidence: 1,
+                feedback: score === 1 ? "Correct." : "Include both factors.",
+              },
+            ],
+          }),
+        });
+      }
+      const prompts = ["Recall the rectangle area formula.", "Recall the box volume formula."];
+      for (const prompt of prompts) {
+        s.complete.mockResolvedValueOnce({
+          text: JSON.stringify({
+            kind: "memory",
+            target: 0,
+            prompt,
+            tag: "memorisation",
+            difficulty: 0,
+            marks: 1,
+            criteria: "Give the correct product.",
+          }),
+        });
+        const first = await s.next();
+        expect(first.prompt).toBe(prompt);
+        grade(1);
+        await s.mark(first.token!, "product");
+      }
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2150-01-01T00:00:00Z"));
+      const before = s.complete.mock.calls.length;
+      for (const prompt of prompts) {
+        const due = await s.next();
+        expect(due.prompt).toBe(prompt);
+        grade(0.5);
+        await s.mark(due.token!, "one factor");
+        s.restart();
+      }
+      expect(s.complete).toHaveBeenCalledTimes(before + prompts.length);
+      s.complete.mockResolvedValueOnce(freshQuestion);
+      const different = await s.next();
+      expect(different.kind).toBe("worded");
+      const selection = JSON.parse(s.complete.mock.calls.at(-1)![0].messages[0]!.content);
+      expect(selection.targets.map((t: { memory: string }) => t.memory)).not.toContain("due");
+      if (unseen)
+        expect(selection.targets[0]).toMatchObject({ label: "Area in square units", visits: 0 });
+      else
+        expect(selection.targets.map((t: { memory: string }) => t.memory)).toEqual([
+          "waiting",
+          "waiting",
+        ]);
+      s.restart();
+      expect((await s.next()).token).toBe(different.token);
+      grade(1);
+      await s.mark(different.token!, "8");
+      const returned = [];
+      for (let i = 0; i < prompts.length; i++) {
+        const due = await s.next();
+        expect(due.kind).toBe("memory");
+        returned.push(due.prompt);
+        grade(1);
+        await s.mark(due.token!, "product");
+      }
+      expect(returned.sort()).toEqual(prompts.sort());
+    } finally {
+      vi.useRealTimers();
+      s.db.close();
+    }
+  },
+);
+
+it.each([false, true])(
+  "keeps the scheduled fact on redirect (after lesson: %s)",
+  async (afterLesson) => {
+    const s = await setup((items) => {
+      items.splice(1);
+      items[0]!.sourceQuote =
+        "Area is length times width. Perimeter is twice the sum of length and width.";
+    });
+    const recall = (prompt: string, criteria: string) => ({
+      text: JSON.stringify({
+        kind: "memory",
+        tag: "memorisation",
+        difficulty: 0,
+        marks: 1,
+        target: 0,
+        prompt,
+        criteria,
+      }),
+    });
+    const area = "What is the formula for the area of a rectangle?";
+    try {
+      s.complete.mockResolvedValueOnce(recall(area, "Multiply the side lengths."));
+      const first = await s.next();
+      await s.mark(first.token!, "length times width");
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2150-01-01T00:00:00Z"));
+      let continuation: string | undefined;
+      if (afterLesson) {
+        s.complete.mockResolvedValueOnce({
+          text: JSON.stringify({
+            kind: "text",
+            target: 0,
+            prompt: "Perimeter measures the distance around a shape.",
+          }),
+        });
+        const lesson = await s.next("Teach perimeter.");
+        expect(lesson.kind).toBe("text");
+        continuation = lesson.continuation;
+      }
+      const corrected = "What is the perimeter of a 2 cm by 4 cm rectangle?";
+      s.complete
+        .mockResolvedValueOnce(
+          recall("Recall the perimeter formula.", "Double the sum of both lengths."),
+        )
+        .mockResolvedValueOnce({
+          text: JSON.stringify({
+            ...JSON.parse(freshQuestion.text),
+            prompt: corrected,
+            criteria: "12 cm.",
+          }),
+        });
+      const alternate = await s.next("Test perimeter.", continuation);
+      expect(alternate).toMatchObject({ kind: "worded", prompt: corrected, usedInstruction: true });
+      s.complete.mockResolvedValueOnce({
+        text: JSON.stringify({
+          parts: [{ itemId: "target", score: 1, markingConfidence: 1, feedback: "Correct." }],
+        }),
+      });
+      await s.mark(alternate.token!, "12 cm");
+      s.restart();
+      const before = s.complete.mock.calls.length;
+      const due = await s.next();
+      expect(due).toMatchObject({ kind: "memory", prompt: area });
+      expect(s.complete).toHaveBeenCalledTimes(before);
+      await s.mark(due.token!, "length times width");
+      const key = JSON.parse(s.complete.mock.calls.at(-1)![0].messages[0]!.content);
+      expect(key.rubric[0].criteria).toBe("Multiply the side lengths.");
+    } finally {
+      vi.useRealTimers();
+      s.db.close();
+    }
+  },
+);

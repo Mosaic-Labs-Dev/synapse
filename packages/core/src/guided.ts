@@ -40,6 +40,9 @@ function candidates(
       },
     ]),
   );
+  // Rebuild the entire trailing run. Deferring just the most recent card
+  // lets two overdue partial recalls alternate forever, even across restarts.
+  const deferred = new Set<string>();
   for (const row of history) {
     const current = state.get(row.itemId);
     if (!current) throw new PracticeConflict();
@@ -49,7 +52,12 @@ function candidates(
     // Replay only explicitly tagged recall. No rating for a partial answer,
     // a choice, a request to change topic, or reading a worked solution.
     const activity = row.activity ? saved(row.activity) : undefined;
-    if (activity?.kind === "memory" && (row.score === 0 || row.score === 1)) {
+    if (activity?.kind === "memory" && row.score > 0 && row.score < 1) {
+      deferred.add(row.itemId);
+      continue;
+    }
+    deferred.clear();
+    if (activity?.kind === "memory") {
       current.recall = activity;
       current.card = reviewFsrs(
         current.card,
@@ -59,15 +67,11 @@ function candidates(
       );
     }
   }
-  // A partial mark has no FSRS rating. Leave the schedule untouched, but
-  // don't immediately reissue that same card before another assessed turn.
   const last = history.at(-1);
   const lastKind = last?.activity ? saved(last.activity).kind : "worded";
-  const deferred =
-    last && lastKind === "memory" && last.score > 0 && last.score < 1 ? last.itemId : undefined;
   const now = Date.now();
   function memory({ item, card }: { item: Sourced; card: FsrsState | undefined }) {
-    if (item.id === deferred) return "waiting";
+    if (deferred.has(item.id)) return "waiting";
     if (!card) return "untagged";
     return Date.parse(card.due) <= now ? "due" : "waiting";
   }
@@ -163,7 +167,9 @@ export async function nextActivity(
   const activity = due
     ? { ...due, target: 0 }
     : await generateActivity(llm, {
-        targets,
+        // Only direct replay can use an existing card. A generated memory
+        // prompt could test a different fact from the same course item.
+        targets: targets.map((t) => (t.memory === "due" ? { ...t, memory: "waiting" } : t)),
         instruction,
         turn: history.length,
         ...(previous ? { previous } : {}),
