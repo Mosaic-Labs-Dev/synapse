@@ -35,16 +35,17 @@ export function openStudyStore(options: {
   }
   const learners = new LearnerStore(db);
   const attempts = new AttemptStore(db);
-  let warnedAboutLegacyFile = false;
+  let warnedAboutCourseFile = false;
 
-  // The legacy map and queue are read-only until #148. A JSON learner
-  // must never become a fallback for a missing SQLite record (#149).
+  // Status reads the JSON map and queue during the transition (#417, #61).
+  // A JSON learner must never stand in for a missing SQLite record (#149).
   async function load(studentId: string): Promise<StudentData | null> {
     const course = await loadLegacyCourse(dataDir, studentId);
-    if (course && !warnedAboutLegacyFile) {
-      warnedAboutLegacyFile = true;
+    if (course && !warnedAboutCourseFile) {
+      warnedAboutCourseFile = true;
       console.warn(
-        "Legacy file found. Only map and queue are read. Keep the file for learner import (#149).",
+        "Reading the map and queue from JSON. Keep this file. " +
+          "If it contains prior learner data, that data needs a separate import (#149).",
       );
     }
     const id = studentId === localStudentId ? tutorLog.localLearner() : studentId;

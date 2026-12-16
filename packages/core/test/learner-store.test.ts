@@ -84,10 +84,12 @@ describe("SQLite learner record", () => {
     store.setAbility(id, "length", { ...ability, mean: 0 });
     store.setExamDate(id, "2026-05-01");
     store.setFsrs(id, "length", state);
-    store.setFsrs(id, "length", { ...state, lastReview: "2026-03-12T00:00:00Z" });
+    const reviewed = { ...state, stability: 5, lastReview: "2026-03-12T00:00:00Z" };
+    store.setFsrs(id, "length", reviewed);
     const learned = { value: 0.5, setAt: now };
     const manual = { value: 0, note: "", setAt: now };
     store.setOverride(id, "B1", "learned", learned);
+    store.setOverride(id, "B1", "manual", { ...manual, value: 1, note: "Initial" });
     store.setOverride(id, "B1", "manual", manual);
     expect(() => store.setExamDate(id, "2026-02-31")).toThrow();
     expect(() => store.setAbility(id, "length", { ...ability, uncertainty: -1 })).toThrow();
@@ -97,7 +99,7 @@ describe("SQLite learner record", () => {
       studentId: id,
       examDate: "2026-05-01",
       abilities: { length: { ...ability, mean: 0 }, area: ability },
-      fsrs: { length: { ...state, lastReview: "2026-03-12T00:00:00Z" } },
+      fsrs: { length: reviewed },
       tunableOverrides: { B1: { learned, manual } },
     });
     const isolated = { ...emptyLearnerRecord(other), abilities: { length: ability } };

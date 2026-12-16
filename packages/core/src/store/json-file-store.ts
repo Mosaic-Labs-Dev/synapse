@@ -21,13 +21,13 @@ async function readLegacyFile(dir: string, studentId: string): Promise<string | 
   }
 }
 
-/** Ignore any stale learner fields while reading the map and queue (#148). */
+/** Read the JSON map and queue without importing learner fields (#149). */
 export async function loadLegacyCourse(dir: string, studentId: string) {
   const text = await readLegacyFile(dir, studentId);
   return text === null ? null : LegacyCourse.parse(JSON.parse(text));
 }
 
-/** Original file format, retained for legacy records and tests (#149). */
+/** Whole-record access for existing JSON files and tests (#149). */
 export class JsonFileStore implements Store {
   constructor(private readonly dir: string) {}
 

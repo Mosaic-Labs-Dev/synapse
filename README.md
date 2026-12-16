@@ -75,7 +75,9 @@ Each app defaults to `.data/synapse.db` in its package folder. Set `SYNAPSE_DATA
 
 If a database already contains multiple learners, startup stops before choosing anyone. Keep the original file and its companion files intact. Set `SYNAPSE_DB_PATH` to a verified single-learner database and restart. If no such copy exists, preserve the original for ownership review. A new path starts a separate history.
 
-Keep any existing JSON files. Status still reads their map and queue while [map storage](https://github.com/Mosaic-Labs-Dev/vanilla/issues/148) is pending. Old JSON learner state stays in the file and needs [an explicit import](https://github.com/Mosaic-Labs-Dev/vanilla/issues/149). A new database starts with an empty learner record. See [the proposed transition](docs/decisions/0082-local-learner-record.md).
+Keep existing JSON files. Status reads their map and queue. The [current web upload](https://github.com/Mosaic-Labs-Dev/vanilla/blob/0afa7902/packages/core/src/store/initial-course.ts) also creates JSON files. If a file contains prior learner data, that data needs [explicit import](https://github.com/Mosaic-Labs-Dev/vanilla/issues/149). A new SQLite learner starts empty.
+
+The [SQLite map store](https://github.com/Mosaic-Labs-Dev/vanilla/blob/0afa7902/packages/core/src/db/course-map.md) is available in core. This status path still reads JSON, so an empty status does not establish that SQLite has no course. [Upload](https://github.com/Mosaic-Labs-Dev/vanilla/issues/417) and [selection](https://github.com/Mosaic-Labs-Dev/vanilla/issues/61) still need to connect to the store. When both apps use the same database, `dev.json` and `local.json` can describe different skills under the same item ID for one learner. Preserve both files and verify ownership before using those maps together. See [the proposed transition](docs/decisions/0082-local-learner-record.md).
 
 ## Scripts
 

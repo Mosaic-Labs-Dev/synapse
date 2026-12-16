@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AttemptStore,
   emptyMap,
+  emptyStudentData,
   loadOrCreate,
   loadTunables,
   openDatabase,
@@ -240,7 +241,29 @@ describe("shared study store", () => {
     store.close();
   });
 
-  it("warns once per open store when a legacy course first appears", async () => {
+  it("describes a new JSON upload without assuming an old learner", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const upload = {
+      ...emptyStudentData("dev"),
+      map: { ...emptyMap(), items: [{ id: "unit", label: "Unit" }] },
+      extraction: { linkLog: [] },
+    };
+    const path = join(dataDir, "dev.json");
+    const original = JSON.stringify(upload);
+    writeFileSync(path, original);
+    const store = openStudyStore({ dataDir, localStudentId: "dev" });
+    try {
+      expect((await store.load("dev"))?.map).toEqual(upload.map);
+      expect(readFileSync(path, "utf8")).toBe(original);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(/map and queue from JSON.*If it contains prior learner data.*#149/),
+      );
+    } finally {
+      store.close();
+    }
+  });
+
+  it("warns once per open store when a JSON course first appears", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const options = { dataDir, localStudentId: "dev" };
     const store = openStudyStore(options);
