@@ -20,6 +20,7 @@
 
 /* Light values (A18–A24). Override the same properties for other themes. */
 :root {
+  color-scheme: light;
   --paper: #f4f3ee;
   --grain: url("grain.png");
   --ink: #0c0b09;
@@ -27,6 +28,18 @@
   --ink-muted: #524f4a;
   --font-heading: "Bodoni Moda", Georgia, "Times New Roman", serif;
   --font-interface: "DM Sans", system-ui, sans-serif;
+}
+
+/* Reflect the sampled paper and inks at their endpoints (A29). */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #0c0b09;
+    --grain: url("grain-dark.png");
+    --ink: #f4f3ee;
+    --ink-soft: #d2d2cf;
+    --ink-muted: #aeafad;
+  }
 }
 
 /* Static unless the user permits motion. The two helpers can share an element (A26). */

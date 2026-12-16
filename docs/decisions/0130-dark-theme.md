@@ -1,11 +1,11 @@
 # ADR-0130: Follow the system preference for dark paper
 
-- **Status:** Proposed (pending human review)
+- **Status:** Proposed ([human review #565](https://github.com/Mosaic-Labs-Dev/vanilla/issues/565))
 - **Date:** 2026-12-16
 - **Deciders:** Pending
 - **Supersedes:** None
 - **Superseded by:** None
-- **Parameters:** A29 proposed
+- **Parameters:** [A29](../parameters.md#a29) proposed
 
 ## Context
 
@@ -13,7 +13,7 @@
 
 ## Proposal
 
-Keep the light defaults. When the user [prefers a dark scheme](https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme), exchange [paper and primary ink](../parameters.md#a18). Reflect the remaining colours and the grain around those endpoints. Require all three inks to meet the [normal-text contrast minimum](https://www.w3.org/TR/WCAG22/#contrast-minimum) against the solid and textured surface. Keep fonts, measures and reduced-motion handling unchanged.
+Keep the light defaults. When the user [prefers a dark scheme](https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme), exchange [paper and primary ink](../parameters.md#a18). Reflect the remaining colours and the grain around those endpoints. Require all three inks to meet the [normal-text contrast minimum](https://www.w3.org/TR/WCAG22/#contrast-minimum) against the solid and textured surface. Use the existing type roles on both local screens and keep reduced-motion handling unchanged. See the [asset derivation](../../packages/ui/assets/README.md) and [colour tests](../../packages/ui/test/tokens.test.ts).
 
 ## Alternatives and consequences
 
