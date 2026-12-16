@@ -1,0 +1,250 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  ContentCache,
+  type ContentKey,
+  generatorVersion,
+  type LessonSpec,
+  openDatabase,
+  type QuestionSpec,
+  TutorLog,
+} from "../src/index.js";
+
+const version = generatorVersion({
+  instructions: "Write one question.",
+  schemaVersion: 1,
+  model: "model-a",
+  items: [{ id: "a", label: "A" }],
+});
+
+const choice = {
+  version: 1,
+  format: "multiple-choice",
+  answerType: "single-choice",
+  prompt: "Which is right?",
+  itemIds: ["b", "a"],
+  options: ["One", "Two"],
+  correctOption: 1,
+  rubric: [
+    { itemId: "a", marks: 1, criteria: "Pick two." },
+    { itemId: "b", marks: 1, criteria: "Pick two." },
+  ],
+} satisfies QuestionSpec;
+
+const check = {
+  version: 1,
+  format: "free-text",
+  answerType: "text",
+  prompt: "What is the perimeter of a square with side 2 m?",
+  itemIds: ["a"],
+  rubric: [{ itemId: "a", marks: 1, criteria: "Give 8 m." }],
+} satisfies QuestionSpec;
+
+const lesson = {
+  version: 1,
+  format: "text",
+  itemId: "a",
+  prerequisites: { required: [], anyOf: [] },
+  learnTogether: [],
+  text: "Add the four equal sides.",
+  check,
+} satisfies LessonSpec;
+
+const key = {
+  kind: "question",
+  itemIds: ["a", "b", "a"],
+  format: "multiple-choice",
+  origin: { type: "generated" },
+  generatorVersion: version,
+} satisfies ContentKey;
+
+function setup() {
+  const db = openDatabase(":memory:");
+  const log = new TutorLog(db);
+  const learner = log.localLearner();
+  const other = addLearner(db);
+  return { db, log, learner, other, cache: new ContentCache(db) };
+}
+
+function addLearner(db: ReturnType<typeof openDatabase>) {
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  db.prepare("INSERT INTO learners (id, created_at, updated_at) VALUES (?, ?, ?)").run(
+    id,
+    now,
+    now,
+  );
+  return id;
+}
+
+describe("ContentCache", () => {
+  it("makes no model call on a hit", async () => {
+    const { cache, learner } = setup();
+    const generate = vi.fn(async () => ({
+      kind: "question" as const,
+      spec: choice,
+      difficulty: 0,
+    }));
+    const first = await cache.prepare(learner, key, generate);
+    const second = await cache.prepare(learner, { ...key, itemIds: ["b", "a"] }, generate);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(second.id).toBe(first.id);
+  });
+
+  it("misses when any key part changes", () => {
+    const { cache, learner } = setup();
+    cache.put(learner, key, { kind: "question", spec: choice, difficulty: null });
+    expect(cache.find(learner, key)).toBeDefined();
+    const changes: ContentKey[] = [
+      { ...key, itemIds: ["a"] },
+      { ...key, format: "free-text" },
+      { ...key, origin: { type: "isomorph", paperPartId: "2024-q1a" } },
+      {
+        ...key,
+        generatorVersion: generatorVersion({
+          instructions: "Write one question.",
+          schemaVersion: 1,
+          model: "model-b",
+          items: [{ id: "a", label: "A" }],
+        }),
+      },
+      { ...key, kind: "lesson" },
+    ];
+    for (const changed of changes) expect(cache.find(learner, changed)).toBeUndefined();
+  });
+
+  it("changes the generator version with instructions, schema, model or item content", () => {
+    const base = {
+      instructions: "Write one question.",
+      schemaVersion: 1,
+      model: "model-a",
+      items: [{ id: "a", label: "A" }],
+    };
+    const variants = [
+      { ...base, instructions: "Write two questions." },
+      { ...base, schemaVersion: 2 },
+      { ...base, model: "model-b" },
+      { ...base, items: [{ id: "a", label: "A, revised" }] },
+    ];
+    for (const variant of variants) expect(generatorVersion(variant)).not.toBe(version);
+    expect(generatorVersion({ ...base })).toBe(version);
+  });
+
+  it("keeps learners apart", () => {
+    const { cache, learner, other } = setup();
+    const id = cache.put(learner, key, { kind: "question", spec: choice, difficulty: null });
+    expect(cache.find(other, key)).toBeUndefined();
+    expect(() => cache.show(other, id)).toThrow(/this learner/);
+    expect(() => cache.answerKey(other, id)).toThrow(/this learner/);
+  });
+
+  it("deletes entries with their learner", () => {
+    const { db, cache, learner, log } = setup();
+    const id = cache.put(learner, key, { kind: "question", spec: choice, difficulty: null });
+    cache.show(learner, id);
+    cache.put(learner, key, { kind: "question", spec: choice, difficulty: null });
+    log.deleteLearner(learner);
+    expect(db.prepare("SELECT count(*) AS n FROM content_cache").get()).toEqual({ n: 0 });
+  });
+
+  it("records a new question ID when shown and never serves the entry again", () => {
+    const { db, cache, learner } = setup();
+    const id = cache.put(learner, key, { kind: "question", spec: choice, difficulty: 0.5 });
+    const { questionId } = cache.show(learner, id);
+    expect(questionId).not.toBe(id);
+    expect(
+      db.prepare("SELECT difficulty, source FROM questions WHERE id = ?").get(questionId),
+    ).toEqual({
+      difficulty: 0.5,
+      source: "generated",
+    });
+    expect(cache.find(learner, key)).toBeUndefined();
+    expect(() => cache.show(learner, id)).toThrow(/unshown/);
+
+    const second = cache.put(learner, key, { kind: "question", spec: choice, difficulty: 0.5 });
+    expect(cache.show(learner, second).questionId).not.toBe(questionId);
+  });
+
+  it("does not collide an isomorph with a generated question for the same items", () => {
+    const { cache, learner } = setup();
+    const isomorph: ContentKey = { ...key, origin: { type: "isomorph", paperPartId: "2024-q1a" } };
+    const generated = cache.put(learner, key, { kind: "question", spec: choice, difficulty: null });
+    const copy = cache.put(learner, isomorph, { kind: "question", spec: choice, difficulty: null });
+    expect(cache.find(learner, key)?.id).toBe(generated);
+    expect(cache.find(learner, isomorph)?.id).toBe(copy);
+    expect(
+      cache.find(learner, { ...isomorph, origin: { type: "isomorph", paperPartId: "q2" } }),
+    ).toBe(undefined);
+  });
+
+  it("leaves the answer key out of the display read", () => {
+    const { cache, learner } = setup();
+    const id = cache.put(learner, key, { kind: "question", spec: choice, difficulty: null });
+    const hit = cache.find(learner, key)!;
+    expect(JSON.stringify(hit.display)).not.toMatch(/rubric|correctOption|Pick two/);
+    expect(hit.display).toEqual({
+      kind: "question",
+      question: {
+        version: 1,
+        format: "multiple-choice",
+        answerType: "single-choice",
+        prompt: "Which is right?",
+        itemIds: ["b", "a"],
+        options: ["One", "Two"],
+      },
+    });
+    expect(JSON.stringify(cache.show(learner, id).display)).not.toMatch(/rubric|correctOption/);
+    expect(cache.answerKey(learner, id)).toEqual({ rubric: choice.rubric, correctOption: 1 });
+  });
+
+  it("stores a lesson and records its check when shown", () => {
+    const { db, cache, learner } = setup();
+    const lessonKey: ContentKey = { ...key, kind: "lesson", itemIds: ["a"], format: "text" };
+    const id = cache.put(learner, lessonKey, { kind: "lesson", spec: lesson, difficulty: null });
+    const hit = cache.find(learner, lessonKey)!;
+    expect(JSON.stringify(hit.display)).not.toMatch(/rubric|Give 8 m/);
+    const { questionId } = cache.show(learner, id);
+    expect(db.prepare("SELECT prompt FROM questions WHERE id = ?").get(questionId)).toEqual({
+      prompt: check.prompt,
+    });
+    expect(cache.answerKey(learner, id)).toEqual({ rubric: check.rubric });
+  });
+
+  it("refuses content that doesn't match its key", () => {
+    const { cache, learner } = setup();
+    expect(() =>
+      cache.put(
+        learner,
+        { ...key, itemIds: ["a"] },
+        { kind: "question", spec: choice, difficulty: 0 },
+      ),
+    ).toThrow(/items/);
+    expect(() =>
+      cache.put(
+        learner,
+        { ...key, format: "free-text" },
+        { kind: "question", spec: choice, difficulty: 0 },
+      ),
+    ).toThrow(/format/);
+  });
+
+  it("rolls back a failed show", () => {
+    const { db, cache, learner } = setup();
+    const id = cache.put(learner, key, { kind: "question", spec: choice, difficulty: null });
+    db.prepare("UPDATE content_cache SET spec = '{}' WHERE id = ?").run(id);
+    expect(() => cache.show(learner, id)).toThrow();
+    expect(db.prepare("SELECT count(*) AS n FROM questions").get()).toEqual({ n: 0 });
+    expect(db.prepare("SELECT shown_at FROM content_cache WHERE id = ?").get(id)).toEqual({
+      shown_at: null,
+    });
+  });
+
+  it("creates STRICT tables", () => {
+    const { db } = setup();
+    const sql = (
+      db.prepare("SELECT sql FROM sqlite_master WHERE name = 'content_cache'").get() as {
+        sql: string;
+      }
+    ).sql;
+    expect(sql).toMatch(/\)\s*STRICT$/);
+  });
+});
