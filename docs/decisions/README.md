@@ -59,6 +59,7 @@ Read these in order to see how the design got to where it is.
 | [0013](0013-imported-context-weak-prior.md) | Imported chat history is a weak prior, not evidence of mastery | Accepted |
 | [0014](0014-confidence-signals.md) | Read confidence from correctness and response time, not a self-report question | Accepted |
 | [0015](0015-optional-guessing-toggle.md) | Optional one-tap "I'm guessing" toggle | Proposed |
+| [0086](0086-rapid-guess.md) | Test rapid guesses against the learner’s earlier pace | Proposed (pending human review) |
 | [0016](0016-extraction-on-students-own-model.md) | Extraction runs on the student's own model, never at our cost | Accepted |
 | [0017](0017-inferred-links-default-stated-links-boosted.md) | Prerequisite links are inferred by default; links the lecturer states get a boost | Accepted |
 | [0018](0018-merge-cautiously.md) | Merge items cautiously | Accepted |
