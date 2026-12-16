@@ -9,7 +9,7 @@
 
 ## Context
 
-Past papers are the strongest source of item weights ([ADR-0021](0021-item-weight-sources-year-aware.md)) and a natural source of questions. A past paper sat under timed conditions is also the best exam practice a student has, and seeing its questions early spoils it.
+Past papers are the strongest source of item weights ([ADR-0021](0021-item-weight-sources-year-aware.md)) and a natural source of questions. Some students may want to sit an unseen paper under timed conditions. Once they see a question in practice, they cannot attempt it unseen. The effect on marks is **unverified**. Earlier practice can also help learning.
 
 ## Decision (proposed)
 
@@ -20,18 +20,19 @@ Past papers are the strongest source of item weights ([ADR-0021](0021-item-weigh
 - **similar difficulty** ([C32](../parameters.md#c32)), so weighting and difficulty estimates stay right;
 - **no shared wording** ([C31](../parameters.md#c31)), so the original isn't spoiled.
 
-**Timed papers feed the loop.** When a student sits a reserved paper, they upload their answers, or at least their marks per question. This is real exam format under real conditions, so it gives a **strong update** to the tagged items ([C33](../parameters.md#c33)). The scheduler can **plan when each paper is sat** ([ADR-0008](0008-architecture-map-loop-calendar.md)).
+**Timed papers feed the loop.** When a student sits a reserved paper, they upload their answers, or at least their marks per question. This is real exam format under real conditions, so it gives a **strong update** to the tagged items ([C33](../parameters.md#c33)). A future [calendar](0008-architecture-map-loop-calendar.md) could suggest sittings. Reservation needs no planner.
 
-**Student control: a "save for timed conditions" toggle.** When the student uploads files at onboarding (or later), each past paper gets a toggle:
-- **On:** the paper's **exact questions are never shown in practice**. Isomorphs of them are still used.
-- **Off:** its questions can be used directly, for example for very old papers or ones the student has already done.
+**Student control.** On upload ask for each paper before publication. Neither option is preselected ([C30](../parameters.md#c30)). Ask for a missing year, but give an undated upload the same choice. Do not rank papers by date.
 
-The toggle starts **on for the most recent few papers** ([C30](../parameters.md#c30)); this default is a guess.
+- **Save for timed conditions** (on) keeps the original out of practice and style examples. Only use permitted, checked variants.
+- **Allow direct practice** (off) allows the original where separately permitted, for example after a previous attempt.
+
+Withhold unanswered papers. Linked answers and mark schemes inherit protection. Withhold unresolved matches. Only the student changes a confirmed choice with the later toggle. A new upload never switches other flags. Check again before display. Turning protection on cannot undo an earlier disclosure.
 
 ## Alternatives considered
 
-- **Use past-paper questions directly:** the most exam-like practice, but spoils the papers for timed attempts.
-- **Don't use past papers for practice at all:** wastes the best guide to what the exam looks like.
+- Allowing all papers risks unwanted exposure. Saving all can deny useful practice.
+- A count or year span misses prior attempts and tied or unknown years. A planner could estimate capacity but would still need student intent. Asking costs time on the confirmation screen.
 
 ## Consequences
 
@@ -44,4 +45,4 @@ The toggle starts **on for the most recent few papers** ([C30](../parameters.md#
 - Simon & Hayes (1976). The understanding process: problem isomorphs. *Cognitive Psychology*, 8(2), 165–190. https://doi.org/10.1016/0010-0285(76)90022-0 (problems with the same structure can differ a lot in difficulty depending on how they are presented, which is why isomorphs need a difficulty check)
 - Morris, Bransford & Franks (1977), transfer-appropriate processing: practice under exam-like conditions matches the test. https://doi.org/10.1016/S0022-5371(77)80016-9
 - Roediger & Karpicke (2006), retrieval practice. https://doi.org/10.1111/j.1467-9280.2006.01693.x
-- The toggle and its default: team judgement, no source.
+- Those two studies are indirect background only. The exam analogy is our inference from matching encoding and retrieval processes. Neither supplies a reservation rule. See the [C30 evidence and implementation notes](../research/405-paper-reservation.md). Requiring a choice is team judgement, **unverified**, pending [review #431](https://github.com/Mosaic-Labs-Dev/vanilla/issues/431).
