@@ -28,7 +28,7 @@ async function setup(llm: LlmClient | null) {
       headers: { Origin: origin, "Content-Type": "application/json" },
       body: JSON.stringify(answer),
     });
-  return { dir, app, submit, review };
+  return { dir, app, submit, review, writer: upload.writer };
 }
 
 function uploadData() {
@@ -97,17 +97,13 @@ it("streams the whole upload and pauses for one confirmation before creating a r
   expect(await readFile(path, "utf8")).toBe(saved);
 });
 
-it("skips unrelated files and reports saved coverage gaps without exposing passages or IDs", async () => {
+it("skips unrelated files and reports uncovered sections without exposing passages or IDs", async () => {
   const { llm, documents, replyCount } = geometryCourse();
   const { submit, review, dir } = await setup({
     async complete(request) {
       const reply = JSON.parse((await llm.complete(request)).text);
       if (reply.items?.[0].slug === "area") {
         reply.sections.push({ title: "Private summary", firstPage: 2, lastPage: 2 });
-      }
-      if (reply.parts) {
-        reply.parts[0].primary = [];
-        reply.parts[1].secondary.push("private-id");
       }
       return { text: JSON.stringify(reply) };
     },
@@ -123,7 +119,7 @@ it("skips unrelated files and reports saved coverage gaps without exposing passa
     const { done, value } = await stream.read();
     if (done) break;
     const text = new TextDecoder().decode(value);
-    expect(text).not.toMatch(/private|Calculate its volume/i);
+    expect(text).not.toMatch(/private|Calculate its volume|l1-area|l2-volume|Q1\(/i);
     const event = JSON.parse(text);
     expect(event.error).toBeUndefined();
     if (event.skipped) notices.push(...event.skipped);
@@ -135,12 +131,7 @@ it("skips unrelated files and reports saved coverage gaps without exposing passa
     }
     if (event.done) notices.push(...event.warnings);
   }
-  expect(notices).toEqual([
-    ...extras,
-    "Sections without items in L1.pdf (1)",
-    "Unmapped parts in Exam.pdf (1)",
-    "Rejected tags in Exam.pdf (1)",
-  ]);
+  expect(notices).toEqual([...extras, "Sections without items in L1.pdf (1)"]);
   expect(llm.requests).toHaveLength(replyCount);
   expect(JSON.stringify(llm.requests)).not.toMatch(/DS_Store|notes.png|private unrelated file/);
   const { extraction, map } = JSON.parse(await readFile(join(dir, "dev.json"), "utf8"));
@@ -149,11 +140,52 @@ it("skips unrelated files and reports saved coverage gaps without exposing passa
     { fileName: "L1.pdf", title: "Private summary", firstPage: 2, lastPage: 2 },
   ]);
   const paper = extraction.papers[0];
-  expect(paper.unmapped).toEqual(["Q1(a)"]);
-  expect(paper.rejectedTags).toEqual([{ partId: "Q1(b)", itemId: "private-id" }]);
+  expect(paper.unmapped).toEqual([]);
+  expect(paper.rejectedTags).toEqual([]);
   expect(paper.tags[1].secondary).toEqual(["l1-area"]);
-  expect(paper.itemShares).toEqual({ "l2-volume": 2 / 3 });
+  expect(paper.itemShares).toEqual({ "l1-area": 1 / 3, "l2-volume": 2 / 3 });
 });
+
+it.each(["untagged part", "secondary only", "unknown secondary"])(
+  "blocks a paper tag problem (%s) without saving or exposing diagnostics",
+  async (problem) => {
+    const { llm, replyCount } = geometryCourse();
+    const { submit, review, dir, writer } = await setup({
+      async complete(request) {
+        const reply = JSON.parse((await llm.complete(request)).text);
+        if (reply.parts) {
+          const [area, volume] = reply.parts;
+          if (problem === "untagged part") area.primary = [];
+          if (problem === "secondary only") volume.primary = [];
+          if (problem === "unknown secondary") volume.secondary.push("private-id");
+        }
+        return { text: JSON.stringify(reply) };
+      },
+    });
+    const save = vi.spyOn(writer, "save");
+    const response = await submit(uploadData());
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const stream = response.body!.getReader();
+    const results = [];
+    for (;;) {
+      const { done, value } = await stream.read();
+      if (done) break;
+      const text = new TextDecoder().decode(value);
+      expect(text).not.toMatch(/private|Calculate its volume|l1-area|l2-volume|Q1\(/i);
+      const event = JSON.parse(text);
+      if (event.review) expect((await review(event.review, event.choices)).status).toBe(204);
+      expect(event.step).not.toBe("save");
+      expect(event.warnings).toBeUndefined();
+      if (event.error || event.done) results.push(event);
+    }
+    expect(results).toEqual([
+      { error: "Some past-paper tags could not be verified. Check the papers and retry." },
+    ]);
+    expect(llm.requests).toHaveLength(replyCount);
+    expect(save).not.toHaveBeenCalled();
+    expect(await readdir(dir)).toEqual([]);
+  },
+);
 
 it("names skipped files even when no readable format was selected", async () => {
   const llm = new FakeLlm();

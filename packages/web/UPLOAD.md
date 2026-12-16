@@ -10,12 +10,14 @@ For the local development app, use a fresh private data directory. Set `SYNAPSE_
 
 ## Reviewing coverage
 
-The development page shows counts for each affected file. Inspect the evidence under `extraction` in the private `dev.json` for [re-extraction](../../docs/decisions/0050-extraction-pipeline.md).
+After a successful upload the development page shows counts of empty sections for each affected file. Inspect the evidence under `extraction` in the private `dev.json` for [re-extraction](../../docs/decisions/0050-extraction-pipeline.md).
 
 - `uncoveredSections` records each section without items, including its filename, title and pages.
-- Each entry in `papers` keeps `unmapped` part IDs and `rejectedTags` for unknown items. A part with no valid primary item contributes no item shares. Other parts keep their shares.
+- Each supplied paper part needs a primary tag. Every primary and secondary tag must refer to an item in the final map. No papers are required.
 
-A missing exam year, an ungrounded quote, an invalid section reference, overlapping item IDs, duplicate part IDs in a paper or no lecture items at all will stop publication. Check the files before retrying. To repeat an upload after publication, keep the original course intact and start in a fresh private directory.
+A part without a primary tag or a rejected tag stops publication before the file is written. The [shared validator](../core/src/extraction/README.md) keeps the paper results, including `unmapped` and `rejectedTags`, on the private error for review during the run. The web app shows a fixed message. It does not save failed results or send private details to the browser.
+
+An item without a valid section or a remaining prerequisite cycle also stops publication. An independent item can have no prerequisites. A missing exam year, an ungrounded quote, an invalid section reference, overlapping item IDs, duplicate part IDs in a paper or no lecture items at all will stop publication. Check the files before retrying. To repeat an upload after publication, keep the original course intact and start in a fresh private directory.
 
 ## Data and limitations
 

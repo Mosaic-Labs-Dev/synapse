@@ -12,6 +12,7 @@ import { checkLinks, proposeLinks } from "./links.js";
 import { mergeLectureItems, type Embedder, type MergeRecord } from "./merge.js";
 import { readPastPaper, type PaperResult } from "./past-papers.js";
 import { readSyllabus, type Syllabus } from "./syllabus.js";
+import { lectureProblems, validateExtractedMap, type MapProblem } from "./validate.js";
 
 const FileChoice = z.strictObject({
   fileName: z.string(),
@@ -48,6 +49,22 @@ export interface ExtractionOptions {
 
 /** Only fixed guidance is safe to display. Never forward an underlying model error. */
 export class CourseInputError extends Error {}
+
+/** Display only the message. Problems and paper results can contain private upload data. */
+export class CourseValidationError extends CourseInputError {
+  constructor(
+    readonly problems: MapProblem[],
+    readonly papers: PaperResult[] = [],
+  ) {
+    super(
+      problems.some((p) => p.kind === "cycle")
+        ? "The extracted map contains a prerequisite cycle. Check the files and retry."
+        : problems.some((p) => p.kind === "unmapped" || p.kind === "tag")
+          ? "Some past-paper tags could not be verified. Check the papers and retry."
+          : "Lecture passages or section references could not be verified. Check the files and retry.",
+    );
+  }
+}
 
 export async function extractMap(
   llm: LlmClient,
@@ -116,18 +133,11 @@ export async function extractMap(
   );
   const ids = new Set<string>();
   const uncoveredSections: ExtractedCourse["uncoveredSections"] = [];
+  const problems = extracted.flatMap((lecture) =>
+    lectureProblems(lecture, byName.get(lecture.fileName)!.pages.length),
+  );
+  if (problems.length) throw new CourseValidationError(problems);
   for (const lecture of extracted) {
-    const grouped = new Set(lecture.sections.flatMap((s) => s.itemIds));
-    const pages = byName.get(lecture.fileName)!.pages.length;
-    if (
-      lecture.ungrounded.length ||
-      grouped.size !== lecture.items.length ||
-      lecture.sections.some((s) => s.firstPage > s.lastPage || s.lastPage > pages)
-    ) {
-      throw new CourseInputError(
-        "Lecture passages or section references could not be verified. Check the files and retry.",
-      );
-    }
     for (const { itemIds, ...section } of lecture.sections) {
       if (!itemIds.length) uncoveredSections.push({ fileName: lecture.fileName, ...section });
     }
@@ -169,6 +179,8 @@ export async function extractMap(
     papers.push(paper);
   }
   const map = CourseMap.parse({ items, edges, learnTogether });
+  const publicationProblems = validateExtractedMap(map, papers);
+  if (publicationProblems.length) throw new CourseValidationError(publicationProblems, papers);
   await options.save?.({
     map,
     files,

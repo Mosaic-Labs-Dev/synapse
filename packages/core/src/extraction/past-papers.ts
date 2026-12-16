@@ -137,12 +137,36 @@ export function partsFrom(structure: Structure): PaperPart[] {
   });
 }
 
+/** Equivalent rows agree regardless of list order. A conflicting assignment
+ * leaves the part unmapped rather than letting response order decide credit. */
+export function tagsForPart(partId: string, tags: PartTags[]): PartTags {
+  const [first, ...others] = tags
+    .filter((row) => row.partId === partId)
+    .map((row) => {
+      const primary = new Set(row.primary);
+      return {
+        partId,
+        primary: [...primary],
+        secondary: [...new Set(row.secondary)].filter((id) => !primary.has(id)),
+      };
+    });
+  const same = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((id) => b.includes(id));
+  if (
+    first &&
+    others.every((row) => same(row.primary, first.primary) && same(row.secondary, first.secondary))
+  ) {
+    return first;
+  }
+  return { partId, primary: [], secondary: [] };
+}
+
 /** Gives each part's share to its primary items, split equally (C36). Exported for testing. */
 export function itemSharesFrom(parts: PaperPart[], tags: PartTags[]): Record<string, number> {
   // An item ID can be any nonempty string, including "constructor" and "__proto__".
   const shares: Record<string, number> = Object.create(null);
   for (const part of parts) {
-    const primary = tags.find((t) => t.partId === part.id)?.primary ?? [];
+    const { primary } = tagsForPart(part.id, tags);
     for (const id of primary) shares[id] = (shares[id] ?? 0) + part.share / primary.length;
   }
   return shares;
@@ -183,12 +207,17 @@ export async function readPastPaper(
       rejectedTags.push({ partId, itemId: id });
       return false;
     });
-  const tags: PartTags[] = parts.map((part) => {
-    const t = tagging.parts.find((x) => x.partId === part.id);
-    const primary = keep(part.id, t?.primary ?? []);
-    const secondary = keep(part.id, t?.secondary ?? []).filter((id) => !primary.includes(id));
-    return { partId: part.id, primary, secondary };
-  });
+  // Check every supplied row before resolving duplicates so a valid first
+  // assignment cannot hide rejected IDs in a later one.
+  const supplied = new Set(parts.map((part) => part.id));
+  const rows = tagging.parts
+    .filter((t) => supplied.has(t.partId))
+    .map((t) => ({
+      partId: t.partId,
+      primary: keep(t.partId, t.primary),
+      secondary: keep(t.partId, t.secondary),
+    }));
+  const tags = parts.map((part) => tagsForPart(part.id, rows));
 
   return {
     fileName: paper.name,

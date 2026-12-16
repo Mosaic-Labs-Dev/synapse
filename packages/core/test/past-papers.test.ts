@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { FakeLlm, itemSharesFrom, partsFrom, readPastPaper, type Item } from "../src/index.js";
+import {
+  FakeLlm,
+  itemSharesFrom,
+  partsFrom,
+  readPastPaper,
+  tagsForPart,
+  type Item,
+} from "../src/index.js";
 
 // Synthetic text only.
 const question = (
@@ -50,6 +57,25 @@ describe("partsFrom", () => {
       ],
     });
     for (const p of parts) expect(p.share).toBeCloseTo(0.1);
+  });
+});
+
+describe("tagsForPart", () => {
+  it("compares primary sets in either order even when one row repeats an ID", () => {
+    const pair = { partId: "Q1", primary: ["a", "b"], secondary: [] };
+    const single = { partId: "Q1", primary: ["a", "a"], secondary: [] };
+    for (const rows of [
+      [pair, single],
+      [single, pair],
+    ]) {
+      expect(tagsForPart("Q1", rows)).toEqual({ partId: "Q1", primary: [], secondary: [] });
+    }
+  });
+
+  it("deduplicates both lists and gives primary precedence before comparison", () => {
+    const clean = { partId: "Q1", primary: ["a"], secondary: ["b"] };
+    const repeated = { partId: "Q1", primary: ["a", "a"], secondary: ["a", "b", "b"] };
+    expect(tagsForPart("Q1", [repeated, clean])).toEqual(clean);
   });
 });
 
@@ -104,6 +130,27 @@ describe("readPastPaper", () => {
     { id: "diode", label: "Diode" },
     { id: "rms", label: "RMS" },
   ];
+
+  it("counts equivalent tag sets once and ignores rows for parts never supplied", async () => {
+    const llm = new FakeLlm([
+      JSON.stringify({
+        sections: [],
+        questions: [question("1", 1, [{ label: "a", marks: 1 }])],
+      }),
+      JSON.stringify({
+        parts: [
+          { partId: "Q1(a)", primary: ["diode", "rms"], secondary: [] },
+          { partId: "Q1(a)", primary: ["rms", "diode", "diode"], secondary: ["rms"] },
+          { partId: "Q2", primary: ["unknown"], secondary: [] },
+        ],
+      }),
+    ]);
+    const result = await readPastPaper(llm, { name: "Exam.pdf", pages: ["Q1"] }, null, items);
+    expect(result.tags).toEqual([{ partId: "Q1(a)", primary: ["diode", "rms"], secondary: [] }]);
+    expect(result.itemShares).toEqual({ diode: 0.5, rms: 0.5 });
+    expect(result.rejectedTags).toEqual([]);
+    expect(result.unmapped).toEqual([]);
+  });
 
   it("reads the structure, tags parts, drops unknown items and flags unmapped parts", async () => {
     const llm = new FakeLlm([

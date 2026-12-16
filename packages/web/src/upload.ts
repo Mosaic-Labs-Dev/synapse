@@ -52,17 +52,12 @@ async function document(file: File): Promise<UploadedDocument> {
   return { name: file.name, pages: text.split("\f") };
 }
 
-// Keep passages, section titles and model-supplied IDs in the local file.
-function coverageReport({ uncoveredSections, papers }: ExtractedCourse): string[] {
+// Paper tag failures block publication in core. Only report counts of uncovered sections.
+function coverageReport({ uncoveredSections }: ExtractedCourse): string[] {
   const counts = new Map<string, number>();
   for (const { fileName } of uncoveredSections)
     counts.set(fileName, (counts.get(fileName) ?? 0) + 1);
-  const warnings = Array.from(counts, ([name, n]) => `Sections without items in ${name} (${n})`);
-  for (const { fileName, unmapped, rejectedTags } of papers) {
-    if (unmapped.length) warnings.push(`Unmapped parts in ${fileName} (${unmapped.length})`);
-    if (rejectedTags.length) warnings.push(`Rejected tags in ${fileName} (${rejectedTags.length})`);
-  }
-  return warnings;
+  return Array.from(counts, ([name, n]) => `Sections without items in ${name} (${n})`);
 }
 
 export function mountUpload(
