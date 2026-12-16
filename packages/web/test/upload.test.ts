@@ -158,6 +158,7 @@ const paperFailures = [
   "untagged part",
   "secondary only",
   "unknown secondary",
+  "course text in identifiers",
   "conflicting tags",
   "report collision",
 ];
@@ -166,14 +167,19 @@ it.each(paperFailures)(
   async (problem) => {
     const { llm, replyCount } = geometryCourse();
     const existingId = randomUUID();
+    const textInIds = problem === "course text in identifiers";
+    const rejectedId = textInIds ? "Calculate its volume." : "private-id";
+    const badSecondary = problem === "unknown secondary" || textInIds;
     const { submit, review, dir, writer } = await setup({
       async complete(request) {
         const reply = JSON.parse((await llm.complete(request)).text);
+        if (textInIds && reply.questions) reply.questions[0].parts[1].label = "private label";
         if (reply.parts) {
           const [area, volume] = reply.parts;
           if (problem === "untagged part" || problem === "report collision") area.primary = [];
           if (problem === "secondary only") volume.primary = [];
-          if (problem === "unknown secondary") volume.secondary.push("private-id");
+          if (textInIds) volume.partId = "Q1(private label)";
+          if (badSecondary) volume.secondary.push(rejectedId);
           if (problem === "conflicting tags") reply.parts.push({ ...volume, primary: ["l1-area"] });
           if (problem === "report collision") vi.mocked(randomUUID).mockReturnValueOnce(existingId);
         }
@@ -218,12 +224,12 @@ it.each(paperFailures)(
     expect(results).toEqual([{ error: `${message} See ${name} in the local data directory.` }]);
     if (process.platform !== "win32") expect((await stat(path)).mode & 0o777).toBe(0o600);
     expect(JSON.parse(contents)).toEqual([
-      problem === "unknown secondary"
+      badSecondary
         ? {
             fileName: "Exam.pdf",
-            partId: "Q1(b)",
+            partId: textInIds ? "Q1(private label)" : "Q1(b)",
             problem: "Rejected item ID",
-            itemId: "private-id",
+            itemId: rejectedId,
           }
         : {
             fileName: "Exam.pdf",

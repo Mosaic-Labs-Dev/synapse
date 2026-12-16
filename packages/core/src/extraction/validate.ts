@@ -10,8 +10,11 @@ export type MapProblem =
   | { kind: "unmapped"; fileName: string; partId: string }
   | { kind: "tag"; fileName: string; partId: string; itemId: string };
 
-/** Check the original lecture before merging can hide an orphan or an ungrounded item.
- * checkLectureItems already searched each quote on its cited pages. */
+/**
+ * Check the original lecture before merging can hide an orphan or an ungrounded item.
+ * Use the grounding results from checkLectureItems, which discards out-of-range
+ * citations and looks for a normalised quote on any remaining cited page.
+ */
 export function lectureProblems(lecture: LectureItems, pageCount: number): MapProblem[] {
   const problems: MapProblem[] = [];
   const grouped = new Set<string>();
@@ -29,7 +32,13 @@ export function lectureProblems(lecture: LectureItems, pageCount: number): MapPr
   return problems;
 }
 
-/** Check the surviving graph and the supplied parts after tagging, before publication. */
+/**
+ * Check for remaining cycles, missing source pages or quotes and paper tag problems.
+ * Expects a nonempty map with unique item IDs. All edge endpoints and learn-together
+ * members must exist in the map. Part IDs must be unique within each paper.
+ * extractMap enforces these preconditions. It also checks quotes and section
+ * membership before merging. This final check has no access to the uploads.
+ */
 export function validateExtractedMap(map: CourseMap, papers: PaperResult[]): MapProblem[] {
   const problems: MapProblem[] = [];
   if (hasPrerequisiteCycle(map.edges)) problems.push({ kind: "cycle" });

@@ -87,7 +87,8 @@ async function uploadError(error: unknown, reviewDir?: string): Promise<string> 
     return "Could not finish this step. Check the files, model and local storage.";
   if (!(error instanceof CourseValidationError) || !reviewDir) return error.message;
 
-  // Select fields explicitly. Paper results also contain the uploaded text.
+  // Keep even these selected fields local. Part and item IDs can contain
+  // arbitrary model output, including text copied from the upload.
   const rows = error.problems
     .filter((p) => p.kind === "unmapped" || p.kind === "tag")
     .map((p) => ({

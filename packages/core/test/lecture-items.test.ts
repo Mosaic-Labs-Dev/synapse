@@ -142,6 +142,23 @@ describe("checkLectureItems", () => {
     expect(result.ungrounded).toEqual(["limits-reversed"]);
   });
 
+  it("requires a quote match on at least one in-range cited page", () => {
+    const missing = lecture.pages.length + 1;
+    const result = checkLectureItems(
+      lecture,
+      {
+        sections,
+        items: [
+          item("mixed", 0, [missing, 2], "law of demand"),
+          item("outside", 0, [missing], lecture.pages[0]!),
+        ],
+      },
+      new Set(),
+    );
+    expect(result.items[0]!.source?.pages).toEqual([2]);
+    expect(result.ungrounded).toEqual(["week-1-demand-outside"]);
+  });
+
   it("builds items with source pointers and flags ungrounded quotes and empty sections", () => {
     const result = checkLectureItems(
       lecture,
