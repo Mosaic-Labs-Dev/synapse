@@ -11,7 +11,11 @@ Use the **mark** alone where the name is already clear, or the **wordmark** for 
 
 Keep the aspect ratio and leave the brush tip uncropped. Use the PNG if a viewer drops the SVG grain or mask. Give the logo the accessible name “Vanilla” when it identifies the product. Use empty alt text beside the same visible name. If the mark is a button, name the action on the button.
 
-## Source and export
+## Source and reuse
+
+[The original commit](https://github.com/Mosaic-Labs-Dev/vanilla/commit/9738fcea5e5d93440d999e87a6515f4130588650) added the square JPEG in [#245](https://github.com/Mosaic-Labs-Dev/vanilla/pull/245#issuecomment-7756305677). The mark and wordmark here are derived from that cropped reference. The original artist and the terms for distributing adaptations have yet to be confirmed. See [#515](https://github.com/Mosaic-Labs-Dev/vanilla/issues/515) before reusing these assets. This guide grants no additional permissions.
+
+## Export
 
 The SVG paths follow the shapes and lettering in the [design reference](../README.md#visual-direction). The brush grain approximates the original texture and may vary by renderer. The letters are outlines, so no font is needed. The colours come from [A20 ink](../../parameters.md#a20) and [A18 paper](../../parameters.md#a18).
 
