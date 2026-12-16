@@ -2,7 +2,23 @@ import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { MIGRATIONS_DIR, migrate, openDatabase, TutorLog } from "../src/index.js";
+import {
+  AttemptStore,
+  guessingFloor,
+  loadTunables,
+  MIGRATIONS_DIR,
+  migrate,
+  openDatabase,
+  Question,
+  questionForChat,
+  questionParams,
+  type QuestionSpec,
+  startingAbility,
+  TutorLog,
+  updateAbility,
+  utcNow,
+  uuidv7,
+} from "../src/index.js";
 
 it("preserves older questions and chat writes without inferring difficulty or options", () => {
   const dir = mkdtempSync(join(tmpdir(), "synapse-question-"));
@@ -23,6 +39,12 @@ it("preserves older questions and chat writes without inferring difficulty or op
     expect(migrate(db)).toContain(7);
     expect(migrate(db)).toEqual([]);
     expect(log.answers(learner)).toEqual(before);
+    const [legacy] = new AttemptStore(db).attemptsWithQuestions(learner);
+    expect(legacy?.question).toEqual({
+      id: legacy?.questionId,
+      format: "multiple-choice",
+      difficulty: null,
+    });
     log.addAnswer(learner, "Why?", "Because");
     expect(db.prepare("SELECT difficulty, options FROM questions").all()).toEqual([
       { difficulty: null, options: null },
@@ -38,4 +60,159 @@ it("preserves older questions and chat writes without inferring difficulty or op
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+const written = {
+  version: 1,
+  format: "free-text",
+  answerType: "text",
+  prompt: "What is the SI unit of resistance?",
+  itemIds: ["resistance"],
+  rubric: [{ itemId: "resistance", marks: 1, criteria: "Name the ohm" }],
+} satisfies QuestionSpec;
+const choice = {
+  ...written,
+  format: "multiple-choice",
+  answerType: "single-choice",
+  options: ["volt", "ohm", "ampere", "watt"],
+  correctOption: 1,
+} satisfies QuestionSpec;
+
+it("reopens both formats with their part marks, A1 floors and original model inputs", async () => {
+  const tunables = await loadTunables();
+  const prior = startingAbility(tunables);
+  const dir = mkdtempSync(join(tmpdir(), "synapse-irt-"));
+  const path = join(dir, "study.db");
+  try {
+    const db = openDatabase(path);
+    const learner = new TutorLog(db).localLearner();
+    const store = new AttemptStore(db);
+    const sessionId = store.startSession(learner);
+    const saved = [
+      { spec: written, difficulty: 0, floor: 0 },
+      { spec: choice, difficulty: 1.2, floor: 1 / 4 },
+    ].map(({ spec, difficulty, floor }) => {
+      const questionId = store.addGeneratedQuestion(learner, { spec, difficulty });
+      const [part] = store.rubricParts(learner, questionId);
+      expect(part).toMatchObject(spec.rubric[0]!);
+      const answerId = store.addAttempt(learner, {
+        questionId,
+        sessionId,
+        response: "ohm",
+        guessing: false,
+        partMarks: [{ rubricPartId: part!.id, score: 1 }],
+      });
+      const original = Question.parse({ ...spec, id: questionId, createdAt: utcNow(), difficulty });
+      return { answerId, original, floor };
+    });
+    db.close();
+
+    const reopened = openDatabase(path);
+    try {
+      const history = new AttemptStore(reopened);
+      const rows = history.attemptsWithQuestions(learner);
+      expect(rows.map(({ question: _question, ...attempt }) => attempt)).toEqual(
+        history.attempts(learner),
+      );
+      expect(rows).toHaveLength(saved.length);
+      for (const { answerId, original, floor } of saved) {
+        const { question } = rows.find((row) => row.id === answerId)!;
+        expect(question.id).toBe(original.id);
+        expect(question.options).toEqual(original.options);
+        expect(guessingFloor(question)).toBe(floor);
+        expect(guessingFloor(question)).toBe(guessingFloor(original));
+        expect(questionParams(question, tunables)).toEqual(questionParams(original, tunables));
+        const marks = history.partMarks(learner, answerId);
+        expect(marks).toMatchObject([{ itemId: "resistance", score: 1 }]);
+        expect(updateAbility(prior, question, marks[0]!.score, tunables)).toEqual(
+          updateAbility(prior, original, 1, tunables),
+        );
+      }
+      const displayed = new TutorLog(reopened).answers(learner).map((a) => a.question);
+      expect(displayed).toEqual(
+        expect.arrayContaining([written.prompt, questionForChat(choice).prompt]),
+      );
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("keeps missing C4 distinct from zero for repeated prompts and different learners", async () => {
+  const tunables = await loadTunables();
+  const db = openDatabase(":memory:");
+  const log = new TutorLog(db);
+  const learner = log.localLearner();
+  const store = new AttemptStore(db);
+  const other = uuidv7();
+  db.prepare("INSERT INTO learners (id, created_at, updated_at) VALUES (?, ?, ?)").run(
+    other,
+    utcNow(),
+    utcNow(),
+  );
+  const spec = { ...choice, options: choice.options.slice(0, 2) };
+  for (const [id, difficulty] of [
+    [learner, null],
+    [other, 0],
+  ] as const) {
+    const questionId = store.addGeneratedQuestion(id, { spec, difficulty });
+    store.addAttempt(id, { sessionId: store.startSession(id), questionId, response: "ohm" });
+  }
+  const rows = store.attemptsWithQuestions(learner);
+  expect(rows).toHaveLength(1);
+  const { question } = rows[0]!;
+  expect(question.difficulty).toBeNull();
+  expect(guessingFloor(question)).toBe(1 / spec.options.length);
+  expect(() => questionParams(question, tunables)).toThrow(/no difficulty/);
+  expect(store.attemptsWithQuestions(other)).toMatchObject([{ question: { difficulty: 0 } }]);
+  db.close();
+});
+
+it("rejects invalid specs and estimates before saving and rolls back partial rubrics", () => {
+  const db = openDatabase(":memory:");
+  const learner = new TutorLog(db).localLearner();
+  const store = new AttemptStore(db);
+  for (const difficulty of [NaN, Infinity]) {
+    expect(() => store.addGeneratedQuestion(learner, { spec: written, difficulty })).toThrow();
+  }
+  const invalid = { ...choice, options: ["ohm", " ohm "] };
+  expect(() => store.addGeneratedQuestion(learner, { spec: invalid, difficulty: 0 })).toThrow();
+
+  const spec = {
+    ...written,
+    itemIds: [...written.itemIds, "symbol"],
+    rubric: [...written.rubric, { itemId: "symbol", marks: 1, criteria: "Give the symbol" }],
+  };
+  db.exec(`CREATE TRIGGER reject_symbol BEFORE INSERT ON rubric_parts WHEN NEW.item_id = 'symbol'
+    BEGIN SELECT RAISE(ABORT, 'second part failed'); END;`);
+  db.exec("BEGIN");
+  const sessionId = store.startSession(learner);
+  expect(() => store.addGeneratedQuestion(learner, { spec, difficulty: 0 })).toThrow(
+    /second part failed/,
+  );
+  db.exec("COMMIT");
+  expect(store.sessions(learner)).toMatchObject([{ id: sessionId }]);
+  expect(db.prepare("SELECT id FROM questions").all()).toEqual([]);
+  expect(db.prepare("SELECT id FROM rubric_parts").all()).toEqual([]);
+  db.close();
+});
+
+it("fails explicitly on corrupt options without breaking the existing history reader", () => {
+  const db = openDatabase(":memory:");
+  const learner = new TutorLog(db).localLearner();
+  const store = new AttemptStore(db);
+  const questionId = store.addGeneratedQuestion(learner, { spec: choice, difficulty: -1 });
+  store.addAttempt(learner, {
+    sessionId: store.startSession(learner),
+    questionId,
+    response: "volt",
+  });
+  for (const options of ["invalid JSON", "[]", "null", '["ohm", " ohm "]']) {
+    db.prepare("UPDATE questions SET options = ? WHERE id = ?").run(options, questionId);
+    expect(() => store.attemptsWithQuestions(learner)).toThrow();
+    expect(store.attempts(learner)).toHaveLength(1);
+  }
+  db.close();
 });

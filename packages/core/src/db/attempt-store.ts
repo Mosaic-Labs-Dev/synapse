@@ -3,7 +3,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { RubricPart } from "../queue/types.js";
+import type { IrtQuestion } from "../model/irt.js";
 import { utcNow, uuidv7 } from "./ids.js";
+import { generatedQuestion, questionForModel, type QuestionRow } from "./stored-question.js";
 
 export type StudySession = {
   id: string;
@@ -47,6 +49,9 @@ export type StoredAttempt = {
   guessing: boolean | null;
 };
 
+export type NewGeneratedQuestion = z.input<typeof generatedQuestion>;
+export type AttemptWithQuestion = StoredAttempt & { question: IrtQuestion };
+
 export type StoredPartMark = {
   id: string;
   rubricPartId: string;
@@ -58,6 +63,14 @@ export type StoredPartMark = {
 };
 
 type AttemptRow = Omit<StoredAttempt, "guessing"> & { guessing: 0 | 1 | null };
+
+const attemptColumns = `a.id, a.question_id AS questionId, a.session_id AS sessionId, a.response,
+  a.created_at AS createdAt, a.response_time_ms AS responseTimeMs, a.marks,
+  a.marking_confidence AS markingConfidence, a.guessing`;
+
+function storedAttempt(row: AttemptRow): StoredAttempt {
+  return { ...row, guessing: row.guessing === null ? null : Boolean(row.guessing) };
+}
 
 export class AttemptStore {
   constructor(private readonly db: DatabaseSync) {}
@@ -92,6 +105,29 @@ export class AttemptStore {
          FROM sessions WHERE learner_id = ? ORDER BY started_at, id`,
       )
       .all(learnerId) as StudySession[];
+  }
+
+  /** Record a generated question when shown, together with all its rubric parts. */
+  addGeneratedQuestion(learnerId: string, input: NewGeneratedQuestion): string {
+    const { format, prompt, difficulty, options, rubric } = generatedQuestion.parse(input);
+    const id = uuidv7();
+    const now = utcNow();
+    this.db.exec("SAVEPOINT add_question");
+    try {
+      this.db
+        .prepare(
+          `INSERT INTO questions
+             (id, learner_id, format, prompt, source, difficulty, options, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'generated', ?, ?, ?, ?)`,
+        )
+        .run(id, learnerId, format, prompt, difficulty, options, now, now);
+      for (const part of rubric) this.addRubricPart(learnerId, id, part);
+      this.db.exec("RELEASE add_question");
+      return id;
+    } catch (error) {
+      this.db.exec("ROLLBACK TO add_question; RELEASE add_question");
+      throw error;
+    }
   }
 
   addRubricPart(learnerId: string, questionId: string, part: RubricPart): string {
@@ -179,15 +215,25 @@ export class AttemptStore {
   attempts(learnerId: string): StoredAttempt[] {
     const rows = this.db
       .prepare(
-        `SELECT id, question_id AS questionId, session_id AS sessionId, response,
-           created_at AS createdAt, response_time_ms AS responseTimeMs,
-           marks, marking_confidence AS markingConfidence, guessing
-         FROM answers WHERE learner_id = ? ORDER BY created_at, id`,
+        `SELECT ${attemptColumns} FROM answers a
+         WHERE a.learner_id = ? ORDER BY a.created_at, a.id`,
       )
       .all(learnerId) as AttemptRow[];
-    return rows.map((row) => ({
-      ...row,
-      guessing: row.guessing === null ? null : Boolean(row.guessing),
+    return rows.map(storedAttempt);
+  }
+
+  /** Same history, with each question's inputs for A1 and C4. Skip null C4 before updating. */
+  attemptsWithQuestions(learnerId: string): AttemptWithQuestion[] {
+    const rows = this.db
+      .prepare(
+        `SELECT ${attemptColumns}, q.format, q.difficulty, q.options
+         FROM answers a JOIN questions q ON q.learner_id = a.learner_id AND q.id = a.question_id
+         WHERE a.learner_id = ? ORDER BY a.created_at, a.id`,
+      )
+      .all(learnerId) as (AttemptRow & QuestionRow)[];
+    return rows.map(({ format, difficulty, options, ...row }) => ({
+      ...storedAttempt(row),
+      question: questionForModel(row.questionId, { format, difficulty, options }),
     }));
   }
 
