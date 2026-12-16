@@ -17,7 +17,9 @@ export function pageTheme() {
         overflow-wrap: anywhere;
       }
       pre,
-      code,
+      code {
+        font-family: "Latin Modern Mono", monospace;
+      }
       input,
       button,
       select,

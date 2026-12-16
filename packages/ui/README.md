@@ -77,7 +77,10 @@ h1 {
 
 Both roles use Latin Modern Roman. Use `<em>` for italic and `<strong>` for bold.
 Inherit the page font on native controls, including `input::file-selector-button`.
-Keep native MathML fonts available for operators and stretchy symbols.
+The [web app](../web/src/page-theme.ts) uses `"Latin Modern Mono", monospace`
+for raw diagnostics and code. The shared CSS embeds the face and leaves
+selection to the host. Keep native MathML fonts available for operators and
+stretchy symbols.
  Use `--ink-soft` or `--ink-muted` at full
 opacity for secondary text. If images or fonts are blocked, the paper colour and
 system font stacks remain. The [sampling and licence notes](assets/README.md)

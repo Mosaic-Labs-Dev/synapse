@@ -1,8 +1,8 @@
 # Bundled fonts
 
-## Latin Modern Roman
+## Latin Modern Roman and Mono
 
-The theme embeds three unmodified OpenType files from Bogusław Jackowski and
+The theme embeds four unmodified OpenType files from Bogusław Jackowski and
 Janusz M. Nowacki, *Latin Modern*, distribution 2.005. Copyright 2003–2021
 B. Jackowski and J. M. Nowacki on behalf of TeX Users Groups. Donald Knuth
 designed the original Computer Modern family. Keep the
@@ -15,6 +15,7 @@ Compare SHA-256 against the files under `fonts/opentype/public/lm` in a TeX
 distribution or the matching names in the archive.
 
 ```text
+22deb6d3be3ffcb40b33f0e010afb256c677d97c2a2bdee1f5740cdc97751558  lmmono10-regular.otf
 102fe06c430a8b681b2bf6876b7cd967ae4d47b4b6b41d915eb7913b726d9fb1  lmroman10-bold.otf
 c1fce25075567bb8dbf2151658c3b442690041db17a2d49fc9e55905ea5b7169  lmroman10-italic.otf
 1aa18cfefa58132c52ce5de70db1fd1154201c19cd2b2cdaffba4906a33e6852  lmroman10-regular.otf
@@ -22,7 +23,11 @@ c1fce25075567bb8dbf2151658c3b442690041db17a2d49fc9e55905ea5b7169  lmroman10-ital
 
 The [inline helper](../src/inline.ts) includes this notice of licence and the
 distribution URL in CSS comments. The browser loads only local data URLs.
-CSS size includes the three full fonts, base64 overhead and both grain tiles.
+CSS size includes the four full fonts, base64 overhead and both grain tiles.
+
+The web app uses Mono for raw diagnostics and token names. To verify the
+fixed pitch, inspect the font's `post` and `hmtx` tables. The `isFixedPitch`
+flag is set and every printable ASCII glyph has the same advance width.
 
 ## Earlier specimens
 

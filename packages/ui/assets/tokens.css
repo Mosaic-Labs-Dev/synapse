@@ -21,6 +21,13 @@
   font-display: swap;
   src: url("latin-modern/lmroman10-bold.otf") format("opentype");
 }
+@font-face {
+  font-family: "Latin Modern Mono";
+  font-style: normal;
+  font-weight: normal;
+  font-display: swap;
+  src: url("latin-modern/lmmono10-regular.otf") format("opentype");
+}
 
 /* Light values (A18–A24). Override the same properties for other themes. */
 :root {

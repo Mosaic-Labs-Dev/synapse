@@ -15,7 +15,7 @@
 
 We will define the light theme as [CSS custom properties](../../packages/ui/assets/tokens.css) in `@synapse/ui`. Both Node adapters use its opt-in [inline helper](../../packages/ui/src/inline.ts) to embed the grain, local OpenType fonts and licence notices. Keep the main package entry point independent of Node. The web development app previews all tokens at `/design`. MCP exposes the stylesheet on request as a read-only resource at `synapse://ui/tokens.css`. Tool responses stay unchanged.
 
-Use Latin Modern Roman for headings, prompts, interface text and form controls. Provide upright, italic and bold faces with a common serif fallback. Preserve native maths layout and glyph fallback. This follows the owner's request for LaTeX typography in [#592](https://github.com/Mosaic-Labs-Dev/vanilla/issues/592). Keep a solid paper colour. Test all three sampled inks at full opacity against plain paper and the darkest grain at the WCAG 2.2 AA normal-text threshold. The visual match is team judgement, **unverified**.
+Use Latin Modern Roman for headings, prompts, interface text and form controls. Provide upright, italic and bold faces with a common serif fallback. Use Latin Modern Mono with a monospace fallback for the web app’s [raw diagnostics and token names](../../packages/web/src/page-theme.ts) to keep columns aligned. Preserve native maths layout and glyph fallback. This follows the owner's request for LaTeX typography in [#592](https://github.com/Mosaic-Labs-Dev/vanilla/issues/592). Keep a solid paper colour. Test all three sampled inks at full opacity against plain paper and the darkest grain at the WCAG 2.2 AA normal-text threshold. The visual match is team judgement, **unverified**.
 
 ## Alternatives considered
 

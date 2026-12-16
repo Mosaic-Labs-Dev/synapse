@@ -36,6 +36,17 @@ describe("web app", () => {
     });
   });
 
+  it("keeps raw diagnostics and design token names in a fixed-width face", async () => {
+    const app = createApp({ store: new MemoryStore(), tunables: await loadTunables(), llm: null });
+    for (const route of ["/", "/design"]) {
+      const body = await (await app.request(route)).text();
+      const page = body.replace(inlineTokenCss(), "").replace(/\s+/g, " ");
+      expect(page).toContain('pre, code { font-family: "Latin Modern Mono", monospace; }');
+      expect(page).toContain("font-family: var(--font-interface);");
+      expect(page).toContain("font-family: var(--font-heading);");
+    }
+  });
+
   it("previews every shared token without asking a model", async () => {
     const llm = new FakeLlm([]);
     const app = createApp({ store: new MemoryStore(), tunables: await loadTunables(), llm });
