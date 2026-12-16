@@ -1,7 +1,7 @@
-import { html, raw } from "hono/html";
-import { inlineTokenCss } from "@synapse/ui/inline";
+import { html } from "hono/html";
+import { pageTheme } from "./page-theme.js";
 
-/** Static development specimen. Only the packaged stylesheet is inserted as raw text. */
+/** Static development specimen. */
 export function designPage() {
   return html`<!doctype html>
     <html lang="en">
@@ -9,18 +9,18 @@ export function designPage() {
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Design tokens · Synapse</title>
+        ${pageTheme()}
         <style>
-          ${raw(inlineTokenCss())}
-        </style>
-        <style>
-          body {
-            margin: 2rem auto;
-            padding: 0 1rem;
-            max-width: 40rem;
-            background: var(--paper) var(--grain);
-            color: var(--ink);
-            font-family: var(--font-interface);
-            overflow-wrap: anywhere;
+          .dark {
+            display: none;
+          }
+          @media (prefers-color-scheme: dark) {
+            .light {
+              display: none;
+            }
+            .dark {
+              display: inline;
+            }
           }
           header,
           dl > div {
@@ -43,8 +43,6 @@ export function designPage() {
             color: var(--ink);
             border-color: var(--ink);
           }
-          h1,
-          h2,
           .heading {
             font-family: var(--font-heading);
             font-weight: normal;
@@ -96,7 +94,9 @@ export function designPage() {
       <body>
         <header>
           <a href="/" class="synapse-motion-ink synapse-motion-rule">Synapse</a>
-          <span>Design tokens · Light</span>
+          <span
+            >Design tokens · <span class="light">Light</span><span class="dark">Dark</span></span
+          >
         </header>
         <main>
           <h1>Ink on <em>paper.</em></h1>
