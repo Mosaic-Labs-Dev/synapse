@@ -139,6 +139,26 @@ export interface PickContext {
   options: SelectorOptions;
   /** Uniform random numbers in [0, 1), for sampling. Seeded in the simulator. */
   random: () => number;
+  /**
+   * Debug record of each pick, for playtesting and bug reports (#174). Off
+   * unless set. Write it to local storage or the console only (ADR-0068).
+   */
+  log?: (entry: SelectionLogEntry) => void;
+}
+
+/** Every scored candidate of one pick, best first, and the one picked. */
+export interface SelectionLogEntry {
+  /** ISO time of the pick, from the context's clock. */
+  at: string;
+  /** The candidate returned by `pickNext`, or undefined if nothing could be asked. */
+  picked: Candidate | undefined;
+  /** All candidates with their score parts, ordered by score. No cut-off. */
+  candidates: Candidate[];
+}
+
+/** A selection log that writes one JSON line per pick to the console. */
+export function consoleSelectionLog(entry: SelectionLogEntry): void {
+  console.debug(JSON.stringify({ selection: entry }));
 }
 
 /** One scored candidate. */
@@ -172,7 +192,10 @@ export function scoreCandidates(ctx: PickContext): Candidate[] {
 
 /** The best candidate, or undefined if nothing can be asked. */
 export function pickNext(ctx: PickContext): Candidate | undefined {
-  return scoreCandidates(ctx)[0];
+  const candidates = scoreCandidates(ctx);
+  const picked = candidates[0];
+  ctx.log?.({ at: ctx.now.toISOString(), picked, candidates });
+  return picked;
 }
 
 /**
