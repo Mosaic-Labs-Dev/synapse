@@ -78,7 +78,14 @@ while true; do
 
   # Merging needs no agent: merge-to-dev.mjs checks the PR and merges it into dev.
   if [ "$MODE" = merge ]; then
-    if node "$DIR/merge-to-dev.mjs" "$REPO" "$NUM"; then log "#$NUM: merged into dev"; else log "#$NUM: not merged (see above)"; fi
+    if node "$DIR/merge-to-dev.mjs" "$REPO" "$NUM"; then
+      log "#$NUM: merged into dev"
+    else
+      CODE=$?
+      log "#$NUM: not merged (exit $CODE)"
+      # 3 means "not yet": wait a little before asking again. Anything else is skipped.
+      [ "$CODE" -eq 3 ] && sleep 60 || echo "pr:$NUM" >>"$STATE/skip"
+    fi
     node "$DIR/claim.mjs" "$REPO" "$NUM" "$AGENT" release
     rm -f "$STATE/current"
     continue
