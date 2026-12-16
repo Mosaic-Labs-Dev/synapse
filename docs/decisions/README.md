@@ -113,8 +113,8 @@ Read these in order to see how the design got to where it is.
 | [0064](0064-share-everything-thin-platform-adapters.md) | The standalone app and the MCP app share everything except thin platform adapters | Accepted |
 | [0100](0100-light-theme.md) | Share the light theme as a local stylesheet | Proposed (pending human review) |
 | [0065](0065-teaching-and-switching-cost-time.md) | Expected time counts teaching, re-teaching and switching topic, so related questions chain | Accepted (first version, pending simulator validation) |
-| [0066](0066-prior-learning-gain-per-format.md) | Learning gain for each question and teaching format depends on the student's current ability, with research-based starting values | Accepted (first version, pending simulator validation) |
 | [0105](0105-fading-schedule.md) | Test when to fade worked solution steps within a lesson | Proposed (pending human review) |
+| [0066](0066-prior-learning-gain-per-format.md) | Learning gain for each question and teaching format depends on the student's current ability, with research-based starting values | Accepted (first version, pending simulator validation) |
 | [0067](0067-model-quality-cost-picker.md) | In chat, use the chat's model; with an API key, the student picks a quality and cost tier | Accepted |
 | [0068](0068-local-and-self-hosted-only-for-now.md) | Local and self-hosted only for now; no official hosted server until there is demand | Accepted |
 | [0069](0069-sqlite-store-portable-to-postgres.md) | Store everything in one SQLite file, with conventions that port cleanly to Postgres | Accepted |
