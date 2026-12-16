@@ -19,17 +19,21 @@ export interface Deps {
   tutorLog: TutorLog;
 }
 
-// TODO(#12): identify the student from the client's sign-in instead of
-// using one local student for everyone.
+// The JSON store's key for the single student of a local install.
 const LOCAL_STUDENT_ID = "local";
 
-export function createServer({ store, tunables, tutorLog }: Deps): McpServer {
+/**
+ * One server instance per request. `learnerId` is the student identified by
+ * the access key over HTTP (#12, ADR-0126). Without one, as over stdio, the
+ * server serves the single local student.
+ */
+export function createServer({ store, tunables, tutorLog }: Deps, learnerId?: string): McpServer {
   const server = new McpServer(
     { name: "synapse", version: "0.0.0" },
     { instructions: TUTOR_INSTRUCTIONS },
   );
 
-  registerTutorTools(server, tutorLog, tutorLog.localLearner());
+  registerTutorTools(server, tutorLog, learnerId ?? tutorLog.localLearner());
 
   // Static CSS only. Tool responses stay text-only until the widget in #129.
   server.registerResource(
@@ -49,7 +53,7 @@ export function createServer({ store, tunables, tutorLog }: Deps): McpServer {
       inputSchema: z.object({}),
     },
     async () => {
-      const data = await loadOrCreate(store, LOCAL_STUDENT_ID);
+      const data = await loadOrCreate(store, learnerId ?? LOCAL_STUDENT_ID);
       const status = {
         items: data.map.items.length,
         edges: data.map.edges.length,

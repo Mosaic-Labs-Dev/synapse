@@ -143,6 +143,7 @@ Read these in order to see how the design got to where it is.
 | [0101](0101-simulator-intervals.md) | Compare selector rules with paired intervals over complete paper rotations | Proposed (pending human review) |
 | [0103](0103-text-lesson.md) | Draft a text lesson and its worded check together | Proposed (pending human review) |
 | [0118](0118-lesson-prose.md) | Check decoded prose in generated text lessons | Proposed (pending human review) |
+| [0126](0126-self-hosted-access-keys.md) | One private access key per student on a self-hosted server | Proposed (pending human review) |
 
 ## Statuses
 

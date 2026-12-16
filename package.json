@@ -24,6 +24,7 @@
     "test:watch": "vitest",
     "dev:web": "npm run dev -w @synapse/web",
     "dev:mcp": "npm run dev -w @synapse/mcp",
+    "mcp:add-student": "npm run add-student -w @synapse/mcp",
     "sim": "npm run sim -w @synapse/sim --",
     "smoke:llm": "npm run smoke:llm -w @synapse/web",
     "extract:classify": "npm run extract:classify -w @synapse/web --",

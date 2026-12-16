@@ -63,11 +63,14 @@ The web app talks to OpenAI by default. Set `SYNAPSE_LLM_PROVIDER=anthropic` to 
 ### Run the MCP server
 
 ```bash
+npm run mcp:add-student     # issue an access key for a new student (shown once)
 npm run dev:mcp             # HTTP at http://localhost:3001/mcp
 npm run dev:mcp -- --stdio  # stdio, for a local desktop client
 ```
 
-To try it in a chat client, expose the HTTP server through a tunnel and add it as a custom connector. For a quick look without a client, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector): `npx @modelcontextprotocol/inspector` and connect to `http://localhost:3001/mcp`.
+Over HTTP every request needs an access key, sent as `Authorization: Bearer <key>`; the key identifies the student ([ADR-0126](docs/decisions/0126-self-hosted-access-keys.md)). Stdio needs no key. The HTTP server listens on `127.0.0.1` and answers only to `localhost` by default. To self-host it, set `SYNAPSE_BIND_HOST` (for example `0.0.0.0`) and `SYNAPSE_ALLOWED_HOSTS` to your hostnames, comma-separated. Browser `Origin` headers are checked against `SYNAPSE_ALLOWED_ORIGINS`, which defaults to the allowed hosts.
+
+To try it in a chat client, expose the HTTP server through a tunnel, add the tunnel's hostname to `SYNAPSE_ALLOWED_HOSTS`, and add it as a custom connector with the key. For a quick look without a client, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector): `npx @modelcontextprotocol/inspector`, connect to `http://localhost:3001/mcp` and add the key as a bearer token.
 
 Both apps keep student data as JSON files in `.data/` inside the package folder (git-ignored). Set `SYNAPSE_DATA_DIR` to change it.
 
