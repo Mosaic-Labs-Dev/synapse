@@ -5,6 +5,12 @@ The default entry point stays host-independent. Its `statusSummary` takes counts
 map items, links, queued questions and tunables. The development page and MCP status
 tool show the same text.
 
+## Course sound
+
+The [sound switch](assets/course.html) keeps the accessible name **Sound**.
+Its visible text and `aria-checked` reflect actual playback, including when the
+browser blocks audio. This follows the [W3C switch pattern](https://github.com/w3c/aria-practices/blob/58ad8278dcda846ba4c47781a0886cab6392ddad/content/patterns/switch/switch-pattern.html#L37).
+
 ## Maths
 
 Import the renderer and its small [stylesheet](assets/maths.css) in the screen bundle.
