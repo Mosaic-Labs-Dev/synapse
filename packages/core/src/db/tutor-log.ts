@@ -53,9 +53,9 @@ export class TutorLog {
   }
 
   /**
-   * Saves an answer to a question. The latest question with the same prompt is
-   * reused, or the question is recorded if new. The same answer to the same
-   * question twice in a row is saved once. Returns whether it was saved.
+   * Reuses the latest question with this prompt and, if supplied, format.
+   * Plain replies have no format and can refer to any displayed question.
+   * Saves consecutive identical answers to one question once.
    */
   addAnswer(
     learnerId: string,
@@ -65,9 +65,11 @@ export class TutorLog {
   ): boolean {
     const known = this.db
       .prepare(
-        "SELECT id FROM questions WHERE learner_id = ? AND prompt = ? ORDER BY id DESC LIMIT 1",
+        `SELECT id FROM questions
+         WHERE learner_id = ? AND prompt = ? AND format = COALESCE(?, format)
+         ORDER BY id DESC LIMIT 1`,
       )
-      .get(learnerId, questionPrompt) as { id: string } | undefined;
+      .get(learnerId, questionPrompt, format ?? null) as { id: string } | undefined;
     const questionId = known?.id ?? this.addQuestion(learnerId, questionPrompt, format);
     const previous = this.db
       .prepare(

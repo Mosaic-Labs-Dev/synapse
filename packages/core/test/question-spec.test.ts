@@ -112,6 +112,7 @@ describe("QuestionSpec", () => {
   });
 
   it("keeps prompt text and formatting without copying marking fields", () => {
+    expect(questionForChat(written.prompt)).toStrictEqual({ prompt: written.prompt });
     expect(questionForChat(written)).toStrictEqual({ format: "free-text", prompt: written.prompt });
     expect(questionForChat(choice)).toStrictEqual({
       format: "multiple-choice",

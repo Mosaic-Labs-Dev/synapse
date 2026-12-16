@@ -17,6 +17,8 @@ We will validate authored questions with a strict `QuestionSpec` in [shared core
 
 The queue supplies storage metadata. It can read earlier records without assigning a synthetic version. An explicit unknown version fails validation. Chat accepts a spec or the original string and records the displayed text with the format. Only the prompt and choices go to the learner before their attempt ([ADR-0014](0014-confidence-signals.md)).
 
+A structured reply matches the latest question with the same displayed text and format. Plain replies and `previousAnswer` carry no format, so they match the latest displayed text. This keeps [identical prompts in different formats](https://github.com/Mosaic-Labs-Dev/vanilla/pull/226#issuecomment-7756087657) from losing an answer during duplicate detection.
+
 ## Alternatives considered
 
 - Require a spec for every chat question. This would require old clients to supply tags and marks that they may lack.

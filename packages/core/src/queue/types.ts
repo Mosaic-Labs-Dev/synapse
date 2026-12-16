@@ -109,10 +109,11 @@ export type QuestionSpec = z.infer<typeof QuestionSpec>;
 
 /** Only the learner-facing fields enter chat or its history before an attempt (ADR-0014). */
 export function questionForChat(question: string | QuestionSpec): {
-  format: QuestionFormat;
+  format?: QuestionFormat;
   prompt: string;
 } {
-  if (typeof question === "string") return { format: "free-text", prompt: question };
+  // Plain text can also be the displayed copy of a multiple-choice question.
+  if (typeof question === "string") return { prompt: question };
   const { format, prompt } = question;
   if (question.format === "free-text") return { format, prompt };
   const choices = question.options.map((option, i) => `${i + 1}. ${option}`);

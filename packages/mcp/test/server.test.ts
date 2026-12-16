@@ -41,6 +41,15 @@ async function setup() {
   return { db, deps, handler, tool, learner: tutorLog.localLearner() };
 }
 
+function recordedAnswers(db: ReturnType<typeof openDatabase>) {
+  return db
+    .prepare(
+      `SELECT q.format, a.response FROM answers a
+       JOIN questions q ON q.id = a.question_id ORDER BY a.id`,
+    )
+    .all();
+}
+
 const written = {
   version: 1,
   format: "free-text",
@@ -138,6 +147,37 @@ describe("MCP server", () => {
     await tool("record_answer", { question: choice, answer: "second" });
     expect(db.prepare("SELECT format, prompt FROM questions").all()).toEqual([
       { format: "multiple-choice", prompt: displayed },
+    ]);
+  });
+
+  it.each([displayed, { ...written, prompt: displayed }])(
+    "distinguishes structured formats when the first prompt looks identical %o",
+    async (first) => {
+      const { db, tool } = await setup();
+      await tool("record_answer", { question: first, answer: "2" });
+      const second = await tool("record_answer", { question: choice, answer: "2" });
+      expect(second.content[0].text).toBe("Answer saved.");
+      const retry = await tool("record_answer", { question: choice, answer: "2" });
+      expect(retry.content[0].text).toBe("Already saved.");
+      await tool("record_answer", { question: { ...written, prompt: displayed }, answer: "Ohm" });
+      expect(recordedAnswers(db)).toEqual([
+        { format: "free-text", response: "2" },
+        { format: "multiple-choice", response: "2" },
+        { format: "free-text", response: "Ohm" },
+      ]);
+      expect(db.prepare("SELECT id FROM questions").all()).toHaveLength(2);
+    },
+  );
+
+  it("matches plain replies and previousAnswer to the latest displayed question", async () => {
+    const { db, tool } = await setup();
+    await tool("ask_question", { question: displayed });
+    await tool("ask_question", { question: choice });
+    await tool("record_answer", { question: displayed, answer: "2" });
+    await tool("ask_question", { question: "What is its symbol?", previousAnswer: "Ohm" });
+    expect(recordedAnswers(db)).toEqual([
+      { format: "multiple-choice", response: "2" },
+      { format: "multiple-choice", response: "Ohm" },
     ]);
   });
 
