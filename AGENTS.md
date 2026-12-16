@@ -40,7 +40,7 @@ The full version is [docs/agents/issue-loop.md](docs/agents/issue-loop.md). In s
 
 ## Hard rules
 
-- Never push to `main` or `dev`, force-push, or rewrite pushed history. Never merge a PR yourself unless the person you work for told you to merge that PR; overnight, only the runner merges, and only red-teamed PRs into `dev`.
+- Never push to `main` or `dev`, force-push, or rewrite pushed history. Never merge a PR yourself unless the person you work for told you to merge that PR; overnight, only `scripts/overnight/merge-to-dev.mjs` merges, and only red-teamed PRs with green checks into `dev`.
 - Never run `git reset --hard`, `git checkout -- .` or `git clean -fd` on unpushed work.
 - Never commit secrets, API keys, personal data or student data. Keys go in `.env`.
 - Never leave `main` broken. If `main` is red, fixing it is `P0` and comes before anything else.
