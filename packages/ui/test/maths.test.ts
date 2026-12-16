@@ -28,9 +28,38 @@ describe("shared maths", () => {
     expect(display.match(/<mo>=<\/mo>/g)).toHaveLength(2);
     const css = readFileSync(new URL(import.meta.resolve("@synapse/ui/maths.css")), "utf8");
     expect(css).toContain('mtable[columnalign="right left"]');
-    expect(css).toMatch(/mtd:first-child\s*\{\s*text-align: right/);
-    expect(css).toMatch(/mtd:last-child\s*\{\s*text-align: left/);
     expect(css).not.toMatch(/@import|url\(/);
+  });
+
+  it("renders MathLive shortcuts upright while retaining the field value", () => {
+    const latex = String.raw`\exponentialE^{\imaginaryI x}\differentialD x`;
+    const result = renderMaths(latex, "inline");
+    for (const letter of ["e", "i", "d"]) {
+      expect(result).toContain(`<mi mathvariant="normal">${letter}</mi>`);
+    }
+    expect(result).toContain(`<annotation encoding="application/x-tex">${latex}</annotation>`);
+  });
+
+  it.each([
+    String.raw`\mathbb{R}`,
+    String.raw`\mathbf{x}`,
+    String.raw`\cancel{x}`,
+    String.raw`\boxed{1}`,
+    String.raw`\rule{2em}{1pt}`,
+    String.raw`\begin{array}{c|c}a&b\end{array}`,
+    String.raw`\begin{array}{c}a\\\hline b\end{array}`,
+    String.raw`\begin{array}{|c|}x\end{array}`,
+    String.raw`\def\R{\mathbb{R}}x\in\R`,
+  ])("preserves source when MathML would lose meaning: %s", (latex) => {
+    expect(renderMaths(latex, "display")).toContain(
+      `<code>${latex.replaceAll("&", "&amp;")}</code>`,
+    );
+  });
+
+  it("keeps arrays without rules typeset", () => {
+    expect(renderMaths(String.raw`\begin{array}{cc}a&b\end{array}`, "display")).toContain(
+      "<mtable",
+    );
   });
 
   it("escapes markup both in mathematical text and the original annotation", () => {

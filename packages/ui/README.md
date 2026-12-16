@@ -24,7 +24,11 @@ const equation = renderMaths(fraction, "display");
 Use the returned HTML **only in element content**. Insert the inline span in
 prose and the display block between paragraphs. Escape variable prose separately.
 The parser refuses commands requesting links, images or HTML attributes.
-Malformed or unsupported input that fails to render appears as literal text.
+The MathLive shortcuts `\differentialD`, `\exponentialE` and `\imaginaryI`
+produce upright letters. Malformed expressions and unsupported commands appear
+as literal text. The same fallback preserves meaning for variants such as
+`\mathbb{R}` and `\mathbf{x}`, enclosures such as `\cancel` and `\boxed`,
+ruled arrays and `\rule` blanks that could otherwise disappear.
 Keep the parser’s macro expansion guard. For long or complex material the host
 still needs to manage rendering cost.
 
@@ -39,8 +43,13 @@ using the light theme. Compare the text baseline on both sides, the centred
 display fraction and the equals signs in the two-row example. Try with web
 fonts blocked. The [offline check](https://github.com/Mosaic-Labs-Dev/vanilla/pull/421)
 used the fraction returned by MathLive 0.111.4 in Chromium 156. This checks one
-example, with other dialects and target screen readers still to verify. See
-[proposed ADR-0104](../../docs/decisions/0104-shared-maths.md).
+example, with other dialects and target screen readers still to verify.
+
+From the repository root, generate the [browser regression check](test/maths-browser.mjs)
+with `node --conditions=development packages/ui/test/maths-browser.mjs > /tmp/maths.html`.
+Open the file offline in Chromium. It reports **PASS** after checking stacked
+fractions, vertical overflow, both sides of the equality column, horizontal
+scrolling and visible source fallbacks. See [proposed ADR-0104](../../docs/decisions/0104-shared-maths.md).
 
 ## Light theme
 

@@ -17,6 +17,8 @@ For [#117](https://github.com/Mosaic-Labs-Dev/vanilla/issues/117), we will offer
 
 Use the [local stylesheet](../../packages/ui/assets/maths.css) for two-column alignment, display overflow and inherited [theme ink](0100-light-theme.md). Native maths layout provides the baseline, operator spacing and fractions. The renderer needs no font download, host API or change to the host’s content security policy.
 
+Use MathLive’s upright letter expansions for `\differentialD`, `\exponentialE` and `\imaginaryI`. Check the generated MathML after macro expansion. Show the full escaped source if the result relies on unsupported font variants, enclosures, table rules or a coloured space for a rule. This preserves distinctions such as `\mathbb{R}` versus `R` at the cost of showing some valid input literally. Recheck the generated tags and the [browser fixture](../../packages/ui/test/maths-browser.mjs) when upgrading KaTeX.
+
 ## Alternatives considered
 
 - [MathLive static rendering](https://mathlive.io/mathfield/guides/static/) would bring the editor and display dialects closer. Its styled HTML requires a different asset and styling setup.
@@ -29,5 +31,6 @@ This is a design judgement. Glyph coverage and speech vary by browser, installed
 
 ## Sources
 
+- MathLive 0.111.4 [macro definitions](https://unpkg.com/mathlive@0.111.4/mathlive.mjs), checked in the installed package.
 - KaTeX 0.19.1, [output, trust and macro expansion options](https://github.com/KaTeX/KaTeX/blob/8000fbd4e29cca2c0cb1e88b745af3ed2f436b66/docs/options.md), [security notes](https://github.com/KaTeX/KaTeX/blob/8000fbd4e29cca2c0cb1e88b745af3ed2f436b66/docs/security.md) and [MIT licence](https://github.com/KaTeX/KaTeX/blob/8000fbd4e29cca2c0cb1e88b745af3ed2f436b66/LICENSE).
 - W3C [MathML Core](https://www.w3.org/TR/mathml-core/), including inline and block layout. [Regression tests](../../packages/ui/test/maths.test.ts) and [offline Chromium check](https://github.com/Mosaic-Labs-Dev/vanilla/pull/421).
