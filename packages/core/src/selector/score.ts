@@ -203,7 +203,9 @@ class PickView {
     const chanceRight = abilityChance * recallNow * ctx.focus.accuracy;
 
     const out: Candidate[] = [];
-    if (!belief.taught && ctx.options.teachingAndSwitchCosts) {
+    // Untaught items are always taught first; the ADR-0065 ablation only
+    // removes the costs, not the lesson.
+    if (!belief.taught) {
       for (const lesson of LESSON_FORMATS) {
         const gain = this.lessonGain(lesson, abilityChance);
         out.push(this.candidate(item, PRACTICE_AFTER_LESSON, lesson, gain, chanceRight));

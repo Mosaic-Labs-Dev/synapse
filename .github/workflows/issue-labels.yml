@@ -28,8 +28,11 @@ jobs:
             const blocking = answer("Does this block other work") === "Yes";
             if (blocking) labels.push("critical-path");
 
-            const areas = { "Tutor skill": "area:skill", "MCP server": "area:mcp-server",
-              "Widget / UI": "area:widget", "Docs": "area:docs", "Infra / CI": "area:infra" };
+            const areas = { "Extraction": "area:extraction", "Student model": "area:student-model",
+              "Selector": "area:selector", "Question generation": "area:question-generation",
+              "Marking": "area:marking", "Simulator": "area:simulator", "Database": "area:database",
+              "Apps (MCP server, widget, standalone app)": "area:apps",
+              "Docs": "area:docs", "Infra / CI": "area:infra" };
             if (areas[answer("Area")]) labels.push(areas[answer("Area")]);
 
             const kinds = { "Feature": "type:feature", "Enhancement (improve something that works)": "type:enhancement", "Task": "type:task", "Docs": "type:docs",
