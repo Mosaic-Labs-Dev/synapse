@@ -104,6 +104,9 @@ describe("MCP server", () => {
     const { tools } = await call(handler, "tools/list");
     for (const name of ["ask_question", "record_answer"]) {
       const tool = tools.find((t: { name: string }) => t.name === name);
+      expect(tool.inputSchema.properties.question.description).toMatch(
+        /clients may show tool arguments/i,
+      );
       expect(tool.inputSchema.properties.question.anyOf).toMatchObject([
         { type: "string" },
         {
@@ -123,6 +126,7 @@ describe("MCP server", () => {
       capabilities: {},
       clientInfo: { name: "test", version: "1" },
     });
+    expect(init.instructions).toMatch(/plain text.*hide the answer key/i);
     expect(init.instructions).toMatch(/instead of searching memory/);
   });
 
@@ -196,6 +200,81 @@ describe("MCP server", () => {
     expect(recordedAnswers(db)).toEqual([
       { format: "multiple-choice", response: "2" },
       { format: "multiple-choice", response: "Ohm" },
+    ]);
+  });
+
+  it.each([choice, { ...choice, correctOption: 9 }, { rubric: "Names the ohm" }])(
+    "rejects a JSON object in the plain string path before display or storage %o",
+    async (payload) => {
+      const { db, tool } = await setup();
+      await tool("ask_question", { question: "First?" });
+      const question = "  " + JSON.stringify(payload) + "\n";
+      const ask = await tool("ask_question", { question, previousAnswer: "2", note: "note" });
+      const answer = await tool("record_answer", { question, answer: "2" });
+      for (const result of [ask, answer]) {
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).toMatch(/JSON/);
+        expect(JSON.stringify(result)).not.toMatch(/correctOption|Names the ohm|resistance-unit/);
+      }
+      expect(db.prepare("SELECT prompt FROM questions").all()).toEqual([{ prompt: "First?" }]);
+      expect((await tool("get_learner_record")).content[0].text).toMatch(/new learner/);
+    },
+  );
+
+  it("keeps literal braces and JSON examples in ordinary prompts", async () => {
+    const { tool } = await setup();
+    for (const question of ["{1, 2} is a subset of which set?", 'What is the key in {"x":1}?']) {
+      const result = await tool("ask_question", { question });
+      expect(result.structuredContent).toEqual({ question });
+    }
+  });
+
+  it.each([
+    { field: "prompt", change: { prompt: undefined } },
+    { field: "format", change: { format: undefined } },
+    { field: "options", change: { options: undefined } },
+    {
+      field: "rubric.0.marks",
+      change: { rubric: [{ itemId: "resistance-unit", criteria: "Names the ohm" }] },
+    },
+  ])("identifies missing $field without exposing inputs", async ({ field, change }) => {
+    const { tool } = await setup();
+    const question = { ...choice, ...change };
+    for (const result of [
+      await tool("ask_question", { question }),
+      await tool("record_answer", { question, answer: "2" }),
+    ]) {
+      expect(result.isError).toBe(true);
+      expect(result.content[0].text).toContain(field);
+      expect(JSON.stringify(result)).not.toMatch(/Names the ohm|resistance-unit/);
+    }
+  });
+
+  it.each([false, true])(
+    "links a plain stem to the latest choice question (older free text %s)",
+    async (older) => {
+      const { db, tool } = await successiveTurns();
+      if (older) await tool("ask_question", { question: written });
+      await tool("ask_question", { question: choice });
+      await tool("record_answer", { question: choice.prompt, answer: "2" });
+      const retry = await tool("record_answer", { question: displayed, answer: "2" });
+      expect(retry.content[0].text).toBe("Already saved.");
+      expect(recordedAnswers(db)).toEqual([{ format: "multiple-choice", response: "2" }]);
+      expect(db.prepare("SELECT id FROM questions").all()).toHaveLength(older ? 2 : 1);
+    },
+  );
+
+  it("keeps prefixes and explicit free-text specs distinct from a displayed stem", async () => {
+    const { db, tool } = await successiveTurns();
+    await tool("ask_question", {
+      question: { ...choice, prompt: "Which unit?\n1. Resistance\n2. Current" },
+    });
+    await tool("record_answer", { question: "Which unit?", answer: "Metre" });
+    await tool("ask_question", { question: choice });
+    await tool("record_answer", { question: written, answer: "Ohm" });
+    expect(recordedAnswers(db)).toEqual([
+      { format: "free-text", response: "Metre" },
+      { format: "free-text", response: "Ohm" },
     ]);
   });
 

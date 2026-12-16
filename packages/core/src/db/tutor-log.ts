@@ -45,10 +45,12 @@ export class TutorLog {
   }
 
   /** The question most recently shown, if any. */
-  lastQuestion(learnerId: string): { id: string; prompt: string } | null {
+  lastQuestion(learnerId: string): { id: string; prompt: string; format: QuestionFormat } | null {
     const row = this.db
-      .prepare("SELECT id, prompt FROM questions WHERE learner_id = ? ORDER BY id DESC LIMIT 1")
-      .get(learnerId) as { id: string; prompt: string } | undefined;
+      .prepare(
+        "SELECT id, prompt, format FROM questions WHERE learner_id = ? ORDER BY id DESC LIMIT 1",
+      )
+      .get(learnerId) as { id: string; prompt: string; format: QuestionFormat } | undefined;
     return row ?? null;
   }
 
@@ -63,6 +65,15 @@ export class TutorLog {
     response: string,
     format?: QuestionFormat,
   ): boolean {
+    // A chat client may echo only the stem of the question just shown.
+    // Require the numbered choice boundary used by questionForChat.
+    const latest = format === undefined ? this.lastQuestion(learnerId) : null;
+    if (latest?.format === "multiple-choice") {
+      const choices = latest.prompt.lastIndexOf("\n1. ");
+      if (choices > 0 && latest.prompt.slice(0, choices) === questionPrompt) {
+        questionPrompt = latest.prompt;
+      }
+    }
     const known = this.db
       .prepare(
         `SELECT id FROM questions

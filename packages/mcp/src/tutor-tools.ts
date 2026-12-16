@@ -7,14 +7,42 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { QuestionSpec, questionForChat, type TutorLog } from "@synapse/core";
 import { z } from "zod";
 
+// A serialized spec must never bypass the safe display projection as plain text.
+const plainQuestion = z
+  .string()
+  .regex(/\S/)
+  .refine((value) => {
+    const text = value.trim();
+    if (!text.startsWith("{")) return true;
+    try {
+      JSON.parse(text);
+      return false;
+    } catch {
+      // Literal braces in mathematics and code are still ordinary text.
+      return true;
+    }
+  }, "Send a question object directly instead of a JSON string");
+
 const questionInput = z
-  .union([z.string().regex(/\S/), QuestionSpec])
-  .describe("One plain question or an authored question spec. Keep the answer and rubric private.");
+  .union([plainQuestion, QuestionSpec], {
+    error(issue) {
+      // The SDK otherwise collapses a missing object field to "Invalid input".
+      if (issue.code !== "invalid_union") return;
+      const path = issue.errors[1]?.find((e) => e.path.length)?.path.join(".");
+      return path
+        ? `Missing or invalid question.${path}`
+        : "Expected a plain question or question object";
+    },
+  })
+  .describe(
+    "MCP clients may show tool arguments. Use plain text including any choices to hide the answer key and rubric. Send a structured spec as an object.",
+  );
 
 /** Sent to the chat model when it connects, so it uses these tools for quizzing. */
 export const TUTOR_INSTRUCTIONS =
   "Synapse is the learner's tutor. Whenever the user asks to be quizzed, tested, revised or " +
   "tutored on any subject, use these tools instead of searching memory or past chats. " +
+  "Clients may show tool arguments. Use plain text with any choices to hide the answer key and rubric. " +
   "Loop: (1) in a new chat, call get_learner_record; (2) call ask_question with exactly ONE " +
   "question and show the learner that question; they answer in the chat box (typing, voice or " +
   "a photo); (3) when the learner replies, give at most two sentences of feedback, then call " +
