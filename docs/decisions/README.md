@@ -93,7 +93,6 @@ Read these in order to see how the design got to where it is.
 | [0047](0047-tunables-file-and-mcp-tool.md) | Tunables live in one file, adjustable through an MCP tool | Accepted |
 | [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
 | [0049](0049-typescript-monorepo-shared-core.md) | One TypeScript core with a web front end and an MCP front end | Proposed |
-| [0078](0078-shared-status-summary.md) | Start the shared UI package with a text summary | Proposed (pending human review) |
 | [0050](0050-extraction-pipeline.md) | How extraction turns a folder of course files into the map | Proposed |
 | [0051](0051-score-by-change-in-exam-day-marks.md) | Score each question by the change it makes to exam-day marks | Accepted (first version, pending simulator validation) |
 | [0052](0052-prerequisites-carry-value.md) | Prerequisites carry value in the score, not a hard gate | Accepted (first version, pending simulator validation) |
@@ -120,6 +119,7 @@ Read these in order to see how the design got to where it is.
 | [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Accepted |
 | [0074](0074-marking-result.md) | Validate marking results against the rubric in [ADR-0039](0039-per-item-marking.md) | Proposed (pending human review) |
 | [0076](0076-attempt-ownership.md) | Check learner ownership when storing attempts | Proposed (pending human review) |
+| [0078](0078-shared-status-summary.md) | Start the shared UI package with a text summary | Proposed (pending human review) |
 | [0079](0079-evaluate-question-difficulty.md) | Test a learner-specific correction to generated question difficulty | Proposed (pending human review) |
 
 ## Statuses
