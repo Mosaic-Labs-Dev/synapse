@@ -1,8 +1,12 @@
 import type { DatabaseSync } from "node:sqlite";
+import type { ExtractedCourse } from "../extraction/extract.js";
 import { itemSharesFrom, type PaperResult, type PartTags } from "../extraction/past-papers.js";
 import { CourseMap } from "../map/types.js";
 import { checkedMapData, type MapData } from "./map-data.js";
 import { writeMap } from "./write-map.js";
+
+// Earlier stage-by-stage callers supplied MapData without a coverage check.
+type MapPublication = MapData & Partial<Pick<ExtractedCourse, "uncoveredSections">>;
 
 /** Each operation reads a single learner's course under one snapshot.
  * The unique initial_course index also arbitrates concurrent uploads. */
@@ -13,7 +17,14 @@ export class MapStore {
   ) {}
 
   /** Pass this directly as extraction's save callback. No legacy imports. */
-  readonly save = async (course: MapData): Promise<void> => {
+  readonly save = async (course: MapPublication): Promise<void> => {
+    // Migration 0004 cannot retain A5 gaps. Check before MapData strips this field.
+    if ("uncoveredSections" in course) {
+      const gaps = course.uncoveredSections;
+      if (!Array.isArray(gaps) || gaps.length !== 0) {
+        throw new Error("Expected an empty uncoveredSections array when supplied.");
+      }
+    }
     const data = checkedMapData(course);
     this.transaction(() => writeMap(this.db, this.learnerId, data));
   };
