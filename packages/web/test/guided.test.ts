@@ -494,3 +494,42 @@ it.each([false, true])(
     }
   },
 );
+
+it("uses only the most recent 15 activities while retaining all observations and hiding IDs", async () => {
+  const s = await setup((items) => {
+    const first = items[0]!;
+    first.topicId = "private-identifier";
+    first.paperStyle = ["with units", "calculation"];
+    first.visualQuote = "Both dimensions are measured with the same ruler.";
+  });
+  try {
+    let continuation: string | undefined;
+    for (let i = 0; i < 17; i++) {
+      s.complete.mockResolvedValueOnce({
+        text: JSON.stringify({ target: 0, kind: "text", prompt: "A shorter explanation " + i }),
+      });
+      const response = await s.send("activity", {
+        consent: true,
+        study: true,
+        instruction: "Please explain it again",
+        continuation,
+      });
+      expect(response.status).toBe(200);
+      continuation = ((await response.json()) as { continuation: string }).continuation;
+    }
+    const raw = s.complete.mock.calls.at(-1)![0].messages[0]!.content;
+    expect(raw).not.toContain("private-identifier");
+    const data = JSON.parse(raw);
+    expect(data.study.recent).toHaveLength(15);
+    expect(data.study.recent[0].prompt).toBe("A shorter explanation 1");
+    expect(data.study.recent.at(-1).prompt).toBe("A shorter explanation 15");
+    expect(data.study.tested).toBe(0);
+    expect(data.targets[0]).toMatchObject({
+      paperStyle: ["with units", "calculation"],
+      visualEvidence: "Both dimensions are measured with the same ruler.",
+    });
+    expect(s.db.prepare("SELECT id FROM answers").all()).toHaveLength(0);
+  } finally {
+    s.db.close();
+  }
+});

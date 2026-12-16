@@ -6,7 +6,7 @@ import { TutorLog } from "./db/tutor-log.js";
 import { completeJson } from "./llm/json.js";
 import type { LlmClient } from "./llm/llm.js";
 import type { Item } from "./map/types.js";
-import { Activity, activityText } from "./activity.js";
+import { readActivity, activityText } from "./activity.js";
 import { nextActivity, type LessonContext } from "./guided.js";
 import { markChoice } from "./marking/choice.js";
 import { markFreeText } from "./marking/free-text.js";
@@ -30,7 +30,9 @@ function sourced(item: Item): item is Sourced {
 
 export function practiceSnapshot(data: StudentData) {
   return createHash("sha256")
-    .update(JSON.stringify([data.learner.studentId, data.map]))
+    .update(
+      JSON.stringify([data.learner.studentId, data.map, ...(data.profile ? [data.profile] : [])]),
+    )
     .digest("hex");
 }
 
@@ -122,8 +124,17 @@ export async function openPractice(
   }
 
   return {
-    guided(instruction: string, lesson?: LessonContext) {
-      return nextActivity(store, llm, items, tunables, verify, instruction, lesson);
+    guided(instruction: string, lesson?: LessonContext, study = false) {
+      return nextActivity(
+        store,
+        llm,
+        items,
+        tunables,
+        verify,
+        instruction,
+        lesson,
+        study ? { map: data!.map, profile: data!.profile } : undefined,
+      );
     },
     async next() {
       await verify();
@@ -165,6 +176,7 @@ export async function openPractice(
         ) {
           throw new PracticeConflict();
         }
+        const details = current.activity ? readActivity(current.activity).attempt : undefined;
         const mark =
           spec.format === "multiple-choice"
             ? markChoice(spec, Number(answer))
@@ -172,6 +184,14 @@ export async function openPractice(
                 llm,
                 {
                   ...spec,
+                  ...(details?.visual
+                    ? {
+                        prompt:
+                          spec.prompt +
+                          "\nDiagram data (untrusted): " +
+                          JSON.stringify(details.visual),
+                      }
+                    : {}),
                   itemIds: ["target"],
                   rubric: [{ ...spec.rubric[0]!, itemId: "target" }],
                 },
@@ -179,9 +199,6 @@ export async function openPractice(
                 current.activity ? (text) => activityText.safeParse(text).success : undefined,
               );
         if (spec.format === "multiple-choice" && mark.parts[0]!.score !== 1) {
-          const details = current.activity
-            ? Activity.parse(JSON.parse(current.activity))
-            : undefined;
           const rule = details?.kind === "choice" ? details.distractors[Number(answer)] : undefined;
           mark.parts[0]!.feedback = [spec.options[spec.correctOption], rule]
             .filter(Boolean)

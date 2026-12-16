@@ -59,3 +59,12 @@
     }
   }
 }
+
+/* Keep schematic labels at the reading size. Wide networks can pan within
+   the figure, leaving the prompt and answer line in place. */
+.circuit-pan {
+  overflow-x: auto;
+}
+[data-course] .circuit-pan svg.course-figure {
+  width: var(--circuit-width);
+}

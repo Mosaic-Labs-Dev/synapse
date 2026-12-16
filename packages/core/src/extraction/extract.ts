@@ -235,6 +235,16 @@ export async function extractMap(
     for (const item of items) item.topicId = inferred.itemTopics[item.id];
   }
 
+  // Only now are both uploaded and inferred topic names available. The path
+  // is descriptive and never changes item identity or IRT topic membership.
+  const titles = new Map(syllabus.topics.map((topic) => [topic.id, topic.title.trim()]));
+  for (const item of items) {
+    const title = item.topicId && titles.get(item.topicId);
+    if (title && item.topicPath && title !== item.topicPath[0]) {
+      item.topicPath = [title, ...item.topicPath];
+    }
+  }
+
   await options.progress?.("papers");
   const papers: PaperResult[] = [];
   for (const { fileName, year } of selected("past-paper")) {

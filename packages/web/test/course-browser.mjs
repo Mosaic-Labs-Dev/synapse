@@ -146,7 +146,6 @@ async function checkUpload() {
   const {
     document,
     Event,
-    KeyboardEvent,
     DataTransfer,
     File,
     Response,
@@ -197,54 +196,47 @@ async function checkUpload() {
     }
   };
   get("welcome").click();
+  get("intro").parentElement.querySelector(".mic").click();
+  check(listening, "Local microphone unavailable");
+  get("intro").value = "Prefer short explanations";
   get("continue").click();
+  check(!listening, "Microphone still active during upload");
   const files = new DataTransfer();
-  files.items.add(new File(["sample"], "Lecture.pdf"));
+  files.items.add(new File(["sample"], "course.zip"));
   get("files").files = files.files;
   get("files").dispatchEvent(new Event("change"));
-  check(!requests.length && get("walkthrough").hidden, "Started before consent");
-  const field = get("sample-answer");
+  check(!requests.length && !get("walkthrough"), "Started before consent or included sample");
+  check(
+    !get("vision").checked && get("files-listed").textContent.includes("ZIP"),
+    "Archive or consent missing",
+  );
   const begin = () => get("course").requestSubmit();
   begin();
-  get("sample-entry").querySelector(".mic").click();
-  check(listening, "Local microphone unavailable");
+  check(
+    requests[0][1].get("profile") === "Prefer short explanations" && !requests[0][1].has("vision"),
+    "Wrong permissions",
+  );
   send({ review: "cancel", topics: ["Topic"] });
   await visible("review");
-  check(!listening && get("walkthrough").hidden, "Sample still active during review");
   get("cancel").click();
   send({ error: "Upload cancelled." });
   await visible("course");
-  check(requests[1][1] === "null" && get("walkthrough").hidden, "Cancellation lost");
+  check(requests[1][1] === "null", "Cancellation lost");
   begin();
-  field.value = "16";
-  get("sample-next").click();
-  check(get("sample-result").textContent === "One byte contains 8 bits.", "Missing correction");
   send({ error: "Try again." });
   await visible("course");
-  check(!field.value && get("walkthrough").hidden, "Failed sample retained");
+  check(get("intro").value === "Prefer short explanations", "Failed upload lost introduction");
+  get("vision").click();
   begin();
-  field.value = "Eight bits";
-  const enter = (options) =>
-    field.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "Enter", cancelable: true, ...options }),
-    );
-  enter({ isComposing: true });
-  enter({ shiftKey: true });
-  check(get("sample-result").hidden, "Early answer");
-  enter();
-  check(get("sample-result").textContent === "✓" && !get("sample-guide").hidden, "No guide");
-  check(requests.length === 4, "Extra request for example");
+  check(requests.length === 4 && requests[3][1].get("vision") === "yes", "Opt-in missing");
   send({ review: "confirm", topics: ["Topic"] });
   await visible("review");
   get("review").requestSubmit();
-  await visible("walkthrough");
-  check(
-    get("sample-entry").hidden && requests[4][1] === "true",
-    "Lost example or submitted sample",
-  );
+  await Promise.resolve();
+  check(requests[4][1] === "true", "Confirmation not sent");
   send({ done: true, warnings: [] });
   await visible("refresh");
-  check(get("walkthrough").hidden && !field.value && requests.length === 5, "Stale example");
+  check(!get("intro").value && requests.length === 5, "Stale introduction or extra call");
 }
 
 // Only this test process has these checks. Use / to try the sample by hand.

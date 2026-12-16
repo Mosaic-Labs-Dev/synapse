@@ -187,7 +187,6 @@ export function mountCourse(root, host) {
   });
 
   function startUpload() {
-    get("intro").value = "";
     show("upload");
     focus(get("files"));
   }
@@ -364,7 +363,7 @@ export function mountCourse(root, host) {
       current = {
         mode: "consent",
         prompt:
-          "Next sends course excerpts, answers and requests to your model. Charges may apply.",
+          "Next shares your introduction, course excerpts, answers, progress and up to 15 recent activities with your model. Tutor requests are saved and shared. Charges may apply.",
       };
       render();
     }

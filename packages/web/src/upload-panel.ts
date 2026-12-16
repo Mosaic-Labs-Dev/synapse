@@ -8,7 +8,7 @@ export function uploadPanel() {
         <fieldset id="selection">
           <label id="drop"
             >drop content
-            <input class="picker" type="file" multiple accept=".pdf,.txt" id="files" />
+            <input class="picker" type="file" multiple accept=".pdf,.txt,.zip" id="files" />
           </label>
           <ul class="quiet" id="files-listed" aria-live="polite"></ul>
           <label class="folder quiet"
@@ -17,34 +17,23 @@ export function uploadPanel() {
           </label>
           <div class="quiet" id="approval" hidden>
             <p>
-              Next sends PDF and text file names and contents to your model, including subfolders.
-              Charges may apply. Other files are skipped.
+              Next shares PDF and text files with your model, including names and files in ZIPs and
+              subfolders. Remove private files first. Charges may apply. Your introduction is saved
+              locally for tutoring.
             </p>
+            <label id="vision-choice" hidden>
+              <input type="checkbox" id="vision" /> Read scans and diagrams. Sends entire PDFs to
+              OpenAI before sorting and costs extra.
+            </label>
             <p>
-              Vanilla does not search online for a syllabus. Check any inferred outline. Comparing
-              lectures may download a local model. A saved course cannot be replaced here.
+              Vanilla does not search online for a syllabus. Comparing lectures may download a local
+              model. A saved course cannot be replaced here.
             </p>
             <button type="submit" class="next" aria-label="Next · Sort files">Next</button>
           </div>
         </fieldset>
       </form>
       <p role="status" id="progress" class="quiet"></p>
-      <form id="walkthrough" hidden autocomplete="off">
-        <label for="sample-answer">Example · How many bits are in one byte?</label>
-        <div class="entry" id="sample-entry">
-          <textarea
-            id="sample-answer"
-            rows="1"
-            placeholder="Try an answer"
-            enterkeyhint="next"
-          ></textarea>
-        </div>
-        <p id="sample-result" role="status" hidden></p>
-        <p id="sample-guide" class="quiet" hidden>
-          Open the logo to guide your next activity. Press Enter to queue your request.
-        </p>
-        <button type="submit" class="next" id="sample-next">Next</button>
-      </form>
       <ul class="quiet" id="notices"></ul>
       <form id="review" hidden>
         <h2 tabindex="-1" id="review-title"></h2>
@@ -67,43 +56,6 @@ const client = html`<script type="module">
   const progress = get("progress");
   const notices = get("notices");
   const review = get("review");
-  // This optional example never submits to a host. Reviews interrupt it,
-  // and a completed or failed upload discards it without recording a mark.
-  const sample = get("walkthrough");
-  const field = get("sample-answer");
-  const result = get("sample-result");
-  function pauseSample() {
-    field.dispatchEvent(new Event("vanilla:pause"));
-    sample.hidden = true;
-  }
-  function showSample() {
-    sample.hidden = false;
-    if (result.hidden) field.focus();
-  }
-  function resetSample() {
-    pauseSample();
-    field.value = "";
-    field.style.height = "";
-    result.textContent = "";
-    result.hidden = get("sample-guide").hidden = true;
-    get("sample-entry").hidden = get("sample-next").hidden = false;
-  }
-  sample.onsubmit = (e) => {
-    e.preventDefault();
-    if (sample.hidden || !result.hidden) return;
-    if (!field.value.trim()) return field.focus();
-    field.dispatchEvent(new Event("vanilla:pause"));
-    const correct = /^(8|eight)(\\s+bits?)?[.!]?$/i.test(field.value.trim());
-    result.textContent = correct ? "✓" : "One byte contains 8 bits.";
-    get("sample-entry").hidden = get("sample-next").hidden = true;
-    result.hidden = get("sample-guide").hidden = false;
-  };
-  field.onkeydown = (event) => {
-    if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.repeat) return;
-    event.preventDefault();
-    sample.requestSubmit();
-  };
-
   const labels = {
     read: "Reading your files…",
     classify: "Sorting files…",
@@ -166,7 +118,6 @@ const client = html`<script type="module">
   }
 
   async function confirmReview(event) {
-    pauseSample();
     get("rows").replaceChildren();
     get("review-title").textContent = event.choices
       ? "Check how your files were sorted"
@@ -198,7 +149,6 @@ const client = html`<script type="module">
       body: JSON.stringify(answer),
     });
     if (!reply.ok) throw new Error("Review expired");
-    if (answer !== null) showSample();
   }
 
   for (const [id, other] of [
@@ -215,12 +165,22 @@ const client = html`<script type="module">
         addText(
           li,
           "b",
-          /\\.pdf$/i.test(file.name) ? "PDF" : /\\.txt$/i.test(file.name) ? "TXT" : "Skip",
+          /\\.pdf$/i.test(file.name)
+            ? "PDF"
+            : /\\.txt$/i.test(file.name)
+              ? "TXT"
+              : /\\.zip$/i.test(file.name)
+                ? "ZIP"
+                : "Skip",
         );
         addText(li, "span", file.name);
       }
       get("recover").hidden = true;
       get("approval").hidden = !files.length;
+      get("vision").checked = false;
+      get("vision-choice").hidden = !Array.from(files).some((file) =>
+        /\\.(pdf|zip)$/i.test(file.name),
+      );
       progress.textContent = "";
       notices.replaceChildren();
     };
@@ -249,11 +209,13 @@ const client = html`<script type="module">
     }
     get("recover").hidden = true;
     const data = new FormData();
+    const profile = get("intro").value.trim();
+    if (profile) data.set("profile", profile);
+    if (get("vision").checked) data.set("vision", "yes");
     for (const file of files) data.append("files", file, file.name);
     get("selection").disabled = true;
     get("course").hidden = true;
     progress.textContent = "Uploading…";
-    showSample();
     const controller = new AbortController();
     try {
       const reply = await fetch("/api/upload/course", {
@@ -282,8 +244,7 @@ const client = html`<script type="module">
             return;
           }
           if (event.done) {
-            // Expose the next step only after all sample state is gone.
-            resetSample();
+            get("intro").value = "";
             for (const message of event.warnings) addText(notices, "li", message);
             progress.textContent = event.warnings.length
               ? "Some material was missed. Check the gaps above before continuing."
@@ -301,7 +262,6 @@ const client = html`<script type="module">
       progress.textContent =
         "Connection interrupted. Reopen to check whether the course was saved.";
     } finally {
-      if (!sample.hidden) resetSample();
       review.hidden = true;
       get("selection").disabled = !get("refresh").hidden;
       get("course").hidden = !get("refresh").hidden;

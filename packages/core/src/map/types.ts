@@ -4,6 +4,7 @@
 // TypeScript type and a runtime check when data is read back from storage.
 
 import { z } from "zod";
+import { PaperStyle } from "../extraction/past-papers.js";
 
 /** Stable ID of an item. IDs never change once created (ADR-0008). */
 export const ItemId = z.string().min(1);
@@ -29,6 +30,10 @@ export const Item = z.object({
   // part of ADR-0009, since the selector picks the question format.
   /** Topic the item belongs to, used by the IRT topic layer (ADR-0010). */
   topicId: z.string().optional(),
+  /** Group names from broad to specific, excluding the item's own label. */
+  topicPath: z.array(z.string().trim().min(1)).min(1).optional(),
+  /** Form cues from uploaded past-paper questions mapped to this item. */
+  paperStyle: z.array(PaperStyle).optional(),
   /**
    * The named idea the item is part of, such as "the discrimination coefficient".
    * Items are atomic; a subtopic groups the items that test different parts of
@@ -37,6 +42,8 @@ export const Item = z.object({
   subtopic: z.string().optional(),
   /** The passage in the student's upload the item was extracted from. */
   sourceQuote: z.string().optional(),
+  /** A page-checked description of a relevant visual, possibly model-transcribed. */
+  visualQuote: z.string().optional(),
   /** The file and pages the item was extracted from. */
   source: SourcePointer.optional(),
   /** One question that tests only this item; enforces the granularity rule (ADR-0009). */

@@ -96,7 +96,12 @@ export function coursePage(
                       const first = await post("example", {});
                       if (first.changed || !snapshot) return { changed: true };
                     }
-                    return post("activity", { consent: true, instruction, continuation });
+                    return post("activity", {
+                      consent: true,
+                      instruction,
+                      continuation,
+                      ...(this.demo ? {} : { study: true }),
+                    });
                   },
                   mark: (token, answer, responseTimeMs) =>
                     post("evaluate", { consent: true, token, answer, responseTimeMs }),

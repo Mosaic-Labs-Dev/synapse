@@ -23,4 +23,6 @@ export interface LlmResponse {
 
 export interface LlmClient {
   complete(request: LlmRequest): Promise<LlmResponse>;
+  /** Optional, explicit consent only. Return JSON notes for each physical page. */
+  readPdf?(bytes: Uint8Array, pageCount: number, withoutText: number[]): Promise<LlmResponse>;
 }

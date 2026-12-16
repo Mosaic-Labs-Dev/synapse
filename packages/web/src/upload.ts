@@ -19,6 +19,7 @@ import {
   type Tunables,
   type UploadedDocument,
 } from "@synapse/core";
+import { selectFiles } from "./archive.js";
 import { pdfDocument } from "./pdf.js";
 
 export interface Upload {
@@ -72,23 +73,15 @@ export function localUpload(dir: string): Upload {
   };
 }
 
-function selectFiles(files: (string | File)[]) {
-  const selected: File[] = [];
-  const skipped: string[] = [];
-  for (const file of files) {
-    if (typeof file === "string" || /[\\/]/.test(file.name))
-      throw new CourseInputError("Choose files with plain filenames.");
-    if (/\.(pdf|txt)$/i.test(file.name)) selected.push(file);
-    else skipped.push(file.name);
-  }
-  return { selected, skipped };
-}
-
-async function document(file: File): Promise<UploadedDocument> {
+async function document(file: File, vision?: LlmClient): Promise<UploadedDocument> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (/\.pdf$/i.test(file.name)) return pdfDocument(file.name, bytes);
-  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  return { name: file.name, pages: text.split("\f") };
+  if (/\.pdf$/i.test(file.name)) return pdfDocument(file.name, bytes, vision);
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return { name: file.name, pages: text.split("\f") };
+  } catch {
+    throw new CourseInputError("Choose text files encoded as UTF-8.");
+  }
 }
 
 // Keep passages, section titles and model-supplied IDs in the local file.
@@ -142,6 +135,8 @@ export function mountUpload(
     }
     const form = await c.req.formData().catch(() => null);
     if (!form) return c.text("Choose the course files again.", 400);
+    const profile = form.get("profile") ?? "";
+    if (typeof profile !== "string") return c.text("Use text for your introduction.", 400);
     c.header("Content-Type", "application/x-ndjson");
     return stream(c, async (out) => {
       const guard = () => {
@@ -176,25 +171,52 @@ export function mountUpload(
         }
       }
       try {
-        const { selected, skipped } = selectFiles(form.getAll("files"));
+        const { selected, skipped } = await selectFiles(form.getAll("files"));
         await send({ step: "read", skipped });
         if (!selected.length)
-          throw new CourseInputError("Choose text-based PDFs or UTF-8 text files.");
-        const files = await Promise.all(selected.map(document));
-        await extractMap(llm, files, emptyMap(), {
-          tunables,
-          embedder,
-          ...(checkpoints ? { checkpoints } : {}),
-          progress: (step) => send({ step }),
-          confirmFiles: (choices, gaps) => review({ choices, gaps }),
-          confirmInferred: async (syllabus) =>
-            (await review({ topics: syllabus.topics.map((t) => t.title) })) === true,
-          async save(course) {
-            await send({ step: "save" });
-            await writer.save(course);
-            await send({ done: true, warnings: coverageReport(course) });
+          throw new CourseInputError(
+            "Choose text-based PDFs or UTF-8 text files, directly or in a ZIP.",
+          );
+        const files: UploadedDocument[] = [];
+        const vision = form.get("vision") === "yes" ? llm : undefined;
+        for (const file of selected) {
+          guard();
+          files.push(await document(file, vision));
+        }
+        // A folder can contain a full term of lectures. Let the core schedule
+        // independent steps but only spend on one model call at a time.
+        // On failure or disconnection, don't dispatch the rest of the queue.
+        let tail: Promise<unknown> = Promise.resolve();
+        let stopped = false;
+        const serial: LlmClient = {
+          complete(request) {
+            const reply = tail.then(() => {
+              guard();
+              if (stopped) throw new Error("Upload stopped");
+              return llm.complete(request);
+            });
+            tail = reply;
+            return reply;
           },
-        });
+        };
+        try {
+          await extractMap(serial, files, emptyMap(), {
+            tunables,
+            embedder,
+            ...(checkpoints ? { checkpoints } : {}),
+            progress: (step) => send({ step }),
+            confirmFiles: (choices, gaps) => review({ choices, gaps }),
+            confirmInferred: async (syllabus) =>
+              (await review({ topics: syllabus.topics.map((t) => t.title) })) === true,
+            async save(course) {
+              await send({ step: "save" });
+              await writer.save(course, profile.trim() || undefined);
+              await send({ done: true, warnings: coverageReport(course) });
+            },
+          });
+        } finally {
+          stopped = true;
+        }
       } catch (error) {
         if (!out.aborted && !c.req.raw.signal.aborted)
           await out.writeln(
@@ -202,7 +224,9 @@ export function mountUpload(
               error:
                 error instanceof CourseInputError
                   ? error.message
-                  : "Could not finish this step. Check the files, model and local storage.",
+                  : error && typeof error === "object" && "status" in error && error.status === 429
+                    ? "Your provider reached a usage limit. Check your quota or retry later."
+                    : "Could not finish this step. Check the files, model and local storage.",
             }),
           );
       }

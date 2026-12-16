@@ -12,6 +12,7 @@ type Review = {
   score: number;
   question: IrtQuestion;
   reviewedAt: string;
+  correction?: string;
   activity?: string;
 };
 type Result = { answer: string; score: number; feedback: string; itemId: string };
@@ -109,7 +110,7 @@ export class PracticeStore {
   history(): Review[] {
     const rows = this.db
       .prepare(
-        `SELECT ${questionFields}, m.score, a.created_at AS reviewedAt
+        `SELECT ${questionFields}, m.score, m.feedback, a.created_at AS reviewedAt
          ${completed} ${questionJoins}
          WHERE p.learner_id = ? AND p.course_digest = ? ORDER BY p.position`,
       )
@@ -125,6 +126,7 @@ export class PracticeStore {
         itemId: spec.itemIds[0]!,
         score,
         reviewedAt: reviewedAt.data,
+        ...(score < 1 && typeof row.feedback === "string" ? { correction: row.feedback } : {}),
         ...(activity === undefined ? {} : { activity }),
         question: {
           id,

@@ -1,8 +1,18 @@
-import { Activity, courseText, generateActivity, type ActivityRequest } from "./activity.js";
+import {
+  type Activity,
+  activityText,
+  courseText,
+  generateActivity,
+  guidance,
+  readActivity,
+  recentLimit,
+  type ActivityRequest,
+} from "./activity.js";
 import { PracticeConflict, type PracticeStore } from "./db/practice-store.js";
 import type { FsrsState } from "./learner/types.js";
 import type { LlmClient } from "./llm/llm.js";
-import type { Item } from "./map/types.js";
+import { studyTree, type StudyLeaf } from "./map/study-tree.js";
+import type { CourseMap, Item } from "./map/types.js";
 import { reviewFsrs } from "./model/fsrs.js";
 import { startingAbility, updateAbility } from "./model/irt.js";
 import type { QuestionSpec } from "./queue/types.js";
@@ -11,10 +21,108 @@ import type { Tunables } from "./tunables/tunables.js";
 type Sourced = Item & { sourceQuote: string };
 type History = ReturnType<PracticeStore["history"]>;
 type Pending = NonNullable<ReturnType<PracticeStore["pending"]>>;
-export type LessonContext = { kind: Activity["kind"]; itemId: string };
+type Study = NonNullable<ActivityRequest["study"]>;
+type Recent = Study["recent"][number];
+export type LessonContext = { kind: Activity["kind"]; itemId: string; turns?: Recent[] };
+type StudyInput = { map: CourseMap; profile: string | undefined };
+
+function studyInfo(input: StudyInput, history: History) {
+  const tree = studyTree(input.map, history);
+  const labels = new Map(input.map.items.map((item) => [item.id, item.label]));
+  function describe(id: string) {
+    const label = labels.get(id);
+    return label && courseText.safeParse(label).success
+      ? [{ label, lastScore: tree.get(id)?.lastScore ?? null }]
+      : [];
+  }
+  function group(leaf: StudyLeaf) {
+    const groups = new Map<string | number, string[]>();
+    for (const edge of leaf.prerequisites) {
+      if (edge.ambiguous) continue;
+      // A group is a disjunction. Unnamed requirements stand alone.
+      const key = edge.anyOfGroup ?? groups.size;
+      groups.set(key, [...(groups.get(key) ?? []), edge.from]);
+    }
+    return [...groups.values()];
+  }
+  const ready = new Set<string>();
+  for (const [id, leaf] of tree) {
+    if (group(leaf).every((ids) => ids.some((pre) => tree.get(pre)?.lastScore === 1)))
+      ready.add(id);
+  }
+  return {
+    ready,
+    details(item: Sourced) {
+      const leaf = tree.get(item.id)!;
+      return {
+        ...(item.visualQuote && courseText.safeParse(item.visualQuote).success
+          ? { visualEvidence: item.visualQuote }
+          : {}),
+        branch: leaf.ancestors.filter(
+          (node) =>
+            (item.topicPath || node.label !== item.topicId) &&
+            courseText.safeParse(node.label).success,
+        ),
+        prerequisites: group(leaf)
+          .map((ids) => ids.flatMap(describe))
+          .filter((g) => g.length),
+        related: leaf.learnTogether.flatMap(describe),
+        ...(item.paperStyle?.length ? { paperStyle: item.paperStyle } : {}),
+      };
+    },
+  };
+}
+
+function context(
+  history: History,
+  items: Sourced[],
+  profile: string | undefined,
+  instruction: string,
+  lesson: LessonContext | undefined,
+  previous: ActivityRequest["previous"],
+  firstVisits: number,
+): Study {
+  const recent: Recent[] = [];
+  for (const row of history.slice(-recentLimit)) {
+    if (!row.activity) continue;
+    const record = readActivity(row.activity);
+    if (record.lessons) recent.push(...record.lessons);
+    recent.push({
+      kind: record.attempt.kind,
+      prompt: record.attempt.prompt,
+      score: row.score,
+      ...(row.correction && activityText.safeParse(row.correction).success
+        ? { correction: row.correction }
+        : {}),
+      ...(record.instruction ? { instruction: record.instruction } : {}),
+    });
+  }
+  if (lesson?.turns) recent.push(...lesson.turns);
+  const last = history.at(-1);
+  const before = history.at(-2);
+  // One direct intervention per miss. If it didn't stick, make room for
+  // another idea before trying that item again. No invented observations.
+  const missed = last && last.score < 1 && (before?.itemId !== last.itemId || before.score === 1);
+  const plan = instruction
+    ? "choose"
+    : lesson
+      ? "check"
+      : missed && previous
+        ? "reteach"
+        : firstVisits === 0
+          ? "introduce"
+          : "choose";
+  return {
+    recent: recent.slice(-recentLimit),
+    total: items.length,
+    tested: new Set(history.map((h) => h.itemId)).size,
+    plan,
+    ...(profile && guidance.safeParse(profile).success ? { profile } : {}),
+  };
+}
 
 function saved(raw: string) {
-  return Activity.parse(JSON.parse(raw));
+  return readActivity(raw).attempt;
 }
 
 // Keep provider input small. Include the preferred item, the previous topic and
@@ -25,7 +133,9 @@ function candidates(
   tunables: Tunables,
   instruction: string,
   lesson?: LessonContext,
+  study?: StudyInput,
 ) {
+  const info = study && studyInfo(study, history);
   const prior = startingAbility(tunables);
   const state = new Map(
     items.map((item) => [
@@ -86,6 +196,7 @@ function candidates(
       (a, b) =>
         Number(memory(b) === "due") - Number(memory(a) === "due") ||
         a.visits - b.visits ||
+        (info ? Number(info.ready.has(b.item.id)) - Number(info.ready.has(a.item.id)) : 0) ||
         a.ability.mean - b.ability.mean,
     );
   if (!ordered.length) return undefined;
@@ -104,7 +215,13 @@ function candidates(
   let named: typeof first | undefined;
   if (wanted.size)
     for (const candidate of ordered) {
-      const labels = new Set(words(candidate.item.label + " " + (candidate.item.subtopic ?? "")));
+      const labels = new Set(
+        words(
+          [candidate.item.label, candidate.item.subtopic, ...(candidate.item.topicPath ?? [])].join(
+            " ",
+          ),
+        ),
+      );
       const matches = [...labels].filter((word) => wanted.has(word)).length;
       if (matches > best) {
         best = matches;
@@ -117,6 +234,7 @@ function candidates(
   const targets: ActivityRequest["targets"] = choices.map(
     ({ item, visits, card, lastScore }, key) => ({
       key,
+      ...(info?.details(item) ?? {}),
       label: item.label,
       passage: item.sourceQuote,
       visits,
@@ -152,12 +270,13 @@ export async function nextActivity(
   verify: () => Promise<void>,
   instruction: string,
   lesson?: LessonContext,
+  study?: StudyInput,
 ) {
   await verify();
   const pending = store.pending();
   if (pending) return { view: visible(pending), usedInstruction: false };
   const history = store.history();
-  const selection = candidates(items, history, tunables, instruction, lesson);
+  const selection = candidates(items, history, tunables, instruction, lesson, study);
   if (!selection) return { view: { done: true as const }, usedInstruction: false };
   const { choices, targets, previous } = selection;
   // Re-present the very same stored card when it falls due. A different
@@ -172,6 +291,19 @@ export async function nextActivity(
         targets: targets.map((t) => (t.memory === "due" ? { ...t, memory: "waiting" } : t)),
         instruction,
         turn: history.length,
+        ...(study
+          ? {
+              study: context(
+                history,
+                items,
+                study.profile,
+                instruction,
+                lesson,
+                previous,
+                targets[0]!.visits,
+              ),
+            }
+          : {}),
         ...(previous ? { previous } : {}),
       });
   await verify();
@@ -186,7 +318,22 @@ export async function nextActivity(
         prompt: activity.prompt,
         ...("visual" in activity && activity.visual ? { visual: activity.visual } : {}),
       },
-      lesson: { kind: activity.kind, itemId: item.id },
+      lesson: {
+        kind: activity.kind,
+        itemId: item.id,
+        ...(study
+          ? {
+              turns: [
+                ...(lesson?.turns ?? []),
+                {
+                  kind: activity.kind,
+                  prompt: activity.prompt,
+                  ...(instruction ? { instruction } : {}),
+                },
+              ].slice(-recentLimit),
+            }
+          : {}),
+      },
       usedInstruction: true,
     };
   }
@@ -217,7 +364,15 @@ export async function nextActivity(
     spec,
     activity.difficulty,
     history.length,
-    JSON.stringify(activity),
+    JSON.stringify(
+      study && (instruction || lesson?.turns)
+        ? {
+            attempt: activity,
+            ...(instruction ? { instruction } : {}),
+            ...(lesson?.turns ? { lessons: lesson.turns } : {}),
+          }
+        : activity,
+    ),
   );
   return { view: visible(current), usedInstruction: true };
 }

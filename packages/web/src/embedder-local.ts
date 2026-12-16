@@ -34,7 +34,7 @@ export class LocalEmbedder implements Embedder {
 }
 
 /**
- * The embedder the pipeline uses: MiniLM-L6, quantised. On Electronics B it
+ * The embedder the pipeline uses: MiniLM-L6, quantised. In the #57 evaluation it
  * matched OpenAI's text-embedding-3-small at finding duplicates (#57), with
  * no API key and no cost.
  */

@@ -32,19 +32,15 @@ export function mountPractice(
       const input: unknown = await c.req.json().catch(() => null);
       const invalid = () => c.text("Invalid practice request.", 400);
       if (!input || typeof input !== "object" || Array.isArray(input)) return invalid();
-      const { consent, token, answer, responseTimeMs, instruction, continuation } = input as Record<
-        string,
-        unknown
-      >;
+      const { consent, token, answer, responseTimeMs, instruction, continuation, study } =
+        input as Record<string, unknown>;
       if (
         consent !== true ||
         Object.keys(input).length !==
           (action === "practice"
             ? 1
             : action === "activity"
-              ? continuation === undefined
-                ? 2
-                : 3
+              ? 2 + Number(continuation !== undefined) + Number(study === true)
               : 4)
       )
         return invalid();
@@ -63,7 +59,7 @@ export function mountPractice(
           if (lesson && continuation === undefined)
             return c.json({ ...lesson.view, usedInstruction: false });
           if (lesson && continuation !== lesson.continuation) throw new PracticeConflict();
-          const next = await practice.guided(instruction.trim(), lesson?.context);
+          const next = await practice.guided(instruction.trim(), lesson?.context, study === true);
           const view = next.view;
           lesson = undefined;
           if ("done" in view) return c.json(view);

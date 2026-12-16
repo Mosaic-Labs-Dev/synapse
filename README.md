@@ -6,7 +6,7 @@ An open-source AI tutor that prepares a student for a specific exam. It aims for
 
 > The project was previously called Synapse. Package names (`@synapse/*`) and environment variables (`SYNAPSE_*`) keep the old name until they are renamed in code.
 
-**[Try guided study](packages/web/COURSE.md)** on Node.js 24 or newer. On Windows, extract the ZIP and open **Vanilla Demo.cmd**. The sample needs no key. For live AI marking and your own PDFs, place your private `.env` next to `package.json` and open **Vanilla Study.cmd**. See [Use your own course](packages/web/COURSE.md#use-your-own-course).
+**[Study your own course](packages/web/COURSE.md#use-your-own-course)** with Node.js 24 or newer. On Windows, extract the whole ZIP, put your private `.env` beside `package.json` and open **Vanilla Study.cmd**. It starts empty in a fresh folder. Choose your own ZIP, PDFs or text files. Model calls can cost money. [The offline example](packages/web/COURSE.md#try-the-demo) has a separate launcher.
 
 ## How it works
 

@@ -8,6 +8,7 @@ import { QuestionQueue } from "../queue/types.js";
 /** Everything stored for one student. */
 export const StudentData = z.object({
   map: CourseMap,
+  profile: z.string().optional(),
   learner: LearnerRecord,
   queue: QuestionQueue,
 });
