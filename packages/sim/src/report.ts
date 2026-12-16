@@ -40,11 +40,17 @@ export interface PairedStat {
   high: number;
 }
 
-// Older JSONL results lack these two fields. Keep unknown settings separate from explicit ones.
-type LaterFields = "world" | "endOnWin";
+// Older JSONL results lack these fields. Keep unknown settings separate from explicit ones.
+type LaterFields = "world" | "endOnWin" | "markingError" | "misMarked";
 export type ReportRow = Omit<Row, LaterFields> & Partial<Pick<Row, LaterFields>>;
 
 export function cellKey(row: ReportRow): string {
+  const key = baseKey(row);
+  return row.markingError ? `${key}, marking error ${JSON.stringify(row.markingError)}` : key;
+}
+
+// The cell without its marking errors: the error-free run it is compared with.
+function baseKey(row: ReportRow): string {
   return [
     row.model,
     `${row.daysToExam} days`,
@@ -139,6 +145,59 @@ function mean(values: number[]): number {
   return values.length ? values.reduce((a, b) => a + b, 0) / values.length : NaN;
 }
 
+/** One rule under marking errors against the same rule and students marked without error. */
+export interface MarkingErrorStat extends PairedStat {
+  cell: string;
+  policy: string;
+  markingError: string;
+  /** Share of answers whose mark disagreed with the true answer. */
+  misMarkedShare: number;
+}
+
+/** Paired difference in exam marks caused by marking errors (#178), per rule and cell. */
+export function markingErrorEffects(rows: readonly ReportRow[]): MarkingErrorStat[] {
+  const clean = new Map<string, ReportRow>();
+  for (const row of rows) {
+    if (!row.markingError) clean.set(`${baseKey(row)}\n${row.policy}\n${row.student}`, row);
+  }
+  const groups = new Map<string, { rows: ReportRow[]; diffs: number[] }>();
+  for (const row of rows.toSorted((a, b) => a.student - b.student)) {
+    if (!row.markingError) continue;
+    const key = [baseKey(row), row.policy, JSON.stringify(row.markingError)].join("\n");
+    if (!groups.has(key)) groups.set(key, { rows: [], diffs: [] });
+    const group = groups.get(key)!;
+    group.rows.push(row);
+    const base = clean.get(`${baseKey(row)}\n${row.policy}\n${row.student}`);
+    if (base && base.heldOutPaper === row.heldOutPaper)
+      group.diffs.push(row.examMarks - base.examMarks);
+  }
+  const stats: MarkingErrorStat[] = [];
+  for (const [key, { rows: runs, diffs }] of groups) {
+    const [cell, policy, markingError] = key.split("\n") as [string, string, string];
+    const n = diffs.length;
+    const m = n ? diffs.reduce((a, b) => a + b, 0) / n : NaN;
+    const sd = n > 1 ? Math.sqrt(diffs.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1)) : NaN;
+    const half = (1.96 * sd) / Math.sqrt(n);
+    const questions = runs.reduce((a, r) => a + r.questions, 0);
+    const misMarked = runs.reduce((a, r) => a + (r.misMarked ?? 0), 0);
+    stats.push({
+      cell,
+      policy,
+      markingError,
+      n,
+      meanDifference: m,
+      low: m - half,
+      high: m + half,
+      misMarkedShare: questions ? misMarked / questions : NaN,
+    });
+  }
+  return stats.sort((a, b) =>
+    [a.cell, a.policy, a.markingError].join("\n") < [b.cell, b.policy, b.markingError].join("\n")
+      ? -1
+      : 1,
+  );
+}
+
 /** A markdown report: per-cell summaries and the ADR comparisons. */
 export function renderReport(rows: readonly ReportRow[], targets: readonly number[]): string {
   const lines: string[] = ["# Selector simulation results", ""];
@@ -177,6 +236,32 @@ export function renderReport(rows: readonly ReportRow[], targets: readonly numbe
     }
     for (const [key, count] of [...insufficient].sort()) {
       lines.push(`| ${tableCell(key)} | ${count} | – | – | insufficient pairs |`);
+    }
+    lines.push("");
+  }
+
+  const marking = markingErrorEffects(rows);
+  if (marking.length > 0) {
+    lines.push(
+      "## Marking errors (paired difference in exam marks against error-free marking, 95% interval)",
+      "",
+      "| Cell without errors | Rule | Marking error | Mis-marked answers | Pairs | Difference | 95% interval | Result |",
+      "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    );
+    for (const m of marking) {
+      const result = m.n < 2 ? "insufficient pairs" : verdict(m);
+      lines.push(
+        `| ${[
+          tableCell(m.cell),
+          tableCell(m.policy),
+          tableCell(m.markingError),
+          Number.isFinite(m.misMarkedShare) ? `${fmt(100 * m.misMarkedShare, 1)}%` : "–",
+          m.n,
+          m.n < 2 ? "–" : fmt(m.meanDifference),
+          m.n < 2 ? "–" : `${fmt(m.low)} to ${fmt(m.high)}`,
+          result,
+        ].join(" | ")} |`,
+      );
     }
     lines.push("");
   }
