@@ -4,7 +4,7 @@ import { completeJson, extractJson, FakeLlm, LlmOutputError } from "../src/index
 
 const schema = z.object({ sourceQuote: z.string() });
 const quote = {
-  sourceQuote: 'Read "this":\n```ts\nconst flag = true;\n```\nA trailing backslash \\',
+  sourceQuote: 'A double quote ("):\n```ts\nconst flag = true;\n```\nA trailing backslash \\',
 };
 const json = JSON.stringify(quote);
 
@@ -25,6 +25,10 @@ describe("JSON replies containing Markdown", () => {
     for (const value of [example, [example], { sourceQuote: example }]) {
       expect(extractJson(JSON.stringify(value))).toEqual(value);
     }
+  });
+
+  it("rejects a truncated object even when it contains a valid example", () => {
+    expect(() => extractJson('{"sourceQuote":"Use ```true``` here"')).toThrow(SyntaxError);
   });
 
   it("asks for another reply when the first block is broken", async () => {
