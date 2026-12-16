@@ -52,13 +52,28 @@ Reply with only a JSON object:
 {"courseTitle": string, "academicYear": string or null, "examFormat": string or null,
  "topics": [{"id": short lowercase-hyphenated id, "title": string, "summary": what it covers, "lectures": [the lectures that cover it, as named in the syllabus]}]}`;
 
+const OnlineContent = SyllabusContent.extend({
+  university: z.string().trim().nullish(),
+  paper: z.string().trim().nullish(),
+  academicYear: SyllabusContent.shape.academicYear.transform((year) => year?.trim() || null),
+});
+const PAGE_SYSTEM = `${SYSTEM}
+The user supplies a page title and text as JSON. Include two more top-level fields:
+"university" (institution) and "paper" (exam paper name or code).
+Use only names stated on the page. Return null for each missing field or year.`;
+
 class DuplicateTopicIdError extends Error {}
 
-async function readContent(llm: LlmClient, text: string): Promise<SyllabusContent> {
+async function readContent<T extends SyllabusContent>(
+  llm: LlmClient,
+  text: string,
+  system: string,
+  schema: z.ZodType<T>,
+): Promise<T> {
   const content = await completeJson(
     llm,
-    { system: SYSTEM, messages: [{ role: "user", content: text }], maxTokens: 16000 },
-    SyllabusContent,
+    { system, messages: [{ role: "user", content: text }], maxTokens: 16000 },
+    schema,
   );
   const ids = content.topics.map((t) => t.id);
   if (new Set(ids).size !== ids.length) {
@@ -70,7 +85,7 @@ async function readContent(llm: LlmClient, text: string): Promise<SyllabusConten
 /** Reads the topic outline from an uploaded syllabus. */
 export async function readSyllabus(llm: LlmClient, doc: UploadedDocument): Promise<Syllabus> {
   const text = doc.pages.map((page, i) => `--- page ${i + 1} ---\n${page}`).join("\n");
-  const content = await readContent(llm, text);
+  const content = await readContent(llm, text, SYSTEM, SyllabusContent);
   return { ...content, source: "uploaded", fileName: doc.name };
 }
 
@@ -83,11 +98,20 @@ const SyllabusQuery = z.object({
 export type SyllabusQuery = z.infer<typeof SyllabusQuery>;
 
 const SyllabusPage = z.object({
-  url: z.string().refine((value) => {
-    // The URL will be shown for confirmation. Reject ambiguous spellings and user info.
-    if (!/^https?:\/\/[^/]/i.test(value) || /[\s\\]/.test(value)) return false;
+  url: z.string().transform((value, ctx) => {
     const url = URL.parse(value);
-    return url !== null && !url.username && !url.password;
+    if (
+      !/^https?:\/\/[^/]/i.test(value) ||
+      /[\s\\]/.test(value) ||
+      !url ||
+      url.username ||
+      url.password
+    ) {
+      ctx.addIssue({ code: "custom", message: "Expected an HTTP(S) URL without credentials." });
+      return z.NEVER;
+    }
+    // Show and retain the same canonical URL, including the ASCII form of the host.
+    return url.href;
   }),
   title: z.string(),
   text: z.string().refine((text) => text.trim() !== ""),
@@ -102,21 +126,68 @@ export interface SyllabusSearch {
 export type SyllabusSearchResult =
   | {
       status: "candidate";
-      /** Show the requested details alongside the actual page and extracted fields. */
+      /** Student input. Show separately from the page and model's reading below. */
       requested: Readonly<SyllabusQuery>;
       title: string;
       url: string;
+      university: string | null;
       courseTitle: string;
+      paper: string | null;
       academicYear: string | null;
       answer(decision: "confirm" | "reject"): Promise<SyllabusSearchResult>;
     }
   | { status: "confirmed"; syllabus: Extract<Syllabus, { source: "found-online" }> }
-  | { status: "not-found"; reason: "no-results" | "no-valid-pages" | "all-rejected" };
+  | {
+      status: "not-found";
+      reason: "no-results" | "no-valid-pages" | "all-rejected" | "failed-pages-skipped";
+    };
+
+type Resume = (action: "retry" | "skip") => Promise<SyllabusSearchResult>;
+
+/**
+ * The model call failed. Inspect cause locally and stop on a provider problem.
+ * For a page-specific failure the caller can explicitly retry or skip once.
+ */
+export class SyllabusPageReadError extends Error {
+  readonly resume: Resume;
+
+  constructor(
+    readonly url: string,
+    cause: unknown,
+    resume: Resume,
+  ) {
+    super(cause instanceof Error ? cause.message : "Could not read a syllabus page.", { cause });
+    this.name = "SyllabusPageReadError";
+    let resumed = false;
+    this.resume = async (action) => {
+      if (resumed) throw new Error("This page failure has already been handled.");
+      if (action !== "retry" && action !== "skip") throw new TypeError("Choose retry or skip.");
+      resumed = true;
+      return resume(action);
+    };
+  }
+}
+
+// Wrap only failures from the client. Even a client throwing LlmOutputError is
+// distinct from completeJson rejecting an invalid reply and moving on.
+function pageReader(llm: LlmClient, url: string, resume: Resume): LlmClient {
+  return {
+    async complete(request) {
+      try {
+        return await llm.complete(request);
+      } catch (cause) {
+        throw new SyllabusPageReadError(url, cause, resume);
+      }
+    },
+  };
+}
 
 /**
  * When there is no upload, ask the student to check one candidate at a time
  * (ADR-0023). Keep the pending result in core and send only its display fields
- * to the UI. On "not-found" the caller can fall back to inferSyllabus.
+ * to the UI. Before confirmation the search provider gets the course details
+ * and the student's model gets each attempted page's title and text.
+ * On "not-found" the caller can fall back to inferSyllabus.
  */
 export async function findSyllabusOnline(
   llm: LlmClient,
@@ -124,30 +195,49 @@ export async function findSyllabusOnline(
   search: SyllabusSearch,
 ): Promise<SyllabusSearchResult> {
   const requested = Object.freeze(SyllabusQuery.parse(query));
-  const pages = await search.search(requested);
-  if (!Array.isArray(pages)) throw new TypeError("Expected a list of syllabus pages.");
-  if (pages.length === 0) return { status: "not-found", reason: "no-results" };
+  const results = await search.search(requested);
+  if (!Array.isArray(results)) throw new TypeError("Expected a list of syllabus pages.");
+  if (results.length === 0) return { status: "not-found", reason: "no-results" };
+
+  // Snapshot each page so a retry cannot silently switch to another result.
+  const pages = results.flatMap((result) => {
+    const page = SyllabusPage.safeParse(result);
+    return page.success ? [page.data] : [];
+  });
+  let skippedFailure = false;
+  let rejected = false;
 
   async function next(start: number): Promise<SyllabusSearchResult> {
     for (let i = start; i < pages.length; i++) {
-      const page = SyllabusPage.safeParse(pages[i]);
-      if (!page.success) continue;
-      const { title, url, text } = page.data;
-      let content: SyllabusContent;
+      const { title, url, text } = pages[i]!;
+      const reader = pageReader(llm, url, (action) => {
+        if (action === "retry") return next(i);
+        skippedFailure = true;
+        return next(i + 1);
+      });
+      let extracted: z.infer<typeof OnlineContent>;
       try {
-        content = await readContent(llm, JSON.stringify({ title, text }));
+        extracted = await readContent(
+          reader,
+          JSON.stringify({ title, text }),
+          PAGE_SYSTEM,
+          OnlineContent,
+        );
       } catch (error) {
         if (error instanceof LlmOutputError || error instanceof DuplicateTopicIdError) continue;
         throw error;
       }
 
+      const { university, paper, ...content } = extracted;
       let answered = false;
       return {
         status: "candidate",
         requested,
         title,
         url,
+        university: university || null,
         courseTitle: content.courseTitle,
+        paper: paper || null,
         academicYear: content.academicYear,
         async answer(decision) {
           if (answered) throw new Error("This candidate has already been answered.");
@@ -155,7 +245,10 @@ export async function findSyllabusOnline(
             throw new TypeError("Choose confirm or reject.");
           }
           answered = true;
-          if (decision === "reject") return next(i + 1);
+          if (decision === "reject") {
+            rejected = true;
+            return next(i + 1);
+          }
           return {
             status: "confirmed",
             syllabus: { ...content, source: "found-online", fileName: null, sourceUrl: url },
@@ -163,7 +256,8 @@ export async function findSyllabusOnline(
         },
       };
     }
-    return { status: "not-found", reason: start === 0 ? "no-valid-pages" : "all-rejected" };
+    if (skippedFailure) return { status: "not-found", reason: "failed-pages-skipped" };
+    return { status: "not-found", reason: rejected ? "all-rejected" : "no-valid-pages" };
   }
 
   return next(0);
