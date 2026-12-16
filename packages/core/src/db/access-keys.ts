@@ -19,6 +19,9 @@ export class AccessKeys {
   /**
    * Issue a new key. With no learner, a new learner is created for it.
    * Returns the key in plain text: it is not stored and can't be shown again.
+   * An extra key can go only to a learner who was issued one before. That
+   * keeps the local stdio learner, who never holds a key, out of reach over
+   * HTTP (ADR-0126).
    */
   issue(learnerId?: string): { learnerId: string; key: string } {
     const key = randomBytes(ACCESS_KEY_BYTES).toString("base64url");
@@ -26,6 +29,9 @@ export class AccessKeys {
     this.db.exec("SAVEPOINT issue_key");
     try {
       const learner = learnerId ?? uuidv7();
+      if (learnerId && !this.hasKeys(learnerId)) {
+        throw new Error("Only a learner who already holds an access key can be given another.");
+      }
       if (!learnerId) {
         this.db
           .prepare("INSERT INTO learners (id, created_at, updated_at) VALUES (?, ?, ?)")
@@ -49,15 +55,33 @@ export class AccessKeys {
   learnerFor(key: string): string | undefined {
     if (!key) return undefined;
     const row = this.db
-      .prepare("SELECT learner_id AS learnerId FROM access_keys WHERE key_sha256 = ?")
+      .prepare(
+        "SELECT learner_id AS learnerId FROM access_keys WHERE key_sha256 = ? AND revoked_at IS NULL",
+      )
       .get(digest(key)) as { learnerId: string } | undefined;
     return row?.learnerId;
   }
 
-  /** Stop accepting a key. Returns whether a key was removed. */
+  /**
+   * Stop accepting a key. The row stays, marked revoked, so its learner is
+   * still known to hold keys. Returns whether a live key was revoked.
+   */
   revoke(key: string): boolean {
+    const now = utcNow();
     return (
-      this.db.prepare("DELETE FROM access_keys WHERE key_sha256 = ?").run(digest(key)).changes > 0
+      this.db
+        .prepare(
+          "UPDATE access_keys SET revoked_at = ?, updated_at = ? WHERE key_sha256 = ? AND revoked_at IS NULL",
+        )
+        .run(now, now, digest(key)).changes > 0
+    );
+  }
+
+  /** Whether the learner was ever issued a key, revoked or not. */
+  private hasKeys(learnerId: string): boolean {
+    return (
+      this.db.prepare("SELECT 1 FROM access_keys WHERE learner_id = ? LIMIT 1").get(learnerId) !==
+      undefined
     );
   }
 }

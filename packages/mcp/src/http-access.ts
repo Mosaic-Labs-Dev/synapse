@@ -7,7 +7,9 @@
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { hostHeaderValidation, originValidation } from "@modelcontextprotocol/node";
+import type { McpServer } from "@modelcontextprotocol/server";
 import type { AccessKeys } from "@synapse/core";
+import { createServer, type Deps } from "./server.js";
 
 const LOCALHOST = ["localhost", "127.0.0.1", "[::1]"];
 
@@ -21,9 +23,10 @@ export interface HttpAccessConfig {
 }
 
 function list(value: string | undefined): string[] | undefined {
+  // URL hostnames are lower case, and the SDK compares them exactly.
   const names = value
     ?.split(",")
-    .map((name) => name.trim())
+    .map((name) => name.trim().toLowerCase())
     .filter(Boolean);
   return names?.length ? names : undefined;
 }
@@ -74,5 +77,22 @@ export function httpAccessGuard(config: HttpAccessConfig, keys: AccessKeys): Gua
       scopes: [],
     };
     return true;
+  };
+}
+
+/**
+ * The MCP server factory for HTTP: one server per request, for the student the
+ * guard identified. It throws rather than fall back to the local stdio
+ * student if `authInfo.clientId` is ever missing, so a wiring fault fails
+ * closed.
+ */
+export function httpServerFactory(
+  deps: Deps,
+): (ctx: { authInfo?: { clientId?: string } }) => McpServer {
+  return ({ authInfo }) => {
+    const learnerId = authInfo?.clientId;
+    if (!learnerId)
+      throw new Error("No student for this HTTP request: the access guard must run first.");
+    return createServer(deps, learnerId);
   };
 }

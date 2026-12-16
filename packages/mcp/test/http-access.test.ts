@@ -4,8 +4,12 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { AccessKeys, loadTunables, MemoryStore, openDatabase, TutorLog } from "@synapse/core";
-import { bearerKey, httpAccessConfig, httpAccessGuard } from "../src/http-access.js";
-import { createServer } from "../src/server.js";
+import {
+  bearerKey,
+  httpAccessConfig,
+  httpAccessGuard,
+  httpServerFactory,
+} from "../src/http-access.js";
 
 async function start(env: NodeJS.ProcessEnv = {}) {
   const db = openDatabase(":memory:");
@@ -13,9 +17,7 @@ async function start(env: NodeJS.ProcessEnv = {}) {
   const tutorLog = new TutorLog(db);
   const deps = { store: new MemoryStore(), tunables: await loadTunables(), tutorLog };
   const allow = httpAccessGuard(httpAccessConfig(env), keys);
-  const handle = toNodeHandler(
-    createMcpHandler(({ authInfo }) => createServer(deps, authInfo?.clientId)),
-  );
+  const handle = toNodeHandler(createMcpHandler(httpServerFactory(deps)));
   const server: Server = createHttpServer((req, res) => {
     if (!allow(req, res)) return;
     void handle(req, res);
@@ -64,7 +66,7 @@ describe("httpAccessConfig", () => {
   it("reads the self-hoster's hosts, origins and bind address", () => {
     expect(
       httpAccessConfig({
-        SYNAPSE_ALLOWED_HOSTS: " tutor.example.org, localhost ,",
+        SYNAPSE_ALLOWED_HOSTS: " Tutor.Example.org, localhost ,",
         SYNAPSE_BIND_HOST: "0.0.0.0",
       }),
     ).toEqual({
@@ -75,6 +77,21 @@ describe("httpAccessConfig", () => {
     expect(httpAccessConfig({ SYNAPSE_ALLOWED_ORIGINS: "app.example.org" }).allowedOrigins).toEqual(
       ["app.example.org"],
     );
+  });
+});
+
+describe("httpServerFactory", () => {
+  it("fails closed when the request has no student", async () => {
+    const db = openDatabase(":memory:");
+    const deps = {
+      store: new MemoryStore(),
+      tunables: await loadTunables(),
+      tutorLog: new TutorLog(db),
+    };
+    const factory = httpServerFactory(deps);
+    expect(() => factory({})).toThrow(/access guard/);
+    expect(() => factory({ authInfo: {} })).toThrow(/access guard/);
+    expect(db.prepare("SELECT id FROM learners").all()).toEqual([]);
   });
 });
 
@@ -158,6 +175,35 @@ describe("AccessKeys", () => {
     expect(rows).toHaveLength(1);
     expect(new AccessKeys(db).learnerFor(key)).toBe(learnerId);
     expect(new AccessKeys(db).learnerFor("")).toBeUndefined();
+  });
+
+  it("never makes a key holder the local stdio student", () => {
+    const db = openDatabase(":memory:");
+    const keys = new AccessKeys(db);
+    const log = new TutorLog(db);
+    // Keys issued on a fresh database, before stdio has run.
+    const remote = keys.issue();
+    const local = log.localLearner();
+    expect(local).not.toBe(remote.learnerId);
+    // A later key and a revoked one don't change who the stdio student is.
+    const later = keys.issue();
+    expect(keys.revoke(later.key)).toBe(true);
+    expect(keys.revoke(remote.key)).toBe(true);
+    expect(log.localLearner()).toBe(local);
+    // The stdio student can't be handed a key.
+    expect(() => keys.issue(local)).toThrow();
+    expect(
+      db.prepare("SELECT count(*) AS n FROM access_keys WHERE learner_id = ?").get(local),
+    ).toEqual({ n: 0 });
+  });
+
+  it("keeps a revoked key out for good", () => {
+    const db = openDatabase(":memory:");
+    const keys = new AccessKeys(db);
+    const { key } = keys.issue();
+    expect(keys.revoke(key)).toBe(true);
+    expect(keys.revoke(key)).toBe(false);
+    expect(keys.learnerFor(key)).toBeUndefined();
   });
 
   it("can add a key for an existing student and deletes keys with the learner", () => {

@@ -20,10 +20,19 @@ export interface LoggedNote {
 export class TutorLog {
   constructor(private readonly db: DatabaseSync) {}
 
-  /** The learner for a local install: created on first use, then reused. */
+  /**
+   * The learner for a local install: created on first use, then reused. A
+   * learner who was ever issued an access key is a self-hosted student and is
+   * never chosen, so stdio and HTTP students stay separate (ADR-0126).
+   */
   localLearner(): string {
-    const row = this.db.prepare("SELECT id FROM learners ORDER BY id LIMIT 1").get() as
-      { id: string } | undefined;
+    const row = this.db
+      .prepare(
+        `SELECT id FROM learners
+         WHERE NOT EXISTS (SELECT 1 FROM access_keys WHERE learner_id = learners.id)
+         ORDER BY id LIMIT 1`,
+      )
+      .get() as { id: string } | undefined;
     if (row) return row.id;
     const id = uuidv7();
     const now = utcNow();

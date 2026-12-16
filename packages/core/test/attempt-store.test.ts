@@ -41,7 +41,7 @@ describe("session and marking migration", () => {
   it("preserves populated 0001 answers and keeps accepting the chat write path", () => {
     const db = legacyDatabase();
     const log = new TutorLog(db);
-    const learner = log.localLearner();
+    const learner = addLearner(db);
     const other = addLearner(db);
     log.addAnswer(learner, "Question", "First");
     log.addAnswer(other, "Question", "Second");
@@ -70,7 +70,7 @@ describe("session and marking migration", () => {
   it("rolls the whole upgrade back if 0001 contains a cross-learner link", () => {
     const db = legacyDatabase();
     const log = new TutorLog(db);
-    const learner = log.localLearner();
+    const learner = addLearner(db);
     log.addAnswer(learner, "Question", "First");
     log.addAnswer(learner, "Another", "Second");
     db.prepare("UPDATE answers SET learner_id = ? WHERE response = 'Second'").run(addLearner(db));
@@ -130,7 +130,7 @@ const part = { itemId: "units", marks: 1, criteria: "Give the correct unit" };
 
 function setup(db = openDatabase(":memory:")) {
   const log = new TutorLog(db);
-  const learner = log.localLearner();
+  const learner = addLearner(db);
   const store = new AttemptStore(db);
   const sessionId = store.startSession(learner);
   const questionId = log.addQuestion(learner, "Find the length.");

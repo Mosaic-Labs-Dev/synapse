@@ -14,7 +14,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { AccessKeys, JsonFileStore, loadTunables, openDatabase, TutorLog } from "@synapse/core";
-import { httpAccessConfig, httpAccessGuard } from "./http-access.js";
+import { httpAccessConfig, httpAccessGuard, httpServerFactory } from "./http-access.js";
 import { createServer, type Deps } from "./server.js";
 
 const dataDir = process.env.SYNAPSE_DATA_DIR || ".data";
@@ -37,9 +37,7 @@ if (process.argv.includes("--stdio")) {
   const config = httpAccessConfig();
   const allow = httpAccessGuard(config, new AccessKeys(db));
   // The guard sets authInfo.clientId to the student the key belongs to.
-  const handle = toNodeHandler(
-    createMcpHandler(({ authInfo }) => createServer(deps, authInfo?.clientId)),
-  );
+  const handle = toNodeHandler(createMcpHandler(httpServerFactory(deps)));
 
   createHttpServer((req, res) => {
     if (!allow(req, res)) return;
