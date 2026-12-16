@@ -9,13 +9,8 @@ Use the [decision index](../decisions/README.md) to distinguish accepted choices
 - [Share screens and core logic](../decisions/0064-share-everything-thin-platform-adapters.md). Keep host adapters thin. [The design epic](https://github.com/Mosaic-Labs-Dev/vanilla/issues/86) and [token brief](https://github.com/Mosaic-Labs-Dev/vanilla/issues/116) call for warm paper, dark ink, grain, serif headings, sans-serif controls and light and dark variants. Check [accessibility](https://github.com/Mosaic-Labs-Dev/vanilla/issues/183) and [reduced motion](https://github.com/Mosaic-Labs-Dev/vanilla/issues/123). The [design mockups](../design/README.md) show grainy gradients, a hand-drawn frame and black ink on off-white paper. They are working drafts. The brief leaves exact tokens open.
 - Cite evidence for claims and [register every value](../parameters.md). Keep unknown values unset. Open a research issue for evidence gaps. A new [decision record](../decisions/0000-template.md) can supersede an accepted decision. Keep proposals pending human review until accepted.
 
-## How a change reaches review
+## Integration checks
 
-Check the [current agent instructions](https://github.com/Mosaic-Labs-Dev/vanilla/blob/main/AGENTS.md) and [contributor rules](https://github.com/Mosaic-Labs-Dev/vanilla/blob/main/CONTRIBUTING.md). This run started under [the overnight guide](https://github.com/Mosaic-Labs-Dev/vanilla/blob/7b2efad/docs/agents/overnight-run.md#the-dev-branch). [PR #199](https://github.com/Mosaic-Labs-Dev/vanilla/pull/199) introduced the integration branch for automated work.
+`npm run check` runs lint, type-checking, tests and build with Node 24. CI also checks the pull request title. The [contribution guide](../../CONTRIBUTING.md#workflow) specifies the branch model. Automated changes target `dev`. A promotion pull request from `dev` targets the release branch `main`.
 
-1. Check assignees, claims, dependencies and linked PRs, including work already integrated in `dev`. Claim one free issue per worker. Review the issue's evidence before building.
-2. Start a typed topic branch from current `dev`. Open a draft into `dev` with a plan, issue link, tests, trade-offs and review focus. Include relevant docs, decisions and parameters in the same change.
-3. Run `npm run check` with Node 24. Inspect the diff, post the [review table](https://github.com/Mosaic-Labs-Dev/vanilla/blob/main/docs/agents/red-team.md) and verify CI and the Conventional Commit title check. Resolve gaps before handoff.
-4. Leave merging to others. A promotion PR from `dev` to `main` lists the integrated changes and their closing references. Only the default branch closes issues automatically. Never push directly to either shared branch.
-
-See [the handoff](https://github.com/Mosaic-Labs-Dev/vanilla/issues/198) for current work.
+See the [technical status and rollback notes](STATUS.md) and [research index](../research/README.md).
