@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 30 288 288" width="576" height="576" role="img" aria-labelledby="title">
+  <title id="title">Vanilla ink-drop V</title>
+  <defs>
+    <linearGradient id="ink" gradientUnits="userSpaceOnUse" x1="218" x2="275" y1="0" y2="0">
+      <stop stop-color="#0c0b09"/>
+      <stop offset=".48" stop-color="#0c0b09" stop-opacity=".92"/>
+      <stop offset="1" stop-color="#0c0b09" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="wash" gradientUnits="userSpaceOnUse" x1="245" x2="318" y1="0" y2="0">
+      <stop stop-color="#0c0b09"/>
+      <stop offset=".5" stop-color="#0c0b09" stop-opacity=".84"/>
+      <stop offset="1" stop-color="#0c0b09" stop-opacity=".45"/>
+    </linearGradient>
+    <linearGradient id="taper" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="112" y2="140">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <mask id="edge" maskUnits="userSpaceOnUse" x="60" y="30" width="288" height="288">
+      <rect x="60" y="30" width="150" height="288" fill="white"/>
+      <rect x="205" y="30" width="143" height="288" fill="url(#taper)"/>
+    </mask>
+    <filter id="grain" filterUnits="userSpaceOnUse" x="190" y="48" width="158" height="163" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="8" result="soft"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".6" numOctaves="3" result="noise"/>
+      <feDisplacementMap in="soft" in2="noise" scale="12" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+  <path fill="url(#wash)" filter="url(#grain)" d="M230 138C239 104 275 91 301 86C329 79 308 111 293 133L249 192L229 163Z"/>
+  <path fill="url(#ink)" mask="url(#edge)" d="M130.8 73.6C107.1 73.6 90.9 91.1 90.9 113.6C90.9 128.2 98.4 137.1 109 148.4C137 177.1 160.4 203.1 176 226C185.8 239.3 187 250 189.1 265.8C190.1 273.4 194.2 276.2 199.6 276.2C206.9 276.2 209.7 271 211.9 263.9C218.4 241.4 226.6 230 238 211.8L274 157L264 105C237 111 230 124 223.4 141.6C214.8 165.3 203.6 207.1 195.2 230.2C191.6 240.2 187 240.6 181.9 231.8C164.1 206.4 156.3 160.5 165.3 134.9C169.3 124.2 171.8 117 171.8 110.3C171.8 89.8 152.4 73.6 130.8 73.6Z"/>
+</svg>

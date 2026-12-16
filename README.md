@@ -1,3 +1,5 @@
+<img src="docs/design/images/logo.jpg" width="204" alt="Vanilla, an ink-drop V above the name">
+
 # Vanilla
 
 An open-source AI tutor that prepares a student for a specific exam. It aims for the most exam-day marks per minute of study, and runs inside AI chat clients (Claude and ChatGPT) as an MCP app, with a standalone web app for development and playtesting.
