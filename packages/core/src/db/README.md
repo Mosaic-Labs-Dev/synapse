@@ -22,3 +22,11 @@ Use `AttemptStore` from `@synapse/core` with the same `openDatabase` connection 
 4. Use `attempts(learnerId)` for the history, including chat answers, and `partMarks(learnerId, answerId)` for one answer's results. Call `endSession(learnerId, sessionId)` when study ends.
 
 On the answer, supply only observed `responseTimeMs`, `marks` (awarded points), `markingConfidence` and `guessing`. Missing fields read back as null. The store does not calculate totals, infer timings or apply a confidence weight. See [A11](../../../../docs/parameters.md#a11) for units and [ADR-0076](../../../../docs/decisions/0076-attempt-ownership.md) for migration and rollback.
+
+## Recording lesson reviews
+
+`LessonReviews` keeps each review of a generated text lesson
+([#404](https://github.com/Mosaic-Labs-Dev/vanilla/issues/404)) in
+`lesson_reviews`: learner, item, verdict, the problems as JSON and the time.
+A dropped lesson is never shown, so its row is the only record of why. See
+[Reviewing a lesson](../questions/README.md#reviewing-a-lesson-against-its-source).
