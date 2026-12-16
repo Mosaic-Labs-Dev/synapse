@@ -118,7 +118,10 @@ describe("QuestionSpec", () => {
     expect(Question.safeParse(old).success).toBe(false);
     expect(QuestionSpec.safeParse(legacy).success).toBe(false);
     // With a complete rubric, either missing tag alone must still fail.
-    for (const partial of [{ ...legacy, version }, { ...legacy, answerType }]) {
+    for (const partial of [
+      { ...legacy, version },
+      { ...legacy, answerType },
+    ]) {
       expect(QuestionSpec.safeParse(partial).success).toBe(false);
       expect(QuestionQueue.safeParse([{ ...metadata, ...partial }]).success).toBe(false);
     }
