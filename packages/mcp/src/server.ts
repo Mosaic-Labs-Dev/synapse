@@ -6,6 +6,7 @@
 
 import { McpServer } from "@modelcontextprotocol/server";
 import { loadOrCreate, type Store, type Tunables, type TutorLog } from "@synapse/core";
+import { statusSummary } from "@synapse/ui";
 import { z } from "zod";
 import { registerTutorTools, TUTOR_INSTRUCTIONS } from "./tutor-tools.js";
 
@@ -47,7 +48,11 @@ export function createServer({ store, tunables, tutorLog }: Deps): McpServer {
         tunables: tunables.ids().length,
       };
       return {
-        content: [{ type: "text", text: JSON.stringify(status) }],
+        content: [
+          // Keep the serialized result first for clients that read JSON from text.
+          { type: "text", text: JSON.stringify(status) },
+          { type: "text", text: statusSummary(status) },
+        ],
         structuredContent: status,
       };
     },
