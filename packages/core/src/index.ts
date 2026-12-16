@@ -3,6 +3,7 @@
 export * from "./map/types.js";
 export * from "./learner/types.js";
 export * from "./queue/types.js";
+export { generateFeedback } from "./marking/feedback.js";
 export { markingResultSchema, type MarkingResult } from "./marking/result.js";
 
 export * from "./store/store.js";
