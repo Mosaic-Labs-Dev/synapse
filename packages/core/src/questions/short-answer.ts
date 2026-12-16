@@ -25,7 +25,7 @@ marks and state what earns full credit. Return only a JSON object with this shap
 export async function generateShortAnswer(
   llm: LlmClient,
   items: readonly Item[],
-): Promise<Extract<QuestionSpec, { format: "free-text" }>> {
+): Promise<Extract<QuestionSpec, { answerType: "text" }>> {
   const selected = selectedItem.array().nonempty().parse(items);
   const ids = new Set(selected.map((item) => item.id));
   if (ids.size !== selected.length) throw new Error("Expected distinct chosen item IDs");
@@ -33,8 +33,8 @@ export async function generateShortAnswer(
   // QuestionSpec already checks for duplicates and one rubric part per ID (ADR-0039).
   // It cannot tell when a valid reply substituted a different set of items.
   const draft = QuestionSpec.refine(
-    (q) => q.format === "free-text",
-    "Expected a free-text question",
+    (q) => q.answerType === "text",
+    "Expected a free-text question with a text answer",
   ).refine(
     ({ itemIds }) => itemIds.length === ids.size && itemIds.every((id) => ids.has(id)),
     "Use exactly the chosen item IDs",

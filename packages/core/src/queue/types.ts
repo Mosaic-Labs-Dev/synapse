@@ -25,21 +25,21 @@ const content = {
   rubric: z.array(RubricPart).describe("One part per distinct chosen item ID, in any order"),
 };
 const version = z.literal(1);
-const answerType = {
-  "free-text": "text",
-  "multiple-choice": "single-choice",
-} as const satisfies Record<QuestionFormat, string>;
 const freeText = z.strictObject({
   ...content,
   version,
   format: z.literal("free-text"),
-  answerType: z.literal(answerType["free-text"]),
+  answerType: z.literal("text"),
+});
+const expression = freeText.extend({
+  answerType: z.literal("expression"),
+  expectedLatex: text.describe("Answer key in LaTeX. Keep it out of the displayed prompt."),
 });
 const multipleChoice = z.strictObject({
   ...content,
   version,
   format: z.literal("multiple-choice"),
-  answerType: z.literal(answerType["multiple-choice"]),
+  answerType: z.literal("single-choice"),
   options: z.array(text).min(2),
   correctOption: z.number().int().nonnegative().describe("Zero-based index of the right option"),
 });
@@ -48,7 +48,8 @@ const multipleChoice = z.strictObject({
 const fields = z.strictObject({
   ...content,
   version: version.optional(),
-  answerType: z.enum(answerType).optional(),
+  answerType: z.enum(["text", "expression", "single-choice"]).optional(),
+  expectedLatex: expression.shape.expectedLatex.optional(),
   format: QuestionFormat,
   options: multipleChoice.shape.options.optional(),
   correctOption: multipleChoice.shape.correctOption.optional(),
@@ -68,12 +69,24 @@ function checkSpec(spec: z.infer<typeof fields>, ctx: z.RefinementCtx) {
     });
   }
 
-  const expected = spec.version === undefined ? undefined : answerType[spec.format];
-  if (spec.answerType !== expected) {
+  const validAnswerType =
+    spec.version === undefined
+      ? spec.answerType === undefined
+      : spec.format === "multiple-choice"
+        ? spec.answerType === "single-choice"
+        : spec.answerType === "text" || spec.answerType === "expression";
+  if (!validAnswerType) {
     ctx.addIssue({
       code: "custom",
       path: ["answerType"],
       message: "Answer type must match version and format",
+    });
+  }
+  if ((spec.answerType === "expression") !== (spec.expectedLatex !== undefined)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["expectedLatex"],
+      message: "Only expression questions require and allow a LaTeX key",
     });
   }
   if (spec.format === "free-text") {
@@ -103,7 +116,7 @@ function checkSpec(spec: z.infer<typeof fields>, ctx: z.RefinementCtx) {
 
 /** What a question author supplies, before storage metadata is assigned (ADR-0080). */
 export const QuestionSpec = z
-  .discriminatedUnion("format", [freeText, multipleChoice])
+  .discriminatedUnion("answerType", [freeText, expression, multipleChoice])
   .superRefine(checkSpec);
 export type QuestionSpec = z.infer<typeof QuestionSpec>;
 
@@ -134,8 +147,9 @@ export type Question = z.infer<typeof Question>;
 
 // The previous file format allowed incomplete choices, empty rubrics and
 // extra fields. Keep these records intact. Never fall back for a v1 payload.
+const { expectedLatex: _key, ...legacyFields } = Question.shape;
 const legacyQuestion = z.looseObject({
-  ...Question.shape,
+  ...legacyFields,
   version: z.never().optional(),
   answerType: z.never().optional(),
   prompt: z.string().min(1),

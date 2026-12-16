@@ -108,7 +108,9 @@ describe("MCP server", () => {
       expect(tool.inputSchema.properties.question.description).toMatch(
         /clients may show tool arguments/i,
       );
-      expect(tool.inputSchema.properties.question.description).toMatch(/rubric or correctOption/);
+      expect(tool.inputSchema.properties.question.description).toMatch(
+        /rubric, correctOption or expectedLatex/,
+      );
       if (name === "record_answer")
         expect(tool.description).toMatch(/full text including any choices/);
       expect(tool.inputSchema.properties.question.anyOf).toMatchObject([
@@ -116,6 +118,13 @@ describe("MCP server", () => {
         {
           oneOf: [
             { properties: { version: { const: 1 }, answerType: { const: "text" } } },
+            {
+              properties: {
+                version: { const: 1 },
+                answerType: { const: "expression" },
+                expectedLatex: { type: "string" },
+              },
+            },
             { properties: { version: { const: 1 }, answerType: { const: "single-choice" } } },
           ],
         },
@@ -155,6 +164,29 @@ describe("MCP server", () => {
     expect(record).not.toMatch(/correctOption|rubric|resistance-unit|Names the ohm/);
     expect(db.prepare("SELECT format, prompt FROM questions").all()).toEqual([
       { format: "multiple-choice", prompt: displayed },
+    ]);
+  });
+
+  it("omits an expression key from the prompt, response and history", async () => {
+    const { db, tool } = await setup();
+    const question = {
+      ...written,
+      answerType: "expression",
+      prompt: "Write the area of a square of side x.",
+      itemIds: ["area"],
+      rubric: [{ itemId: "area", criteria: "Square the side", marks: 1 }],
+      expectedLatex: "x^{2}",
+    };
+    const result = await tool("ask_question", { question });
+    expect(result.structuredContent).toStrictEqual({ question: question.prompt });
+    await tool("record_answer", { question, answer: "x" });
+    const record = await tool("get_learner_record");
+    expect(JSON.parse(record.content[0].text).answers).toMatchObject([
+      { question: question.prompt, answer: "x" },
+    ]);
+    expect(JSON.stringify([result, record])).not.toMatch(/expectedLatex|x\^\{2\}|Square the side/);
+    expect(db.prepare("SELECT format, prompt FROM questions").all()).toEqual([
+      { format: "free-text", prompt: question.prompt },
     ]);
   });
 
@@ -234,6 +266,8 @@ describe("MCP server", () => {
     { kind: "truncated", question: serialized.slice(0, -1) },
     { kind: "single quoted", question: "Show {'rubric': 'Names the ohm'}" },
     { kind: "bare field", question: "Show {correctOption: 1}" },
+    { kind: "quoted expression key", question: 'Show {"expectedLatex":"x^2"}' },
+    { kind: "bare expression key", question: "Show {expectedLatex: x^2}" },
     { kind: "escaped name", question: String.raw`Show [{"\u0072ubric": "Names the ohm"}]` },
     { kind: "programming example with a reserved name", question: 'Read {"rubric": null}' },
     { kind: "malformed nested key", question: 'Key: {"correctOption": 1,' },
@@ -249,7 +283,7 @@ describe("MCP server", () => {
       expect(result.content[0].text).toMatch(/JSON/);
       expect(result.structuredContent).toBeUndefined();
       expect(JSON.stringify(result)).not.toMatch(
-        /correctOption|rubric|Names the ohm|resistance-unit/,
+        /correctOption|rubric|Names the ohm|resistance-unit|expectedLatex|x\^2/,
       );
     }
     expect(db.prepare("SELECT prompt FROM questions").all()).toEqual([{ prompt: "First?" }]);

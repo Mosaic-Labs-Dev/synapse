@@ -16,6 +16,11 @@
       "development": "./src/inline.ts",
       "types": "./dist/inline.d.ts",
       "default": "./dist/inline.js"
+    },
+    "./expression": {
+      "development": "./src/expression.ts",
+      "types": "./dist/expression.d.ts",
+      "default": "./dist/expression.js"
     }
   },
   "files": [
@@ -24,5 +29,9 @@
   ],
   "scripts": {
     "build": "tsc -b"
+  },
+  "dependencies": {
+    "@synapse/core": "0.0.0",
+    "mathlive": "0.111.4"
   }
 }

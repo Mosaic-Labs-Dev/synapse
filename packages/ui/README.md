@@ -40,3 +40,39 @@ See [proposed ADR-0100](../../docs/decisions/0100-light-theme.md).
 
 Run `npm ci` at the repository root to link the workspace. Run `npm run build -w @synapse/ui`
 to compile the package and `npm test -- packages/ui/test` to test it.
+
+## Standalone expression input
+
+Load `@synapse/ui/expression` only on the browser screen that needs it.
+Serve the files in MathLive's `fonts/` at the same origin's `/fonts/`.
+The field uses that directory and disables sounds for all MathLive instances on the page.
+
+```ts
+import { createExpressionInput } from "@synapse/ui/expression";
+
+const { field, read } = createExpressionInput("Your answer");
+form.append(field);
+// On submit, call read() and let the student edit again if it throws.
+```
+
+A successful read returns the field's current LaTeX and raw MathJSON.
+Use `parseExpressionAnswer` from `@synapse/core/expression` for literal chat LaTeX.
+Keep the original message if conversion fails. The input accepts no marking key.
+See [proposed ADR-0107](../../docs/decisions/0107-expression-input.md).
+
+The Node tests cover conversion and field errors. To test the custom element and
+keyboard in Chromium, run this local smoke test from the repository root after
+`npm ci` (esbuild comes with the development tools).
+
+```sh
+site=$(mktemp -d)
+ln -s "$PWD/node_modules/mathlive/fonts" "$site/fonts"
+node_modules/.bin/esbuild packages/ui/test/expression.browser.mjs --bundle --conditions=development --platform=browser --format=esm --outfile="$site/field.js"
+printf '%s\n' '<script type="module" src="/field.js"></script>' > "$site/index.html"
+python3 -m http.server --bind 127.0.0.1 --directory "$site"
+```
+
+Open the local page. Expect “Passed” after the label, fraction, placeholder and edit
+checks. Select all inside the field and type `6/`. Expect “Incomplete”. Type `4`.
+The result must contain `["Divide",6,4]`. The smoke page shows the current value
+for inspection. In an app, convert on submission.
