@@ -2,7 +2,7 @@
 //
 // Step 4: ask for direct prerequisites of items in the current lecture,
 // offering items in that lecture and earlier ones as possible prerequisites.
-// Step 5: code checks them. Unknown IDs and self-links are rejected, cycles
+// Step 5: code rejects unknown IDs, scope violations and self-links. Cycles
 // become "learn together" groups (never dropped items), and indirect links are
 // removed (A3). Log citation downgrades and graph corrections for hand-checking.
 
@@ -54,7 +54,15 @@ const DowngradeReason = z.enum([
   "missing or invalid citation",
   "citation differs from target passage",
 ]);
+const RequestScope = z.object({
+  lecture: z.number().int().nonnegative(),
+  rejection: z
+    .enum(["prerequisite not offered", "target outside the requesting lecture"])
+    .optional(),
+});
 export const ProposedLink = ModelLink.extend({
+  /** Derived from the actual request, absent in older saved proposals. */
+  scope: RequestScope.optional(),
   /** Local audit record. Never include a rejected citation in the log. */
   downgrade: z
     .object({
@@ -135,7 +143,8 @@ export async function proposeLinks(
   const perLecture = await Promise.all(
     lectures.map(async (lecture, index) => {
       const earlier = lectures.slice(0, index).flatMap((l) => l.items);
-      const offered = new Set([...earlier, ...lecture.items].map((item) => item.id));
+      const targets = new Set(lecture.items.map((item) => item.id));
+      const offered = new Set([...earlier.map((item) => item.id), ...targets]);
       const passages = checkedPassages(lecture);
       const content = [
         "Earlier items (can only be prerequisites):",
@@ -152,9 +161,12 @@ export async function proposeLinks(
         { system: SYSTEM, messages: [{ role: "user", content }], maxTokens: 64000 },
         LinkReply,
       );
-      return reply.links.map((link) =>
-        checkCitation(link, passages.get(link.to), offered.has(link.from)),
-      );
+      return reply.links.map((link) => {
+        const scope: z.infer<typeof RequestScope> = { lecture: index };
+        if (!targets.has(link.to)) scope.rejection = "target outside the requesting lecture";
+        else if (!offered.has(link.from)) scope.rejection = "prerequisite not offered";
+        return { ...checkCitation(link, passages.get(link.to), offered.has(link.from)), scope };
+      });
     }),
   );
   return perLecture.flat();
@@ -170,16 +182,39 @@ export interface LinkCheck {
   log: string[];
 }
 
+// Keep request-time failures even for flat input. With current lectures, check
+// membership again. For older proposals only the endpoint order is recoverable.
+function scopeFailure(link: ProposedLink, lectureOf: Map<string, number>): string | undefined {
+  const target = lectureOf.get(link.to);
+  if (link.scope !== undefined) {
+    const scope = RequestScope.safeParse(link.scope);
+    if (!scope.success) return "invalid request scope";
+    if (scope.data.rejection) return scope.data.rejection;
+    if (target !== undefined && target !== scope.data.lecture)
+      return "target outside the requesting lecture";
+  }
+  const prerequisite = lectureOf.get(link.from);
+  if (
+    link.downgrade?.reason === "prerequisite not offered" ||
+    (target !== undefined && prerequisite !== undefined && prerequisite > target)
+  )
+    return "prerequisite not offered";
+}
+
 /**
  * Step 5: recheck even saved proposals against the current lectures. A flat item
  * list still supports graph validation but lacks the page checks for stated links.
  */
 export function checkLinks(course: LectureItemSet[] | Item[], proposed: ProposedLink[]): LinkCheck {
   const known = new Map<string, string | undefined>();
-  for (const entry of course) {
+  const lectureOf = new Map<string, number>();
+  for (const [index, entry] of course.entries()) {
     if ("items" in entry) {
       const passages = checkedPassages(entry);
-      for (const item of entry.items) known.set(item.id, passages.get(item.id));
+      for (const item of entry.items) {
+        known.set(item.id, passages.get(item.id));
+        lectureOf.set(item.id, index);
+      }
     } else {
       known.set(entry.id, undefined);
     }
@@ -205,6 +240,12 @@ export function checkLinks(course: LectureItemSet[] | Item[], proposed: Proposed
     }
     if (link.from === link.to) {
       rejected.push({ link, reason: "an item can't be its own prerequisite" });
+      continue;
+    }
+    const reason = scopeFailure(link, lectureOf);
+    if (reason) {
+      rejected.push({ link, reason });
+      log.push(`Proposal ${index + 1} rejected (${reason}).`);
       continue;
     }
     const key = `${link.from}\u0000${link.to}`;
@@ -254,7 +295,9 @@ export function checkLinks(course: LectureItemSet[] | Item[], proposed: Proposed
   });
   if (indirect.length) log.push(`Removed ${indirect.length} indirect links.`);
   if (rejected.length)
-    log.push(`Rejected ${rejected.length} links with unknown IDs or self-links.`);
+    log.push(
+      `Rejected ${rejected.length} links with unknown IDs, self-links or invalid lecture scope.`,
+    );
 
   return { edges, learnTogether, rejected, indirect, log };
 }
