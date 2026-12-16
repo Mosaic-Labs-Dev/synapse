@@ -22,7 +22,7 @@ The selector adds B20 to the item's ability ([`packages/core/src/selector/score.
 
 An untaught item starts at ability θ = 0 ([A9](../parameters.md#a9), accepted). The chance of a right answer is logistic(a × (θ − b)), with discrimination a = 1 ([C13](../parameters.md#c13), itself a guess). So for an item of average difficulty (b = 0) the selector already believes, before any lesson, that the student has a 50% chance. On that scale B20 is **the move from the selector's starting belief to the level after the lesson**, not the move from a real pretest.
 
-That reading is an **assumption**, not a consequence of the maths: it ties B20 to A9's 50% start for items never taught. On new material the real accuracy before a lesson can be lower: the pretests in sources 4 and 5 were 36 to 48% (source 4 near chance), and source 7 reports a 0% base rate (not re-verified). With a 50% start, a lesson that brings an item to the post-instruction level adds only about 65% − 50% to the selector's marks, so lessons can stay underrated whatever B20 is. Whether A9 should apply to never-taught items is open in #227.
+That reading is an **assumption**, not a consequence of the maths: it ties B20 to A9's 50% start for items never taught. On new material the real accuracy before a lesson can be lower: the pretests in sources 4 and 5 were 36 to 48% (source 4 near chance), and a separate survey for source 7 reports a 0% base rate on its material (not re-verified). With a 50% start, a lesson that brings an item to the post-instruction level adds only about 65% − 50% to the selector's marks, so lessons can stay underrated whatever B20 is. Whether A9 should apply to never-taught items is open in #227.
 
 B20 is used in three places:
 
@@ -85,7 +85,8 @@ All read on 2026-12-16.
 - **Type and quality:** peer-reviewed, randomised online experiment. N = 149 first-semester pre-service elementary teachers at one German university, most with no physics in their last three school years.
 - **What it found:** in the correct-video condition (n = 80, a 2:23-minute video), conceptual knowledge on a 0–1 scale rose from 0.45 (SD 0.19) on the pretest to 0.63 (SD 0.18) on the post-test (Table 3). With a video containing misconceptions (n = 69, 2:12 minutes), it went from 0.48 to 0.50, yet students in both groups felt they understood equally well.
 - **Limitations:**
-  - The score is not first-attempt accuracy. Each of the nine multiple-choice items has two correct and two misconception options, and the paper reports neither the scoring rule nor a chance level. If two options are picked at random, the expected score is about 0.5. On that reading the pretest of 0.45 is at chance, not above the floor; this is inferred from the design, **unverified**.
+  - The score is not first-attempt accuracy. Each of the nine multiple-choice items has four options, "two of the options being the scientifically correct solution" and two "a solution one would pick when holding a misconception". The scoring rule is stated: the conceptual scale sums "all scientifically correct answers", and a separate misconceptual scale sums "all answers indicating a misconception". Table 3 gives both on a 0–1 range, but the paper does not say how the sums are normalised.
+  - The chance level is not resolved. The paper does not say how many options a student could select per item, and it reports no chance level or guessing correction. The expected score from random answering depends on that number: if students picked exactly two options at random, it would be about 0.5 and the pretest of 0.45 would be near chance; with a different number of selections it would differ. This is **unverified**.
   - Taking logits of this score gives −0.20 to 0.53, +0.73. That figure is shown for comparison only and is **unverified** as a gain in first-attempt accuracy.
   - The same test was used before and after.
   - The post-test followed the video, but the paper does not state the interval.
@@ -123,10 +124,12 @@ All read on 2026-12-16.
 - **Citation:** Rohrer, D., & Taylor, K. (2007). The shuffling of mathematics problems improves learning. *Instructional Science*, 35, 481–498. [doi:10.1007/s11251-007-9015-8](https://doi.org/10.1007/s11251-007-9015-8).
 - **Type and quality:** peer-reviewed lab experiments with undergraduates; small samples (Experiment 2: n = 18).
 - **What it found:**
-  - After one tutorial and two worked examples, accuracy on the first practice problems was 95% (Experiment 1). The PR red-team review reports that this excludes students who got both first practice problems wrong (6 of 66); that exclusion is **not re-verified** here.
-  - In Experiment 2, session 1, practice straight after the tutorials scored 87% when problems were blocked and 43% (−0.28 logits) when they were mixed. Mixed is closer to an exam, where the student must first recognise which procedure a problem needs. The red-team review also reports a base-rate survey before teaching that showed 0%; that is **not re-verified** here.
-  - Blocked practice gave 89% during practice but 20% a week later, against 63% for mixed practice. Most errors at the test were picking the wrong formula.
-- **Limitations:** small lab samples of undergraduates on one narrow procedure (permutations and combinations); accuracy is during practice, not a separate test.
+  - **Experiment 1 (permutations):** after one tutorial and two worked examples, accuracy on the first practice problems was 95%. The PR red-team review reports that this excludes students who got both first practice problems wrong (6 of 66); that exclusion is **not re-verified** here.
+  - **Experiment 2 (volumes of four solids, one formula each, n = 18):** per the PR red-team review (pp. 490–492), session 1 had four tutorials and then 16 practice problems. Average accuracy across those problems was 87% when they were blocked and 43% (−0.28 logits) when they were mixed. This is an average over a practice session, not a first attempt, and not a gain paired with a pretest. Mixed is closer to an exam, where the student must first recognise which formula a problem needs.
+  - The 0% base rate comes from a separate survey of 25 other students before any teaching, so it is not a pretest of the Experiment 2 sample (per the same review).
+  - In Experiment 2, blocked practice gave 89% during practice but 20% a week later, against 63% for mixed practice. Most errors at the test were picking the wrong formula.
+  - The experiment designs, the 16 problems and the 25-student survey are taken from the red-team reviews; the full text could not be fetched again for this note, so they are **not re-verified**.
+- **Limitations:** small lab samples of undergraduates on narrow procedures (Experiment 1: permutations; Experiment 2: four volume formulas); accuracy is averaged over practice, not a separate test.
 - **Fit for Synapse and rating:** **moderate** as evidence *against* reading much into accuracy right after a lesson. Accuracy straight after instruction on one narrow procedure can be far higher than accuracy on a mixed exam, where the student must first recognise which skill is needed. Synapse models forgetting separately, but not this "which skill?" cost.
 
 ### 8. Worked-example effect sizes (checked, not usable for B20)
@@ -147,7 +150,7 @@ All read on 2026-12-16.
 
 ## Measuring instead of reading
 
-There is no Synapse student data yet. Public DataShop datasets with pretests could give a measured jump, but most need an account and data agreements, so that was not attempted in this note. The fit that matters is the per-student one in the B20 row: once students use Synapse, their first attempts after lessons give the value directly.
+There is no Synapse student data yet. Public DataShop datasets with pretests could give a measured jump, but most need an account and data agreements, so that was not attempted in this note. The fit that matters is the per-student one in the B20 row, but first attempts after lessons do not give the value directly. They measure the level after the lesson. A gain is that level minus the level before, and for a never-taught item the level before is not observed: the selector assumes 50% (A9, #227). So a gain fitted from first attempts alone is a measured level minus an assumed baseline. A measured gain needs attempts both before and after a lesson on the same item, such as a short check before teaching; the order in which the code applies the gain is in #228.
 
 ## Converting to B20
 
@@ -164,12 +167,12 @@ Logits are logit(p) = ln(p ÷ (1 − p)). With a = 1 (C13) and a(P = 0.5) = exp(
 
 **How to read the table.** In the first four rows the selector is assumed to start an average item at 50% (A9) and is asked to end at the measured post-instruction level. That is the reading consistent with the selector's own scale. The last two rows are score changes from real pretests. They land in the same range, about 0.6 to 1.1, but the pretests there were around 36 to 50%, and source 4's is close to chance. On material that is genuinely new, a real pretest would be lower and the real jump larger. As long as the selector starts never-taught items at 50% (A9), that larger jump is not the right B20. If that start changes (#227), B20 has to be re-derived from the new start.
 
-**What the evidence supports:** the current 0.3 is below every reading of the evidence except the 25th percentile student. A text lesson on an average untaught item would then predict about 58% afterwards, against a measured median of about 65%. This matches run 002's finding that the selector underrates lessons ([simulator run 002](../evidence/simulator-run-002.md)).
+**What the evidence supports:** on the selector's scale, the current 0.3 is below every reading of the evidence except the 25th percentile student. A text lesson on an average untaught item would then predict about 58% afterwards, against a median post-instruction level of about 65%. That comparison holds only under the 50% start (A9); it is not a measured gain. It is consistent with run 002's finding that the selector underrates lessons, which is a result for one simulated world ([simulator run 002](../evidence/simulator-run-002.md)).
 
 ### A problem with the form, not the number
 
 - **The evidence fixes a level after the lesson, not a jump.** A fixed jump lands at a different level for every item difficulty: the selector predicts logistic(B20 − b) after the lesson. With B20 = 0.63 and a(P) applied as in `score.ts`, a hard item (b = 1) would predict about 43% after a lesson, and an easy item (b = −1) about 83%. The data say that, for students and items alike, post-instruction accuracy is about 65% on average, with the variation across items absorbed by the model's knowledge-component intercepts. Whether harder items have lower post-lesson accuracy in the same way is **unverified**.
-- **The sweep the issue proposes only works as a level.** The issue comment asks for lower post-lesson levels, such as 45% and 55%, to be swept for multi-step exam questions (source 6). As a jump from the selector's 50% start, a 45% level is a *negative* gain. Those sweeps only make sense as levels, which is how the simulator's evidence world already models lessons (`lessonTargetLogit` in [`packages/sim/src/students.ts`](../../packages/sim/src/students.ts)).
+- **The sweep the issue proposes only works as a target floor.** The issue comment asks for lower post-lesson levels, such as 45% and 55%, to be swept for multi-step exam questions (source 6). As a jump from the selector's 50% start, a 45% level would be a *negative* gain. The simulator's evidence world treats the level as a floor instead: the gain is max(0, target − θ) (`lessonTargetLogit` in [`packages/sim/src/students.ts`](../../packages/sim/src/students.ts), applied in [`packages/sim/src/simulate.ts`](../../packages/sim/src/simulate.ts)). So a 45% target raises only students below 45% on that item and leaves a student at 50% unchanged. Those sweeps test how many students sit below the target, not the size of a jump.
 - **With a level, expertise reversal falls out.** A student already above the level gains nothing from the lesson. Part of what [C63](../parameters.md#c63) models with a(P) would then come from the form itself, and C63 and B20 might double count. That is for #71 to check.
 
 ## Options for the maintainers
@@ -181,9 +184,9 @@ These are options, not a decision.
    - Keep the per-student fit already in the row, with a prior wide enough to cover the middle half of students (about 0.2 to 1.1).
    - This changes only `tunables.yaml` and the row. It leaves the dependence on item difficulty described above.
 2. **Change B20 to a post-lesson level, as in the simulator's evidence world.**
-   - After a text lesson the predicted log-odds become max(current, L), with L a prior of about 0.64 logits (the median dataset) and a student SD of about 0.65 logits (sources 1 to 3). The simulator's evidence world uses the rounded 0.62 and 0.7 (`packages/sim/src/students.ts`); either set is within the evidence. L is fitted per student from first attempts after lessons, and the format multipliers (B23) apply to the gap.
+   - After a text lesson the predicted log-odds become max(current, L), so L is a target floor: a student already above it gains nothing. L is a prior of about 0.64 logits (the median dataset) and a student SD of about 0.65 logits (sources 1 to 3). The simulator's evidence world uses the rounded 0.62 and 0.7 (`packages/sim/src/students.ts`); either set is within the evidence. L is a level, so first attempts after lessons can fit it directly without a baseline. The format multipliers (B23) apply to the gap. For an average never-taught item under A9's 50% start, a target below 50% (such as the 45% sweep) predicts no change at all; whether the selector should start lower there is #227.
    - This changes the form decided in [ADR-0066](../decisions/0066-prior-learning-gain-per-format.md), so it needs a new ADR that supersedes that part, plus a code change in the selector. It also lets the lower multi-step levels be swept directly.
-3. **Leave B20 as is and only learn it per student.** The current prior of 0.3 is below every evidence-based reading except the 25th percentile student, so early picks would underrate lessons until the fit catches up.
+3. **Leave B20 as is and only learn it per student.** On the selector's scale, the current prior of 0.3 is below every evidence-based reading except the 25th percentile student. Under the 50% start (A9) that suggests early picks may underrate lessons; whether they do for real students is not measured, and the per-student fit has the baseline problem described under "Measuring instead of reading".
 
 Whatever is chosen, the simulator should be re-run with the selector's lesson value set from this evidence ([simulator run 002](../evidence/simulator-run-002.md), point 2).
 
@@ -197,8 +200,8 @@ Keep these two lists separate. They are different quantities.
 ## Unverified
 
 - The post-lesson level for whole multi-step exam questions (#229).
-- In Rohrer & Taylor (2007): the exclusion behind the 95% (6 of 66) and the 0% base-rate survey. Both are reported by the PR red-team review and were not re-checked.
-- In Kulgemeyer & Wittwer (2022): the scoring rule and the chance level of the conceptual test.
+- In Rohrer & Taylor (2007): the exclusion behind the 95% (6 of 66), the Experiment 2 design (four tutorials, 16 practice problems) and the 25-student base-rate survey. All are reported by the PR red-team reviews and were not re-checked.
+- In Kulgemeyer & Wittwer (2022): how many options students could select, and so the chance level, and how the summed scores were normalised to 0–1.
 - Whether the level depends on item difficulty once instruction is given.
 - The full text of Barbieri et al. (2023), the venue of Heffernan & Koedinger (1997), and the numbers of McLaren et al. (2016) and Crouch et al. (2004).
 - Whether the post-instruction level after text alone matches the level after a lecture. Source 1 pools "text or lecture".
@@ -207,7 +210,7 @@ Keep these two lists separate. They are different quantities.
 
 These two sources carry the measured jumps, so their numbers were checked against the papers themselves on 2026-12-16:
 
-- **Kulgemeyer & Wittwer:** Table 3 and the method section on the PMC page.
+- **Kulgemeyer & Wittwer:** Table 3 and the method section ("Conceptual and Misconceptual Knowledge") on the PMC page.
 - **DeCaro & Rittle-Johnson:** the author manuscript ([Vanderbilt copy](https://cdn.vanderbilt.edu/vu-sub/wp-content/uploads/sites/280/2023/08/02211010/ATME3_DeCaroRittle-Johnson_JECP2012.pdf)).
 
 The quotes above come from those sources.
