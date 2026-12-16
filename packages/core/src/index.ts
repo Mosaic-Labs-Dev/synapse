@@ -17,6 +17,7 @@ export type { LlmClient, LlmMessage, LlmRequest, LlmResponse } from "./llm/llm.j
 export { FakeLlm } from "./llm/fake-llm.js";
 export { generateShortAnswer } from "./questions/short-answer.js";
 export { completeJson, extractJson, LlmOutputError } from "./llm/json.js";
+export { markFreeText } from "./marking/free-text.js";
 
 export { NotImplementedError } from "./not-implemented.js";
 export type { UploadedDocument } from "./extraction/document.js";
