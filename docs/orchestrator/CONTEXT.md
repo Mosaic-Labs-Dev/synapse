@@ -11,7 +11,7 @@ Use the [decision index](../decisions/README.md) to distinguish accepted choices
 
 ## How a change reaches review
 
-Follow [the overnight guide](https://github.com/Mosaic-Labs-Dev/vanilla/blob/main/docs/agents/overnight-run.md#the-dev-branch) and [contributor rules](https://github.com/Mosaic-Labs-Dev/vanilla/blob/main/CONTRIBUTING.md#workflow). [PR #199](https://github.com/Mosaic-Labs-Dev/vanilla/pull/199) introduced the integration branch for automated work.
+Check the [current agent instructions](https://github.com/Mosaic-Labs-Dev/vanilla/blob/main/AGENTS.md) and [contributor rules](https://github.com/Mosaic-Labs-Dev/vanilla/blob/main/CONTRIBUTING.md). This run started under [the overnight guide](https://github.com/Mosaic-Labs-Dev/vanilla/blob/7b2efad/docs/agents/overnight-run.md#the-dev-branch). [PR #199](https://github.com/Mosaic-Labs-Dev/vanilla/pull/199) introduced the integration branch for automated work.
 
 1. Check assignees, claims, dependencies and linked PRs, including work already integrated in `dev`. Claim one free issue per worker. Review the issue's evidence before building.
 2. Start a typed topic branch from current `dev`. Open a draft into `dev` with a plan, issue link, tests, trade-offs and review focus. Include relevant docs, decisions and parameters in the same change.
