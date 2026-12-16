@@ -4,6 +4,8 @@
 
 `openDatabase` applies the numbered [SQL files](../../migrations/) and returns a connection with foreign keys enabled. Call `migrate(db)` outside any transaction. It manages one transaction per file and restores the connection's original foreign key setting before returning or throwing.
 
+A gap in the numbers is allowed. If the database has already recorded version 7 and a new file for version 3 appears, startup stops before running that file or later files. The error names the pending file and highest recorded version. Keep the database and migration history intact. Return to the last compatible application version and review the upgrade path with the maintainer. Renaming a previously applied file can run the same SQL twice. See [proposed ADR-0119](../../../../docs/decisions/0119-migration-order.md).
+
 For a [table rebuild](https://www.sqlite.org/lang_altertable.html#otheralter), leave transaction control to the runner. Foreign key actions are suspended during migrations, so write any intended changes to child rows explicitly.
 
 1. Record the definitions of affected indexes, triggers and views from [`sqlite_schema`](https://www.sqlite.org/schematab.html). Include views and triggers on other tables that reference the table being rebuilt.

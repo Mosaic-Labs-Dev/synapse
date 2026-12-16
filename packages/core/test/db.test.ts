@@ -28,6 +28,42 @@ describe("migrations", () => {
     }
   });
 
+  it.each([true, false])(
+    "allows gaps but rejects a late 0003 before any pending SQL runs (foreign keys %s)",
+    (enableForeignKeyConstraints) => {
+      const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+      const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints });
+      try {
+        writeFileSync(
+          join(dir, "0001_first.sql"),
+          "CREATE TABLE tally (n INTEGER) STRICT; INSERT INTO tally VALUES (1);",
+        );
+        writeFileSync(join(dir, "0007_double.sql"), "UPDATE tally SET n = n * 2;");
+        expect(migrate(db, dir)).toEqual([1, 7]);
+        expect(migrate(db, dir)).toEqual([]);
+        const ledger = db.prepare("SELECT * FROM schema_migrations ORDER BY version");
+        const before = ledger.all();
+        // total_changes also counts writes that a rollback would hide.
+        const changes = db.prepare("SELECT total_changes() AS count");
+        const count = changes.get();
+
+        writeFileSync(join(dir, "0003_late.sql"), "UPDATE tally SET n = n + 1;");
+        writeFileSync(join(dir, "0008_next.sql"), "UPDATE tally SET n = n + 1;");
+        expect(() => migrate(db, dir)).toThrow(/0003_late\.sql.*below.*applied version 7/);
+        expect(changes.get()).toEqual(count);
+        expect(ledger.all()).toEqual(before);
+        expect(db.prepare("SELECT n FROM tally").get()).toEqual({ n: 2 });
+        expect(db.isTransaction).toBe(false);
+        expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({
+          foreign_keys: Number(enableForeignKeyConstraints),
+        });
+      } finally {
+        db.close();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
   it("checks each file even if the caller started with foreign keys off", () => {
     const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
     const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints: false });

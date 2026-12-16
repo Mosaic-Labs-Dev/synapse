@@ -20,7 +20,7 @@ export function openDatabase(path: string, migrationsDir: string = MIGRATIONS_DI
   return db;
 }
 
-/** Applies every migration not yet recorded, in number order. Returns the numbers applied. */
+/** Applies pending migrations in order and returns their numbers. Rejects late lower versions. */
 export function migrate(db: DatabaseSync, migrationsDir: string = MIGRATIONS_DIR): number[] {
   // DROP TABLE can cascade through a parent's children. SQLite ignores changes
   // to foreign_keys inside a transaction, so suspend it before BEGIN (ADR-0076).
@@ -48,12 +48,18 @@ function applyMigrations(db: DatabaseSync, migrationsDir: string): number[] {
   const files = readdirSync(migrationsDir)
     .filter((f) => /^\d{4}_.+\.sql$/.test(f))
     .sort();
+  const latest = db.prepare("SELECT MAX(version) AS highest FROM schema_migrations");
   const applied: number[] = [];
   for (const file of files) {
     const version = Number(file.slice(0, 4));
     if (done.has(version)) continue;
     db.exec("BEGIN");
     try {
+      // Check the ledger in this transaction before running the file's SQL.
+      const { highest } = latest.get() as { highest: number | null };
+      if (highest !== null && version < highest) {
+        throw new Error(`version ${version} is below the highest applied version ${highest}`);
+      }
       db.exec(readFileSync(`${migrationsDir}/${file}`, "utf8"));
       db.prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)").run(
         version,
