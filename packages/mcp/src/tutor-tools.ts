@@ -62,6 +62,14 @@ export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: 
         "get_learner_record first.",
       inputSchema: z.object({
         question: questionInput,
+        requestId: z
+          .string()
+          .regex(/\S/)
+          .optional()
+          .describe(
+            "Use a fresh opaque ID per turn and reuse it only for an identical retry. " +
+              "Never include private data. Without an ID, a retry can save the turn twice.",
+          ),
         previousAnswer: z
           .string()
           .optional()
@@ -75,14 +83,8 @@ export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: 
           .describe("One short sentence on what the learner has mastered or is missing"),
       }),
     },
-    async ({ question, previousAnswer, note }) => {
-      // Saving rides on the next question, so it doesn't depend on the model
-      // remembering a separate record_answer call (ChatGPT skipped it in testing).
-      const { prompt, format } = questionForChat(question);
-      const previous = log.lastQuestion(learnerId);
-      if (previousAnswer && previous) log.addAnswer(learnerId, previous.prompt, previousAnswer);
-      if (note) log.addNote(learnerId, note);
-      log.addQuestion(learnerId, prompt, format);
+    async (turn) => {
+      const prompt = log.askQuestion(learnerId, turn);
       return {
         content: [
           {

@@ -341,3 +341,81 @@ describe("MCP server", () => {
     ]);
   });
 });
+
+describe("ask_question request identity", () => {
+  it("replays the original display without reassigning an answer, even after another turn", async () => {
+    const { db, tool } = await successiveTurns();
+    const first = { requestId: "start", question: "First?" };
+    await tool("ask_question", first);
+    await tool("ask_question", first);
+    const next = {
+      requestId: "second",
+      question: choice,
+      previousAnswer: "First answer",
+      note: "first note",
+    };
+    const result = await tool("ask_question", next);
+    expect(result.structuredContent).toEqual({ question: displayed });
+    expect(await tool("ask_question", next)).toEqual(result);
+    await tool("ask_question", { requestId: "third", question: "Third?" });
+    expect(await tool("ask_question", next)).toEqual(result);
+    expect(db.prepare("SELECT prompt FROM questions ORDER BY id").all()).toEqual([
+      { prompt: "First?" },
+      { prompt: displayed },
+      { prompt: "Third?" },
+    ]);
+    expect(db.prepare("SELECT body FROM notes").all()).toEqual([{ body: "first note" }]);
+    expect(
+      db
+        .prepare(
+          "SELECT q.prompt, a.response FROM answers a JOIN questions q ON q.id = a.question_id",
+        )
+        .all(),
+    ).toEqual([{ prompt: "First?", response: "First answer" }]);
+    expect(db.prepare("SELECT id FROM chat_requests").all()).toHaveLength(3);
+    db.close();
+  });
+
+  it("allows real repetitions with equal answers and new IDs", async () => {
+    const { db, tool } = await successiveTurns();
+    const turn = { question: "Again?", previousAnswer: "yes", note: "repeated" };
+    await tool("ask_question", { question: turn.question });
+    for (const requestId of ["first", "second"]) {
+      await tool("ask_question", { ...turn, requestId });
+      await tool("ask_question", { ...turn, requestId });
+    }
+    const ids = db.prepare("SELECT id FROM questions ORDER BY id").all();
+    expect(ids).toHaveLength(3);
+    expect(db.prepare("SELECT question_id AS id FROM answers ORDER BY answers.id").all()).toEqual(
+      ids.slice(0, 2),
+    );
+    expect(db.prepare("SELECT id FROM notes").all()).toHaveLength(2);
+    expect(db.prepare("SELECT id FROM chat_requests").all()).toHaveLength(2);
+    db.close();
+  });
+
+  it("rejects empty IDs and changes to the validated payload without echoing private fields", async () => {
+    const { db, tool } = await successiveTurns();
+    const turn = { requestId: "private-id", question: choice, note: "private-note" };
+    const result = await tool("ask_question", turn);
+    expect(result.structuredContent).toEqual({ question: displayed });
+    for (const change of [
+      { requestId: " " },
+      { question: "Other?" },
+      { question: { ...choice, correctOption: 0 } },
+      { note: "changed" },
+      { previousAnswer: "changed" },
+    ]) {
+      const error = await tool("ask_question", { ...turn, ...change });
+      expect(error.isError).toBe(true);
+      expect(JSON.stringify(error)).not.toMatch(/private-id|private-note|Names the ohm/);
+    }
+    expect(db.prepare("SELECT id FROM questions").all()).toHaveLength(1);
+    expect(db.prepare("SELECT body FROM notes").all()).toEqual([{ body: turn.note }]);
+    expect(db.prepare("SELECT id FROM answers").all()).toHaveLength(0);
+    expect(JSON.stringify(db.prepare("SELECT * FROM chat_requests").all())).not.toMatch(
+      /private-id|private-note|Names the ohm/,
+    );
+    db.close();
+  });
+});
