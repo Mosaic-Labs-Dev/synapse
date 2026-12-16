@@ -1,3 +1,5 @@
+// A resumed run can receive identical documents and different settings,
+// embedding availability or confirmed exam years. Vary one input at a time.
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +19,7 @@ import {
   ExtractionCheckpoints,
   extractMap,
   LECTURE_ITEMS_SYSTEM,
+  loadTunables,
   memoryCheckpoints,
   openDatabase,
   STEP_CONTRACTS,
@@ -303,6 +306,61 @@ function replayEdited(replies: Map<string, string>, edited: string, original: st
   return { llm, requests };
 }
 
+it("recomputes classification and merging when only a tunable changes", async () => {
+  const full = await baseline();
+  const checkpoints = memoryCheckpoints();
+  const tunables = await loadTunables();
+  await run(replay(full.replies).llm, full.documents, { checkpoints, tunables });
+
+  // The files already fit within C46. Increasing it leaves every model reply unchanged.
+  const overrides = tunables.withOverride({}, "C46", "manual", tunables.number("C46") + 1);
+  const again = replay(full.replies);
+  const result = await run(again.llm, full.documents, {
+    checkpoints,
+    tunables: tunables.forStudent(overrides),
+  });
+  expect(stepsAsked(again.requests)).toEqual(new Set(["classify", "merge"]));
+  expect(result.saved).toEqual(full.saved);
+});
+
+it("recomputes only merging when an embedder becomes available", async () => {
+  const full = await baseline();
+  const checkpoints = memoryCheckpoints();
+  await run(replay(full.replies).llm, full.documents, { checkpoints, embedder: null });
+
+  // Embeddings can expand the shortlist. Replay the same judgement on the new candidates.
+  const again = new FakeLlm(
+    full.order
+      .filter((r) => r.includes(JSON.stringify(MERGE_SYSTEM)))
+      .map((r) => full.replies.get(r)!),
+  );
+  const result = await run(again, full.documents, {
+    checkpoints,
+    embedder: { embed: async (texts) => texts.map(() => [1]) },
+  });
+  expect(stepsAsked(again.requests)).toEqual(new Set(["merge"]));
+  expect(result.saved).toEqual(full.saved);
+});
+
+it("recomputes only the paper when the confirmed exam year changes", async () => {
+  const full = await baseline();
+  const checkpoints = memoryCheckpoints();
+  let year = 2025;
+  const options: ExtractionOptions = {
+    checkpoints,
+    confirmFiles: async (choices) =>
+      choices.map((file) => (file.kind === "past-paper" ? { ...file, year } : file)),
+  };
+  const first = await run(replay(full.replies).llm, full.documents, options);
+  expect(first.saved.papers[0]!.year).toBe(year);
+
+  year = 2024;
+  const again = replay(full.replies);
+  const result = await run(again.llm, full.documents, options);
+  expect(stepsAsked(again.requests)).toEqual(new Set(["paper"]));
+  expect(result.saved.papers[0]!.year).toBe(year);
+});
+
 it("recomputes classify and items when a lecture's text changes, and nothing after them", async () => {
   const full = await baseline();
   const { store } = editableCheckpoints();
@@ -395,6 +453,27 @@ describe("an inferred syllabus", () => {
   };
   const fake = (...names: (keyof typeof replies)[]) =>
     new FakeLlm(names.map((name) => JSON.stringify(replies[name])));
+
+  it("is inferred again when only a tunable changes", async () => {
+    const checkpoints = memoryCheckpoints();
+    const tunables = await loadTunables();
+    const confirmInferred = async () => true;
+    const first = await run(fake("classify", "items", "links", "inferred"), [lecture], {
+      checkpoints,
+      tunables,
+      confirmInferred,
+    });
+
+    const overrides = tunables.withOverride({}, "C67", "manual", tunables.number("C67") + 1);
+    const again = fake("classify", "inferred");
+    const result = await run(again, [lecture], {
+      checkpoints,
+      tunables: tunables.forStudent(overrides),
+      confirmInferred,
+    });
+    expect(stepsAsked(again.requests)).toEqual(new Set(["classify", "inferred-syllabus"]));
+    expect(result.saved).toEqual(first.saved);
+  });
 
   it.each([
     ["declined", async () => false],
