@@ -10,10 +10,17 @@
       "development": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./tokens.css": "./assets/tokens.css",
+    "./inline": {
+      "development": "./src/inline.ts",
+      "types": "./dist/inline.d.ts",
+      "default": "./dist/inline.js"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "assets"
   ],
   "scripts": {
     "build": "tsc -b"
