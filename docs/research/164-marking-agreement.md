@@ -28,9 +28,11 @@ Treat GPT-4o as the first marker and Claude as a second opinion. Compare each cr
 | On-topic | 1,150 / 1,680 | 662 / 1,150 (57.6%) | 214 / 530 (40.4%) |
 | Intermediate total | 911 / 1,328 | 498 / 911 (54.7%) | 199 / 417 (47.7%) |
 
-The difference narrows on intermediate responses. The subsets use the examiner's labels, so a live marker cannot apply those filters. The comparison is exploratory. It tests agreement between two different models, leaving repeatability within one model unresolved. Parts of one response and responses to one question are related. Treat the counts as descriptive and avoid independent-trial claims. We did not run inference, access restricted answers or check the original grades against the text.
+The difference narrows on intermediate responses. The subsets use the examiner's labels, so a live marker cannot apply those filters. The comparison is exploratory. It tests agreement between two different models, leaving [repeatability within one model](https://github.com/Mosaic-Labs-Dev/vanilla/issues/243) unresolved. Parts of one response and responses to one question are related. Treat the counts as descriptive and avoid independent-trial claims. We did not run inference, access restricted answers or check the original grades against the text.
 
 ## How to test confidence in Synapse
+
+[ADR-0043](../decisions/0043-scale-updates-by-marking-confidence.md) proposes this evaluation for [review](https://github.com/Mosaic-Labs-Dev/vanilla/issues/242).
 
 1. **Define the event before scoring.** For a discrete rubric, ask the marker for its probability that a blinded human applying the same rubric will award exactly the same part score. Keep the raw [supplied fraction](../../packages/core/src/marking/result.ts). With continuous credit and no defined scoring increments, report absolute and signed errors in the share earned. Leave exact-match confidence unverified until the rubric specifies comparable scores.
 2. **Check a representative sample.** Include uncontested and contested responses, correct, wrong and partial marks. Blind reviewers to the model's answer and confidence. Record human disagreement before adjudication. Keep missing or malformed predictions in coverage counts. Assess agreement separately by model version, prompt, rubric and format. Keep [learner response time](../decisions/0014-confidence-signals.md) separate.
