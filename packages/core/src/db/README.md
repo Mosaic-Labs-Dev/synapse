@@ -4,6 +4,8 @@
 
 `openDatabase` applies the numbered [SQL files](../../migrations/) and returns a connection with foreign keys enabled. Call `migrate(db)` outside any transaction. It manages one transaction per file and restores the connection's original foreign key setting before returning or throwing.
 
+Each eligible SQL file must have a unique four-digit version. Gaps are allowed. If two filenames share a version, startup reports both names before creating the migration ledger or running a pending file. This check also covers files whose number is already recorded. Compare the release's file list with the database's recorded versions and names. Return to the last compatible build while the discrepancy is investigated. Keep all data and receipts intact. Never renumber applied SQL. A single file that reuses a recorded number under another name needs a [separate compatibility review](https://github.com/Mosaic-Labs-Dev/vanilla/issues/507).
+
 For a [table rebuild](https://www.sqlite.org/lang_altertable.html#otheralter), leave transaction control to the runner. Foreign key actions are suspended during migrations, so write any intended changes to child rows explicitly.
 
 1. Record the definitions of affected indexes, triggers and views from [`sqlite_schema`](https://www.sqlite.org/schematab.html). Include views and triggers on other tables that reference the table being rebuilt.
@@ -20,5 +22,6 @@ Use `AttemptStore` from `@synapse/core` with the same `openDatabase` connection 
 2. For an existing question, register each [rubric part](../queue/types.ts) once with `addRubricPart(learnerId, questionId, part)`. Use `rubricParts(learnerId, questionId)` to look up each item's part ID. Two questions can test the same item with different criteria.
 3. Call `addAttempt(learnerId, { sessionId, questionId, response, partMarks })` once per submission. Each entry in `partMarks` identifies its `rubricPartId` and `score` (share earned). It can also carry `markingConfidence`, `feedback` and a `misconception`. The answer and its parts save together. A repeated submission gets a new ID even when the response text is identical.
 4. Use `attempts(learnerId)` for the history, including chat answers, and `partMarks(learnerId, answerId)` for one answer's results. Call `endSession(learnerId, sessionId)` when study ends.
+5. `testedItemIds(learnerId)` lists the items any part mark covers. Pass it with the map's items to `testedShare` for the share of items tested per topic and overall ([ADR-0040](../../../../docs/decisions/0040-show-share-of-items-tested.md)).
 
 On the answer, supply only observed `responseTimeMs`, `marks` (awarded points), `markingConfidence` and `guessing`. Missing fields read back as null. The store does not calculate totals, infer timings or apply a confidence weight. See [A11](../../../../docs/parameters.md#a11) for units and [ADR-0076](../../../../docs/decisions/0076-attempt-ownership.md) for migration and rollback.
