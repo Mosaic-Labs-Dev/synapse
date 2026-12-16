@@ -4,7 +4,7 @@
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
-- **Superseded by:** None
+- **Superseded by:** In part (the jurisdiction note): [ADR-0127](0127-hosted-student-data-and-children.md), Proposed
 - **Parameters:** Affects every row in group B and C of the [register](../parameters.md)
 
 ## Context
