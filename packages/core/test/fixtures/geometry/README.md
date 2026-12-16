@@ -20,3 +20,12 @@ The fake consumes replies in order, following the [extraction steps](../../../..
 
 This replay checks consistency across the core steps. It does not measure model
 accuracy or exercise PDF parsing.
+
+## Reusing the replay
+
+`FakeLlm` consumes the next reply when a request starts. Classification and
+item extraction each use `Promise.all`, so the order above depends on when
+each call reaches the model. If a new pipeline changes that order or awaits
+other work first, match replies to document content or adapt the script
+before reusing it. The fixture checks the successful grounding path.
+[Lecture item tests](../../lecture-items.test.ts) exercise rejected quotes.
