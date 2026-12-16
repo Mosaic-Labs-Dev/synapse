@@ -18,7 +18,7 @@ Past papers are the strongest source of item weights ([ADR-0021](0021-item-weigh
 **Isomorph check.** Each isomorph is checked against its original:
 - **the same item tags**;
 - **similar difficulty** ([C32](../parameters.md#c32)), so weighting and difficulty estimates stay right;
-- **no shared wording** ([C31](../parameters.md#c31)), so the original isn't spoiled.
+- **avoid wording that gives away the reserved part** ([C31](../parameters.md#c31)). Allow shared command words and technical terms. Reject copies. Test [source-token coverage including the shared stem](../research/400-isomorph-wording-overlap.md) against labelled examples. No cut-off is validated. Check the setting, diagrams, data, numbers and answer separately. Withhold the variant while protection is unverified ([decision review #415](https://github.com/Mosaic-Labs-Dev/vanilla/issues/415)).
 
 **Timed papers feed the loop.** When a student sits a reserved paper, they upload their answers, or at least their marks per question. This is real exam format under real conditions, so it gives a **strong update** to the tagged items ([C33](../parameters.md#c33)). The scheduler can **plan when each paper is sat** ([ADR-0008](0008-architecture-map-loop-calendar.md)).
 
