@@ -4,7 +4,7 @@
 - **Date:** 2026-12-15
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
-- **Superseded by:** In part (the privacy points (age and children)): [ADR-0127](0127-hosted-student-data-and-children.md), Proposed
+- **Superseded by:** in part, [ADR-0127](0127-hosted-student-data-and-children.md) (the privacy section, which it extends with age and children rules; Proposed)
 - **Parameters:** [C53](../parameters.md#c53), [C54](../parameters.md#c54)
 
 ## Context
