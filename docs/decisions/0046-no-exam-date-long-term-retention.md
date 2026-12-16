@@ -21,7 +21,7 @@ The exam date is optional ([ADR-0045](0045-exam-date-optional.md)), but the obje
    where A is the ability chance and R(t) the FSRS recall t days ahead. This is the expected exam-day chance if the exam could fall on any day in the window with equal probability. The window rolls forward each day.
 3. **There is no fixed target retention** in this mode ([B7](../parameters.md#b7)). The retention level falls out of the window objective, which uses marks and minutes like everything else.
 4. **When a date is added,** the objective re-targets to marks on that day and the calendar re-plans.
-5. The window length is a guess. The simulator ([ADR-0055](https://github.com/Mosaic-Labs-Dev/synapse/pull/20), proposed) compares 30, 90 and 365 days.
+5. The window length is a guess. The simulator ([ADR-0055](https://github.com/Mosaic-Labs-Dev/vanilla/pull/20), proposed) compares 30, 90 and 365 days.
 
 ## Alternatives considered
 

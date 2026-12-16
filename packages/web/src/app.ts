@@ -3,6 +3,7 @@
 
 import { Hono } from "hono";
 import { loadOrCreate, type LlmClient, type Store, type Tunables } from "@synapse/core";
+import { designPage } from "./design-page.js";
 import { statusPage } from "./status-page.js";
 
 export interface Deps {
@@ -15,6 +16,8 @@ export interface Deps {
 export function createApp({ store, tunables, llm }: Deps): Hono {
   const app = new Hono();
   const health = { ok: true, llmConfigured: llm !== null };
+
+  app.get("/design", (c) => c.html(designPage()));
 
   async function studentStatus(id: string) {
     const data = await loadOrCreate(store, id);

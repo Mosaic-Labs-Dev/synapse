@@ -109,6 +109,7 @@ Read these in order to see how the design got to where it is.
 | [0062](0062-local-by-default-hosted-option.md) | Run locally by default; a hosted server for clients that can't reach a local one | Accepted, partly superseded by 0068 |
 | [0063](0063-official-hosted-server-funding.md) | The official hosted server is free in v1, with per-user cost caps; payment comes later | Proposed, on hold |
 | [0064](0064-share-everything-thin-platform-adapters.md) | The standalone app and the MCP app share everything except thin platform adapters | Accepted |
+| [0100](0100-light-theme.md) | Share the light theme as a local stylesheet | Proposed (pending human review) |
 | [0065](0065-teaching-and-switching-cost-time.md) | Expected time counts teaching, re-teaching and switching topic, so related questions chain | Accepted (first version, pending simulator validation) |
 | [0066](0066-prior-learning-gain-per-format.md) | Learning gain for each question and teaching format depends on the student's current ability, with research-based starting values | Accepted (first version, pending simulator validation) |
 | [0067](0067-model-quality-cost-picker.md) | In chat, use the chat's model; with an API key, the student picks a quality and cost tier | Accepted |
@@ -119,6 +120,7 @@ Read these in order to see how the design got to where it is.
 | [0072](0072-selector-v1-working-choices.md) | Working choices in the first selector code | Proposed |
 | [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Accepted |
 | [0074](0074-marking-result.md) | Validate marking results against the rubric in [ADR-0039](0039-per-item-marking.md) | Proposed (pending human review) |
+| [0084](0084-choice-marking.md) | Mark a choice only when the key identifies the item score | Proposed (pending human review) |
 | [0075](0075-desktop-shell.md) | Prototype the standalone desktop app with Electron under [ADR-0064](0064-share-everything-thin-platform-adapters.md) | Proposed (pending human review) |
 | [0076](0076-attempt-ownership.md) | Check learner ownership when storing attempts | Proposed (pending human review) |
 | [0077](0077-fsrs-review-grades.md) | Test binary FSRS grades for marked reviews | Proposed (pending human review) |

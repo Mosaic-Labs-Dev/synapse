@@ -56,3 +56,36 @@ it("keeps current lecture checks and the winning reason in the offline link CLI"
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+it("omits an earlier out-of-scope duplicate from both hand-check reports", async () => {
+  vi.resetModules();
+  const reply = (reason: string) =>
+    JSON.stringify({
+      links: [
+        { from: "a", to: "b", source: "inferred", confidence: 0.85, ambiguous: false, reason },
+      ],
+    });
+  const llm = new FakeLlm([reply("Rejected explanation"), reply("Accepted explanation")]);
+  vi.mocked(llmFromEnv).mockReturnValue({ provider: "openai", model: "fake", llm });
+  const lectures = ["a", "b"].map((id) => ({ fileName: id, items: [{ id, label: id }] }));
+  const dir = await mkdtemp(join(tmpdir(), "synapse-links-"));
+  const original = process.argv;
+  const output = vi.spyOn(console, "log").mockImplementation(() => {});
+  try {
+    const input = join(dir, "items.json");
+    await writeFile(input, JSON.stringify(lectures));
+    process.argv = [process.execPath, "links.ts", input];
+    await import("../src/cli/links.js");
+    const result = JSON.parse(await readFile(join(dir, "links.json"), "utf8"));
+    expect(result.rejected).toMatchObject([{ reason: "target outside the requesting lecture" }]);
+    for (const file of ["links.md", "links-handcheck.md"]) {
+      const report = await readFile(join(dir, file), "utf8");
+      expect(report).toContain("Accepted explanation");
+      expect(report).not.toContain("Rejected explanation");
+    }
+  } finally {
+    process.argv = original;
+    output.mockRestore();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

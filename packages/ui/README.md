@@ -1,12 +1,42 @@
 # @synapse/ui
 
 Shared presentation for Vanilla, following [ADR-0064](../../docs/decisions/0064-share-everything-thin-platform-adapters.md).
-Import components from `@synapse/ui` in a host adapter. Keep platform APIs, data loading and storage out of this package.
+The default entry point stays host-independent. Its `statusSummary` takes counts for
+map items, links, queued questions and tunables. The development page and MCP status
+tool show the same text.
 
-The first component, `statusSummary`, takes counts for map items, links, queued questions and tunables.
-The development page and the MCP status tool display the same text.
-The [widget](https://github.com/Mosaic-Labs-Dev/vanilla/issues/129), [desktop shell](https://github.com/Mosaic-Labs-Dev/vanilla/issues/125)
-and [theme tokens](https://github.com/Mosaic-Labs-Dev/vanilla/issues/116) are separate work.
+## Light theme
+
+Run `npm run dev:web` and visit [the token preview](http://localhost:3000/design).
+The [stylesheet](assets/tokens.css) defines seven custom properties. Import
+`@synapse/ui/tokens.css` in a CSS build that packages relative assets. Use
+`inlineTokenCss()` from `@synapse/ui/inline` in Node to get the same stylesheet
+with font notices, local WOFF2 faces and paper grain embedded. This helper reads
+only the package assets on first use. Restart the dev server after editing them.
+
+```css
+body {
+  background: var(--paper) var(--grain);
+  color: var(--ink);
+  font-family: var(--font-interface);
+}
+h1 {
+  font-family: var(--font-heading);
+  font-weight: normal;
+}
+```
+
+Use `<em>` within a heading for italic. Use `--ink-soft` or `--ink-muted` at full
+opacity for lighter text. If images or fonts are blocked, the paper colour and
+system font stacks remain. The [sampling and licence notes](assets/README.md)
+cover the assets. The [dark theme](https://github.com/Mosaic-Labs-Dev/vanilla/issues/184)
+can override the same property names, including the grain tile.
+
+MCP clients can request `synapse://ui/tokens.css` through `resources/read`.
+This static resource has no student data and no tool references. Rendering in
+a [widget](https://github.com/Mosaic-Labs-Dev/vanilla/issues/129) and a
+[desktop shell](https://github.com/Mosaic-Labs-Dev/vanilla/issues/87) remains open.
+See [proposed ADR-0100](../../docs/decisions/0100-light-theme.md).
 
 Run `npm ci` at the repository root to link the workspace. Run `npm run build -w @synapse/ui`
-to compile the package and `npm test -- packages/ui/test` to test the component.
+to compile the package and `npm test -- packages/ui/test` to test it.
