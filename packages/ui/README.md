@@ -47,11 +47,14 @@ example, with other dialects and target screen readers still to verify.
 
 From the repository root, generate the [browser regression check](test/maths-browser.mjs)
 with `node --conditions=development packages/ui/test/maths-browser.mjs > /tmp/maths.html`.
-Open the file offline in Chromium. It reports **PASS** after checking stacked
+Open the file offline in Chromium in both colour schemes. It reports **PASS** after checking inherited ink, stacked
 fractions, vertical overflow, both sides of the equality column, horizontal
 scrolling and visible source fallbacks. See [proposed ADR-0104](../../docs/decisions/0104-shared-maths.md).
 
 ## Light theme
+
+The shared stylesheet starts with light paper. The [dark theme](#dark-theme)
+uses the same property names and responds to the system preference.
 
 Run `npm run dev:web` and visit [the token preview](http://localhost:3000/design).
 The [stylesheet](assets/tokens.css) defines seven custom properties. Import
@@ -73,10 +76,9 @@ h1 {
 ```
 
 Use `<em>` within a heading for italic. Use `--ink-soft` or `--ink-muted` at full
-opacity for lighter text. If images or fonts are blocked, the paper colour and
+opacity for secondary text. If images or fonts are blocked, the paper colour and
 system font stacks remain. The [sampling and licence notes](assets/README.md)
-cover the assets. The [dark theme](https://github.com/Mosaic-Labs-Dev/vanilla/issues/184)
-can override the same property names, including the grain tile.
+cover the assets.
 
 MCP clients can request `synapse://ui/tokens.css` through `resources/read`.
 This static resource has no student data and no tool references. Rendering in
@@ -86,6 +88,23 @@ See [proposed ADR-0100](../../docs/decisions/0100-light-theme.md).
 
 Run `npm ci` at the repository root to link the workspace. Run `npm run build -w @synapse/ui`
 to compile the package and `npm test -- packages/ui/test` to test it.
+
+## Dark theme
+
+When [`prefers-color-scheme: dark`](https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme)
+matches, the shared stylesheet changes the paper, grain and three inks.
+The [`color-scheme` property](https://www.w3.org/TR/css-color-adjust-1/#color-scheme-prop)
+lets native controls follow the page. The [dark palette](assets/README.md#dark-paper)
+reuses the light samples. The fonts and motion preferences stay the same.
+See [proposed ADR-0130](../../docs/decisions/0130-dark-theme.md).
+
+To check both schemes, change the browser's emulated colour preference on
+`/design`. The heading label and both paper samples should switch without a
+reload. On `/`, inspect status, open the diagnostics and check the upload
+form when available. Check that file inputs, disabled buttons and review
+fields remain legible. Use the [offline maths check](#maths) for MathML and
+source fallbacks. Block images and fonts to check the solid paper and system
+faces. Display inside third-party hosts remains unverified.
 
 ## Optional ink transitions
 
