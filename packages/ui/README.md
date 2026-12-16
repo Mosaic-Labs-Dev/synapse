@@ -1,6 +1,6 @@
 # @synapse/ui
 
-Shared presentation for Synapse, following [ADR-0064](../../docs/decisions/0064-share-everything-thin-platform-adapters.md).
+Shared presentation for Vanilla, following [ADR-0064](../../docs/decisions/0064-share-everything-thin-platform-adapters.md).
 Import components from `@synapse/ui` in a host adapter. Keep platform APIs, data loading and storage out of this package.
 
 The first component, `statusSummary`, takes counts for map items, links, queued questions and tunables.
