@@ -128,6 +128,7 @@ Read these in order to see how the design got to where it is.
 | [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Accepted |
 | [0074](0074-marking-result.md) | Validate marking results against the rubric in [ADR-0039](0039-per-item-marking.md) | Proposed (pending human review) |
 | [0084](0084-choice-marking.md) | Mark a choice only when the key identifies the item score | Proposed (pending human review) |
+| [0117](0117-generated-tests.md) | Separate generated test evidence from awarded credit | Proposed (pending human review) |
 | [0075](0075-desktop-shell.md) | Prototype the standalone desktop app with Electron under [ADR-0064](0064-share-everything-thin-platform-adapters.md) | Proposed (pending human review) |
 | [0076](0076-attempt-ownership.md) | Check learner ownership when storing attempts | Proposed (pending human review) |
 | [0077](0077-fsrs-review-grades.md) | Test binary FSRS grades for marked reviews | Proposed (pending human review) |
