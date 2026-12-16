@@ -2,7 +2,7 @@
 //
 //   npm run sim -- run --map <review map .md> --papers <extraction report .md> \
 //     [--students 20] [--days 3,21,90] [--models all] [--policies all] \
-//     [--breaks fixed] [--stop-rule] [--sweep '{"lessonGain":1}'] [--sweep-name name] \
+//     [--breaks fixed] [--stop-rule] [--sweep '{"lessonGain":1}'] [--sweep-name name] [--world evidence|run-001] \
 //     [--seed 1] --out results.jsonl
 //   npm run sim -- report results.jsonl [more.jsonl ...] > report.md
 //
@@ -16,7 +16,7 @@ import { runCells, type Cell, type Row } from "./experiment.js";
 import { POLICIES, type Policy } from "./policies.js";
 import { renderReport } from "./report.js";
 import type { BreakRule } from "./simulate.js";
-import { STUDENT_MODELS, type StudentModel } from "./students.js";
+import { STUDENT_MODELS, WORLDS, type StudentModel, type World } from "./students.js";
 
 const TARGETS = [10, 20];
 
@@ -45,14 +45,19 @@ async function main(argv: string[]): Promise<void> {
       policies: { type: "string", default: "all" },
       breaks: { type: "string", default: "fixed" },
       "stop-rule": { type: "boolean", default: false },
+      "end-on-win": { type: "boolean", default: false },
       sweep: { type: "string" },
       "sweep-name": { type: "string", default: "none" },
       seed: { type: "string", default: "1" },
+      world: { type: "string", default: "evidence" },
       out: { type: "string" },
     },
   });
   if (!values.map || !values.papers || !values.out) {
     throw new Error("--map, --papers and --out are required");
+  }
+  if (!(WORLDS as readonly string[]).includes(values.world)) {
+    throw new Error(`--world must be one of ${WORLDS.join(", ")}`);
   }
   const map = parseReviewMap(readFileSync(values.map, "utf8"));
   const papers = parsePapers(readFileSync(values.papers, "utf8"), map.items);
@@ -70,6 +75,7 @@ async function main(argv: string[]): Promise<void> {
           policy,
           breaks: values.breaks as BreakRule,
           followStopRule: values["stop-rule"],
+          endOnWin: values["end-on-win"],
           sweepName: values["sweep-name"],
           ...(values.sweep ? { sweep: JSON.parse(values.sweep) } : {}),
         });
@@ -87,6 +93,7 @@ async function main(argv: string[]): Promise<void> {
       seed: Number(values.seed),
       kappa: 1,
       targets: TARGETS,
+      world: values.world as World,
     },
     cells,
     (row) => {
