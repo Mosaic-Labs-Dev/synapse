@@ -14,9 +14,10 @@ describe("screen states", () => {
   it("announces work in progress politely and escapes the step", () => {
     expect(stateText({ kind: "working", step: "Reading your notes" })).toBe("Reading your notes…");
     expect(stateHtml({ kind: "working", step: "Sorting <files>" })).toBe(
-      '<div class="synapse-state synapse-state-working" role="status" aria-busy="true">' +
+      '<div class="synapse-state synapse-state-working" role="status">' +
         '<p class="synapse-state-title">Sorting &#60;files&#62;…</p></div>',
     );
+    expect(stateHtml({ kind: "working", step: "x" })).not.toContain("aria-busy");
   });
 
   it.each(["model", "storage", "files", "connection"] as FailureReason[])(

@@ -11,7 +11,8 @@ tool show the same text.
 ([#182](https://github.com/Mosaic-Labs-Dev/vanilla/issues/182)):
 
 - `{ kind: "empty" }`: no course yet, pointing to the upload.
-- `{ kind: "working", step }`: work in progress, announced politely (`role="status"`, `aria-busy`).
+- `{ kind: "working", step }`: work in progress, announced politely (`role="status"`). The fragment does not set
+  `aria-busy`, since a busy region may not be announced; a host can set it on a region it is rebuilding.
 - `{ kind: "error", reason, retry? }`: a fixed message per reason (`model`, `storage`, `files`,
   `connection`), announced at once (`role="alert"`). There is no field for a raw error, because
   provider and storage errors can echo request details such as the student's key. A retry button

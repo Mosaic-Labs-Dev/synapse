@@ -37,7 +37,7 @@ const FAILURES: Record<FailureReason, { title: string; detail: string }> = {
   },
   connection: {
     title: "The connection was lost",
-    detail: "Your work so far is kept. Try again when you are back online.",
+    detail: "Try again when you are back online.",
   },
 };
 
@@ -67,7 +67,6 @@ export function stateHtml(state: ScreenState): string {
   const { title, detail } = parts(state);
   const role =
     state.kind === "error" ? ' role="alert"' : state.kind === "working" ? ' role="status"' : "";
-  const busy = state.kind === "working" ? ' aria-busy="true"' : "";
   const body = [
     `<p class="synapse-state-title">${escape(title)}${state.kind === "working" ? "…" : ""}</p>`,
     detail ? `<p class="synapse-state-detail">${escape(detail)}</p>` : "",
@@ -75,5 +74,5 @@ export function stateHtml(state: ScreenState): string {
       ? `<button type="button" data-action="retry">${escape(state.retry)}</button>`
       : "",
   ].join("");
-  return `<div class="synapse-state synapse-state-${state.kind}"${role}${busy}>${body}</div>`;
+  return `<div class="synapse-state synapse-state-${state.kind}"${role}>${body}</div>`;
 }
