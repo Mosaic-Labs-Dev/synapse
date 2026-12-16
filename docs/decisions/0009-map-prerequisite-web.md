@@ -10,7 +10,7 @@
 
 ## Context
 
-The architecture ([ADR-0008](0008-architecture-map-loop-calendar.md)) needs a map of what can be examined. In [Graphusion](https://arxiv.org/abs/2407.10794v1), two experts evaluated a graph built from natural language processing (NLP) papers. They rated GPT-4o's concept extraction higher (2.92/3) than its relation recognition (2.37/3). The relation score covers seven types of links, including prerequisites.
+The architecture ([ADR-0008](0008-architecture-map-loop-calendar.md)) needs a map of what can be examined. Two experts evaluated a graph that the [Graphusion pipeline](https://arxiv.org/pdf/2407.10794v1) built with GPT-4o from natural language processing (NLP) papers. They gave concepts an average rating of 2.92/3 and relations 2.37/3. The relation score covers seven types of links, including prerequisites.
 
 ## Decision
 
@@ -46,9 +46,9 @@ The architecture ([ADR-0008](0008-architecture-map-loop-calendar.md)) needs a ma
 
 ## Sources
 
-The Graphusion figures were checked against [two transcriptions](../research/290-graphusion.md). The other figures come from the team's map-extraction research note and have not been re-checked line by line.
+The [Graphusion source note](../research/290-graphusion.md) distinguishes the two experiments and explains their limits. The other figures come from the team's map-extraction research note and have not been re-checked line by line.
 
-- Yang et al. (2024). [Graphusion](https://arxiv.org/abs/2407.10794v1). Table 2 reports two experts' ratings for GPT-4o on an NLP graph (2.92/3 for concepts, 2.37/3 for relations across all seven types). In Table 1, GPT-4o achieved 79.8% zero-shot accuracy on yes/no prerequisite questions about supplied LectureBankCD-NLP concept pairs.
+- Yang et al. (2024). [Graphusion](https://arxiv.org/pdf/2407.10794v1). Table 2 reports two experts' ratings for the NLP graph produced by the Graphusion pipeline with GPT-4o (2.92/3 for concepts, 2.37/3 for relations across all seven types). In Table 1, GPT-4o achieved 79.8% zero-shot accuracy on yes/no prerequisite questions about supplied LectureBankCD-NLP concept pairs.
 - Moore et al. (2024). Automated generation and tagging of knowledge components from multiple-choice questions. https://arxiv.org/abs/2405.20526 (LLM tagging of questions to knowledge components)
 - Zhang, Cheng et al. (2026). A framework for human-AI Q-matrix refinement: a NeuralCDM evaluation. https://arxiv.org/abs/2604.16398
 - Tamboli, Maddala et al. (2026). Curriculum Brain: constructing curriculum knowledge graphs as a substrate for cognitive diagnosis. https://arxiv.org/abs/2610.05860 (agent loops produced many mutual-prerequisite pairs, so cycles must be checked in code)
