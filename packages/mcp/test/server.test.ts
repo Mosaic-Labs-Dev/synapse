@@ -1,6 +1,13 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { loadTunables, MemoryStore, openDatabase, TutorLog } from "@synapse/core";
+import {
+  emptyStudentData,
+  loadTunables,
+  MemoryStore,
+  openDatabase,
+  type StudentData,
+  TutorLog,
+} from "@synapse/core";
 import { statusSummary } from "@synapse/ui";
 import { inlineTokenCss } from "@synapse/ui/inline";
 import { createServer } from "../src/server.js";
@@ -31,6 +38,30 @@ async function call(
         .find((l) => l.startsWith("data:"))!
         .slice(5);
   return JSON.parse(json).result;
+}
+
+/** A synthetic student with distinct counts: 3 items, 2 links, 1 queued question. */
+function seededStudent(studentId: string): StudentData {
+  const data = emptyStudentData(studentId);
+  data.map.items = ["a", "b", "c"].map((id) => ({ id, label: `Item ${id}` }));
+  data.map.edges = [
+    { from: "a", to: "b", confidence: 1, source: "stated" },
+    { from: "b", to: "c", confidence: 1, source: "inferred" },
+  ];
+  data.queue = [
+    {
+      id: "q1",
+      version: 1,
+      format: "free-text",
+      answerType: "text",
+      prompt: "Explain b.",
+      itemIds: ["b"],
+      rubric: [{ itemId: "b", marks: 1, criteria: "Explains b." }],
+      difficulty: null,
+      createdAt: "2026-12-16T00:00:00.000Z",
+    },
+  ];
+  return data;
 }
 
 async function setup() {
@@ -423,6 +454,26 @@ describe("MCP server", () => {
       { type: "text", text: JSON.stringify(result.structuredContent) },
       { type: "text", text: statusSummary(result.structuredContent) },
     ]);
+  });
+
+  it("reports distinct item, link and queue counts in the right places", async () => {
+    const { deps, tool } = await setup();
+    // The chat server keeps one local student in the JSON store.
+    await deps.store.save(seededStudent("local"));
+    const result = await tool("synapse_status");
+    const status = { items: 3, edges: 2, queuedQuestions: 1, tunables: deps.tunables.ids().length };
+    expect(result.structuredContent).toEqual(status);
+    expect(JSON.parse(result.content[0].text)).toEqual(status);
+    const summary = result.content[1].text;
+    expect(summary).toContain("The map has 3 items and 2 links.");
+    expect(summary).toContain("The queue holds 1 question.");
+    for (const swapped of [
+      { ...status, items: status.edges, edges: status.items },
+      { ...status, items: status.queuedQuestions, queuedQuestions: status.items },
+      { ...status, edges: status.queuedQuestions, queuedQuestions: status.edges },
+    ]) {
+      expect(summary).not.toBe(statusSummary(swapped));
+    }
   });
 });
 
