@@ -1,6 +1,6 @@
 # Does a connected first question buy more learning time?
 
-**A better forecast can cost exam marks.** Compared with immediate practice, a 15-question diagnostic prioritising advanced items reduced squared forecast error in the matched comparison below. It left 15 fewer slots for practice. With equal diagnostic lengths, both targeting methods leave the same time. Keep the [C6 range](../parameters.md#c6) as the accepted comparison design. Its optimality remains unverified. Leave [C16](../parameters.md#c16) open. See [proposed ADR-0110](../decisions/0110-placement-evidence.md) and [review #478](https://github.com/Mosaic-Labs-Dev/vanilla/issues/478).
+**A better forecast can cost exam marks.** In the comparison where diagnostic questions teach nothing, a 15-question diagnostic prioritising advanced items reduced squared forecast error relative to immediate practice in the matched example below. It left 15 fewer slots for practice. With equal diagnostic lengths, both targeting methods leave the same time. Keep the [C6 range](../parameters.md#c6) as the accepted comparison design. Its optimality remains unverified. Leave [C16](../parameters.md#c16) open. See [proposed ADR-0110](../decisions/0110-placement-evidence.md) and [review #478](https://github.com/Mosaic-Labs-Dev/vanilla/issues/478).
 
 ## A check against real responses
 
@@ -64,12 +64,25 @@ Matched map, width 1.5, full direct nudges, no learning during the diagnostic. A
 - If diagnostic questions teach as much as practice, uncertainty at 10 reaches 8.28295 marks, above immediate study. Connected targeting at 10 reaches 8.13721. This reversal makes feedback and time assumptions material.
 - All four early uncertainty stops and all ten early connected stops left another unasked question above the rate reference. Check `missedAlternative` in the output. At width 1 both arms stop before asking anything. At width 2 every run reaches 15 without crossing. A low rate on one proposed item cannot establish exhaustion of the map.
 
+### When does placement beat immediate practice?
+
+Compare the mean marks of the same 16 learners in each arm to immediate practice in its own setting. There are 72 contrasts per teaching assumption, from two hidden maps, three starting widths, two sharing settings, two targeting rules and three stopping rules. Use the unrounded means from the report, grouping by these fields and feedback. The reference has a zero cap.
+
+| Diagnostic teaching assumption | Diagnostic wins | Ties | Immediate practice wins |
+|---|---:|---:|---:|
+| No teaching | 0 | 8 | 64 |
+| Same teaching effect as practice | 19 | 8 | 45 |
+
+All ties have width 1 and a rate rule that stops before the first question. The paths then coincide. Feedback can reverse the comparison, even with equal study time. These are related scenarios on the same learners. The counts cannot estimate the probability of a benefit for a new learner.
+
 ## What can transfer
 
 Two software sources checked 16 December 2026 separate the mechanics of estimating precision from decisions about learning. Neither is a clinical or classroom validation. Financial conflicts for the sources above and below are unverified.
 
 - D. Magis, G. Raiche and J. R. Barrada (2022), [catR 3.17][catr], CRAN. [Expected posterior variance][epv] weights outcomes at a point estimate. [Stopping code][stop] distinguishes length, precision, classification and information. Strong evidence about this implementation. No learner sample, graph degree or instructional cost.
-- P. Chalmers (2026), [mirtCAT 1.15][mirt], CRAN. In a [100-item simulation][example], [published results][results] show one pattern taking 7, 16 and 29 items at progressively tighter precision targets. A 20-item cap left standard error 0.279 above the 0.2 goal. We read the code and output without rerunning the packages. Strong for the example, weak for transferring a stopping time. The ALEKS document in ADR-0012 could not be verified here.
+- P. Chalmers (2026), [mirtCAT 1.15][mirt], CRAN. In a [100-item simulation][example], [published results][results] show one pattern taking 7, 16 and 29 items at progressively tighter precision targets. A 20-item cap left standard error 0.279 above the 0.2 goal. We read the code and output without rerunning the packages. Strong for the example, weak for transferring a stopping time.
+
+- ALEKS, [*A practical perspective on knowledge space theory*](https://www.mheducation.com/content/dam/mhe/research/prek-12/essa-tier-4/aleks-practical-perspective-knowledge-space-theory.pdf), vendor overview cited in [ADR-0012](../decisions/0012-placement-diagnostic.md). The [independent PDF review](https://github.com/Mosaic-Labs-Dev/vanilla/pull/475#pullrequestreview-6369781454) on 16 December 2026 confirms a cap of 30 questions and classification cutoffs of 80% and 20%. We could not independently retrieve the PDF. These are design precedents. Evidence that they transfer to this tutor is **weak**. No learner sample or comparative gain was verified for those settings. The 10 to 15 range is a team choice and C16 remains unset.
 
 For [#110](https://github.com/Mosaic-Labs-Dev/vanilla/issues/110), compare continuous forecasts against any proposed classification at the decisions they would change. Test the best remaining information rate against immediate practice, assess generated questions with independent marks and measure time including feedback. The pilot omits real maps, question error, forgetting, imported knowledge and most student variants. It cannot satisfy [ADR-0055](../decisions/0055-simulate-before-shipping-selection-rules.md) for shipping a new rule.
 

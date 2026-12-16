@@ -88,4 +88,39 @@ describe("equal-time placement comparison", () => {
     expect(b.path).toEqual(a.path);
     expect(b.marks).toBeGreaterThan(a.marks);
   });
+  it("does not nudge a prerequisite that already has a direct answer", () => {
+    const child = world.map.find((item) => item.prerequisites.length)!;
+    const parent = world.map.find((item) => item.id === child.prerequisites[0]!.itemId)!;
+    const remaining = world.map.filter((item) => item !== parent && item !== child);
+    // Isolate one link. With parent first the two runs must agree on every forecast.
+    const linked = { ...child, prerequisites: child.prerequisites.slice(0, 1) };
+    const run = (share: boolean, first: boolean) =>
+      trial(
+        { ...world, map: [...(first ? [parent, linked] : [linked, parent]), ...remaining] },
+        settings,
+        { ...config, share, cap: 2, slots: 2 },
+      );
+    expect(run(true, true).path).toEqual([parent.id, child.id]);
+    expect(run(true, true)).toEqual(run(false, true));
+    expect(run(true, false).squaredError).not.toBe(run(false, false).squaredError);
+  });
+
+  it("practises for predicted gain even when the first item ties on uncertainty", () => {
+    // A logistic gain is largest when the step straddles its inflection point.
+    const first = { ...world.map[0]!, difficulty: settings.delta * 2 };
+    const best = { ...world.map[1]!, difficulty: settings.delta / 2 };
+    const ordered = {
+      ...world,
+      map: [
+        first,
+        best,
+        ...world.map.slice(2).map((item) => ({
+          ...item,
+          difficulty: first.difficulty,
+        })),
+      ],
+    };
+    expect(trial(ordered, settings, { ...config, cap: 0, slots: 1 }).path).toEqual([best.id]);
+    expect(trial(ordered, settings, { ...config, cap: 1, slots: 1 }).path).toEqual([first.id]);
+  });
 });
