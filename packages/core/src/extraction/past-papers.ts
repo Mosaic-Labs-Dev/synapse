@@ -139,7 +139,8 @@ export function partsFrom(structure: Structure): PaperPart[] {
 
 /** Gives each part's share to its primary items, split equally (C36). Exported for testing. */
 export function itemSharesFrom(parts: PaperPart[], tags: PartTags[]): Record<string, number> {
-  const shares: Record<string, number> = {};
+  // An item ID can be any nonempty string, including "constructor" and "__proto__".
+  const shares: Record<string, number> = Object.create(null);
   for (const part of parts) {
     const primary = tags.find((t) => t.partId === part.id)?.primary ?? [];
     for (const id of primary) shares[id] = (shares[id] ?? 0) + part.share / primary.length;
