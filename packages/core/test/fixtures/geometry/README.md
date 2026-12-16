@@ -1,0 +1,22 @@
+# Measuring boxes
+
+This miniature course and its scripted replies are original synthetic test data,
+released under the [repository's MIT licence](../../../../../LICENSE).
+The filenames represent page text after PDF parsing. No student files, model
+transcripts or external course materials are included.
+
+Run `npm test -- packages/core/test/course-fixture.test.ts` from the repository root.
+Call `geometryCourse()` for fresh documents and a fresh `FakeLlm` on each replay.
+The fake consumes replies in order, following the [extraction steps](../../../../../docs/decisions/0050-extraction-pipeline.md).
+
+1. Classify `documents` in upload order (second lecture, paper, syllabus, first lecture).
+2. Read the uploaded syllabus, then extract items in lecture order.
+3. Pass `null` as the embedder to `mergeLectureItems`. The two area labels share
+   their content words, so they reach the judge without a model download.
+4. Propose links for the two merged lectures in order and validate them in code.
+5. Read the paper structure and its item tags. The first lecture supplies the
+   surviving area item. It earns one of the paper's three marks and supports
+   the volume item, which earns the other two.
+
+This replay checks consistency across the core steps. It does not measure model
+accuracy or exercise PDF parsing.
