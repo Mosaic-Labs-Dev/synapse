@@ -1,6 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { loadTunables, MemoryStore, openDatabase, TutorLog } from "@synapse/core";
+import { statusSummary } from "@synapse/ui";
 import { createServer } from "../src/server.js";
 
 /** Sends one JSON-RPC request to the handler and returns its result. */
@@ -251,7 +252,13 @@ describe("MCP server", () => {
     const result = await tool("synapse_status");
     expect(result.structuredContent).toMatchObject({
       items: 0,
+      edges: 0,
+      queuedQuestions: 0,
       tunables: deps.tunables.ids().length,
     });
+    expect(result.content).toEqual([
+      { type: "text", text: JSON.stringify(result.structuredContent) },
+      { type: "text", text: statusSummary(result.structuredContent) },
+    ]);
   });
 });
