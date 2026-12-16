@@ -31,7 +31,7 @@ Post the table (format below) on the issue, headed `Red team (issue)`. Then:
 
 ## Red-teaming a pull request
 
-Run it on the diff (`git diff origin/main...HEAD`, or against the base branch when stacked), not on your memory of what you meant. Ideally a separate agent runs it: in Claude Code, the `red-team` subagent; in an unattended run, a reviewer from a different tool than the one that wrote the code (see [overnight-run.md](overnight-run.md)).
+Run it on the diff (`git diff origin/main...HEAD`, or against the base branch when stacked), not on your memory of what you meant. Ideally a separate agent runs it: in Claude Code, the `red-team` subagent; in an unattended run, a separate red-team agent (see [overnight-run.md](overnight-run.md)).
 
 Things worth questioning in a diff:
 

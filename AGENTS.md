@@ -27,11 +27,11 @@ The full version is [docs/agents/issue-loop.md](docs/agents/issue-loop.md). In s
 
 1. **Claim.** Only work on an issue that is unassigned or assigned to the person you work for (assign it to them when you start), whose blockers (`Blocked by #N`) are merged, or that you can stack on one ready blocker PR ([overnight-run.md](docs/agents/overnight-run.md#which-base-each-issue-gets)). One issue at a time.
 2. **Read first.** The issue, every ADR it links, every ADR for its area, and the rows in `docs/parameters.md` it touches. If the issue contradicts an accepted ADR, stop and hand off.
-3. **Red-team the issue.** Before planning, check the issue's own values, claims and assumptions, as deeply as the stakes call for ([red-team.md](docs/agents/red-team.md#red-teaming-an-issue)) and post the table on the issue. Unsupported rows get fixed in the issue text or ticketed as `research-needed`; build only when none are left.
+3. **Red-team the issue.** Before planning, check the issue's own values, claims and assumptions, as deeply as the stakes call for ([red-team.md](docs/agents/red-team.md#red-teaming-an-issue)) and post the table on the issue. Unsupported rows get fixed in the issue text or ticketed as `research-needed`; build only when none are left. When red-team agents are running ([overnight-run.md](docs/agents/overnight-run.md#roles)), they do this step and builders only build issues labelled `red-teamed`.
 4. **Plan.** Write a short plan as the first comment on your draft PR: files to change, tests to add, values involved and where each comes from.
 5. **Build** on a branch from fresh `main`, in the shared core unless the work is genuinely about one platform.
 6. **Verify.** `npm run check` passes locally. Tests cover the acceptance criteria in the issue.
-7. **Red-team the PR.** Run the review in [docs/agents/red-team.md](docs/agents/red-team.md) on your own diff and post its table on the PR. Fix or ticket every finding.
+7. **Red-team the PR.** Run the review in [docs/agents/red-team.md](docs/agents/red-team.md) on your own diff and post its table on the PR. Fix or ticket every finding. When red-team agents are running, they do this once you mark the PR ready.
 8. **Hand off.** Mark the PR ready, comment on the issue in the report format below, and stop. Don't merge your own PR.
 
 ## Hard rules
