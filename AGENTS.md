@@ -41,6 +41,7 @@ The full version is [docs/agents/issue-loop.md](docs/agents/issue-loop.md). In s
 - Never leave `main` broken. If `main` is red, fixing it is `P0` and comes before anything else.
 - Never change labels, branch protection, repo settings or CI to make your work pass. Never skip, delete or loosen a test to get green.
 - Never start work assigned to someone else, and never widen an issue's scope. Unrelated findings become new issues.
+- Never close an issue yourself. Issues close when a person merges your PR with `Closes #N`; if an issue should close for another reason (duplicate, superseded, won't do), say so in a comment. Never close an epic (`type:epic`). Attach any issue you open to its epic as a sub-issue when one fits ([CONTRIBUTING.md](CONTRIBUTING.md#epics-opening-and-closing-issues)).
 
 ## No guessed values
 

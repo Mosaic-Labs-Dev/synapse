@@ -68,7 +68,7 @@ Maintainers label new issues. You don't need to set labels yourself.
 | Priority | `P0` `P1` `P2` `P3` | How urgent it is (see below) |
 | Critical path | `critical-path` | Other planned work can't continue until it's done |
 | Severity (bugs) | `sev:critical` `sev:major` `sev:minor` | How bad the breakage is |
-| Type | `type:bug` `type:feature` `type:enhancement` `type:task` `type:decision-review` `type:question` `type:docs` `type:spike` `type:chore` | What kind of issue |
+| Type | `type:bug` `type:feature` `type:enhancement` `type:task` `type:decision-review` `type:question` `type:docs` `type:spike` `type:chore` `type:epic` | What kind of issue |
 | Area | `area:extraction` `area:student-model` `area:selector` `area:question-generation` `area:marking` `area:simulator` `area:database` `area:apps` `area:docs` `area:infra` | Which part of the project |
 | Research | `research-needed` | A value or claim needs evidence from data or the literature before it is decided |
 | Size | `size:S` (under 1h) `size:M` (1 to 3h) `size:L` (over 3h, to be split) | Estimate |
@@ -85,6 +85,27 @@ Priority combines severity and the critical path:
 | **P3** | `sev:minor` and nice-to-haves |
 
 New issues get a suggested priority from the form and keep `status:needs-triage` until a maintainer confirms it. Work is claimed through **Assignees**: please don't start an issue that's assigned to someone else.
+
+## Epics, opening and closing issues
+
+**Epics.** An epic is a large goal, such as "Marking", that is delivered through smaller issues. It is an ordinary issue labelled `type:epic`, and its title starts with its phase (for example `Phase 1 · Marking`).
+
+- Smaller issues are attached to an epic as GitHub **sub-issues**, so the epic shows its progress. An issue belongs to at most one epic.
+- An epic never gets a pull request of its own.
+- An epic closes when its last sub-issue closes and its "Done when" list is met. Maintainers add or retire epics.
+
+**Opening issues.** Open an issue for anything worth tracking: a bug, an idea, a question, a piece of planned work. There is no minimum size. Where you can, say what "done" looks like and attach it to the epic it belongs to; if you're not sure, leave it for triage.
+
+**Closing issues.** An issue closes in one of two ways:
+
+1. **A merged pull request** whose body says `Closes #N`. This is the normal way.
+2. **By hand, with a written reason** in a closing comment, using GitHub's "Close as not planned" where it fits:
+   - *Won't do*: say why.
+   - *Duplicate*: link the other issue and add the `duplicate` label.
+   - *Superseded*: link the decision, issue or pull request that replaced it.
+   - *Split*: link the new issues that carry the work.
+
+A research issue closes when its pull request (the research note and `Proposed` parameter rows) merges; the value stays `Proposed` until a maintainer accepts it. A decision review closes when its ADR merges, or with a written reason. Don't close an issue someone else is assigned to without commenting first.
 
 ## Local setup notes
 
