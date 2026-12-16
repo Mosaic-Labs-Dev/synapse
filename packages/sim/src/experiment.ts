@@ -4,6 +4,7 @@ import {
   focusSettingsFromTunables,
   settingsFromTunables,
   studyTimeFromTunables,
+  type SelectorSettings,
   type Tunables,
 } from "@synapse/core";
 import { courseItems, dirichletMarks, paperMarks, type Course } from "./course.js";
@@ -57,6 +58,14 @@ export interface ExperimentConfig {
   targets: readonly number[];
   /** True-world values: "evidence" (default) or "run-001" guesses. */
   world?: World;
+  /**
+   * Format multipliers the selector believes (B22, B23), when they differ from
+   * the true world's (#370). Formats left out keep the tunables' value.
+   */
+  selectorMultipliers?: {
+    question?: Partial<SelectorSettings["questionGainMultiplier"]>;
+    lesson?: Partial<SelectorSettings["lessonGainMultiplier"]>;
+  };
 }
 
 /** Runs every cell for `students` students each. Students are shared across cells. */
@@ -67,6 +76,18 @@ export function runCells(
 ): Row[] {
   const { course, tunables } = config;
   const settings = settingsFromTunables(tunables);
+  // The true world keeps `settings`; only the selector's beliefs change.
+  const selectorSettings: SelectorSettings = {
+    ...settings,
+    questionGainMultiplier: {
+      ...settings.questionGainMultiplier,
+      ...config.selectorMultipliers?.question,
+    },
+    lessonGainMultiplier: {
+      ...settings.lessonGainMultiplier,
+      ...config.selectorMultipliers?.lesson,
+    },
+  };
   const focus = focusSettingsFromTunables(tunables);
   const forecast = studyTimeFromTunables(tunables);
   const ids = course.items.map((i) => i.id);
@@ -117,7 +138,7 @@ export function runCells(
         examDate,
         mapItems,
         examMarks,
-        settings,
+        settings: selectorSettings,
         focus,
         forecast,
         startingUncertainty: tunables.number("B1"),

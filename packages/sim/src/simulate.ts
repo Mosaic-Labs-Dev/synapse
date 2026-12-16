@@ -76,6 +76,8 @@ export interface RunResult {
   stopsSuggested: number;
   /** Mean |predicted − true| chance right, a calibration check. */
   calibrationError: number;
+  /** Picks per format: "question:<format>" and "lesson:<format>". */
+  formatCounts: Record<string, number>;
 }
 
 /** Runs one student under one rule. The student object is copied, not changed. */
@@ -112,6 +114,12 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     breaksTaken: 0,
     stopsSuggested: 0,
     calibrationError: 0,
+    formatCounts: {},
+  };
+  const count = (pick: Candidate) => {
+    const keys = [`question:${pick.questionFormat}`];
+    if (pick.lessonFormat) keys.push(`lesson:${pick.lessonFormat}`);
+    for (const k of keys) result.formatCounts[k] = (result.formatCounts[k] ?? 0) + 1;
   };
   let hopCount = 0;
   let hopTotal = 0;
@@ -185,6 +193,7 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
       lastCorrect = outcome.correct;
       asked++;
       result.questions++;
+      count(pick);
       if (pick.lessonFormat) result.lessons++;
       if (beliefs.get(pick.itemId)!.memory && !pick.lessonFormat) result.reviews++;
     }
@@ -201,6 +210,7 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
         learnFromAnswer(easiest, outcome, now);
         lastCorrect = outcome.correct;
         result.questions++;
+        count(easiest);
         if (beliefs.get(easiest.itemId)!.memory) result.reviews++;
       }
     }

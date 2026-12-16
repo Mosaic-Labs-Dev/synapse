@@ -41,7 +41,7 @@ export interface PairedStat {
 }
 
 // Older JSONL results lack these two fields. Keep unknown settings separate from explicit ones.
-type LaterFields = "world" | "endOnWin";
+type LaterFields = "world" | "endOnWin" | "formatCounts";
 export type ReportRow = Omit<Row, LaterFields> & Partial<Pick<Row, LaterFields>>;
 
 export function cellKey(row: ReportRow): string {
