@@ -31,18 +31,35 @@ export interface Upload {
 export function localUpload(dir: string): Upload {
   // Open the store on first use, so a status-only visit creates no file.
   let store: Promise<ExtractionCheckpoints> | undefined;
-  const checkpoints = () =>
-    (store ??= mkdir(dir, { recursive: true }).then(() => {
-      const db = openDatabase(process.env.SYNAPSE_DB_PATH || join(dir, "synapse.db"));
-      return new ExtractionCheckpoints(db, new TutorLog(db).localLearner());
-    }));
+  const open = () => {
+    if (!store) {
+      store = mkdir(dir, { recursive: true }).then(() => {
+        const db = openDatabase(process.env.SYNAPSE_DB_PATH || join(dir, "synapse.db"));
+        return new ExtractionCheckpoints(db, new TutorLog(db).localLearner());
+      });
+      // Try again on the next use rather than keep a failed open until restart.
+      store.catch(() => (store = undefined));
+    }
+    return store;
+  };
+  // Checkpoints only save model calls. If the database is locked by another
+  // process or can't be opened, run the step without them rather than fail
+  // the upload.
+  async function tryStore<T>(use: (s: ExtractionCheckpoints) => Promise<T>, fallback: T) {
+    try {
+      return await use(await open());
+    } catch (error) {
+      console.warn("Saved extraction steps are unavailable; continuing without them.", error);
+      return fallback;
+    }
+  }
   // Avoid loading the native embedding runtime on a status-only visit.
   return {
     writer: initialCourse(dir, "dev"),
     checkpoints: {
-      get: async (key) => (await checkpoints()).get(key),
-      put: async (key, value) => (await checkpoints()).put(key, value),
-      delete: async (key) => (await checkpoints()).delete(key),
+      get: (key) => tryStore((s) => s.get(key), undefined),
+      put: (key, value) => tryStore((s) => s.put(key, value), undefined),
+      delete: (key) => tryStore((s) => s.delete(key), undefined),
     },
     embedder: {
       async embed(texts) {

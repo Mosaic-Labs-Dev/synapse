@@ -33,6 +33,8 @@ Pass `new ExtractionCheckpoints(db, learnerId)` as the `checkpoints` option of `
 - Confirmations (file kinds, an inferred syllabus) are always asked again. Only model output is reused.
 - A reply that fails its checks (ungrounded passages, overlapping paper parts) is not stored, so a rerun asks the model again.
 - A check across stored outputs that fails (no lecture items at all, overlapping item IDs, the final course map check) deletes every row the run used, so a retry asks the model again instead of replaying the rejected replies.
+- An inferred syllabus is kept only once the student accepts it. A declined or cancelled one is inferred again on retry.
+- The web upload treats checkpoints as optional: if the database can't be opened or is locked by another process, the step runs without them, and a failed open is tried again on the next use.
 - An update that changes a prompt or reply schema misses the old rows. A change to the code that checks or reshapes a reply does not; it needs a `CHECKPOINT_VERSION` bump in `extraction/checkpoints.ts`.
 - `force: true` reruns every step and replaces the stored rows. It does not allow replacing a saved course.
 - Rows are kept after a successful upload. No retention period is set.

@@ -284,3 +284,25 @@ it("resumes a failed upload from its finished steps", async () => {
   expect(new Set(requests).size).toBe(replies.size);
   expect(await readdir(dir)).toContain("dev.json");
 });
+
+it("runs without checkpoints when the database can't be used, and tries again next time", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "synapse-web-upload-"));
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    // A path in a missing folder can't be opened.
+    vi.stubEnv("SYNAPSE_DB_PATH", join(dir, "missing", "synapse.db"));
+    const checkpoints = localUpload(dir).checkpoints!;
+    await expect(checkpoints.put("k", { done: true })).resolves.toBeUndefined();
+    await expect(checkpoints.get("k")).resolves.toBeUndefined();
+    await expect(checkpoints.delete("k")).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalled();
+
+    // The failed open is not kept, so the next use opens the store.
+    vi.stubEnv("SYNAPSE_DB_PATH", join(dir, "synapse.db"));
+    await checkpoints.put("k", { done: true });
+    expect(await checkpoints.get("k")).toEqual({ done: true });
+  } finally {
+    vi.unstubAllEnvs();
+    warn.mockRestore();
+  }
+});

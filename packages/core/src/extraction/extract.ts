@@ -84,6 +84,8 @@ export async function extractMap(
   // asks the model, is unchanged. Live and stored results both pass through
   // JSON, so a resumed run sees exactly what an uninterrupted one would.
   const used = new Set<string>();
+  const keyFor = (name: CheckpointedStep, inputs: unknown[]) =>
+    checkpointKey(name, [...inputs, STEP_CONTRACTS[name]]);
   async function step<T>(
     name: CheckpointedStep,
     inputs: unknown[],
@@ -91,7 +93,7 @@ export async function extractMap(
   ): Promise<T> {
     const store = options.checkpoints;
     if (!store) return run();
-    const key = checkpointKey(name, [...inputs, STEP_CONTRACTS[name]]);
+    const key = keyFor(name, inputs);
     used.add(key);
     if (!options.force) {
       const stored = await store.get(key);
@@ -210,11 +212,20 @@ export async function extractMap(
 
   // The fallback needs the checked links, so finish step 1 here (ADR-0050).
   if (!syllabus) {
-    const inferred = await step("inferred-syllabus", [merged.lectures, edges, settings], () =>
+    const inputs = [merged.lectures, edges, settings];
+    const inferred = await step("inferred-syllabus", inputs, () =>
       inferSyllabus(llm, merged.lectures, edges, tunables),
     );
     syllabus = inferred.syllabus;
-    if (!(await options.confirmInferred?.(structuredClone(syllabus)))) {
+    // Keep an inferred syllabus only once the student accepts it. A declined,
+    // cancelled or unanswered one is inferred again on retry, not replayed.
+    let accepted = false;
+    try {
+      accepted = (await options.confirmInferred?.(structuredClone(syllabus))) === true;
+    } finally {
+      if (!accepted) await options.checkpoints?.delete(keyFor("inferred-syllabus", inputs));
+    }
+    if (!accepted) {
       throw new CourseInputError("Confirm the inferred syllabus or upload a course outline.");
     }
     for (const item of items) item.topicId = inferred.itemTopics[item.id];
