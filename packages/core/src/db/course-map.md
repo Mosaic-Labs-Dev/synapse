@@ -1,20 +1,25 @@
 # Saving an extracted course
 
-Use `MapStore` from `@synapse/core` with an `openDatabase` connection and the learner’s existing SQLite ID. Pass `store.save` as the completion callback for extraction, or await it directly with the checked outputs from each stage.
+Use `MapStore` from `@synapse/core` with an `openDatabase` connection and the learner’s existing SQLite ID. Pass the full [extraction result](../extraction/extract.ts) to `store.save`. Selecting only the stored fields would hide any uncovered sections from the publication check.
 
 ```ts
 const store = new MapStore(db, learnerId);
-await store.save({ files, syllabus, map, merges, linkLog, papers });
+await extractMap(llm, documents, emptyMap(), { save: store.save });
 
 const items = storedCourseItems(store, estimates);
 const next = pickNext({ ...context, items });
 ```
 
 - `files` contains each confirmed file name, kind, number and year. An inferred syllabus can have no file. The store retains the supplied references and page numbers. It receives no file bytes, paths or content hashes.
+- `uncoveredSections` lists the lecture sections with no extracted item under [A5](../../../../docs/parameters.md#a5). Only an empty array passes when the field is present. A nonempty array or malformed value, including explicit `undefined`, rejects the save before any write. Keep the files and diagnostics for repair. An empty list means the extractor reported no gaps. It cannot establish that the extractor found every section.
 - `map` contains the surviving items, edges and learn-together groups. Each entry in `merges` keeps the original item for [undo](../extraction/merge.ts). A learn-together group does not add a directed prerequisite.
 - `papers` contains the [validated results](../extraction/past-papers.ts) in extraction order. Every part must have a primary tag and no rejected tags. Parts keep the share of the paper when answered. Item shares are checked and reconstructed from primary tags under [C36](../../../../docs/parameters.md#c36). Validate own entries, including [keys that match object properties](https://github.com/Mosaic-Labs-Dev/vanilla/issues/293). A missing or nonnumeric allocation prevents publication.
 - `estimates` is a map keyed by original extraction ID. For each item supply `marks` at stake and a reference `difficulty` in logits. The [selector adapter](../selector/stored-items.ts) requires both. The caller supplies beliefs and the rest of the [scoring context](../selector/score.ts) for this same learner.
 
-`store.read()` returns the complete data or `null` when the learner has no course. `store.readMap()` skips the papers and diagnostics. A failed save rolls back to its own savepoint. A second course must wait for the [incremental update](https://github.com/Mosaic-Labs-Dev/vanilla/issues/140). Do not delete existing rows to retry.
+Older callers may still supply [`MapData`](map-data.ts) without `uncoveredSections`. Their coverage is unknown. `store.read()` returns `MapData` or `null` when the learner has no course. Migration 0004 records no coverage state, so every read leaves coverage unknown, even after an explicitly empty list at save time. Never infer `[]` from an absent field. `store.readMap()` skips the papers and diagnostics.
+
+Failures during the write roll back to its own savepoint. A second course must wait for the [incremental update](https://github.com/Mosaic-Labs-Dev/vanilla/issues/140). Do not delete existing rows to retry.
+
+The [section guard](https://github.com/Mosaic-Labs-Dev/vanilla/issues/435) is interim while [#436](https://github.com/Mosaic-Labs-Dev/vanilla/issues/436) considers storing the evidence. For [upload integration](https://github.com/Mosaic-Labs-Dev/vanilla/issues/417), repeat the [file-backed cases](../../test/map-store.test.ts) with zero, one and multiple gaps and valid paper tags. Check the failure path on a fresh and an existing course. Coordinate any forward migration with the [paper diagnostics decision](https://github.com/Mosaic-Labs-Dev/vanilla/issues/429).
 
 [Migration 0004](../../migrations/0004_course_map.sql) is additive and can run on a populated 0002 store. It leaves version 0003 for the [learner record](https://github.com/Mosaic-Labs-Dev/vanilla/pull/235). A missing SQLite course does not imply a missing legacy file. Leave those files intact for [explicit import](https://github.com/Mosaic-Labs-Dev/vanilla/issues/149). This core API leaves existing web and MCP readers unchanged. See [ADR-0088](../../../../docs/decisions/0088-initial-sqlite-map.md) for the proposed transition.

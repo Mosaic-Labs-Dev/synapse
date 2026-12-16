@@ -8,6 +8,7 @@ import {
   DEFAULT_OPTIONS,
   emptyMap,
   extractLectureItems,
+  extractMap,
   loadTunables,
   MapStore,
   mergeLectureItems,
@@ -23,6 +24,8 @@ import {
   TutorLog,
   utcNow,
   uuidv7,
+  type ExtractedCourse,
+  type LlmClient,
   type MapData,
 } from "../src/index.js";
 import { PaperShares } from "../src/db/map-data.js";
@@ -289,6 +292,134 @@ describe("initial SQLite map", () => {
     db.exec("ROLLBACK");
     expect(store.read()).toBeNull();
   });
+});
+
+// Exercise the real save payload. Add headings only to the first lecture reply
+// so the paper and all of its tags remain valid.
+async function geometryWithGaps(titles: string[]): Promise<ExtractedCourse> {
+  const { llm, documents } = geometryCourse();
+  let firstLecture = true;
+  const client: LlmClient = {
+    async complete(request) {
+      const reply = await llm.complete(request);
+      const data = JSON.parse(reply.text);
+      if (firstLecture && data.sections && data.items) {
+        firstLecture = false;
+        for (const title of titles) data.sections.push({ ...data.sections[0], title });
+        return { text: JSON.stringify(data) };
+      }
+      return reply;
+    },
+  };
+  let course!: ExtractedCourse;
+  await extractMap(client, documents, emptyMap(), {
+    async save(result) {
+      course = result;
+    },
+  });
+  expect(course.uncoveredSections).toEqual(
+    titles.map((title) => ({ fileName: "L1.pdf", title, firstPage: 2, lastPage: 2 })),
+  );
+  expect(course.papers[0]).toMatchObject({
+    unmapped: [],
+    rejectedTags: [],
+    itemShares: { "l1-area": 1 / 3, "l2-volume": 2 / 3 },
+  });
+  return course;
+}
+
+describe("section coverage at SQLite publication", () => {
+  let dir: string;
+  let db: ReturnType<typeof openDatabase>;
+  let learner: string;
+  let store: MapStore;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "map-coverage-"));
+    db = openDatabase(join(dir, "course.sqlite"));
+    learner = new TutorLog(db).localLearner();
+    store = new MapStore(db, learner);
+  });
+  afterEach(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  // Includes writes later rolled back. A rejected diagnostic must precede them.
+  const changes = () => db.prepare("SELECT total_changes() AS n").get();
+  const ledger = () => db.prepare("SELECT * FROM schema_migrations ORDER BY version").all();
+  function reopen() {
+    const versions = ledger();
+    db.close();
+    db = openDatabase(join(dir, "course.sqlite"));
+    store = new MapStore(db, learner);
+    expect(ledger()).toEqual(versions);
+    expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  }
+
+  it("accepts an explicitly empty gap list without inventing coverage on read", async () => {
+    const course = await geometryWithGaps([]);
+    await store.save(course);
+    reopen();
+    const saved = store.read();
+    expect(saved?.map).toEqual(course.map);
+    expect(saved?.papers).toEqual(course.papers);
+    expect(saved).not.toHaveProperty("uncoveredSections");
+  });
+
+  it("keeps coverage unknown for a legacy caller with no diagnostic", async () => {
+    await store.save(sample());
+    reopen();
+    expect(store.read()).toStrictEqual(sample());
+    expect(store.read()).not.toHaveProperty("uncoveredSections");
+  });
+
+  it.each([{ titles: ["Uncovered"] }, { titles: ["Uncovered", "Also missing"] }])(
+    "refuses $titles before writing even when the paper is fully tagged",
+    async ({ titles }) => {
+      const course = await geometryWithGaps(titles);
+      const before = changes();
+      await expect(store.save(course)).rejects.toThrow(/uncoveredSections/);
+      expect(changes()).toEqual(before);
+      reopen();
+      expect(store.read()).toBeNull();
+      expect(store.readMap()).toBeNull();
+    },
+  );
+
+  it("rejects malformed diagnostics including an explicitly undefined field", async () => {
+    const before = changes();
+    for (const uncoveredSections of [undefined, null, false, "", { length: 0 }, [{}]]) {
+      // @ts-expect-error Simulate an untyped caller at this boundary.
+      await expect(store.save({ ...sample(), uncoveredSections })).rejects.toThrow(
+        /uncoveredSections/,
+      );
+    }
+    expect(changes()).toEqual(before);
+    reopen();
+    expect(store.read()).toBeNull();
+  });
+
+  it.each([false, true])(
+    "preserves course and ledger on invalid references (existing %s)",
+    async (existing) => {
+      if (existing) await store.save(sample());
+      const original = store.read();
+      const versions = ledger();
+      const before = changes();
+      const gaps = await geometryWithGaps(["Missing source"]);
+      gaps.uncoveredSections[0]!.fileName = "unknown.pdf";
+      await expect(store.save(gaps)).rejects.toThrow(/uncoveredSections/);
+      expect(changes()).toEqual(before);
+
+      const course = await geometryWithGaps([]);
+      course.map.edges[0]!.from = "unknown";
+      await expect(store.save(course)).rejects.toThrow(existing ? /UNIQUE/ : /FOREIGN KEY/);
+      reopen();
+      expect(ledger()).toEqual(versions);
+      expect(store.read()).toStrictEqual(original);
+      expect(store.readMap()).toEqual(original?.map ?? null);
+    },
+  );
 });
 
 it("adds the map tables to a populated 0002 database without changing chat history", async () => {
