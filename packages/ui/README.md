@@ -40,3 +40,21 @@ See [proposed ADR-0100](../../docs/decisions/0100-light-theme.md).
 
 Run `npm ci` at the repository root to link the workspace. Run `npm run build -w @synapse/ui`
 to compile the package and `npm test -- packages/ui/test` to test it.
+
+## Optional ink transitions
+
+Use `.synapse-motion-ink` on a control whose text changes colour and
+`.synapse-motion-rule` for a border. Style the final hover and keyboard states
+independently of motion. Keep the focus outline visible. Never wait for
+`transitionend` before showing content, enabling an action or recording an answer.
+
+Both helpers come with the theme, including the inline MCP stylesheet. Only an
+explicit match for `prefers-reduced-motion: no-preference` enables transitions.
+Other user preferences and unsupported media queries give the final state immediately.
+
+On [the development preview](http://localhost:3000/design), tab to the Synapse
+link. With reduced motion, the ink and rule should change immediately. With
+no preference, pause the transition in browser developer tools. Enter must
+still follow the link. Switch to reduced motion during the effect and check
+that the final colours appear without an active animation. See
+[proposed ADR-0108](../../docs/decisions/0108-ink-transitions.md).
