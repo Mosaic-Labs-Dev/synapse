@@ -22,7 +22,11 @@ const ItemMark = z
     ...(misconception == null ? {} : { misconception }),
   }));
 
-const MarkingContext = Question.pick({ itemIds: true, rubric: true });
+// A full question can have cross-field refinements that cannot be projected with pick().
+const MarkingContext = z.object({
+  itemIds: Question.shape.itemIds,
+  rubric: Question.shape.rubric,
+});
 
 /**
  * Bind the result to the question before asking a marker for scores (ADR-0039).
