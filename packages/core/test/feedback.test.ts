@@ -43,6 +43,18 @@ const calculationTip = {
 };
 const reply = JSON.stringify({ parts: [calculationTip, unitTip] });
 
+const choice: QuestionSpec = {
+  version: 1,
+  format: "multiple-choice",
+  answerType: "single-choice",
+  prompt: "Which unit measures resistance?",
+  options: ["ampere", "ohm"],
+  correctOption: 1,
+  itemIds: ["units"],
+  rubric: [question.rubric[2]!],
+};
+const verdict = { itemId: "units", score: 0, markingConfidence: 1, feedback: "Incorrect." };
+
 describe("generateFeedback", () => {
   it("joins by ID across different orders and changes only missed parts' feedback", async () => {
     const original = structuredClone(marked);
@@ -92,28 +104,68 @@ describe("generateFeedback", () => {
     expect(llm.requests).toHaveLength(0);
   });
 
-  it("explains a programmatic verdict using the selected option text", async () => {
-    const choice: QuestionSpec = {
-      version: 1,
-      format: "multiple-choice",
-      answerType: "single-choice",
-      prompt: "Which unit measures resistance?",
-      options: ["ampere", "ohm"],
-      correctOption: 1,
-      itemIds: ["units"],
-      rubric: [question.rubric[2]!],
-    };
-    const verdict = { itemId: "units", score: 0, markingConfidence: 1, feedback: "Incorrect." };
+  it("sends the selected and keyed option text after a programmatic verdict", async () => {
     const llm = new FakeLlm([JSON.stringify({ parts: [unitTip] })]);
 
     await expect(generateFeedback(llm, choice, 2, { parts: [verdict] })).rejects.toThrow();
     expect(llm.requests).toHaveLength(0);
     const result = await generateFeedback(llm, choice, 0, { parts: [verdict] });
     expect(result).toStrictEqual({ parts: [{ ...verdict, ...unitTip }] });
-    expect(JSON.parse(llm.requests[0]!.messages[0]!.content)).toMatchObject({
+    const request = llm.requests[0]!;
+    expect(JSON.parse(request.messages[0]!.content)).toStrictEqual({
+      prompt: choice.prompt,
       options: choice.options,
       answer: "ampere",
+      correctOptionText: "ohm",
+      parts: [{ itemId: "units", score: 0, criteria: choice.rubric[0]!.criteria }],
     });
+    expect(request.system).toContain("correctOptionText");
+    expect(request.system).not.toContain("ohm");
+  });
+
+  it("uses a key at index zero even when the rubric does not name the answer", async () => {
+    const keyed = {
+      ...choice,
+      options: ["ohm", "ampere", "volt"],
+      correctOption: 0,
+      rubric: [{ itemId: "units", marks: 1, criteria: "Identify the appropriate unit." }],
+    };
+    const llm = new FakeLlm([JSON.stringify({ parts: [unitTip] })]);
+    await generateFeedback(llm, keyed, 1, { parts: [verdict] });
+    expect(JSON.parse(llm.requests[0]!.messages[0]!.content)).toMatchObject({
+      answer: "ampere",
+      correctOptionText: "ohm",
+    });
+  });
+
+  it("omits the key when only options are available", async () => {
+    const llm = new FakeLlm([JSON.stringify({ parts: [unitTip] })]);
+    await generateFeedback(llm, { ...choice, correctOption: undefined }, 0, { parts: [verdict] });
+    const data = JSON.parse(llm.requests[0]!.messages[0]!.content);
+    expect(data.answer).toBe("ampere");
+    expect(data).not.toHaveProperty("correctOptionText");
+  });
+
+  it("sends no key for an incomplete marking result or a full-credit choice", async () => {
+    const llm = new FakeLlm();
+    await expect(generateFeedback(llm, choice, 0, { parts: [] })).rejects.toThrow();
+    const full = { parts: [{ ...verdict, score: 1, feedback: "Correct." }] };
+    expect(await generateFeedback(llm, choice, 1, full)).toStrictEqual(full);
+    expect(llm.requests).toHaveLength(0);
+  });
+
+  it.each([
+    { correctOption: -1 },
+    { correctOption: 0.5 },
+    { correctOption: 2 },
+    { correctOption: 0, options: undefined },
+    { correctOption: 1, options: ["ohm", " ohm "] },
+  ])("rejects an invalid choice key before requesting feedback (%j)", async (invalid) => {
+    const llm = new FakeLlm();
+    await expect(
+      generateFeedback(llm, { ...choice, ...invalid }, 0, { parts: [verdict] }),
+    ).rejects.toThrow();
+    expect(llm.requests).toHaveLength(0);
   });
 
   it("keeps a numerical zero distinct from a choice index and accepts literal item IDs", async () => {
