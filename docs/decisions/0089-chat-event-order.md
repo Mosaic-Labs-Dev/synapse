@@ -27,7 +27,9 @@ Treat existing rows as earlier than new writes. Keep their position null and sor
 
 Each stream needs an index and an extra write per insert. Positions order the rows still present. They are neither permanent identifiers nor a global timeline across tables. Rolling back a transaction rolls back its assigned positions. A future multi-writer database must serialize allocation explicitly.
 
-The chat answer lookup and write share a savepoint. A stale [WAL snapshot](https://www.sqlite.org/isolation.html) can fail on write and needs a fresh transaction. Retrying a whole tool request after a new question is shown is a separate problem under [#250](https://github.com/Mosaic-Labs-Dev/vanilla/issues/250).
+When saving a chat answer on its own, [`addAnswer`](../../packages/core/src/db/tutor-log.ts) starts [`BEGIN IMMEDIATE`](https://www.sqlite.org/lang_transaction.html#deferred_immediate_and_exclusive_transactions) before looking up the question or checking for a duplicate. This reserves the writer even for a duplicate. The connection's [busy policy](https://www.sqlite.org/c3ref/busy_timeout.html) applies at acquisition. Contention can still fail the call.
+
+Inside a caller's transaction, use a [savepoint](https://www.sqlite.org/lang_savepoint.html) so a failed answer can roll back without discarding earlier work. The caller must reserve the writer before reading to avoid a stale [WAL snapshot](https://www.sqlite.org/isolation.html). A stale snapshot requires restarting the outer transaction. Retrying a whole tool request after a new question is shown is a separate problem under [#250](https://github.com/Mosaic-Labs-Dev/vanilla/issues/250).
 
 ## Sources
 

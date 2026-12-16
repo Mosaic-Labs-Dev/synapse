@@ -67,15 +67,18 @@ export class TutorLog {
     response: string,
     format?: QuestionFormat,
   ): boolean {
-    // Keep the question lookup, duplicate check and insert on one snapshot.
-    // If another WAL writer commits in between, SQLite rejects a stale write.
-    this.db.exec("SAVEPOINT chat_answer");
+    // Reserve the writer before reading. A stale WAL snapshot cannot be
+    // promoted even with a busy timeout. A caller owns its outer transaction.
+    const nested = this.db.isTransaction;
+    this.db.exec(nested ? "SAVEPOINT chat_answer" : "BEGIN IMMEDIATE");
     try {
       const saved = this.saveAnswer(learnerId, questionPrompt, response, format);
-      this.db.exec("RELEASE chat_answer");
+      this.db.exec(nested ? "RELEASE chat_answer" : "COMMIT");
       return saved;
     } catch (error) {
-      this.db.exec("ROLLBACK TO chat_answer; RELEASE chat_answer");
+      if (this.db.isTransaction) {
+        this.db.exec(nested ? "ROLLBACK TO chat_answer; RELEASE chat_answer" : "ROLLBACK");
+      }
       throw error;
     }
   }

@@ -4,7 +4,9 @@ Use `AttemptStore` from `@synapse/core` with the same `openDatabase` connection 
 
 ## History order
 
-Read chat answers and explicit attempts in insert order. Every learner has separate streams for questions, answers and notes. Leave `event_position` to the database on insert. The latest question and the most recent duplicate check use the same order even across connections and restarts. A write conflict can abort a chat answer. Start a fresh transaction and recheck which question was answered. Retrying an entire tool request requires [separate handling](https://github.com/Mosaic-Labs-Dev/vanilla/issues/250).
+Read chat answers and explicit attempts in insert order. Every learner has separate streams for questions, answers and notes. Leave `event_position` to the database on insert. The latest question and the most recent duplicate check use the same order even across connections and restarts.
+
+`addAnswer` reserves the SQLite writer before reading, subject to the connection's lock wait. Inside your transaction it uses a savepoint. If you need several writes to succeed together, start with `BEGIN IMMEDIATE` before reading the latest question. A stale read in a deferred transaction can still fail on write. Roll back the outer transaction and recheck which question was answered. Retrying an entire tool request requires [separate handling](https://github.com/Mosaic-Labs-Dev/vanilla/issues/250).
 
 [Migration 0005](../../migrations/0005_chat_event_order.sql) leaves earlier positions null. They sort first by UTC creation time then UUID, with the original order of exact ties unknown. Avoid assuming a single order across streams. See [ADR-0089](../../../../docs/decisions/0089-chat-event-order.md) for trade-offs.
 

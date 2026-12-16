@@ -1,3 +1,4 @@
+import { fork } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -177,22 +178,117 @@ describe("chat insert order (ADR-0089)", () => {
     );
   });
 
-  it("rejects stale answer decisions after a competing writer commits", () => {
+  it("reserves the writer before reading and lets the peer recheck after commit", () => {
     const file = join(dir, "overlap.db");
+    const db = open(file);
+    const peerDb = open(file);
+    // The same thread cannot release the first connection while its peer waits.
+    peerDb.exec("PRAGMA busy_timeout = 0");
+    const log = new TutorLog(db);
+    const peer = new TutorLog(peerDb);
+    const id = log.localLearner();
+    const question = log.addQuestion(id, "Q");
+    const read = log.lastQuestion.bind(log);
+    const peerRead = vi.spyOn(peer, "lastQuestion");
+    const overlap = vi.spyOn(log, "lastQuestion").mockImplementationOnce((learnerId) => {
+      const snapshot = read(learnerId);
+      expect(() => peer.addAnswer(id, "Q", "First")).toThrow(/locked|busy/i);
+      expect(peerRead).not.toHaveBeenCalled();
+      expect(peerDb.isTransaction).toBe(false);
+      return snapshot;
+    });
+    expect(log.addAnswer(id, "Q", "First")).toBe(true);
+    expect(overlap).toHaveBeenCalled();
+    expect(db.isTransaction).toBe(false);
+    expect(peer.addAnswer(id, "Q", "First")).toBe(false);
+    expect(peer.addAnswer(id, "Q", "Second")).toBe(true);
+    expect(answerLinks(db, id)).toEqual([question, question]);
+    expect(log.answers(id).map((a) => a.answer)).toEqual(["First", "Second"]);
+  });
+
+  it("leaves a stale caller snapshot for the caller to roll back", () => {
+    const file = join(dir, "deferred.db");
     const db = open(file);
     const log = new TutorLog(db);
     const peer = new TutorLog(open(file));
     const id = log.localLearner();
     log.addQuestion(id, "Q");
-    const read = log.lastQuestion.bind(log);
-    vi.spyOn(log, "lastQuestion").mockImplementationOnce((learnerId) => {
-      const snapshot = read(learnerId);
-      peer.addAnswer(id, "Q", "Changed");
-      return snapshot;
-    });
+    db.exec("BEGIN");
+    expect(log.answers(id)).toEqual([]);
+    peer.addAnswer(id, "Q", "Changed");
     expect(() => log.addAnswer(id, "Q", "Stale")).toThrow(/locked|busy/i);
-    expect(db.isTransaction).toBe(false);
+    expect(db.isTransaction).toBe(true);
+    db.exec("ROLLBACK");
     expect(log.answers(id).map((a) => a.answer)).toEqual(["Changed"]);
     expect(log.addAnswer(id, "Q", "Changed")).toBe(false);
+  });
+
+  it("rolls back a failed answer and its new question without losing caller writes", () => {
+    const db = open();
+    const log = new TutorLog(db);
+    const id = log.localLearner();
+    db.exec(`CREATE TRIGGER reject_answer BEFORE INSERT ON answers
+             BEGIN SELECT RAISE(ABORT, 'rejected answer'); END`);
+    expect(() => log.addAnswer(id, "Standalone", "A")).toThrow(/rejected answer/);
+    expect(db.isTransaction).toBe(false);
+    expect(log.lastQuestion(id)).toBeNull();
+
+    db.exec("BEGIN IMMEDIATE");
+    log.addNote(id, "Keep");
+    expect(() => log.addAnswer(id, "Nested", "B")).toThrow(/rejected answer/);
+    expect(db.isTransaction).toBe(true);
+    db.exec("COMMIT");
+    expect(log.notes(id).map((n) => n.note)).toEqual(["Keep"]);
+    expect(log.lastQuestion(id)).toBeNull();
+    expect(log.answers(id)).toEqual([]);
+  });
+
+  it("stores both processes' answers to the latest prompt with a finite lock wait", async () => {
+    const file = join(dir, "writers.db");
+    const db = open(file);
+    const log = new TutorLog(db);
+    const id = log.localLearner();
+    log.addQuestion(id, "Shared prompt");
+    const latest = log.addQuestion(id, "Shared prompt");
+    // Repeat the two-process workload from the review of #278 without retries.
+    const count = 500;
+    const labels = ["a", "b"];
+    const writers = labels.map((label) =>
+      fork(
+        new URL("./fixtures/chat-writer.ts", import.meta.url),
+        [file, id, label, String(count)],
+        {
+          execArgv: ["--import", "tsx"],
+        },
+      ),
+    );
+    let ready = 0;
+    const finished = writers.map(
+      (writer) =>
+        new Promise<void>((resolve, reject) => {
+          writer.once("error", reject);
+          writer.once("message", () => {
+            if (++ready === writers.length) for (const peer of writers) peer.send("go");
+          });
+          writer.once("close", (code) =>
+            code === 0 ? resolve() : reject(new Error(`Chat writer exited with code ${code}`)),
+          );
+        }),
+    );
+    try {
+      await Promise.all(finished);
+    } finally {
+      for (const writer of writers) if (writer.exitCode === null) writer.kill();
+      await Promise.allSettled(finished);
+    }
+    const answers = log.answers(id).map((row) => row.answer);
+    expect(answers).toHaveLength(labels.length * count);
+    for (const label of labels) {
+      expect(answers.filter((answer) => answer.startsWith(label))).toEqual(
+        Array.from({ length: count }, (_, i) => label + i),
+      );
+    }
+    expect(new Set(answerLinks(db, id))).toEqual(new Set([latest]));
+    expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 });
