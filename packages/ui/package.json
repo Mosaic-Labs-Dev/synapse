@@ -21,7 +21,8 @@
       "development": "./src/maths.ts",
       "types": "./dist/maths.d.ts",
       "default": "./dist/maths.js"
-    }
+    },
+    "./maths.css": "./assets/maths.css"
   },
   "files": [
     "dist",

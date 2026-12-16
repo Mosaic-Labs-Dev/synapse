@@ -1,0 +1,27 @@
+/* Keep long equations scrollable without moving the surrounding page. */
+div.synapse-maths {
+  overflow-x: auto;
+}
+
+.synapse-maths code {
+  overflow-wrap: anywhere;
+}
+
+/* Keep expressions in the host's ink even when the source specifies a colour. */
+.synapse-maths [mathcolor] {
+  color: inherit;
+}
+
+.synapse-maths [mathbackground] {
+  background-color: transparent;
+}
+
+/* Chromium can centre both columns despite MathML's columnalign. Anchor
+   each side of a two-column aligned derivation at the shared boundary. */
+.synapse-maths mtable[columnalign="right left"] > mtr > mtd:first-child {
+  text-align: right;
+}
+
+.synapse-maths mtable[columnalign="right left"] > mtr > mtd:last-child {
+  text-align: left;
+}
