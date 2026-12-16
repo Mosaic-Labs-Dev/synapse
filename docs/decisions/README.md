@@ -56,6 +56,7 @@ Read these in order to see how the design got to where it is.
 | [0010](0010-student-model-irt.md) | Student model: item response theory per item, with FSRS for forgetting | Accepted |
 | [0011](0011-uncertainty-tracking.md) | Track uncertainty: store a mean and an uncertainty per ability | Proposed |
 | [0012](0012-placement-diagnostic.md) | Start with a short adaptive placement diagnostic | Accepted |
+| [0110](0110-placement-evidence.md) | Evaluate placement against immediate study | Proposed (pending human review) |
 | [0013](0013-imported-context-weak-prior.md) | Imported chat history is a weak prior, not evidence of mastery | Accepted |
 | [0014](0014-confidence-signals.md) | Read confidence from correctness and response time, not a self-report question | Accepted |
 | [0015](0015-optional-guessing-toggle.md) | Optional one-tap "I'm guessing" toggle | Proposed |
