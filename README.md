@@ -1,13 +1,15 @@
-# Synapse
+# Vanilla
 
 An open-source AI tutor that prepares a student for a specific exam. It aims for the most exam-day marks per minute of study, and runs inside AI chat clients (Claude and ChatGPT) as an MCP app, with a standalone web app for development and playtesting.
 
 > **Status: early development.** The project skeleton is in place, but the core algorithms (building the map, choosing questions, tracking what the student knows) are still being built. It isn't ready for studying with yet.
 
+> The project was previously called Synapse. Package names (`@synapse/*`) and environment variables (`SYNAPSE_*`) keep the old name until they are renamed in code.
+
 ## How it works
 
 1. **The student uploads their course files:** lecture notes, problem sheets, past papers and the syllabus.
-2. **Synapse builds a map** of the small, testable items in the course and how they depend on each other, and estimates how many marks each item is worth in the exam.
+2. **Vanilla builds a map** of the small, testable items in the course and how they depend on each other, and estimates how many marks each item is worth in the exam.
 3. **It picks the next question** that is expected to gain the most marks for the time it takes, given what the student already knows and what they are likely to forget before the exam.
 4. **Each answer updates its estimate** of what the student knows, and the next question is chosen from there.
 
@@ -17,7 +19,7 @@ The reasoning behind every design choice is in [docs/decisions/](docs/decisions/
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started, and look for issues labelled [`good first issue`](https://github.com/Mosaic-Labs-Dev/synapse/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22). To challenge a design decision, open a **Decision review** issue.
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started, and look for issues labelled [`good first issue`](https://github.com/Mosaic-Labs-Dev/vanilla/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22). To challenge a design decision, open a **Decision review** issue.
 
 ## Layout
 
@@ -35,7 +37,7 @@ Inside core:
 - `src/map/`, `src/learner/`, `src/queue/`: the data shapes, as [zod](https://zod.dev) schemas.
 - `src/store/`: where student data is kept. `MemoryStore` for tests, `JsonFileStore` for local development.
 - `src/tunables/` and [`tunables.yaml`](packages/core/tunables.yaml): every tunable value, keyed by its ID in the parameter register.
-- `src/llm/`: the `LlmClient` interface, and `FakeLlm` for tests.
+- `src/llm/`: the `LlmClient` interface and `FakeLlm` for tests. [`completeJson`](packages/core/src/llm/json.ts) rejects repeated keys within a JSON object before schema validation, even when the spellings differ only by JSON escapes. It asks for one correction and raises `LlmOutputError` if the reply still fails validation.
 - `src/extraction/`, `src/model/`, `src/selector/`: the algorithms. Stubs for now, each linked to its issue.
 
 ## Getting started
@@ -85,9 +87,13 @@ Both apps keep student data as JSON files in `.data/` inside the package folder 
 Every value the design depends on is in [`packages/core/tunables.yaml`](packages/core/tunables.yaml), keyed by its ID in [docs/parameters.md](docs/parameters.md) ([ADR-0047](docs/decisions/0047-tunables-file-and-mcp-tool.md)). Read them through `Tunables`, never hard-code them:
 
 ```ts
-const tunables = (await loadTunables()).forStudent(data.learner.tunableOverrides);
-tunables.number("B7"); // 0.9, unless this student has an override
-tunables.get("C13"); // throws TunableNotSetError: still TBD in the register
+import { loadTunables } from "@synapse/core";
+
+const tunables = await loadTunables(); // No student overrides
+console.log(tunables.sourceOf("C13")); // "default"
+console.log(tunables.get("C13")); // 1.0 (proposed, unverified baseline)
+console.log(tunables.sourceOf("C17")); // "unset"
+tunables.get("C17"); // throws TunableNotSetError
 ```
 
 A value of `null` means the register says TBD. To set one, change the file and the register row in the same PR.

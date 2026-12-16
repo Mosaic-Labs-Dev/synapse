@@ -28,5 +28,5 @@
 
 ## Sources
 
-- Yang, Yang et al. (2024). Graphusion. https://arxiv.org/abs/2407.10794 (LLM prerequisite links rated about 2.4 out of 3 by experts, so inferred links are useful but imperfect)
+- Yang et al. (2024). [Graphusion](https://arxiv.org/pdf/2407.10794v1). Two experts rated relations in the NLP graph produced by the Graphusion pipeline with GPT-4o. The average across all seven relation types was 2.37/3 (Table 2). GPT-4o achieved 79.8% zero-shot accuracy on yes/no prerequisite questions about supplied LectureBankCD-NLP concept pairs (Table 1). [Evidence and limits](../research/290-graphusion.md).
 - The boost for stated links: team judgement, no source.

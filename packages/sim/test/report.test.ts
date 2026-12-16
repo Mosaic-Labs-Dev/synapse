@@ -59,6 +59,7 @@ describe("paired policy comparisons", () => {
   });
 
   it.each([
+    { daysToExam: 3 },
     { sweepName: "other" },
     { breaks: "none" as const },
     { followStopRule: true },
@@ -71,6 +72,7 @@ describe("paired policy comparisons", () => {
     );
     expect(paired(rows, "full-v1", "random").size).toBe(0);
     const report = renderReport(rows, []);
+    expect(report).toContain("ADR-0051 beats random: incomplete");
     expect(report).not.toContain("PASSES");
     expect(report).toContain("| 0 | – | – | insufficient pairs |");
   });
@@ -106,8 +108,38 @@ describe("paired policy comparisons", () => {
     const rows = [...sweep("first", 12), ...sweep("second", 12).slice(0, 3)];
     expect(paired(rows, "full-v1", "random").size).toBe(1);
     const report = renderReport(rows, []);
+    expect(report).toContain(
+      "incomplete (better in 1 of 2 cells, worse in 0, insufficient pairs in 1)",
+    );
     expect(report).toContain("| 1 | – | – | insufficient pairs |");
     expect(report).not.toContain("PASSES");
+  });
+
+  it.each([
+    { marks: 8, counts: "worse in 1" },
+    { marks: 10, counts: "worse in 0, tied in 1" },
+  ])(
+    "keeps a non-passing result visible alongside a lone pair ($marks marks)",
+    ({ marks, counts }) => {
+      const rows = [...sweep("first", marks), ...sweep("second", 12).slice(0, 3)];
+      const report = renderReport(rows, []);
+      expect(report).toContain(
+        `does not pass (better in 0 of 2 cells, ${counts}, insufficient pairs in 1)`,
+      );
+      expect(report).toContain("| 1 | – | – | insufficient pairs |");
+    },
+  );
+
+  it("counts scenarios containing either policy and ignores those containing neither", () => {
+    const rows = [
+      ...sweep("both", 12),
+      ...sweep("rule only", 12).filter((row) => row.policy === "full-v1"),
+      ...sweep("baseline only", 10).filter((row) => row.policy === "random"),
+      { ...sweep("other", 12)[0]!, policy: "fsrs-due" as const },
+    ];
+    expect(renderReport(rows, [])).toContain(
+      "ADR-0051 beats random: incomplete (better in 1 of 3 cells, worse in 0, insufficient pairs in 2)",
+    );
   });
 
   it("rejects duplicated observations even with conflicting marks", () => {

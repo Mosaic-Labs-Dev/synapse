@@ -18,12 +18,14 @@ export class AnthropicLlm implements LlmClient {
   }
 
   async complete(request: LlmRequest): Promise<LlmResponse> {
-    const response = await this.client.messages.create({
+    // The SDK requires streaming for the existing lecture and paper budgets.
+    const stream = this.client.messages.stream({
       model: this.model,
       max_tokens: request.maxTokens ?? 16000,
       ...(request.system ? { system: request.system } : {}),
       messages: request.messages,
     });
+    const response = await stream.finalMessage();
     if (response.stop_reason === "refusal") {
       throw new Error("The model declined this request.");
     }

@@ -154,8 +154,9 @@ export async function inferSyllabus(
     from: lectures[k]!.fileName,
     to: lecture.fileName,
     count: edges.filter((e) => {
-      const pair = [lectureIndex.get(e.from), lectureIndex.get(e.to)].sort();
-      return pair[0] === k && pair[1] === k + 1;
+      const from = lectureIndex.get(e.from);
+      const to = lectureIndex.get(e.to);
+      return (from === k && to === k + 1) || (from === k + 1 && to === k);
     }).length,
   }));
 

@@ -22,8 +22,13 @@ describe("LLM interface", () => {
 });
 
 describe("algorithm stubs", () => {
-  it("say they are not implemented and link their issue", async () => {
-    await expect(extractMap(new FakeLlm(), [], emptyMap())).rejects.toThrow(/issues\/4/);
+  it("rejects an empty upload before calling the model", async () => {
+    const llm = new FakeLlm();
+    await expect(extractMap(llm, [], emptyMap())).rejects.toThrow(/readable text/);
+    expect(llm.requests).toEqual([]);
+  });
+
+  it("the selector signals that it is not implemented", async () => {
     const tunables = await loadTunables();
     expect(() => selectNext(emptyStudentData("s"), tunables, new Date())).toThrow(
       NotImplementedError,
