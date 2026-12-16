@@ -63,6 +63,7 @@ Read these in order to see how the design got to where it is.
 | [0016](0016-extraction-on-students-own-model.md) | Extraction runs on the student's own model, never at our cost | Accepted |
 | [0017](0017-inferred-links-default-stated-links-boosted.md) | Prerequisite links are inferred by default; links the lecturer states get a boost | Accepted |
 | [0018](0018-merge-cautiously.md) | Merge items cautiously | Accepted |
+| [0113](0113-merge-evidence.md) | Keep identity decisions separate from error costs | Proposed |
 | [0019](0019-similar-to-edges.md) | "Similar to" edges, and merging later when items behave as one | Rejected for v1 |
 | [0020](0020-no-student-map-editing.md) | Students do not edit the map | Accepted |
 | [0021](0021-item-weight-sources-year-aware.md) | Item weights come from ranked sources and are year-aware | Accepted |
