@@ -1,4 +1,12 @@
-# Recording a study attempt
+# Shared SQLite store
+
+## Running migrations
+
+`openDatabase` applies the numbered [SQL files](../../migrations/) and returns a connection with foreign keys enabled. Call `migrate(db)` outside any transaction. It manages one transaction per file and restores the connection's original foreign key setting before returning or throwing.
+
+For a [table rebuild](https://www.sqlite.org/lang_altertable.html#otheralter), create the replacement, copy the rows, drop the old table, rename the replacement and recreate its indexes. Leave transaction control to the runner. Foreign key actions are suspended during migrations, so write any intended changes to child rows explicitly. A [foreign key violation](https://www.sqlite.org/pragma.html#pragma_foreign_key_check) rolls back the file and its ledger entry. Test that child rows survive as well. A clean check alone missed the lost history in [#251](https://github.com/Mosaic-Labs-Dev/vanilla/issues/251).
+
+## Recording a study attempt
 
 Use `AttemptStore` from `@synapse/core` with the same `openDatabase` connection as `TutorLog`. Pass the current learner ID to every call.
 
