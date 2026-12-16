@@ -51,7 +51,8 @@ The caller still owns the question and attempt identity. Two questions can test
 the same items.
 
 Confidence describes the marker's judgement, separate from [learner response
-time](0014-confidence-signals.md). Its calibration is **unverified** ([#164](https://github.com/Mosaic-Labs-Dev/vanilla/issues/164)).
+time](0014-confidence-signals.md). Its calibration is **unverified** ([#255](https://github.com/Mosaic-Labs-Dev/vanilla/issues/255)).
+The [score comparison](../research/164-marking-agreement.md) contains no confidence forecasts.
 [C29](../parameters.md#c29) and [ADR-0043](0043-scale-updates-by-marking-confidence.md) remain proposed.
 
 ## Sources
