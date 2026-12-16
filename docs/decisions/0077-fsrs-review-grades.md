@@ -30,7 +30,9 @@ Missing duration alone does not disqualify an otherwise clear verdict. Test a ra
 
 ## Consequences
 
-The [current marker](0074-marking-result.md) and [attempt store](../../packages/core/migrations/0002_sessions_attempts_marks.sql) lack a separate retrieval verdict, per-item assistance and the reason for deferral. [#244](https://github.com/Mosaic-Labs-Dev/vanilla/issues/244) tracks these inputs for replay. Do not assume a missing flag means no help. Until #244 supplies these observations, keep the proposed mapping out of live updates in #167. Applying failures while withholding every success would bias recall downwards. Synthetic comparisons can proceed with explicitly supplied verdicts.
+The [current marker](0074-marking-result.md) and [attempt store](../../packages/core/migrations/0002_sessions_attempts_marks.sql) lack a separate retrieval verdict, per-item assistance and the reason for deferral. [#244](https://github.com/Mosaic-Labs-Dev/vanilla/issues/244) tracks these inputs for replay. Do not assume a missing flag means no help. Until #244 supplies these observations, keep the proposed mapping out of live updates in #167. Synthetic comparisons can proceed with explicitly supplied verdicts.
+
+[Holding failures fixed](../research/340-deferral-bias.md#what-if-only-failures-count), withholding assisted successes lowered the simulated forecast relative to grading those successes Good. Against known simulated recall, the resulting forecast could be too high, too low or exactly right. The direction for students remains **unverified**.
 
 Deferral may leave recall too high after a missed failure. It can also leave the same item attractive to the selector. Compare update coverage, repeated picks and prediction error on identical later tests, including outcomes after skipped updates. The [benchmark](../research/166-fsrs-grades.md#evidence-against-assuming-two-grades-lose-nothing) suggests that four self-ratings may carry additional information. This proposal changes no runtime behaviour.
 
@@ -39,3 +41,4 @@ Deferral may leave recall too high after a missed failure. It can also leave the
 - Anki contributors (2025). [Anki Manual, Studying, answer buttons](https://github.com/ankitects/anki-manual/blob/deee69c857fd6d5f55c12939d0797ddb2a36aced/src/studying.md#L61-L77). The manual allows a binary choice.
 - Open Spaced Repetition contributors (2026). [py-fsrs v6.3.4, Scheduler](https://github.com/open-spaced-repetition/py-fsrs/blob/v6.3.4/fsrs/scheduler.py#L738-L764). Rating semantics.
 - [Research note for #166](../research/166-fsrs-grades.md) for the benchmark reanalysis, conflicting evidence on timing, reproducible model outputs and proposed validation.
+- [Research note for #340](../research/340-deferral-bias.md) for matched probes, coverage and immediate picks under both selector projections.
