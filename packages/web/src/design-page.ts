@@ -1,0 +1,130 @@
+import { html, raw } from "hono/html";
+import { inlineTokenCss } from "@synapse/ui/inline";
+
+/** Static development specimen. Only the packaged stylesheet is inserted as raw text. */
+export function designPage() {
+  return html`<!doctype html>
+    <html lang="en">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Design tokens · Synapse</title>
+        <style>
+          ${raw(inlineTokenCss())}
+        </style>
+        <style>
+          body {
+            margin: 2rem auto;
+            padding: 0 1rem;
+            max-width: 40rem;
+            background: var(--paper) var(--grain);
+            color: var(--ink);
+            font-family: var(--font-interface);
+            overflow-wrap: anywhere;
+          }
+          header,
+          dl > div {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            justify-content: space-between;
+          }
+          header {
+            border-bottom: thin solid;
+            padding-bottom: 1rem;
+          }
+          a {
+            color: inherit;
+          }
+          h1,
+          h2,
+          .heading {
+            font-family: var(--font-heading);
+            font-weight: normal;
+          }
+          h1 {
+            font-size: xxx-large;
+          }
+          .paper {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+          }
+          .paper > div {
+            flex: auto;
+            padding: 1rem;
+            border: thin solid;
+          }
+          .flat {
+            background: var(--paper);
+          }
+          .ink > div {
+            margin-block: 1rem;
+          }
+          .ink dt::before {
+            content: "";
+            display: inline-block;
+            width: 2rem;
+            margin-right: 1rem;
+            border-bottom: thick solid;
+            vertical-align: middle;
+          }
+          dd {
+            margin: 0;
+          }
+          .soft {
+            color: var(--ink-soft);
+          }
+          .muted {
+            color: var(--ink-muted);
+          }
+          .heading {
+            font-size: larger;
+          }
+        </style>
+      </head>
+      <body>
+        <header><a href="/">Synapse</a><span>Design tokens · Light</span></header>
+        <main>
+          <h1>Ink on <em>paper.</em></h1>
+          <h2>Paper</h2>
+          <dl class="paper">
+            <div class="flat">
+              <dt>Plain</dt>
+              <dd><code>--paper</code></dd>
+            </div>
+            <div>
+              <dt>Textured</dt>
+              <dd><code>--grain</code></dd>
+            </div>
+          </dl>
+          <h2>Ink</h2>
+          <dl class="ink">
+            <div>
+              <dt>Primary</dt>
+              <dd><code>--ink</code></dd>
+            </div>
+            <div class="soft">
+              <dt>Soft</dt>
+              <dd><code>--ink-soft</code></dd>
+            </div>
+            <div class="muted">
+              <dt>Muted</dt>
+              <dd><code>--ink-muted</code></dd>
+            </div>
+          </dl>
+          <h2>Type</h2>
+          <dl>
+            <div>
+              <dt class="heading">Bodoni Moda · <em>Italic</em></dt>
+              <dd><code>--font-heading</code></dd>
+            </div>
+            <div>
+              <dt>DM Sans</dt>
+              <dd><code>--font-interface</code></dd>
+            </div>
+          </dl>
+        </main>
+      </body>
+    </html>`;
+}

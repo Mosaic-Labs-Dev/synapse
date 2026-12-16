@@ -2,6 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { loadTunables, MemoryStore, openDatabase, TutorLog } from "@synapse/core";
 import { statusSummary } from "@synapse/ui";
+import { inlineTokenCss } from "@synapse/ui/inline";
 import { createServer } from "../src/server.js";
 
 /** Sends one JSON-RPC request to the handler and returns its result. */
@@ -324,6 +325,18 @@ describe("MCP server", () => {
     const text = (await tool("get_learner_record")).content[0].text;
     expect(text).toContain("Root mean square");
     expect(text).toContain("Knows the RMS definition.");
+  });
+
+  it("lists the stylesheet and sends its assets only on an explicit resource read", async () => {
+    const { handler } = await setup();
+    const uri = "synapse://ui/tokens.css";
+    const listing = await call(handler, "resources/list");
+    expect(listing.resources).toContainEqual(
+      expect.objectContaining({ uri, mimeType: "text/css" }),
+    );
+    expect(JSON.stringify(listing)).not.toContain("base64,");
+    const result = await call(handler, "resources/read", { uri });
+    expect(result.contents).toEqual([{ uri, mimeType: "text/css", text: inlineTokenCss() }]);
   });
 
   it("reports status from core", async () => {

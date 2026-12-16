@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FakeLlm, loadTunables, MemoryStore } from "@synapse/core";
 import { statusSummary } from "@synapse/ui";
+import { inlineTokenCss } from "@synapse/ui/inline";
 import { createApp } from "../src/app.js";
 
 describe("web app", () => {
@@ -30,6 +31,22 @@ describe("web app", () => {
       health: await (await app.request("/api/health")).json(),
       status: await (await app.request("/api/students/dev/status")).json(),
     });
+  });
+
+  it("previews every shared token without asking a model", async () => {
+    const llm = new FakeLlm([]);
+    const app = createApp({ store: new MemoryStore(), tunables: await loadTunables(), llm });
+    const page = await app.request("/design");
+    expect(page.status).toBe(200);
+    const body = await page.text();
+    const css = inlineTokenCss();
+    expect(body).toContain(css);
+    for (const token of css.match(/--[a-z-]+(?=:)/g)!) {
+      expect(body).toContain(`<code>${token}</code>`);
+      expect(body).toContain(`var(${token})`);
+    }
+    expect(body).toContain("<em>Italic</em>");
+    expect(llm.requests).toEqual([]);
   });
 
   it("reports a configured model without calling it", async () => {
