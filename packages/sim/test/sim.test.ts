@@ -10,7 +10,7 @@ import {
 import { runCells } from "../src/experiment.js";
 import { optionsFor, POLICIES } from "../src/policies.js";
 import { paired, renderReport } from "../src/report.js";
-import { PowerLawMemory, STUDENT_MODELS } from "../src/students.js";
+import { ActivationMemory, EVIDENCE, PowerLawMemory, STUDENT_MODELS } from "../src/students.js";
 
 // A tiny made-up course in the extraction's review format.
 const MAP = `
@@ -87,6 +87,26 @@ describe("true students", () => {
     expect(memory.recall(once, day(10))).toBeLessThan(memory.recall(once, day(1)));
     const twice = memory.review(once, "good", day(5));
     expect(memory.recall(twice, day(10))).toBeGreaterThan(memory.recall(once, day(10)));
+  });
+
+  it("activation memory rewards spacing over massing and counts no trace twice", () => {
+    const origin = Date.UTC(2027, 0, 1);
+    const memory = new ActivationMemory(EVIDENCE.activationMemory, origin);
+    const at = (day: number, minute = 0) => new Date(origin + day * 86400000 + minute * 60000);
+    const once = memory.start(at(0));
+    // A trace made at this instant is not yet in memory.
+    expect(memory.recall(once, at(0))).toBe(0);
+    expect(memory.recall(once, at(0, 1))).toBeGreaterThan(memory.recall(once, at(1)));
+    let massed = once;
+    let spaced = once;
+    for (let i = 1; i < 3; i++) {
+      massed = memory.review(massed, "good", at(0, i));
+      spaced = memory.review(spaced, "good", at(i));
+    }
+    // Massed practice raises activation, so later traces decay faster.
+    const decays = (massed as { decays: number[] }).decays;
+    expect(decays[2]!).toBeGreaterThan(decays[0]!);
+    expect(memory.recall(spaced, at(9))).toBeGreaterThan(memory.recall(massed, at(7)));
   });
 });
 

@@ -82,6 +82,26 @@ export const EVIDENCE = {
    * fatigue; fatigue is a sweep.
    */
   fatigue: false,
+  /**
+   * Forgetting rates for the fast- and slow-forgetter models (#176, C86):
+   * time runs this many times as fast for FSRS-6. Per-user FSRS-6 fits on
+   * 9,999 Anki users (open-spaced-repetition/srs-benchmark 57c0b07,
+   * result/FSRS-6-short.jsonl) put the first-review stability after Good
+   * (w2) at 1.292 days at the 25th percentile and 8.496 at the 75th, against
+   * 2.3065 in our defaults (B6). 2.3065 / 1.292 ≈ 1.79 and
+   * 2.3065 / 8.496 ≈ 0.27. Flashcard users, not exam study; scaling time
+   * matches a user's w2 exactly but their other weights only approximately.
+   * See docs/research/176-forgetting-truth.md.
+   */
+  forgetterRates: { fast: 1.79, slow: 0.27 },
+  /**
+   * ACT-R activation memory with activation-dependent decay (C87), as
+   * fitted to 40 adults learning 104 Japanese-English pairs over two
+   * sessions 1 or 7 days apart (Pavlik & Anderson, "An ACT-R model of the
+   * spacing effect", Table 1). Vocabulary, not exam skills; unverified for
+   * our material. See docs/research/176-forgetting-truth.md.
+   */
+  activationMemory: { a: 0.167, c: 0.232, threshold: -0.669, noise: 0.252, h: 0.031 },
 };
 
 /** How a true memory works. */
@@ -90,7 +110,7 @@ export interface TrueMemory {
   review(state: MemoryState, grade: Grade, at: Date): MemoryState;
   recall(state: MemoryState, at: Date): number;
 }
-export type MemoryState = FsrsState | { reviews: number[] };
+export type MemoryState = FsrsState | { reviews: number[]; decays?: number[] };
 
 /**
  * FSRS-6 with time running `rate` times as fast: rate 2 forgets twice as
@@ -119,7 +139,8 @@ export class ScaledFsrsMemory implements TrueMemory {
 /**
  * ACT-R base-level memory (Pavlik & Anderson 2005, simplified): every
  * practice adds a trace that decays as a power of time. The values are
- * guesses chosen so one review gives about 0.9 recall a day later.
+ * guesses chosen so one review gives about 0.9 recall a day later. Kept to
+ * reproduce run 001; the evidence world uses ActivationMemory (#176).
  */
 export class PowerLawMemory implements TrueMemory {
   constructor(
@@ -143,6 +164,51 @@ export class PowerLawMemory implements TrueMemory {
     return 1 / (1 + Math.exp((this.threshold - activation) / this.noise));
   }
 }
+
+/**
+ * ACT-R memory with activation-dependent decay (Pavlik & Anderson): each
+ * practice adds a trace whose decay d = c e^m + a depends on the activation m
+ * when it was made, so massed practice decays faster. Activation is
+ * m = ln Σ t^-d over traces, with t in seconds, and recall is
+ * 1 / (1 + e^((threshold - m) / noise)). Time between sessions counts h times
+ * as much as time within one, as in the source. The simulator holds one
+ * session a day, so two moments on different days are in different sessions.
+ */
+export class ActivationMemory implements TrueMemory {
+  constructor(
+    private readonly p: typeof EVIDENCE.activationMemory,
+    private readonly origin: number,
+  ) {}
+  private seconds(from: number, to: number): number {
+    const day = (t: number) => Math.floor((t - this.origin) / MS_PER_DAY);
+    const elapsed = (to - from) / 1000;
+    return day(from) === day(to) ? elapsed : elapsed * this.p.h;
+  }
+  private activation(state: ActivationState, at: number): number {
+    let sum = 0;
+    state.reviews.forEach((t, i) => {
+      // A trace made at this moment or later is not yet in memory.
+      if (t < at) sum += this.seconds(t, at) ** -state.decays[i]!;
+    });
+    return Math.log(sum);
+  }
+  start(at: Date): MemoryState {
+    return this.review({ reviews: [], decays: [] }, "good", at);
+  }
+  review(state: MemoryState, _grade: Grade, at: Date): MemoryState {
+    const s = state as ActivationState;
+    const m = this.activation(s, at.getTime());
+    return {
+      reviews: [...s.reviews, at.getTime()],
+      decays: [...s.decays, this.p.c * Math.exp(m) + this.p.a],
+    };
+  }
+  recall(state: MemoryState, at: Date): number {
+    const m = this.activation(state as ActivationState, at.getTime());
+    return 1 / (1 + Math.exp((this.p.threshold - m) / this.p.noise));
+  }
+}
+type ActivationState = { reviews: number[]; decays: number[] };
 
 /** The true learning and timing values of one student. */
 export interface TrueParams {
@@ -257,12 +323,17 @@ export function makeStudent(args: MakeStudentArgs): TrueStudent {
   Object.assign(params, rest);
   if (focusSweep) params.focus = { ...params.focus, ...focusSweep };
 
+  // Run 001 kept its guessed memories; the evidence world uses sourced ones (#176).
+  const evidence = (args.world ?? "evidence") === "evidence";
+  const rates = evidence ? EVIDENCE.forgetterRates : { fast: 2, slow: 0.5 };
   const memory: TrueMemory =
     model === "power-law-memory"
-      ? new PowerLawMemory()
+      ? evidence
+        ? new ActivationMemory(EVIDENCE.activationMemory, args.start.getTime())
+        : new PowerLawMemory()
       : new ScaledFsrsMemory(
           defaults.fsrs,
-          model === "fast-forgetter" ? 2 : model === "slow-forgetter" ? 0.5 : 1,
+          model === "fast-forgetter" ? rates.fast : model === "slow-forgetter" ? rates.slow : 1,
           args.start.getTime(),
         );
 
