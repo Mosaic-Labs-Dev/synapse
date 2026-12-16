@@ -39,12 +39,23 @@ label "type:docs"          "0075ca" "Documentation"
 label "type:spike"         "d4c5f9" "Time-boxed research or experiment"
 label "type:chore"         "ededed" "Tooling, deps, refactor, CI"
 
-# Area
-label "area:skill"         "1d76db" "Tutor skill: prompts, concept files, learner record"
-label "area:mcp-server"    "5319e7" "MCP server and tools"
-label "area:widget"        "0e8a16" "MCP App widget / tutor UI"
-label "area:docs"          "006b75" "README, guides, site"
-label "area:infra"         "5f6368" "CI, build, repo setup"
+# Area: which part of the project (one per issue; matches the commit scope in AGENTS.md)
+label "area:extraction"    "1d76db" "Building the map from lectures, syllabus and past papers"
+label "area:student-model" "5319e7" "Ability, uncertainty and forgetting per item"
+label "area:selector"      "0052cc" "Choosing the next item and format, pacing"
+label "area:question-generation" "0e8a16" "Generating questions, lessons and worked examples"
+label "area:marking"       "c2e0c6" "Marking answers and updating the student model"
+label "area:simulator"     "bfd4f2" "Simulated students for testing selection rules"
+label "area:database"      "5f6368" "SQLite store and migrations"
+label "area:apps"          "1a7f37" "MCP server, widget, standalone app and shared UI"
+label "area:docs"          "006b75" "README, guides, decision records"
+label "area:infra"         "6a737d" "CI, build, repo setup"
+
+# Research: a value or claim needs evidence before anyone decides it
+label "research-needed"    "fef2c0" "Research from data and literature before deciding"
+label "red-teamed"         "0e8a16" "Passed red-team review: no unsupported values or claims"
+label "needs-changes"      "d93f0b" "Red team found unsupported values or claims"
+label "claimed"            "c5def5" "An agent is working on this; see its Claimed by comment"
 
 # Size: estimate for planning
 label "size:S"             "c2e0c6" "Under 1 hour"
@@ -59,6 +70,9 @@ label "status:needs-info"  "d876e3" "Waiting on the reporter"
 # Open-source contributors (GitHub defaults, kept)
 label "good first issue"   "7057ff" "Good for newcomers"
 label "help wanted"        "008672" "Extra attention is needed"
+
+# Older area labels (area:skill, area:mcp-server, area:widget) are left in place so
+# existing issues keep them. Relabel those issues, then delete the old labels by hand.
 
 if $PRUNE; then
   # GitHub defaults that overlap with the type: labels above
