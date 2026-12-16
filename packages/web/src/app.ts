@@ -1,4 +1,8 @@
 // Local development web routes.
+import type { DatabaseSync } from "node:sqlite";
+import { mountPractice } from "./practice.js";
+import { coursePage, mountCourseAssets } from "./course-page.js";
+import { mountCourseReview } from "./course.js";
 
 import { mountUpload, type Upload } from "./upload.js";
 import { Hono } from "hono";
@@ -12,9 +16,11 @@ export interface Deps {
   /** Null when no API key is configured; the app still runs, without LLM features. */
   llm: LlmClient | null;
   upload?: Upload;
+  /** Shared local connection, opened only after opt-in. */
+  practiceDb?: () => DatabaseSync;
 }
 
-export function createApp({ store, tunables, llm, upload }: Deps): Hono {
+export function createApp({ store, tunables, llm, upload, practiceDb }: Deps): Hono {
   const app = new Hono();
   const health = { ok: true, llmConfigured: llm !== null };
 
@@ -30,10 +36,35 @@ export function createApp({ store, tunables, llm, upload }: Deps): Hono {
     };
   }
 
-  app.get("/", async (c) => c.html(statusPage(health, await studentStatus("dev"), !!upload)));
+  app.get("/status", async (c) => {
+    c.header("Cache-Control", "no-store");
+    try {
+      return c.html(statusPage(health, await studentStatus("dev")));
+    } catch {
+      return c.text("Cannot read the saved course. Check local storage before retrying.", 500);
+    }
+  });
+  app.get("/", async (c) => {
+    c.header("Cache-Control", "no-store");
+    c.header("Content-Security-Policy", "frame-ancestors 'none'");
+    try {
+      const current = await store.load("dev");
+      if (!current && !upload) return c.html(statusPage(health, await studentStatus("dev")));
+      if (current && current.learner.studentId !== "dev")
+        return c.html(coursePage("unavailable"), 409);
+      return c.html(
+        coursePage(current ? "saved" : llm ? "new" : "offline", Boolean(llm && practiceDb)),
+      );
+    } catch {
+      return c.html(coursePage("unavailable"), 500);
+    }
+  });
+  mountCourseAssets(app);
   app.get("/api/health", (c) => c.json(health));
   app.get("/api/students/:id/status", async (c) => c.json(await studentStatus(c.req.param("id"))));
 
+  mountCourseReview(app, store);
+  if (llm && practiceDb) mountPractice(app, store, llm, tunables, practiceDb);
   if (upload) mountUpload(app, upload, llm, tunables);
   return app;
 }

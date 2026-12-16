@@ -6,6 +6,8 @@ export * from "./queue/types.js";
 export { markingResultSchema, type MarkingResult } from "./marking/result.js";
 export { markChoice } from "./marking/choice.js";
 
+export { containsMarkingField } from "./queue/visible.js";
+export { courseExamples } from "./map/course-examples.js";
 export * from "./store/store.js";
 export { MemoryStore } from "./store/memory-store.js";
 export { JsonFileStore } from "./store/json-file-store.js";
@@ -63,3 +65,6 @@ export { selectNext, type Framing, type Selection } from "./selector/select.js";
 export * from "./selector/score.js";
 export { storedCourseItems } from "./selector/stored-items.js";
 export * from "./selector/pacing.js";
+
+export { openPractice, practiceSnapshot } from "./practice.js";
+export { PracticeConflict } from "./db/practice-store.js";

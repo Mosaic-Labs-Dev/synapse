@@ -1,0 +1,73 @@
+<div id="welcome" class="opening" hidden>
+  <img alt="Vanilla" width="408" height="408" />
+  <h1>hi.</h1>
+</div>
+
+<details id="settings" hidden>
+  <summary aria-label="Vanilla settings and feedback">
+    <img alt="Vanilla" width="408" height="408" />
+  </summary>
+  <div class="preferences">
+    <div class="entry note">
+      <textarea
+        id="note"
+        rows="1"
+        placeholder="Note to self"
+        aria-label="Private note until you leave this page"
+      ></textarea>
+    </div>
+    <button id="practice" type="button" hidden>Marked practice</button>
+    <a class="quiet" href="/status" target="_blank" rel="noopener">Server status</a>
+  </div>
+  <button type="button" id="sound" role="switch" aria-checked="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M2 10v4m5-9v14m5-17v20m5-16v12m5-8v4" />
+      <path class="mute" d="M2 2l20 20" />
+    </svg>
+    <span>Sound off</span>
+  </button>
+</details>
+<div id="about" class="sheet" hidden>
+  <label for="intro">tell us about yourself, it’s okay to ramble.</label>
+  <div class="entry">
+    <textarea
+      id="intro"
+      rows="1"
+      enterkeyhint="next"
+      aria-description="Optional. Stays on this page only."
+    ></textarea>
+  </div>
+  <button class="next" id="continue" type="button">Next</button>
+</div>
+
+<section id="examples" class="sheet" hidden aria-labelledby="question">
+  <h1 id="question" tabindex="-1"></h1>
+  <div id="practice-consent" hidden>
+    Your model receives course excerpts and answers. Charges may apply. Answers and marks are saved
+    locally. Use the logo to return to self-check.
+  </div>
+  <div class="entry" id="response">
+    <textarea
+      id="answer"
+      rows="1"
+      aria-labelledby="question"
+      aria-describedby="message"
+      enterkeyhint="next"
+    ></textarea>
+  </div>
+  <div id="comparison" hidden>
+    <p id="attempt"></p>
+    <div id="mark-result" hidden tabindex="-1">
+      <strong id="verdict"></strong>
+      <div id="feedback"></div>
+    </div>
+    <figure>
+      <figcaption class="quiet" id="citation"></figcaption>
+      <blockquote id="quote" tabindex="-1"></blockquote>
+    </figure>
+  </div>
+  <p class="quiet" id="message" role="status"></p>
+  <button type="button" class="next" id="next">Next</button>
+  <a id="restart" class="next" href="/" hidden>Reopen course</a>
+</section>
+<div class="quiet" id="notice" role="status"></div>

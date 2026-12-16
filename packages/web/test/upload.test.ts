@@ -112,6 +112,47 @@ it("streams the whole upload and pauses for one confirmation before creating a r
   const path = join(dir, "dev.json");
   const saved = await readFile(path, "utf8");
   expect(JSON.parse(saved).extraction.papers[0].year).toBe(2024);
+
+  // Reopen the published file without the upload writer or a configured model.
+  const reopened = createApp({
+    store: new JsonFileStore(dir),
+    llm: null,
+    tunables: await loadTunables(),
+  });
+  const post = (route: string, body: unknown) =>
+    reopened.request("/api/course/" + route, {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const example = (await (await post("example", {})).json()) as { token: string };
+  expect(example).toEqual({
+    prompt: "What is the area of a rectangle measuring 2 m by 5 m?",
+    token: expect.any(String),
+  });
+  const reference = await post("compare", { token: example.token, answer: "10 m²" });
+  expect(await reference.json()).toEqual({
+    quote: "The area of a rectangle is its length times its width.",
+    fileName: "L1.pdf",
+    pages: [2],
+  });
+  const next = (await (await post("example", { after: example.token })).json()) as {
+    token: string;
+  };
+  expect(next).toEqual({
+    prompt: "A cuboid has a base area of 5 cm² and a height of 2 cm. What is its volume?",
+    token: expect.any(String),
+  });
+  expect(next.token).not.toBe(example.token);
+  const volume = await post("compare", { token: next.token, answer: "10 cm³" });
+  expect(await volume.json()).toEqual({
+    quote:
+      "To calculate a cuboid's volume, first find the area of its rectangular base. Multiply that area by the height.",
+    fileName: "L2.pdf",
+    pages: [3],
+  });
+  expect(await (await post("example", { after: next.token })).json()).toEqual({ done: true });
+
   expect((await submit(uploadData())).status).toBe(409);
   expect(llm.requests).toHaveLength(replyCount);
   expect(await readFile(path, "utf8")).toBe(saved);

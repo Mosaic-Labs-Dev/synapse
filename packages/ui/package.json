@@ -22,6 +22,11 @@
       "types": "./dist/maths.d.ts",
       "default": "./dist/maths.js"
     },
+    "./course": {
+      "development": "./src/course.ts",
+      "types": "./dist/course.d.ts",
+      "default": "./dist/course.js"
+    },
     "./maths.css": "./assets/maths.css"
   },
   "files": [

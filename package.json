@@ -22,6 +22,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "demo": "node --conditions=development --import tsx packages/web/test/course-browser.mjs --practice",
     "dev:web": "npm run dev -w @synapse/web",
     "dev:mcp": "npm run dev -w @synapse/mcp",
     "sim": "npm run sim -w @synapse/sim --",
