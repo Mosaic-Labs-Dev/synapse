@@ -125,29 +125,37 @@ export class AttemptStore {
     input: Omit<NewAttempt, "partMarks">,
     result: MarkingResult,
   ): string {
-    const data = attempt.omit({ partMarks: true }).parse(input);
-    const parts = this.rubricParts(learnerId, data.questionId);
-    const ids = new Map(parts.map(({ itemId, id }) => [itemId, id]));
-    const marking = markingResultSchema({
-      itemIds: [...ids.keys()],
-      rubric: parts.map(({ id: _id, ...part }) => part),
-    }).parse(result);
-    return this.addAttempt(learnerId, {
-      ...data,
-      partMarks: marking.parts.map(({ itemId, ...mark }) => ({
-        rubricPartId: ids.get(itemId)!,
-        ...mark,
-      })),
+    return this.saveAttempt(learnerId, () => {
+      const data = attempt.omit({ partMarks: true }).parse(input);
+      const parts = this.rubricParts(learnerId, data.questionId);
+      const ids = new Map(parts.map(({ itemId, id }) => [itemId, id]));
+      const marking = markingResultSchema({
+        itemIds: [...ids.keys()],
+        rubric: parts.map(({ id: _id, ...part }) => part),
+      }).parse(result);
+      return {
+        ...data,
+        partMarks: marking.parts.map(({ itemId, ...mark }) => ({
+          rubricPartId: ids.get(itemId)!,
+          ...mark,
+        })),
+      };
     });
   }
 
   /** Save the answer and all supplied parts together, also inside an outer transaction. */
   addAttempt(learnerId: string, input: NewAttempt): string {
-    const data = attempt.parse(input);
-    const id = uuidv7();
-    const now = utcNow();
+    return this.saveAttempt(learnerId, () => input);
+  }
+
+  // Resolve the rubric inside the same snapshot as the write. A competing
+  // WAL commit then prevents SQLite from writing against stale parts.
+  private saveAttempt(learnerId: string, prepare: () => NewAttempt): string {
     this.db.exec("SAVEPOINT add_attempt");
     try {
+      const data = attempt.parse(prepare());
+      const id = uuidv7();
+      const now = utcNow();
       this.db
         .prepare(
           `INSERT INTO answers

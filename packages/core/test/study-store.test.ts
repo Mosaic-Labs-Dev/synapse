@@ -3,11 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  AttemptStore,
   emptyMap,
   loadOrCreate,
   loadTunables,
   openDatabase,
   openStudyStore,
+  TutorLog,
   utcNow,
   uuidv7,
 } from "../src/index.js";
@@ -133,6 +135,77 @@ describe("shared study store", () => {
     }
   });
 
+  it("rejects a stale rubric when another connection commits between read and write", () => {
+    const path = join(dataDir, "study.db");
+    const db = openDatabase(path);
+    const other = openDatabase(path);
+    try {
+      const store = new AttemptStore(db);
+      const log = new TutorLog(db);
+      const learner = log.localLearner();
+      const questionId = log.addQuestion(learner, "Give the length.");
+      const input = { questionId, sessionId: store.startSession(learner), response: "3 m" };
+      store.addRubricPart(learner, questionId, { itemId: "value", marks: 1, criteria: "Give 3" });
+      const value = { itemId: "value", score: 1, markingConfidence: 1, feedback: "Correct" };
+
+      // Schedule a real WAL commit after the SELECT without relying on thread timing.
+      const read = store.rubricParts.bind(store);
+      vi.spyOn(store, "rubricParts").mockImplementationOnce((id, question) => {
+        const snapshot = read(id, question);
+        new AttemptStore(other).addRubricPart(id, question, {
+          itemId: "unit",
+          marks: 1,
+          criteria: "Give metres",
+        });
+        return snapshot;
+      });
+
+      const submit = () => store.addMarkedAttempt(learner, input, { parts: [value] });
+      expect(submit).toThrow(/locked|busy/i);
+      expect(db.isTransaction).toBe(false);
+      expect(store.rubricParts(learner, questionId)).toHaveLength(2);
+      expect(submit).toThrow(/one mark per rubric item/);
+      expect(store.attempts(learner)).toEqual([]);
+      expect(db.prepare("SELECT * FROM answer_part_marks").all()).toEqual([]);
+
+      const unit = { ...value, itemId: "unit" };
+      const saved = store.addMarkedAttempt(learner, input, { parts: [value, unit] });
+      expect(store.partMarks(learner, saved)).toMatchObject([unit, value]);
+    } finally {
+      other.close();
+      db.close();
+    }
+  });
+
+  it("rolls back a failed marked submission while preserving the caller's transaction", () => {
+    const db = openDatabase(":memory:");
+    try {
+      const store = new AttemptStore(db);
+      const log = new TutorLog(db);
+      const learner = log.localLearner();
+      const questionId = log.addQuestion(learner, "Give the length.");
+      const input = { questionId, sessionId: store.startSession(learner), response: "3 m" };
+      const parts = ["value", "unit"].map((itemId) => {
+        store.addRubricPart(learner, questionId, { itemId, marks: 1, criteria: itemId });
+        return { itemId, score: 1, markingConfidence: 1, feedback: "Correct" };
+      });
+      db.exec("BEGIN");
+      const saved = store.addMarkedAttempt(learner, input, { parts });
+      db.exec(`CREATE TEMP TRIGGER reject_second_part BEFORE INSERT ON answer_part_marks
+        WHEN NEW.feedback = 'Reject' BEGIN SELECT RAISE(ABORT, 'part failed'); END`);
+      const bad = [parts[0]!, { ...parts[1]!, feedback: "Reject" }];
+      expect(() => store.addMarkedAttempt(learner, input, { parts: bad })).toThrow(/part failed/);
+      expect(db.isTransaction).toBe(true);
+      expect(store.attempts(learner)).toMatchObject([{ id: saved }]);
+      expect(store.partMarks(learner, saved)).toHaveLength(2);
+      db.exec("ROLLBACK");
+      expect(store.attempts(learner)).toEqual([]);
+      expect(db.prepare("SELECT * FROM answer_part_marks").all()).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+
   it("rejects foreign learner links and never resolves marks from the wrong question", () => {
     const dbPath = join(dataDir, "custom.db");
     const store = openStudyStore({ dataDir, dbPath, localStudentId: "dev" });
@@ -165,6 +238,28 @@ describe("shared study store", () => {
     expect(store.attempts.attempts(learner)).toEqual([]);
     expect(store.attempts.attempts(other)).toEqual([]);
     store.close();
+  });
+
+  it("warns once per open store when a legacy course first appears", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const options = { dataDir, localStudentId: "dev" };
+    const store = openStudyStore(options);
+    try {
+      await store.load("dev");
+      expect(warn).not.toHaveBeenCalled();
+      writeFileSync(join(dataDir, "dev.json"), JSON.stringify({ map: emptyMap(), queue: [] }));
+      await Promise.all([store.load("dev"), store.load("dev")]);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      store.close();
+    }
+    const reopened = openStudyStore(options);
+    try {
+      await reopened.load("dev");
+      expect(warn).toHaveBeenCalledTimes(2);
+    } finally {
+      reopened.close();
+    }
   });
 
   it("retains the legacy course without validating, importing or modifying its learner", async () => {
