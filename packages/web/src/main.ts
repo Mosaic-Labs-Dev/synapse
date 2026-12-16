@@ -16,10 +16,6 @@ if (!llm) {
 }
 
 const dataDir = env.VANILLA_DATA_DIR ?? ".data";
-if (dataDir === "") {
-  throw new Error("Choose a data directory or unset VANILLA_DATA_DIR.");
-}
-
 const app = createApp({
   store: new JsonFileStore(dataDir),
   tunables: await loadTunables(),

@@ -8,11 +8,11 @@
 
 ## Proposed behaviour
 
-Use Vanilla in the interface and `@vanilla/*` for all private workspaces. Read the four settings in the [example configuration](../../.env.example) under their new names first. Use the corresponding previous name only when the new key is absent. An explicit empty value retains its normal meaning for that setting.
+Use Vanilla in the interface and `@vanilla/*` for all private workspaces. The [compatibility test cases](../../packages/core/test/compatibility.test.ts) identify the four earlier keys and the previous database filename. Read [current settings](../../.env.example) first. For each path, treat absent, empty or whitespace-only values as unset and try the corresponding earlier setting. Preserve nonblank paths exactly. A blank example database setting must not hide an existing path. For provider and model, fall back only when the new key is absent.
 
-An explicit nonempty database path takes precedence. Otherwise prefer `vanilla.db` in the data directory. Open the previous default in place if only it exists. If neither exists, use the new default. Do not move data or silently recover from inspection errors by choosing another database. If both files exist, select the intended one explicitly before resuming study.
+An explicit database path takes precedence. Otherwise prefer `vanilla.db` in the data directory. Open the previous default in place if only it exists. If neither exists, use the new default. Do not move data or silently recover from inspection errors by choosing another database. MCP reports the selected location to local standard error and warns when both defaults exist without an explicit path. Keep paths out of protocol messages and shared logs. Select the intended file explicitly before resuming study.
 
-Use the server name `vanilla`, the tool `vanilla_status` and the stylesheet URI `vanilla://ui/tokens.css`. Reconnect clients and update saved references. Keep the previous configuration names and filename isolated in the compatibility reader and its tests. No dependency is published or account renamed by this change.
+Use the server name `vanilla`, the tool `vanilla_status` and the stylesheet URI `vanilla://ui/tokens.css`. Reconnect clients and update saved references. Keep the previous configuration names and filename isolated in the compatibility reader and regression tests. No dependency is published or account renamed by this change.
 
 ## Alternatives and withdrawal
 

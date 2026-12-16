@@ -73,9 +73,12 @@ To try it in a chat client, expose the HTTP server through a tunnel and add it a
 
 The root package is `vanilla` and all five private workspaces use `@vanilla/*`. Run `npm ci` at the repository root after upgrading and update custom imports.
 
-Set `VANILLA_DATA_DIR` for the local JSON store. The default is `.data/` inside the package folder. The MCP server also stores tutor history in SQLite. Set `VANILLA_DB_PATH` to choose the file explicitly. Otherwise it uses `vanilla.db` in the data directory, or opens the previous default file in place if only that file exists. When both files exist, check the selected path before continuing. No files are renamed or copied.
+Keep your existing configuration when upgrading. The [compatibility tests](packages/core/test/compatibility.test.ts) list the exact earlier names and database filename. To migrate a setting, copy its value to the corresponding key in [the example configuration](.env.example). Preserve any custom paths before starting either app.
 
-The four `VANILLA_*` settings in [the example configuration](.env.example) take precedence over their previous names. Unset a new variable to use its existing configuration. An explicitly empty value is still set.
+- `VANILLA_DATA_DIR` selects the JSON store. By default this is `.data/` inside the package folder. `VANILLA_DB_PATH` selects the MCP server's SQLite file. A blank path, including whitespace only, falls back to the earlier setting. A nonblank path takes priority.
+- With no explicit database path, MCP opens `vanilla.db` in the data directory. If only the previous default file exists, it opens that file in place. No files are renamed or copied.
+- Check the database path printed to standard error on startup. If both default files exist, MCP warns and selects `vanilla.db`. Before studying, stop the server, set `VANILLA_DB_PATH` to the absolute path of the file with your history and restart. Keep both files. Omit local paths from shared logs.
+- `VANILLA_LLM_PROVIDER` and `VANILLA_MODEL` use the previous values only when the corresponding new keys are absent. An empty model selects the provider default.
 
 ## Scripts
 
