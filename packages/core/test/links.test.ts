@@ -119,8 +119,8 @@ describe("stated prerequisites", () => {
   async function replay(target: LectureItemSet, ...links: unknown[]) {
     const llm = new FakeLlm([JSON.stringify({ links: [] }), JSON.stringify({ links })]);
     const proposals = await proposeLinks(llm, [first, target]);
-    const { edges } = checkLinks([first, target], proposals);
-    return { proposals, edges, requests: llm.requests };
+    const { edges, log } = checkLinks([first, target], proposals);
+    return { proposals, edges, log, requests: llm.requests };
   }
 
   it("uses only the current lecture's checked passages and keeps inference independent of confidence", async () => {
@@ -155,6 +155,82 @@ describe("stated prerequisites", () => {
     );
     expect(after.edges[0]!.source).toBe("inferred");
     expect(after.proposals[0]).not.toHaveProperty("evidence");
+  });
+
+  it("escapes Unicode line breaks in rows and JSON while preserving the original passage", async () => {
+    const text = "one\u0085two\u2028three\u2029four";
+    const target = {
+      ...volume,
+      label: text,
+      subtopic: text,
+      sourceQuote: text,
+      source: { fileName: text, pages: [1] },
+    };
+    const { requests, edges } = await replay(
+      { fileName: text, items: [target], ungrounded: [] },
+      { ...stated, evidence: text },
+    );
+    const content = requests[1]!.messages[0]!.content;
+    expect(content).not.toMatch(/[\u0085\u2028\u2029]/u);
+    expect(JSON.parse(content.split("\n").at(-1)!)).toEqual({ volume: text });
+    expect(edges[0]!.source).toBe("stated");
+  });
+
+  it("never promotes an inference that echoes the target or accepts a model-supplied audit record", async () => {
+    const { proposals, edges, log } = await replay(second, {
+      ...stated,
+      source: "inferred",
+      downgrade: { source: "stated", reason: "no checked target passage" },
+    });
+    expect(proposals[0]).not.toHaveProperty("evidence");
+    expect(proposals[0]).not.toHaveProperty("downgrade");
+    expect(edges[0]!.source).toBe("inferred");
+    expect(log).toEqual([]);
+  });
+
+  it("cannot attribute a stated link to a prerequisite absent from the request", async () => {
+    const { proposals } = await replay(second, { ...stated, from: "unlisted" });
+    expect(proposals[0]).toMatchObject({
+      source: "inferred",
+      downgrade: { source: "stated", reason: "prerequisite not offered" },
+    });
+  });
+
+  it("keeps the original claim for hand-checking and logs only its number and decision", async () => {
+    const evidence = "Synthetic rejected passage";
+    const { proposals, log } = await replay(second, link("multiply", "volume"), {
+      ...stated,
+      evidence,
+      reason: "Synthetic free text",
+    });
+    const saved: ProposedLink[] = JSON.parse(JSON.stringify(proposals));
+    expect(saved[1]?.downgrade).toEqual({
+      source: "stated",
+      evidence,
+      reason: "citation differs from target passage",
+    });
+    expect(log).toEqual([
+      "Proposal 2 changed from stated to inferred (citation differs from target passage).",
+    ]);
+    expect(checkLinks([first, second], saved).log).toEqual(log);
+    const tampered = JSON.parse(JSON.stringify(saved));
+    tampered[1].downgrade.reason = "Injected free text";
+    expect(checkLinks([first, second], tampered).log).toEqual([
+      "Proposal 2 changed from stated to inferred (unverified citation).",
+    ]);
+  });
+
+  it("prefers supported statements on a confidence tie only, in either reply order", async () => {
+    const inferred = link("area", "volume", 0.95);
+    for (const pair of [
+      [inferred, stated],
+      [stated, inferred],
+    ]) {
+      const { edges } = await replay(second, ...pair);
+      expect(edges).toEqual([{ from: "area", to: "volume", confidence: 0.95, source: "stated" }]);
+    }
+    const { edges } = await replay(second, inferred, { ...stated, confidence: 0.85 });
+    expect(edges).toEqual([{ from: "area", to: "volume", confidence: 0.95, source: "inferred" }]);
   });
 
   it.each([undefined, null, 1, "", "area", "An invented passage."])(
@@ -226,5 +302,11 @@ describe("stated prerequisites", () => {
     expect(checkLinks([first, failed], saved).edges).toEqual(inferred);
     expect(checkLinks([first, { ...second, items: [changed] }], saved).edges).toEqual(inferred);
     expect(checkLinks([...first.items, volume], saved).edges).toEqual(inferred);
+    expect(checkLinks([first, failed], saved).log).toEqual([
+      "Proposal 1 changed from stated to inferred (no checked target passage).",
+    ]);
+    expect(checkLinks([...first.items, volume], saved).log).toEqual([
+      "Proposal 1 changed from stated to inferred (no checked target passage).",
+    ]);
   });
 });

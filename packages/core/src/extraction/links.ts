@@ -1,11 +1,10 @@
 // Extraction steps 4 and 5: prerequisite links (ADR-0050).
 //
-// Step 4: the model proposes direct prerequisite links, one lecture at a time.
-// Each link points into the lecture being read, from an item in that lecture
-// or an earlier one.
+// Step 4: ask for direct prerequisites of items in the current lecture,
+// offering items in that lecture and earlier ones as possible prerequisites.
 // Step 5: code checks them. Unknown IDs and self-links are rejected, cycles
 // become "learn together" groups (never dropped items), and indirect links are
-// removed (A3). Every decision is logged for hand-checking.
+// removed (A3). Log citation downgrades and graph corrections for hand-checking.
 
 import { z } from "zod";
 import { completeJson } from "../llm/json.js";
@@ -28,7 +27,7 @@ export interface LectureItemSet {
  */
 export const LINK_CONFIDENCE_LEVELS = [0.95, 0.85, 0.75, 0.65, 0.55] as const;
 
-export const ProposedLink = z.object({
+const ModelLink = z.object({
   /** The prerequisite: you need `from` to do `to`. */
   from: z.string(),
   to: z.string(),
@@ -46,9 +45,26 @@ export const ProposedLink = z.object({
   ambiguous: z.boolean(),
   reason: z.string(),
 });
-export type ProposedLink = z.infer<typeof ProposedLink>;
+const LinkReply = z.object({ links: z.array(ModelLink) });
 
-const LinkReply = z.object({ links: z.array(ProposedLink) });
+// Only code can attach this record. The model's reply schema strips it.
+const DowngradeReason = z.enum([
+  "prerequisite not offered",
+  "no checked target passage",
+  "missing or invalid citation",
+  "citation differs from target passage",
+]);
+export const ProposedLink = ModelLink.extend({
+  /** Local audit record. Never include a rejected citation in the log. */
+  downgrade: z
+    .object({
+      source: z.literal("stated"),
+      evidence: z.string().optional(),
+      reason: DowngradeReason,
+    })
+    .optional(),
+});
+export type ProposedLink = z.infer<typeof ProposedLink>;
 
 const SYSTEM = `You find prerequisite links between the testable items of a course.
 A link from A to B means a student needs A to do B: they cannot answer a question on B without A.
@@ -73,8 +89,13 @@ Reply with only a JSON object:
   "source": "stated" or "inferred", "evidence": exact target passage if stated,
   "ambiguous": true or false, "reason": one short sentence}]}`;
 
-// Keep newlines and separators in uploaded fields from creating extra rows.
-const field = (text: string) => JSON.stringify(text).slice(1, -1).replaceAll("|", "\\u007c");
+// JSON escapes ASCII controls but leaves these Unicode line breaks intact.
+const courseJson = (value: unknown) =>
+  JSON.stringify(value)
+    .replaceAll("\u0085", "\\u0085")
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
+const field = (text: string) => courseJson(text).slice(1, -1).replaceAll("|", "\\u007c");
 const describe = (item: Item) => [item.id, item.label, item.subtopic ?? ""].map(field).join(" | ");
 
 function checkedPassages(lecture: LectureItemSet): Map<string, string> {
@@ -89,9 +110,21 @@ function checkedPassages(lecture: LectureItemSet): Map<string, string> {
   return passages;
 }
 
-// Exact matching checks provenance. A reviewer still needs to judge the dependency.
-function cited(link: ProposedLink, passage: string | undefined): boolean {
-  return link.source === "stated" && passage !== undefined && link.evidence === passage;
+// Matching the extracted quote cannot establish a PDF's exact wording or dependency direction.
+function checkCitation(
+  link: ProposedLink,
+  passage: string | undefined,
+  offered = true,
+): ProposedLink {
+  const { evidence, ...rest } = link;
+  if (link.source === "inferred") return rest;
+  let reason: z.infer<typeof DowngradeReason>;
+  if (!offered) reason = "prerequisite not offered";
+  else if (passage === undefined) reason = "no checked target passage";
+  else if (typeof evidence !== "string" || !evidence.trim()) reason = "missing or invalid citation";
+  else if (evidence !== passage) reason = "citation differs from target passage";
+  else return link;
+  return { ...rest, source: "inferred", downgrade: { source: "stated", evidence, reason } };
 }
 
 /** Step 4: asks the model for links into each lecture, from it or earlier lectures. */
@@ -112,18 +145,16 @@ export async function proposeLinks(
         ...lecture.items.map(describe),
         "",
         "Checked target passages:",
-        JSON.stringify(Object.fromEntries(passages)),
+        courseJson(Object.fromEntries(passages)),
       ].join("\n");
       const reply = await completeJson(
         llm,
         { system: SYSTEM, messages: [{ role: "user", content }], maxTokens: 64000 },
         LinkReply,
       );
-      return reply.links.map((link): ProposedLink => {
-        if (offered.has(link.from) && cited(link, passages.get(link.to))) return link;
-        const { evidence: _evidence, ...rest } = link;
-        return { ...rest, source: "inferred" };
-      });
+      return reply.links.map((link) =>
+        checkCitation(link, passages.get(link.to), offered.has(link.from)),
+      );
     }),
   );
   return perLecture.flat();
@@ -135,7 +166,7 @@ export interface LinkCheck {
   rejected: { link: ProposedLink; reason: string }[];
   /** Links removed because another path already implies them (A3). */
   indirect: Edge[];
-  /** One line per decision, for hand-checking. */
+  /** Citation downgrades by proposal number and graph corrections. */
   log: string[];
 }
 
@@ -156,9 +187,18 @@ export function checkLinks(course: LectureItemSet[] | Item[], proposed: Proposed
   const rejected: LinkCheck["rejected"] = [];
   const log: string[] = [];
 
-  // 1. Schema: both ends exist, no self-links, one link per pair (keep the most confident).
+  // 1. Both ends must exist. Keep the highest confidence per pair, preferring
+  //    a supported statement on a tie. Proposal numbers refer to links.json.
   const byPair = new Map<string, Edge>();
-  for (const link of proposed) {
+  for (const [index, proposal] of proposed.entries()) {
+    const link = checkCitation(proposal, known.get(proposal.to));
+    if (link.source === "inferred" && link.downgrade) {
+      // Restored records may be untrusted. Only log a known reason, never free text.
+      const reason = DowngradeReason.safeParse(link.downgrade.reason);
+      log.push(
+        `Proposal ${index + 1} changed from stated to inferred (${reason.data ?? "unverified citation"}).`,
+      );
+    }
     if (!known.has(link.from) || !known.has(link.to)) {
       rejected.push({ link, reason: "unknown item ID" });
       continue;
@@ -169,12 +209,18 @@ export function checkLinks(course: LectureItemSet[] | Item[], proposed: Proposed
     }
     const key = `${link.from}\u0000${link.to}`;
     const existing = byPair.get(key);
-    if (!existing || link.confidence > existing.confidence) {
+    if (
+      !existing ||
+      link.confidence > existing.confidence ||
+      (link.confidence === existing.confidence &&
+        link.source === "stated" &&
+        existing.source === "inferred")
+    ) {
       byPair.set(key, {
         from: link.from,
         to: link.to,
         confidence: link.confidence,
-        source: cited(link, known.get(link.to)) ? "stated" : "inferred",
+        source: link.source,
         ...(link.ambiguous ? { ambiguous: true } : {}),
       });
     }
