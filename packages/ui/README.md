@@ -5,6 +5,22 @@ The default entry point stays host-independent. Its `statusSummary` takes counts
 map items, links, queued questions and tunables. The development page and MCP status
 tool show the same text.
 
+## Empty, working and error states
+
+`stateText` and `stateHtml` render the three shared states for both apps
+([#182](https://github.com/Mosaic-Labs-Dev/vanilla/issues/182)):
+
+- `{ kind: "empty" }`: no course yet, pointing to the upload.
+- `{ kind: "working", step }`: work in progress, announced politely (`role="status"`, `aria-busy`).
+- `{ kind: "error", reason, retry? }`: a fixed message per reason (`model`, `storage`, `files`,
+  `connection`), announced at once (`role="alert"`). There is no field for a raw error, because
+  provider and storage errors can echo request details such as the student's key. A retry button
+  carries `data-action="retry"` for the host to handle.
+
+Use the HTML only in element content. It has classes (`synapse-state`, `synapse-state-<kind>`,
+`synapse-state-title`, `synapse-state-detail`) and no inline style, so it takes the host's tokens.
+Nothing animates, so the states look the same with reduced motion.
+
 ## Maths
 
 Import the renderer and its small [stylesheet](assets/maths.css) in the screen bundle.
