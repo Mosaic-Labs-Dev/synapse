@@ -1,0 +1,32 @@
+# ADR-0085: Save the first completed course from a local web upload
+
+- **Status:** Proposed (pending human review for [#136](https://github.com/Mosaic-Labs-Dev/vanilla/issues/136))
+- **Date:** 2026-12-16
+- **Deciders:** Pending
+- **Supersedes:** None
+- **Superseded by:** None
+- **Parameters:** None added. The [pipeline](0050-extraction-pipeline.md) supplies the stages and checks.
+
+## Context
+
+The development app can [read a course](../../packages/web/src/app.ts). The [offline example](../../packages/core/test/course-fixture.test.ts) currently requires a caller to compose all the extraction stages. [SQLite map storage](https://github.com/Mosaic-Labs-Dev/vanilla/issues/148) and [incremental updates](https://github.com/Mosaic-Labs-Dev/vanilla/issues/140) are separate work.
+
+## Decision
+
+We will offer a first upload on the local development page. Show the file classifications for confirmation before extraction, and ask for confirmation of an inferred syllabus. Use the [configured model](0016-extraction-on-students-own-model.md) and [local embeddings](0073-local-embedding-model.md). Keep file bytes off disk and display only the progress, file review and syllabus review needed to finish the job.
+
+[Shared core](0064-share-everything-thin-platform-adapters.md) will assemble the map and the evidence for it, including [reversible merges](0018-merge-cautiously.md), link checks and paper tags. Publish the complete result once, in the development store's existing format, only if the destination is absent. Never replace an earlier file. The empty learner and queue satisfy the [development reader](../../packages/core/src/store/json-file-store.ts). The [SQLite transition](https://github.com/Mosaic-Labs-Dev/vanilla/issues/233) reads only the map and queue from this file.
+
+## Alternatives considered
+
+- Wait for SQLite map storage. This avoids a transition format but keeps the upload workflow untested.
+- Update an existing file. That would need a policy for reconciling identifiers and learner history, plus protection against concurrent writes.
+
+## Consequences
+
+The web action is for a fresh local development directory. Derived text including passages and paper parts stays there. Protect it like the original course. Rerunning after an interruption starts over until [#137](https://github.com/Mosaic-Labs-Dev/vanilla/issues/137). Disable the action by removing the upload route and its page controls. Keep any completed files for inspection or explicit import.
+
+## Sources
+
+- [Extraction stages and review criteria](0050-extraction-pipeline.md) and the [geometry replay](../../packages/core/test/fixtures/geometry/README.md).
+- The first-upload boundary and transition format are design judgements pending review. The replay cannot establish [extraction accuracy](https://github.com/Mosaic-Labs-Dev/vanilla/issues/139).

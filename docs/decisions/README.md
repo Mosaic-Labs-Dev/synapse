@@ -95,6 +95,7 @@ Read these in order to see how the design got to where it is.
 | [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
 | [0049](0049-typescript-monorepo-shared-core.md) | One TypeScript core with a web front end and an MCP front end | Proposed |
 | [0050](0050-extraction-pipeline.md) | How extraction turns a folder of course files into the map | Proposed |
+| [0085](0085-initial-upload.md) | Save the first completed course from a local web upload | Proposed (pending human review) |
 | [0051](0051-score-by-change-in-exam-day-marks.md) | Score each question by the change it makes to exam-day marks | Accepted (first version, pending simulator validation) |
 | [0052](0052-prerequisites-carry-value.md) | Prerequisites carry value in the score, not a hard gate | Accepted (first version, pending simulator validation) |
 | [0053](0053-pick-by-sampling-uncertainty.md) | Pick by sampling from uncertainty (Thompson sampling) | Accepted (first version, pending simulator validation) |
