@@ -156,9 +156,9 @@ export interface SelectionLogEntry {
   candidates: Candidate[];
 }
 
-/** A selection log that writes one JSON line per pick to the console. */
+/** Write one JSON line per pick to stderr. The MCP stdio transport owns stdout. */
 export function consoleSelectionLog(entry: SelectionLogEntry): void {
-  console.debug(JSON.stringify({ selection: entry }));
+  console.error(JSON.stringify({ selection: entry }));
 }
 
 /** One scored candidate. */
