@@ -90,6 +90,7 @@ Read these in order to see how the design got to where it is.
 | [0038](0038-untested-items-stay-uncertain.md) | Untested items stay uncertain until they are asked about | Accepted |
 | [0039](0039-per-item-marking.md) | Mark each item within an answer separately | Accepted |
 | [0040](0040-show-share-of-items-tested.md) | Show the share of items actually tested | Proposed |
+| [0099](0099-numerical-criteria.md) | Specify numerical credit, precision and units per rubric part | Proposed (pending human review) |
 | [0041](0041-multi-item-to-confirm-single-to-diagnose.md) | Multi-item questions to confirm, single-item questions to diagnose | Proposed |
 | [0042](0042-misconception-distractors.md) | Design each multiple-choice distractor around a misconception | Proposed |
 | [0043](0043-scale-updates-by-marking-confidence.md) | Scale each update by how confident the marking is | Proposed |
