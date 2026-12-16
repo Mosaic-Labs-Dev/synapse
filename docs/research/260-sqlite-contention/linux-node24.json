@@ -1,0 +1,272 @@
+{
+  "runtime": {
+    "node": "v24.24.0",
+    "sqlite": "3.54.1",
+    "platform": "linux",
+    "release": "6.18.44-fc-v2641",
+    "cpus": 4,
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.30GHz"
+  },
+  "commit": {
+    "1000": {
+      "n": 500,
+      "failed": 0,
+      "p50": 0.2,
+      "p95": 0.2,
+      "max": 1.6
+    },
+    "100000": {
+      "n": 500,
+      "failed": 0,
+      "p50": 0.1,
+      "p95": 0.2,
+      "max": 1.5
+    }
+  },
+  "holdVsWait": [
+    {
+      "holdMs": 5,
+      "timeoutMs": 0,
+      "n": 200,
+      "failed": 112,
+      "p50": 0.1,
+      "p95": 0.6,
+      "max": 1
+    },
+    {
+      "holdMs": 5,
+      "timeoutMs": 50,
+      "n": 200,
+      "failed": 0,
+      "p50": 3.5,
+      "p95": 9,
+      "max": 11
+    },
+    {
+      "holdMs": 5,
+      "timeoutMs": 250,
+      "n": 200,
+      "failed": 0,
+      "p50": 1.5,
+      "p95": 9,
+      "max": 19
+    },
+    {
+      "holdMs": 5,
+      "timeoutMs": 1000,
+      "n": 200,
+      "failed": 0,
+      "p50": 1.5,
+      "p95": 8.9,
+      "max": 11
+    },
+    {
+      "holdMs": 5,
+      "timeoutMs": 5000,
+      "n": 200,
+      "failed": 0,
+      "p50": 3.4,
+      "p95": 8.9,
+      "max": 9.8
+    },
+    {
+      "holdMs": 50,
+      "timeoutMs": 0,
+      "n": 200,
+      "failed": 107,
+      "p50": 0.2,
+      "p95": 0.7,
+      "max": 1
+    },
+    {
+      "holdMs": 50,
+      "timeoutMs": 50,
+      "n": 200,
+      "failed": 0,
+      "p50": 1.6,
+      "p95": 51.2,
+      "max": 51.5
+    },
+    {
+      "holdMs": 50,
+      "timeoutMs": 250,
+      "n": 200,
+      "failed": 0,
+      "p50": 1.7,
+      "p95": 54.4,
+      "max": 55
+    },
+    {
+      "holdMs": 50,
+      "timeoutMs": 1000,
+      "n": 200,
+      "failed": 0,
+      "p50": 0.9,
+      "p95": 54.5,
+      "max": 56.5
+    },
+    {
+      "holdMs": 50,
+      "timeoutMs": 5000,
+      "n": 200,
+      "failed": 0,
+      "p50": 3.6,
+      "p95": 54.4,
+      "max": 55.6
+    },
+    {
+      "holdMs": 500,
+      "timeoutMs": 0,
+      "n": 50,
+      "failed": 27,
+      "p50": 0.2,
+      "p95": 0.9,
+      "max": 1
+    },
+    {
+      "holdMs": 500,
+      "timeoutMs": 50,
+      "n": 50,
+      "failed": 26,
+      "p50": 50.8,
+      "p95": 51.6,
+      "max": 52.8
+    },
+    {
+      "holdMs": 500,
+      "timeoutMs": 250,
+      "n": 50,
+      "failed": 11,
+      "p50": 0.7,
+      "p95": 252.2,
+      "max": 252.4
+    },
+    {
+      "holdMs": 500,
+      "timeoutMs": 1000,
+      "n": 50,
+      "failed": 0,
+      "p50": 0.9,
+      "p95": 430.8,
+      "max": 531.4
+    },
+    {
+      "holdMs": 500,
+      "timeoutMs": 5000,
+      "n": 50,
+      "failed": 0,
+      "p50": 105,
+      "p95": 530.8,
+      "max": 531.4
+    },
+    {
+      "holdMs": 2000,
+      "timeoutMs": 0,
+      "n": 30,
+      "failed": 11,
+      "p50": 0.6,
+      "p95": 0.9,
+      "max": 1
+    },
+    {
+      "holdMs": 2000,
+      "timeoutMs": 50,
+      "n": 30,
+      "failed": 12,
+      "p50": 0.8,
+      "p95": 51.2,
+      "max": 52.2
+    },
+    {
+      "holdMs": 2000,
+      "timeoutMs": 250,
+      "n": 30,
+      "failed": 11,
+      "p50": 0.8,
+      "p95": 252.1,
+      "max": 252.6
+    },
+    {
+      "holdMs": 2000,
+      "timeoutMs": 1000,
+      "n": 30,
+      "failed": 3,
+      "p50": 0.7,
+      "p95": 1003,
+      "max": 1003.5
+    },
+    {
+      "holdMs": 2000,
+      "timeoutMs": 5000,
+      "n": 30,
+      "failed": 0,
+      "p50": 179.7,
+      "p95": 1932.4,
+      "max": 2032.4
+    }
+  ],
+  "promotion": [
+    {
+      "begin": "DEFERRED",
+      "timeoutMs": 0,
+      "n": 1000,
+      "failed": 471,
+      "p50": 3.4,
+      "p95": 5.3,
+      "max": 5.9
+    },
+    {
+      "begin": "DEFERRED",
+      "timeoutMs": 1000,
+      "n": 1000,
+      "failed": 466,
+      "p50": 3.4,
+      "p95": 5.3,
+      "max": 6.2
+    },
+    {
+      "begin": "DEFERRED",
+      "timeoutMs": 5000,
+      "n": 1000,
+      "failed": 463,
+      "p50": 3.4,
+      "p95": 5.3,
+      "max": 6.7
+    },
+    {
+      "begin": "IMMEDIATE",
+      "timeoutMs": 0,
+      "n": 1000,
+      "failed": 500,
+      "p50": 1.2,
+      "p95": 5.5,
+      "max": 6.5
+    },
+    {
+      "begin": "IMMEDIATE",
+      "timeoutMs": 1000,
+      "n": 1000,
+      "failed": 1,
+      "p50": 3.5,
+      "p95": 5.5,
+      "max": 1005.2
+    },
+    {
+      "begin": "IMMEDIATE",
+      "timeoutMs": 5000,
+      "n": 1000,
+      "failed": 0,
+      "p50": 3.4,
+      "p95": 5.4,
+      "max": 1834.7
+    }
+  ],
+  "freshOpen": {
+    "n": 100,
+    "failed": 0,
+    "p50": 35.9,
+    "p95": 47,
+    "max": 48.7,
+    "errors": []
+  }
+}
