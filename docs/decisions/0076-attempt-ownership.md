@@ -26,6 +26,10 @@ The [shared store](../../packages/core/src/db/attempt-store.ts) writes each subm
 
 ## Consequences
 
+When a table has children, dropping it with foreign keys enabled can [cascade deletes](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/fkey.c#L719-L739) even if the replacement contains every parent. In [#251](https://github.com/Mosaic-Labs-Dev/vanilla/issues/251), rebuilding `questions` this way erased answers, rubric parts and marks. A subsequent foreign key check found no broken links because the children were gone.
+
+Following [SQLite's table change procedure](https://www.sqlite.org/lang_altertable.html#otheralter), the runner suspends enforcement on the migrating connection before starting a transaction. [SQLite ignores this change inside a transaction](https://github.com/sqlite/sqlite/blob/57520227c95396ce39ba6ecaac8d475b78dd3964/src/pragma.c#L1164-L1168). The runner checks for violations before committing each file and restores the connection's original setting on success or failure. [Migration tests](../../packages/core/test/attempt-store.test.ts) compare the actual child rows across a parent rebuild.
+
 The upgrade needs temporary space for a second copy of the answers and permanent space for indexes. A failed migration leaves the original rows and migration ledger intact. After a successful upgrade the previous chat code can still use its named columns. Keep the upgraded database when rolling back application code and use a later migration for schema changes. See [#200](https://github.com/Mosaic-Labs-Dev/vanilla/issues/200) for rollback steps.
 
 ## Sources

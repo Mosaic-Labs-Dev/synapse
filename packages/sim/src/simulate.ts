@@ -32,6 +32,8 @@ export type BreakRule = "fixed" | "focus-model" | "none";
 
 export interface RunConfig {
   policy: Policy;
+  /** Only changes full-v1 projections. Other policies keep their own options. */
+  v1Retention?: number;
   breaks: BreakRule;
   /** Whether the student stops when the app suggests it (ADR-0054). */
   followStopRule: boolean;
@@ -81,7 +83,7 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   const student = cloneStudent(original);
   const p = student.params;
   const s = config.settings;
-  const options = optionsFor(config.policy);
+  const options = optionsFor(config.policy, config.v1Retention);
   const items = new Map(config.mapItems.map((i) => [i.id, i]));
   const beliefs = new Map<string, ItemBelief>(
     config.mapItems.map((i) => [

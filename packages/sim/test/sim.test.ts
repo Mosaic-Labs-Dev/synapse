@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadTunables } from "@synapse/core";
+import { Fsrs, loadTunables } from "@synapse/core";
 import {
   courseItems,
   dirichletMarks,
@@ -8,7 +8,7 @@ import {
   parseReviewMap,
 } from "../src/course.js";
 import { runCells } from "../src/experiment.js";
-import { POLICIES } from "../src/policies.js";
+import { optionsFor, POLICIES } from "../src/policies.js";
 import { paired, renderReport } from "../src/report.js";
 import { PowerLawMemory, STUDENT_MODELS } from "../src/students.js";
 
@@ -91,6 +91,39 @@ describe("true students", () => {
 });
 
 describe("runner", () => {
+  it("varies only full-v1 projections and keeps the due baseline fixed", async () => {
+    const tunables = await loadTunables();
+    const fsrs = Fsrs.fromTunables(tunables);
+    const shorter = fsrs.recall(1, 0.5);
+    const longer = fsrs.recall(1, 2);
+    const config = { course, tunables, students: 2, seed: 3, kappa: 1, targets: [5] };
+    const cells = (["full-v1", "full-v0", "fsrs-due"] as const).map((policy) => ({
+      model: "matched" as const,
+      daysToExam: 3,
+      policy,
+      breaks: "fixed" as const,
+      followStopRule: false,
+      sweepName: "C37",
+    }));
+    const run = (v1Retention: number) => runCells({ ...config, v1Retention }, cells);
+    const a = run(shorter);
+    const b = run(longer);
+    const marks = (rows: typeof a) =>
+      rows.filter((r) => r.policy === "full-v1").map((r) => r.examMarks);
+    const controls = (rows: typeof a) =>
+      rows.filter((r) => r.policy !== "full-v1").map(({ sweepName: _, ...r }) => r);
+
+    expect(marks(a)).not.toEqual(marks(b));
+    expect(controls(a)).toEqual(controls(b));
+    expect(optionsFor("full-v1").plannedRetention).toBe(0.9);
+    expect(optionsFor("fsrs-due", shorter).plannedRetention).toBe(0.9);
+    expect(paired([...a, ...b], "full-v1", "full-v0").size).toBe(2);
+    expect(run(shorter)).toEqual(a);
+    for (const invalid of [0, 1, NaN, Infinity]) {
+      expect(() => optionsFor("full-v1", invalid)).toThrow(RangeError);
+    }
+  });
+
   it("runs every rule and student model, reproducibly", async () => {
     const tunables = await loadTunables();
     const config = { course, tunables, students: 2, seed: 3, kappa: 1, targets: [5] };
