@@ -71,6 +71,24 @@ it("never selects a tested item again and cannot see the held-out track", () => 
   }
 });
 
+it("scores just the assigned track with the expected gain from wrong answers", () => {
+  // One tied pair, one worded practice slot. At theta = difficulty = 0 both
+  // start at p = 1/2. Only item 0 gains B9 × B22 × (p + (1 − p) × C62)
+  // = 0.1 × 1 × (0.5 + 0.5 × 0.5) = 0.075 logits in 1.5 minutes (B3).
+  const pair = { theta: [0, 0], answers: [false, true], q: record.q, order: [0, 1] };
+  const none = [
+    [0, 0],
+    [0, 0],
+  ];
+  const trained = practice(pair, prior, none, 0, settings, 0);
+  const untouched = practice(pair, prior, none, 0, settings, 1);
+  const after = 1 / (1 + Math.exp(-0.075));
+  expect(trained.selected).toEqual([0]);
+  expect(trained.rate).toBeCloseTo(after / 1.5, 12);
+  expect(untouched.rate).toBeCloseTo(0.5 / 1.5, 12);
+  expect(trained.averageGainRate).toBeCloseTo((after - 0.5) / (2 * 1.5), 12);
+});
+
 it("uses calibration groups and whole rotations rather than individual rates", () => {
   expect(
     calibration([
