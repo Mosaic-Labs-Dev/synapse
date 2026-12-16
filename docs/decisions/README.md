@@ -36,7 +36,7 @@ Read these in order to see how the design got to where it is.
 
 **How do we read each answer?** Correctness plus response time against the student's own pace, with no "how confident were you?" question, and always an attempt before the answer is shown ([ADR-0014](0014-confidence-signals.md)). An optional "I'm guessing" toggle is proposed ([ADR-0015](0015-optional-guessing-toggle.md), Proposed).
 
-**Where does it run?** Claude and ChatGPT, with Gemini only through the standalone app ([ADR-0036](0036-target-platforms.md)). The app runs continuously while the AI works in bursts, woken when the question batch runs low ([ADR-0037](0037-runtime-model-bursts.md), Proposed, untested).
+**Where does it run?** Claude and ChatGPT, with Gemini only through the standalone app ([ADR-0036](0036-target-platforms.md)). The app runs continuously while the AI works in bursts, woken when the question batch runs low ([ADR-0037](0037-runtime-model-bursts.md), Proposed, untested). [ADR-0075](0075-desktop-shell.md) proposes testing the standalone app in Electron with the shared core in a Node utility process.
 
 **How do we build it?** Start from a thin end-to-end loop, test it on real use and iterate, with no scope cut ([ADR-0029](0029-iterate-from-thin-loop.md)). Expect records here to be superseded as testing teaches us more. Every tunable value lives in one file that an MCP tool can read and adjust ([ADR-0047](0047-tunables-file-and-mcp-tool.md)), with guardrails proposed in [ADR-0048](0048-tunables-guardrails.md). The code is one shared core with a web app for playtesting and the MCP app as front ends ([ADR-0049](0049-typescript-monorepo-shared-core.md), Proposed). The standalone app and the MCP app share one core and one set of UI components, with only thin platform adapters on top ([ADR-0064](0064-share-everything-thin-platform-adapters.md)).
 
@@ -119,6 +119,7 @@ Read these in order to see how the design got to where it is.
 | [0072](0072-selector-v1-working-choices.md) | Working choices in the first selector code | Proposed |
 | [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Accepted |
 | [0074](0074-marking-result.md) | Validate marking results against the rubric in [ADR-0039](0039-per-item-marking.md) | Proposed (pending human review) |
+| [0075](0075-desktop-shell.md) | Prototype the standalone desktop app with Electron under [ADR-0064](0064-share-everything-thin-platform-adapters.md) | Proposed (pending human review) |
 | [0076](0076-attempt-ownership.md) | Check learner ownership when storing attempts | Proposed (pending human review) |
 
 ## Statuses
