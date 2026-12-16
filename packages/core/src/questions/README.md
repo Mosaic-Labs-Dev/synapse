@@ -20,3 +20,31 @@ remain separate. Generation alone neither publishes a question nor updates the l
 
 See [ADR-0039](../../../../docs/decisions/0039-per-item-marking.md) for per-item marking
 and [proposed ADR-0080](../../../../docs/decisions/0080-question-spec.md) for the authoring fields.
+
+## Text lessons
+
+After selecting a text lesson, call `generateTextLesson(llm, map, itemId)`.
+The item must have a source quote, file name and pages. The lesson request
+includes that evidence and the IDs and labels of direct prerequisites and
+learn-together partners. A separate short-answer request tests only the
+selected item. Both calls use the existing JSON correction path. A failure
+throws without returning an incomplete lesson.
+
+For clients that deliver replies later, `prepareTextLesson(map, itemId)` builds
+the same two requests without calling a model. Send its `lesson` and `check`
+requests separately. Call `parse(lessonReply, checkReply)` on that prepared
+object with the two reply strings. Parsing validates both against the original
+selection. It throws on the first invalid reply and makes no requests.
+
+`LessonSpec` validates the private draft's structure. Use
+`lessonSpecSchema(map, itemId).parse(draft)` to check its links against the
+current map as well. Members of each `prerequisites.anyOf` group are
+alternatives. Every `prerequisites.required` item is assumed known. The
+`learnTogether` list contains partners introduced alongside the target.
+
+Keep the draft and model replies private. Review the lesson
+([#404](https://github.com/Mosaic-Labs-Dev/vanilla/issues/404)) and question
+([#154](https://github.com/Mosaic-Labs-Dev/vanilla/issues/154)) before display.
+Only `text` and `check.prompt` are intended for the learner before an attempt.
+The caller handles delivery, recording and selection. See
+[proposed ADR-0103](../../../../docs/decisions/0103-text-lesson.md).
