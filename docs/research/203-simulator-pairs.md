@@ -26,6 +26,10 @@ The [follow-up audit](https://github.com/Mosaic-Labs-Dev/vanilla/issues/239) fou
 
 To check the counts, group the rows under “Every rule, per cell” by policy and count the distinct sweep names. In both reports, for example, full v1 and FSRS due-only cover the same set of settings within each run. Each verdict shows just one interval with 16 pairs and no sweep name. A passing heading cannot establish that the rule won across those settings.
 
+**Which setting might have survived?** Assuming the same students contributed to both means, the paired mean difference equals the difference of the means. For each setting, subtract each comparator's mean from the full v1 mean and compare with the reported differences. All three numbers are rounded to two decimals, so rounding can account for up to 0.015 marks (3 × 0.005).
+
+Only `lesson gain 1.5` in run 001 matches all five differences within rounding. Only `fatigue as run 001` in run 002 matches all four. For example, the latter gives 18.17 − 2.58 = 15.59 against FSRS due-only, compared with the reported 15.58. These are plausible matches. The tables alone cannot confirm which rows survived the overwrite or how they were ordered.
+
 **Strong evidence** for the count mismatch from the reports themselves. These sources belong to the same project and have no independent replication here. They provide **no evidence** of the missing paired intervals or effects on real learners.
 
 ## Recovery

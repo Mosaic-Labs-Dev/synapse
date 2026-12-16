@@ -158,7 +158,8 @@ export function renderReport(rows: readonly ReportRow[], targets: readonly numbe
     const losses = outcomes.filter((v) => v === "worse").length;
     const ties = outcomes.length - wins - losses;
     const cellsCompared = stats.size + insufficient.size;
-    // ADR-0055 requires a win in every cell. Missing pairs cannot undo a tie or loss.
+    // The reporter applies ADR-0055's per-model requirement to each scenario.
+    // Missing pairs cannot undo a tie or loss.
     const result = losses || ties ? "does not pass" : insufficient.size ? "incomplete" : "PASSES";
     const counts = [`better in ${wins} of ${cellsCompared} cells`, `worse in ${losses}`];
     if (ties) counts.push(`tied in ${ties}`);
