@@ -297,12 +297,15 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     if (memory) {
       student.memories.set(id, student.memory.review(memory, correct ? "good" : "again", now));
     } else {
-      const gain =
-        p.delta *
-        p.questionGainMultiplier[pick.questionFormat] *
-        (trueChance + (1 - trueChance) * p.wrongAnswerShare) *
-        effects.gain;
-      student.theta.set(id, student.theta.get(id)! + gain);
+      // ADR-0065: after a lesson, the lesson gain replaces the step δ (#228).
+      if (!pick.lessonFormat) {
+        const gain =
+          p.delta *
+          p.questionGainMultiplier[pick.questionFormat] *
+          (trueChance + (1 - trueChance) * p.wrongAnswerShare) *
+          effects.gain;
+        student.theta.set(id, student.theta.get(id)! + gain);
+      }
       if (correct) student.memories.set(id, student.memory.start(now));
     }
 
@@ -352,30 +355,19 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   ) {
     const item = items.get(pick.itemId)!;
     const belief = beliefs.get(pick.itemId)!;
-    const guessing = pick.questionFormat === "multiple-choice" ? 0.25 : 0;
-    let ability = updateAbilityWith(
+    const ability = abilityAfterAnswer(
       belief.ability,
-      { difficulty: item.difficulty, discrimination: s.discrimination, guessing },
-      outcome.correct ? 1 : 0,
+      item.difficulty,
+      pick,
+      outcome.correct,
+      belief.memory !== undefined,
+      s,
+      options.formatGains,
     );
     let memory = belief.memory;
     if (memory) {
       memory = s.fsrs.review(memory, outcome.correct ? "good" : "again", now, 0.9);
     } else {
-      // The selector's own model of learning: the expected gain it scored with.
-      const chance = chanceCorrect(belief.ability.mean, {
-        difficulty: item.difficulty,
-        discrimination: s.discrimination,
-        guessing: 0,
-      });
-      const gain = pick.lessonFormat
-        ? s.lessonGain *
-          (options.formatGains ? s.lessonGainMultiplier[pick.lessonFormat] : 1) *
-          Math.exp(s.assistance.intercept - s.assistance.slope * chance)
-        : s.delta *
-          (options.formatGains ? s.questionGainMultiplier[pick.questionFormat] : 1) *
-          (chance + (1 - chance) * s.wrongAnswerShare);
-      ability = { ...ability, mean: ability.mean + gain };
       // C43 (guess): an item counts as learned on its first correct answer.
       if (outcome.correct) memory = s.fsrs.review(undefined, "good", now, 0.9);
     }
@@ -393,6 +385,48 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     const variance = 1 / (1 / logSpeed.variance + 1 / noise);
     logSpeed = { mean: variance * (logSpeed.mean / logSpeed.variance + y / noise), variance };
   }
+}
+
+/**
+ * The selector's belief about an item's ability after one answer (ADR-0071,
+ * ADR-0051, ADR-0065). A lesson comes before its question, so the lesson gain
+ * shifts the prior that the answer is scored against, and replaces the step δ
+ * (#228). Without a lesson, the answer is scored first and δ follows it. A
+ * learned item's memory changes instead, so it gains no step.
+ */
+export function abilityAfterAnswer(
+  before: ItemBelief["ability"],
+  difficulty: number,
+  pick: Pick<Candidate, "questionFormat" | "lessonFormat">,
+  correct: boolean,
+  learned: boolean,
+  s: SelectorSettings,
+  formatGains: boolean,
+): ItemBelief["ability"] {
+  const guessing = pick.questionFormat === "multiple-choice" ? 0.25 : 0;
+  const params = { difficulty, discrimination: s.discrimination, guessing };
+  // The selector's own model of learning: the expected gain it scored with.
+  const chance = chanceCorrect(before.mean, {
+    difficulty,
+    discrimination: s.discrimination,
+    guessing: 0,
+  });
+  const lessonGain = pick.lessonFormat
+    ? s.lessonGain *
+      (formatGains ? s.lessonGainMultiplier[pick.lessonFormat] : 1) *
+      Math.exp(s.assistance.intercept - s.assistance.slope * chance)
+    : 0;
+  const after = updateAbilityWith(
+    { ...before, mean: before.mean + lessonGain },
+    params,
+    correct ? 1 : 0,
+  );
+  if (learned || pick.lessonFormat) return after;
+  const step =
+    s.delta *
+    (formatGains ? s.questionGainMultiplier[pick.questionFormat] : 1) *
+    (chance + (1 - chance) * s.wrongAnswerShare);
+  return { ...after, mean: after.mean + step };
 }
 
 function cloneStudent(student: TrueStudent): TrueStudent {
