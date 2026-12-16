@@ -18,7 +18,7 @@ Read these in order to see how the design got to where it is.
 
 **How does it work?** A map of examinable items built from uploads, a loop that picks an item and a way to present it, evaluates the answer and updates, and a calendar planned to the exam date ([ADR-0008](0008-architecture-map-loop-calendar.md)). The map is a web of prerequisites between small, testable items, built by an LLM and checked by code ([ADR-0009](0009-map-prerequisite-web.md)).
 
-**Building the map.** Inferred links are the default, and links the lecturer states get a boost ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)). Items are merged cautiously ([ADR-0018](0018-merge-cautiously.md)); near-duplicates stay as separate items, since a "similar to" link between them was dropped for v1 ([ADR-0019](0019-similar-to-edges.md), Rejected). Embeddings shortlist candidates and the LLM judges ([ADR-0026](0026-embeddings-shortlist-then-llm-judge.md), Proposed). Questions are generated from chosen items so their tags are known ([ADR-0027](0027-generate-questions-from-chosen-items.md)). Students don't edit the map ([ADR-0020](0020-no-student-map-editing.md)).
+**Building the map.** Inferred links are the default, and links the lecturer states get a boost ([ADR-0017](0017-inferred-links-default-stated-links-boosted.md)). Items are merged cautiously ([ADR-0018](0018-merge-cautiously.md)); near-duplicates stay as separate items, since a "similar to" link between them was dropped for v1 ([ADR-0019](0019-similar-to-edges.md), Rejected). Embeddings shortlist candidates and the LLM judges ([ADR-0026](0026-embeddings-shortlist-then-llm-judge.md), Proposed). Questions are generated from chosen items so their tags are known ([ADR-0027](0027-generate-questions-from-chosen-items.md)). [ADR-0079](0079-evaluate-question-difficulty.md) proposes testing whether difficulty estimates improve forecasts across one learner’s later questions. Students don't edit the map ([ADR-0020](0020-no-student-map-editing.md)).
 
 **What is worth the most marks?** Weights come from past papers, then practice or supervision questions, then the syllabus, then lecture emphasis, with recent papers counting more and topics off the current syllabus excluded ([ADR-0021](0021-item-weight-sources-year-aware.md)). The first formula for combining them ([ADR-0022](0022-item-weight-formula.md)) is replaced by a proposed Bayesian update: the syllabus sets a prior over topic shares, and past papers update it, with no yearly decay and a reduced weight for papers from before the current syllabus ([ADR-0059](0059-topic-weights-bayesian-update.md)). If the syllabus is missing, the model finds it online and the student confirms it ([ADR-0023](0023-find-missing-syllabus-online.md)). Missing past papers can be searched for too, with safeguards ([ADR-0028](0028-search-for-missing-past-papers.md), Proposed).
 
@@ -93,7 +93,6 @@ Read these in order to see how the design got to where it is.
 | [0047](0047-tunables-file-and-mcp-tool.md) | Tunables live in one file, adjustable through an MCP tool | Accepted |
 | [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
 | [0049](0049-typescript-monorepo-shared-core.md) | One TypeScript core with a web front end and an MCP front end | Proposed |
-| [0078](0078-shared-status-summary.md) | Start the shared UI package with a text summary | Proposed (pending human review) |
 | [0050](0050-extraction-pipeline.md) | How extraction turns a folder of course files into the map | Proposed |
 | [0051](0051-score-by-change-in-exam-day-marks.md) | Score each question by the change it makes to exam-day marks | Accepted (first version, pending simulator validation) |
 | [0052](0052-prerequisites-carry-value.md) | Prerequisites carry value in the score, not a hard gate | Accepted (first version, pending simulator validation) |
@@ -121,6 +120,8 @@ Read these in order to see how the design got to where it is.
 | [0074](0074-marking-result.md) | Validate marking results against the rubric in [ADR-0039](0039-per-item-marking.md) | Proposed (pending human review) |
 | [0075](0075-desktop-shell.md) | Prototype the standalone desktop app with Electron under [ADR-0064](0064-share-everything-thin-platform-adapters.md) | Proposed (pending human review) |
 | [0076](0076-attempt-ownership.md) | Check learner ownership when storing attempts | Proposed (pending human review) |
+| [0078](0078-shared-status-summary.md) | Start the shared UI package with a text summary | Proposed (pending human review) |
+| [0079](0079-evaluate-question-difficulty.md) | Test a learner-specific correction to generated question difficulty | Proposed (pending human review) |
 
 ## Statuses
 
