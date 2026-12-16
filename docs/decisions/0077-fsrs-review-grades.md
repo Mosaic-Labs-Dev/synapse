@@ -30,7 +30,7 @@ Missing duration alone does not disqualify an otherwise clear verdict. Test a ra
 
 ## Consequences
 
-The [current marker](0074-marking-result.md) and [attempt store](../../packages/core/migrations/0002_sessions_attempts_marks.sql) lack a separate retrieval verdict, per-item assistance and the reason for deferral. [#244](https://github.com/Mosaic-Labs-Dev/vanilla/issues/244) tracks these inputs for replay. Do not assume a missing flag means no help.
+The [current marker](0074-marking-result.md) and [attempt store](../../packages/core/migrations/0002_sessions_attempts_marks.sql) lack a separate retrieval verdict, per-item assistance and the reason for deferral. [#244](https://github.com/Mosaic-Labs-Dev/vanilla/issues/244) tracks these inputs for replay. Do not assume a missing flag means no help. Until #244 supplies these observations, keep the proposed mapping out of live updates in #167. Applying failures while withholding every success would bias recall downwards. Synthetic comparisons can proceed with explicitly supplied verdicts.
 
 Deferral may leave recall too high after a missed failure. It can also leave the same item attractive to the selector. Compare update coverage, repeated picks and prediction error on identical later tests, including outcomes after skipped updates. The [benchmark](../research/166-fsrs-grades.md#evidence-against-assuming-two-grades-lose-nothing) suggests that four self-ratings may carry additional information. This proposal changes no runtime behaviour.
 
