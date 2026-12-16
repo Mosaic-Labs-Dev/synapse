@@ -43,9 +43,14 @@ await writeFile(join(outDir, "links.json"), JSON.stringify({ proposed, ...result
 
 const byId = new Map<string, Item>(items.map((i) => [i.id, i]));
 const lectureOf = new Map(lectures.flatMap((l) => l.items.map((i) => [i.id, short(l.fileName)])));
-const reasonOf = new Map(proposed.map((p) => [`${p.from}>${p.to}`, p.reason]));
+// Show the reason for the winning proposal even when duplicates disagree.
+const key = (e: Edge) => JSON.stringify([e.from, e.to, e.confidence, e.source]);
+const reasonOf = new Map<string, string>();
+for (const proposal of proposed) {
+  if (!reasonOf.has(key(proposal))) reasonOf.set(key(proposal), proposal.reason);
+}
 const row = (e: Edge, n?: number) =>
-  `| ${n ?? ""} | ${label(e.from)} | ${label(e.to)} | ${e.confidence}${e.ambiguous ? " (ambiguous)" : ""} | ${e.source} | ${reasonOf.get(`${e.from}>${e.to}`) ?? ""} | | |`;
+  `| ${n ?? ""} | ${label(e.from)} | ${label(e.to)} | ${e.confidence}${e.ambiguous ? " (ambiguous)" : ""} | ${e.source} | ${reasonOf.get(key(e)) ?? ""} | | |`;
 const header = [
   "| # | Prerequisite (you need this...) | Item (...to do this) | Confidence | Source | Model's reason | Correct? | Direct? |",
   "| --- | --- | --- | --- | --- | --- | --- | --- |",
