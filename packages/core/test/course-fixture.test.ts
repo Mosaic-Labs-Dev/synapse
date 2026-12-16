@@ -45,7 +45,7 @@ it("replays the mixed upload offline, keeping the first area item through paper 
     { id: "l1-area", topicId: "rectangles" },
     { id: "l2-volume", topicId: "cuboids" },
   ]);
-  const links = checkLinks(items, await proposeLinks(llm, merged.lectures));
+  const links = checkLinks(merged.lectures, await proposeLinks(llm, merged.lectures));
   expect(links.rejected).toEqual([]);
   expect(links.edges).toMatchObject([{ from: "l1-area", to: "l2-volume", source: "stated" }]);
 
