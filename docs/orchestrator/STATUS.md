@@ -4,6 +4,10 @@
 
 The [decision index](../decisions/README.md) records accepted and proposed choices. An implementation can exist while its design is still under review. Check the linked proposal and the deployed migration version before changing a stored record.
 
+## Scan evidence
+
+[Research #660](https://github.com/Mosaic-Labs-Dev/vanilla/pull/660) for #360 compares [eight known raster strings](../research/360-scanned-page-input.md). Two rendering paths shared the same OCR error. The existing checker can also accept altered signs on perfect text. Keep [numeric repair #554](https://github.com/Mosaic-Labs-Dev/vanilla/pull/554) separate. [Review #661](https://github.com/Mosaic-Labs-Dev/vanilla/issues/661) considers typed page origins for #44. The importer can reject a flagged item before saving the course. A successful match alone cannot verify a diagram. Withhold ADR-0141 or remove its index link and proposal. No runtime change or learner rollback.
+
 ## What a learner can do
 
 [Local study #624](https://github.com/Mosaic-Labs-Dev/vanilla/pull/624) connects upload and reopening to [two paths](../../packages/web/COURSE.md). Free self-check compares an attempt with the original passage. Voluntary marked practice uses a configured model and saves timing and per-part marks in SQLite. [The geometry test](../../packages/web/test/practice.test.ts) changes a single mark and checks the next pass after restart. A real provider and the quality of its questions still need verification. [#630](https://github.com/Mosaic-Labs-Dev/vanilla/issues/630) tracks the practice ordering. Leave exam scheduling, desktop distribution and MCP integration separate. To withdraw marked practice remove the web entry’s practice database dependency, retaining the course, existing history and migration 0013.

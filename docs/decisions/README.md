@@ -149,6 +149,7 @@ Read these in order to see how the design got to where it is.
 | [0103](0103-text-lesson.md) | Draft a text lesson and its worded check together | Proposed (pending human review) |
 | [0118](0118-lesson-prose.md) | Check decoded prose in generated text lessons | Proposed (pending human review) |
 | [0125](0125-mcp-llm-seam.md) | Split LLM steps into prompt and parse so the MCP app never awaits the model | Proposed (pending human review) |
+| [0141](0141-scan-evidence.md) | Preserve the origin of scanned page evidence | Proposed ([#661](https://github.com/Mosaic-Labs-Dev/vanilla/issues/661)) |
 
 ## Statuses
 
