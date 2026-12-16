@@ -21,3 +21,8 @@ export function inlineTokenCss(): string {
   cached = `/*\n${notice}*/\n${embedded}`;
   return cached;
 }
+
+/** Static files for a local browser adapter. The JS is served as a module, never evaluated here. */
+export function studyAssets(): { css: string; module: string } {
+  return { css: asset("study.css").toString(), module: asset("study.mjs").toString() };
+}
