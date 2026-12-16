@@ -22,6 +22,9 @@ describe("web app", () => {
     expect(page.status).toBe(200);
     const body = await page.text();
     const status = { items: 0, edges: 0, queuedQuestions: 0, tunables: tunables.ids().length };
+    expect(body).toContain(inlineTokenCss());
+    expect(body).toContain("background: var(--paper) var(--grain)");
+    expect(body).toContain("color: var(--ink)");
     expect(body).toContain("<h2>Server status</h2>");
     expect(body).toContain(statusSummary(status));
     expect(body).toContain("No language model configured.");
@@ -41,6 +44,8 @@ describe("web app", () => {
     const body = await page.text();
     const css = inlineTokenCss();
     expect(body).toContain(css);
+    expect(body).toContain('<span class="light">Light</span>');
+    expect(body).toContain('<span class="dark">Dark</span>');
     for (const token of css.match(/--[a-z-]+(?=:)/g)!) {
       expect(body).toContain(`<code>${token}</code>`);
       expect(body).toContain(`var(${token})`);

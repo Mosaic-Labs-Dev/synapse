@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { inlineTokenCss } from "@synapse/ui/inline";
 
 const css = inlineTokenCss();
+const light = /:root\s*\{([^}]+)\}/.exec(css)![1]!;
+const dark = /@media \(prefers-color-scheme: dark\)\s*\{\s*:root\s*\{([^}]+)\}/.exec(css)![1]!;
 
 // WCAG 2.2 relative luminance and contrast ratio (A23).
 function luminance(rgb: Buffer): number {
@@ -12,16 +14,16 @@ function luminance(rgb: Buffer): number {
   return 0.2126 * linear(rgb[0]!) + 0.7152 * linear(rgb[1]!) + 0.0722 * linear(rgb[2]!);
 }
 
-function colour(token: string): Buffer {
-  const hex = new RegExp(`${token}: #([a-f0-9]{6});`).exec(css)?.[1];
+function colour(theme: string, token: string): Buffer {
+  const hex = new RegExp(`${token}: #([a-f0-9]{6});`).exec(theme)?.[1];
   expect(hex, token).toBeDefined();
   return Buffer.from(hex!, "hex");
 }
 
 // For an indexed PNG, PLTE bounds every pixel the browser can paint. Check the
 // full palette, even if some entries go unused. Fail if the image format changes.
-function grainLuminances(): number[] {
-  const encoded = /--grain: url\("data:image\/png;base64,([^"]+)"\);/.exec(css)?.[1];
+function grain(theme: string) {
+  const encoded = /--grain: url\("data:image\/png;base64,([^"]+)"\);/.exec(theme)?.[1];
   const png = Buffer.from(encoded!, "base64");
   expect(png[25]).toBe(3); // IHDR colour type 3, indexed colour
   const palette = png.indexOf("PLTE");
@@ -29,24 +31,45 @@ function grainLuminances(): number[] {
   const bytes = png.readUInt32BE(palette - 4);
   expect(bytes).toBeGreaterThan(0);
   const entries = png.subarray(palette + 4, palette + 4 + bytes);
-  const values = [];
-  for (let i = 0; i < entries.length; i += 3) values.push(luminance(entries.subarray(i, i + 3)));
-  return values;
+  const colours = [];
+  for (let i = 0; i < entries.length; i += 3) colours.push(entries.subarray(i, i + 3));
+  return { colours, pixels: png.subarray(png.indexOf("IDAT")) };
 }
 
-describe("shared light theme", () => {
-  it("meets normal-text AA on flat paper and the darkest grain for every ink", () => {
-    const inks = css.match(/--ink[\w-]*(?=:)/g);
-    expect(inks).toEqual(expect.arrayContaining(["--ink", "--ink-soft", "--ink-muted"]));
-    const paper = luminance(colour("--paper"));
-    const darkest = Math.min(...grainLuminances());
-    expect(darkest).toBeLessThan(paper);
+describe("shared themes", () => {
+  it.each([
+    ["light", light],
+    ["dark", dark],
+  ] as const)("meets normal-text AA on %s paper and every grain colour", (mode, theme) => {
+    expect(theme).toContain(`color-scheme: ${mode};`);
+    const inks = theme.match(/--ink[\w-]*(?=:)/g);
+    expect(inks).toEqual(["--ink", "--ink-soft", "--ink-muted"]);
+    const paper = luminance(colour(theme, "--paper"));
+    const texture = grain(theme).colours.map(luminance);
+    if (mode === "light") expect(Math.min(...texture)).toBeLessThan(paper);
+    else expect(Math.max(...texture)).toBeGreaterThan(paper);
     for (const ink of inks!) {
-      const foreground = luminance(colour(ink));
-      for (const background of [paper, darkest]) {
-        expect((background + 0.05) / (foreground + 0.05), ink).toBeGreaterThanOrEqual(4.5);
+      const foreground = luminance(colour(theme, ink));
+      for (const background of [paper, ...texture]) {
+        const [bright, dim] =
+          mode === "light" ? [background, foreground] : [foreground, background];
+        expect((bright + 0.05) / (dim + 0.05), ink).toBeGreaterThanOrEqual(4.5);
       }
     }
+  });
+
+  it("reflects the sampled palette and keeps the same grain pattern in dark mode", () => {
+    const paper = colour(light, "--paper");
+    const ink = colour(light, "--ink");
+    const reflect = (rgb: Buffer) =>
+      Buffer.from(rgb.map((v, i) => Math.min(255, Math.max(0, paper[i]! + ink[i]! - v))));
+    for (const token of ["--paper", "--ink", "--ink-soft", "--ink-muted"]) {
+      expect(colour(dark, token)).toEqual(reflect(colour(light, token)));
+    }
+    const original = grain(light);
+    const reflected = grain(dark);
+    expect(reflected.colours).toEqual(original.colours.map(reflect));
+    expect(reflected.pixels).toEqual(original.pixels);
   });
 
   it("embeds all fonts, notices and the grain with system fallbacks and a true italic", () => {

@@ -43,6 +43,10 @@ it("streams the whole upload and pauses for one confirmation before creating a r
   const { app, submit, review, dir } = await setup(llm);
   const page = await (await app.request("/")).text();
   expect(page).toContain("Sort files");
+  expect(page).toContain("@media (prefers-color-scheme: dark)");
+  expect(page).toMatch(/input,\s*select\s*\{[^}]*background: var\(--paper\)/);
+  expect(page).toMatch(/input::file-selector-button\s*\{[^}]*background: var\(--ink\)/);
+  expect(page).toMatch(/button:disabled,[^}]*background: var\(--ink-muted\)/);
   expect(page).toContain("does not search online for a syllabus");
   expect(page).toContain('role="status"');
   const response = await submit(uploadData());

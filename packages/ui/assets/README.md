@@ -60,3 +60,50 @@ darkest grain is `#d3d2ce`. Ratios below are rounded for display only.
 | `--ink` | `#0c0b09` | 17.71:1 | 13.00:1 |
 | `--ink-soft` | `#2e2c28` | 12.54:1 | 9.21:1 |
 | `--ink-muted` | `#524f4a` | 7.34:1 | 5.39:1 |
+
+## Dark paper
+
+[A29](../../../docs/parameters.md#a29) swaps the paper and primary ink sampled above.
+For each sRGB byte, subtract the light value from the sum of the paper and
+primary ink bytes and clamp the result to the byte range. This reverses the
+ink hierarchy and the grain highlights together. The flat paper becomes
+`#0c0b09` and the brightest grain is `#2d2c29`. The texture uses the same pixel
+indices as the light tile. Only its palette and the palette checksum change.
+
+The [contrast test](../test/tokens.test.ts) checks every ink against flat paper
+and all 79 palette entries in each embedded tile. These are minimum ratios
+against the texture, rounded for display. All comparisons use unrounded
+values and the same [WCAG normal-text requirement](https://www.w3.org/TR/WCAG22/#contrast-minimum)
+as [A23](../../../docs/parameters.md#a23). The visual match remains a design
+judgement pending [review](../../../docs/decisions/0130-dark-theme.md).
+
+| Token | RGB | Flat paper | Brightest grain |
+|---|---|---:|---:|
+| `--ink` | `#f4f3ee` | 17.71:1 | 12.57:1 |
+| `--ink-soft` | `#d2d2cf` | 12.98:1 | 9.22:1 |
+| `--ink-muted` | `#aeafad` | 8.93:1 | 6.34:1 |
+
+Reproduce the [dark tile](grain-dark.png) in memory from the repository root
+with Node 24. The [PNG checksum](https://www.w3.org/TR/png-3/#5CRC-algorithm)
+covers the chunk name and data.
+
+```sh
+node --input-type=module <<'JS'
+import { deepStrictEqual } from "node:assert";
+import { readFileSync } from "node:fs";
+import { crc32 } from "node:zlib";
+const dir = "packages/ui/assets/";
+const tile = readFileSync(dir + "grain.png");
+const paper = Buffer.from("f4f3ee", "hex");
+const ink = Buffer.from("0c0b09", "hex");
+const palette = tile.indexOf("PLTE");
+const start = palette + 4;
+const end = start + tile.readUInt32BE(palette - 4);
+for (let i = start; i < end; i++) {
+  const c = (i - start) % 3;
+  tile[i] = Math.min(255, Math.max(0, paper[c] + ink[c] - tile[i]));
+}
+tile.writeUInt32BE(crc32(tile.subarray(palette, end)), end);
+deepStrictEqual(tile, readFileSync(dir + "grain-dark.png"));
+JS
+```
