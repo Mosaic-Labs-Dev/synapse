@@ -29,6 +29,8 @@ export { extractMap } from "./extraction/extract.js";
 
 export { openDatabase, migrate, MIGRATIONS_DIR } from "./db/database.js";
 export { uuidv7, utcNow } from "./db/ids.js";
+export { MapStore } from "./db/map-store.js";
+export type { MapData } from "./db/map-data.js";
 export { TutorLog, type LoggedAnswer, type LoggedNote } from "./db/tutor-log.js";
 export * from "./db/attempt-store.js";
 export {
@@ -45,4 +47,5 @@ export {
 export { Fsrs, InvalidFsrsWeightsError, recallOn, reviewFsrs, type Grade } from "./model/fsrs.js";
 export { selectNext, type Framing, type Selection } from "./selector/select.js";
 export * from "./selector/score.js";
+export { storedCourseItems } from "./selector/stored-items.js";
 export * from "./selector/pacing.js";
