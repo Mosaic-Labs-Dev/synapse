@@ -22,7 +22,7 @@ The selector adds B20 to the item's ability ([`packages/core/src/selector/score.
 
 An untaught item starts at ability θ = 0 ([A9](../parameters.md#a9), accepted). The chance of a right answer is logistic(a × (θ − b)), with discrimination a = 1 ([C13](../parameters.md#c13), itself a guess). So for an item of average difficulty (b = 0) the selector already believes, before any lesson, that the student has a 50% chance. On that scale B20 is **the move from the selector's starting belief to the level after the lesson**, not the move from a real pretest.
 
-That reading is an **assumption**, not a consequence of the maths: it ties B20 to A9's 50% start for items never taught. On genuinely new material the real accuracy before a lesson is often far lower. With a 50% start, a lesson that brings an item to the post-instruction level adds only about 65% − 50% to the selector's marks, so lessons can stay underrated whatever B20 is. Whether A9 should apply to never-taught items is open in #227.
+That reading is an **assumption**, not a consequence of the maths: it ties B20 to A9's 50% start for items never taught. On new material the real accuracy before a lesson can be lower: the pretests in sources 4 and 5 were 36 to 48% (source 4 near chance), and source 7 reports a 0% base rate (not re-verified). With a 50% start, a lesson that brings an item to the post-instruction level adds only about 65% − 50% to the selector's marks, so lessons can stay underrated whatever B20 is. Whether A9 should apply to never-taught items is open in #227.
 
 B20 is used in three places:
 
@@ -102,7 +102,7 @@ All read on 2026-12-16.
   - Immediate post-test, pooled over conditions: procedural "M = 72 %, SE = 2 %" and conceptual "M = 62 %, SE = 2 %".
   - In logits: procedural −0.12 to 0.94, about +1.06; conceptual −0.58 to 0.49, about +1.06.
 - **Limitations:**
-  - The quoted post-test means come from ANCOVAs with pretest scores and age as covariates. The PR red-team review reports that the raw cell means in Table 2, weighted by group size, give 71.5% and 61.7%, so the adjustment barely changes the pooled figures.
+  - The quoted post-test means come from ANCOVAs with pretest scores and age as covariates. The raw post-test cell means in Table 2 (procedural 74, 73, 70 and 69%; conceptual 59, 60, 64 and 64%) average 71.5% and 61.8%, so the adjustment barely changes the pooled figures.
   - The participants were children.
   - The session included practice, not instruction alone.
   - Children at 80% or above on the pretest were excluded.
@@ -115,6 +115,7 @@ All read on 2026-12-16.
 - **What it found:**
   - Problems that composed two steps were answered correctly about 22 percentage points less often than the same two steps asked separately.
   - The paper cites Singley, Anderson & Gevins (1991) for the observation that some students solve both parts and still fail the composed version. This test does not measure that itself.
+- **Limitations:** one old classroom test on algebra symbolization, with the venue unconfirmed; the gap is for two-step composition only.
 - **Fit for Synapse and rating:** **weak** but direct on the point. A whole exam question is likely to be answered right less often than one tutor step, so 65% is likely an upper estimate for our questions. The size of the drop for our questions is **unverified**.
 
 ### 7. Rohrer & Taylor (2007): high accuracy right after instruction that does not last
@@ -125,17 +126,20 @@ All read on 2026-12-16.
   - After one tutorial and two worked examples, accuracy on the first practice problems was 95% (Experiment 1). The PR red-team review reports that this excludes students who got both first practice problems wrong (6 of 66); that exclusion is **not re-verified** here.
   - In Experiment 2, session 1, practice straight after the tutorials scored 87% when problems were blocked and 43% (−0.28 logits) when they were mixed. Mixed is closer to an exam, where the student must first recognise which procedure a problem needs. The red-team review also reports a base-rate survey before teaching that showed 0%; that is **not re-verified** here.
   - Blocked practice gave 89% during practice but 20% a week later, against 63% for mixed practice. Most errors at the test were picking the wrong formula.
+- **Limitations:** small lab samples of undergraduates on one narrow procedure (permutations and combinations); accuracy is during practice, not a separate test.
 - **Fit for Synapse and rating:** **moderate** as evidence *against* reading much into accuracy right after a lesson. Accuracy straight after instruction on one narrow procedure can be far higher than accuracy on a mixed exam, where the student must first recognise which skill is needed. Synapse models forgetting separately, but not this "which skill?" cost.
 
 ### 8. Worked-example effect sizes (checked, not usable for B20)
 
 - **Citation:** Barbieri, C. A., Miller-Cotto, D., Clerjuste, S. N., & Chawla, K. (2023). A meta-analysis of the worked examples effect on mathematics performance. *Educational Psychology Review*, 35, 11. [doi:10.1007/s10648-023-09745-1](https://doi.org/10.1007/s10648-023-09745-1).
-- **What it found:** g = 0.48 for worked examples against problem-solving controls. This is from the abstract; the full text was **not verified**.
+- **Type and quality:** peer-reviewed meta-analysis of experiments in mathematics, using robust variance estimation. Only the abstract was read; the full text, study count and samples are **not verified**.
+- **What it found:** g = 0.48 for worked examples against problem-solving controls.
+- **Fit for Synapse and rating:** **none** for B20; it informs B23.
 - **Why it doesn't set B20:** it is a difference between two forms of instruction, not a gain against no instruction. It already informs the worked-example multiplier in [B23](../parameters.md#b23). The search found no meta-analysis of instruction against no instruction, or of gains within one session.
 
 ### Also seen, not relied on
 
-- Sweller's and Renkl's worked-example work, listed in the issue, compares worked examples with problem solving. Like source 8, it gives differences between formats, not a gain against no instruction. It already informs [B23](../parameters.md#b23) through ADR-0066, so it does not set B20 and was not re-read here.
+- Sweller's and Renkl's worked-example studies, listed in the issue, were **not read as sources** for this note. That body of work compares worked examples with problem solving, so like source 8 it would give differences between formats, not a gain against no instruction. Barbieri et al. (2023) is used as its summary.
 
 - Skycak (2023), [blog critique](https://www.justinmath.com/critique-of-paper-an-astonishing-regularity-in-student-learning-rate/) of source 1. Not peer-reviewed. It argues that part of the spread in initial knowledge may be differences in learning from the instruction itself. Rating: **weak**.
 - [munimtechnologies/learning-rate-regularity](https://github.com/munimtechnologies/learning-rate-regularity). Self-published, says it was made with AI agents, no final results. Rating: **none**.
@@ -193,6 +197,8 @@ Keep these two lists separate. They are different quantities.
 ## Unverified
 
 - The post-lesson level for whole multi-step exam questions (#229).
+- In Rohrer & Taylor (2007): the exclusion behind the 95% (6 of 66) and the 0% base-rate survey. Both are reported by the PR red-team review and were not re-checked.
+- In Kulgemeyer & Wittwer (2022): the scoring rule and the chance level of the conceptual test.
 - Whether the level depends on item difficulty once instruction is given.
 - The full text of Barbieri et al. (2023), the venue of Heffernan & Koedinger (1997), and the numbers of McLaren et al. (2016) and Crouch et al. (2004).
 - Whether the post-instruction level after text alone matches the level after a lecture. Source 1 pools "text or lecture".
