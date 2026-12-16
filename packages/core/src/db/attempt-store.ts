@@ -3,6 +3,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { RubricPart } from "../queue/types.js";
+import { historyOrder } from "./history-order.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
 export type StudySession = {
@@ -182,7 +183,7 @@ export class AttemptStore {
         `SELECT id, question_id AS questionId, session_id AS sessionId, response,
            created_at AS createdAt, response_time_ms AS responseTimeMs,
            marks, marking_confidence AS markingConfidence, guessing
-         FROM answers WHERE learner_id = ? ORDER BY created_at, id`,
+         FROM answers WHERE learner_id = ? ORDER BY ${historyOrder(this.db, "answers", "ASC")}`,
       )
       .all(learnerId) as AttemptRow[];
     return rows.map((row) => ({

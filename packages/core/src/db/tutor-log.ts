@@ -3,6 +3,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import type { QuestionFormat } from "../queue/types.js";
+import { historyOrder } from "./history-order.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
 export interface LoggedAnswer {
@@ -48,7 +49,8 @@ export class TutorLog {
   lastQuestion(learnerId: string): { id: string; prompt: string; format: QuestionFormat } | null {
     const row = this.db
       .prepare(
-        "SELECT id, prompt, format FROM questions WHERE learner_id = ? ORDER BY id DESC LIMIT 1",
+        `SELECT id, prompt, format FROM questions WHERE learner_id = ?
+         ORDER BY ${historyOrder(this.db, "questions", "DESC")} LIMIT 1`,
       )
       .get(learnerId) as { id: string; prompt: string; format: QuestionFormat } | undefined;
     return row ?? null;
@@ -60,6 +62,25 @@ export class TutorLog {
    * Saves consecutive identical answers to one question once.
    */
   addAnswer(
+    learnerId: string,
+    questionPrompt: string,
+    response: string,
+    format?: QuestionFormat,
+  ): boolean {
+    // Keep the question lookup, duplicate check and insert on one snapshot.
+    // If another WAL writer commits in between, SQLite rejects a stale write.
+    this.db.exec("SAVEPOINT chat_answer");
+    try {
+      const saved = this.saveAnswer(learnerId, questionPrompt, response, format);
+      this.db.exec("RELEASE chat_answer");
+      return saved;
+    } catch (error) {
+      this.db.exec("ROLLBACK TO chat_answer; RELEASE chat_answer");
+      throw error;
+    }
+  }
+
+  private saveAnswer(
     learnerId: string,
     questionPrompt: string,
     response: string,
@@ -78,13 +99,14 @@ export class TutorLog {
       .prepare(
         `SELECT id FROM questions
          WHERE learner_id = ? AND prompt = ? AND format = COALESCE(?, format)
-         ORDER BY id DESC LIMIT 1`,
+         ORDER BY ${historyOrder(this.db, "questions", "DESC")} LIMIT 1`,
       )
       .get(learnerId, questionPrompt, format ?? null) as { id: string } | undefined;
     const questionId = known?.id ?? this.addQuestion(learnerId, questionPrompt, format);
     const previous = this.db
       .prepare(
-        "SELECT question_id, response FROM answers WHERE learner_id = ? ORDER BY id DESC LIMIT 1",
+        `SELECT question_id, response FROM answers WHERE learner_id = ?
+         ORDER BY ${historyOrder(this.db, "answers", "DESC")} LIMIT 1`,
       )
       .get(learnerId) as { question_id: string; response: string } | undefined;
     if (previous && previous.question_id === questionId && previous.response === response)
@@ -110,16 +132,19 @@ export class TutorLog {
   answers(learnerId: string): LoggedAnswer[] {
     return this.db
       .prepare(
-        `SELECT q.prompt AS question, a.response AS answer, a.created_at AS at
-         FROM answers a JOIN questions q ON q.id = a.question_id
-         WHERE a.learner_id = ? ORDER BY a.id`,
+        `SELECT q.prompt AS question, answers.response AS answer, answers.created_at AS at
+         FROM answers JOIN questions q ON q.id = answers.question_id
+         WHERE answers.learner_id = ? ORDER BY ${historyOrder(this.db, "answers", "ASC")}`,
       )
       .all(learnerId) as unknown as LoggedAnswer[];
   }
 
   notes(learnerId: string): LoggedNote[] {
     return this.db
-      .prepare("SELECT body AS note, created_at AS at FROM notes WHERE learner_id = ? ORDER BY id")
+      .prepare(
+        `SELECT body AS note, created_at AS at FROM notes WHERE learner_id = ?
+         ORDER BY ${historyOrder(this.db, "notes", "ASC")}`,
+      )
       .all(learnerId) as unknown as LoggedNote[];
   }
 

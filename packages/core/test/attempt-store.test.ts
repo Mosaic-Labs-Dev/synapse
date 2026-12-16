@@ -56,7 +56,7 @@ describe("session and marking migration", () => {
       guessing: null,
     };
     expect(db.prepare("SELECT * FROM answers ORDER BY id").all()).toEqual(
-      history.map((row) => ({ ...row, ...missing })),
+      history.map((row) => ({ ...row, ...missing, event_position: null })),
     );
     expect(log.addAnswer(learner, "New", "Third")).toBe(true);
     expect(db.prepare("SELECT * FROM answers WHERE response = 'Third'").get()).toMatchObject(
