@@ -5,6 +5,52 @@ The default entry point stays host-independent. Its `statusSummary` takes counts
 map items, links, queued questions and tunables. The development page and MCP status
 tool show the same text.
 
+## Maths
+
+Import the renderer and its small [stylesheet](assets/maths.css) in the screen bundle.
+Pass one expression without dollar signs or surrounding prose. Use the original
+LaTeX (`mathField.value` for [#98](https://github.com/Mosaic-Labs-Dev/vanilla/issues/98)).
+MathJSON belongs to marking. Keep the source for editing and text-only clients.
+
+```ts
+import { renderMaths } from "@synapse/ui/maths";
+import "@synapse/ui/maths.css";
+
+const fraction = String.raw`\frac{1}{2}`;
+const sentence = `Take ${renderMaths(fraction, "inline")} of the remaining distance.`;
+const equation = renderMaths(fraction, "display");
+```
+
+Use the returned HTML **only in element content**. Insert the inline span in
+prose and the display block between paragraphs. Escape variable prose separately.
+The parser refuses commands requesting links, images or HTML attributes.
+The MathLive shortcuts `\differentialD`, `\exponentialE` and `\imaginaryI`
+produce upright letters. Malformed expressions and unsupported commands appear
+as literal text. The same fallback preserves meaning for variants such as
+`\mathbb{R}` and `\mathbf{x}`, enclosures such as `\cancel` and `\boxed`,
+ruled arrays and `\rule` blanks that could otherwise disappear.
+Keep the parser’s macro expansion guard. For long or complex material the host
+still needs to manage rendering cost.
+
+Native MathML uses the browser’s maths fonts and spacing. The stylesheet keeps
+the host’s ink, scrolls wide display equations locally and aligns the two columns
+of `\begin{aligned}x^2+2x+1&=(x+1)^2\\x&=1\end{aligned}`.
+It needs no KaTeX stylesheet or web fonts. When distributing a browser bundle
+include the [KaTeX MIT notice](https://github.com/KaTeX/KaTeX/blob/8000fbd4e29cca2c0cb1e88b745af3ed2f436b66/LICENSE).
+
+For a visual check, place the sentence and equation above between paragraphs
+using the light theme. Compare the text baseline on both sides, the centred
+display fraction and the equals signs in the two-row example. Try with web
+fonts blocked. The [offline check](https://github.com/Mosaic-Labs-Dev/vanilla/pull/421)
+used the fraction returned by MathLive 0.111.4 in Chromium 156. This checks one
+example, with other dialects and target screen readers still to verify.
+
+From the repository root, generate the [browser regression check](test/maths-browser.mjs)
+with `node --conditions=development packages/ui/test/maths-browser.mjs > /tmp/maths.html`.
+Open the file offline in Chromium. It reports **PASS** after checking stacked
+fractions, vertical overflow, both sides of the equality column, horizontal
+scrolling and visible source fallbacks. See [proposed ADR-0104](../../docs/decisions/0104-shared-maths.md).
+
 ## Light theme
 
 Run `npm run dev:web` and visit [the token preview](http://localhost:3000/design).

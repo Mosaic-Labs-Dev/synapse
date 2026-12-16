@@ -1,0 +1,35 @@
+/* Keep long equations scrollable without moving the surrounding page. */
+div.synapse-maths {
+  overflow-x: auto;
+}
+
+/* A token's line box can extend beyond its ink. Leave room for the
+   difference so tall displays scroll only when they are too wide. */
+div.synapse-maths math {
+  margin-block: calc(1lh - 1cap);
+}
+
+.synapse-maths code {
+  overflow-wrap: anywhere;
+}
+
+/* Keep expressions in the host's ink even when the source specifies a colour. */
+.synapse-maths [mathcolor] {
+  color: inherit;
+}
+
+.synapse-maths [mathbackground] {
+  background-color: transparent;
+}
+
+/* Chromium needs its table alignment values to move the actual MathML
+   content to the shared boundary. Keep the standard values as fallbacks. */
+.synapse-maths mtable[columnalign="right left"] > mtr > mtd:first-child {
+  text-align: right;
+  text-align: -webkit-right;
+}
+
+.synapse-maths mtable[columnalign="right left"] > mtr > mtd:last-child {
+  text-align: left;
+  text-align: -webkit-left;
+}

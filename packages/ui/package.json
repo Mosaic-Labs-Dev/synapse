@@ -16,7 +16,13 @@
       "development": "./src/inline.ts",
       "types": "./dist/inline.d.ts",
       "default": "./dist/inline.js"
-    }
+    },
+    "./maths": {
+      "development": "./src/maths.ts",
+      "types": "./dist/maths.d.ts",
+      "default": "./dist/maths.js"
+    },
+    "./maths.css": "./assets/maths.css"
   },
   "files": [
     "dist",
@@ -24,5 +30,8 @@
   ],
   "scripts": {
     "build": "tsc -b"
+  },
+  "dependencies": {
+    "katex": "0.19.1"
   }
 }

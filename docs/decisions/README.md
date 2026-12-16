@@ -114,6 +114,7 @@ Read these in order to see how the design got to where it is.
 | [0062](0062-local-by-default-hosted-option.md) | Run locally by default; a hosted server for clients that can't reach a local one | Accepted, partly superseded by 0068 |
 | [0063](0063-official-hosted-server-funding.md) | The official hosted server is free in v1, with per-user cost caps; payment comes later | Proposed, on hold |
 | [0064](0064-share-everything-thin-platform-adapters.md) | The standalone app and the MCP app share everything except thin platform adapters | Accepted |
+| [0104](0104-shared-maths.md) | Typeset shared LaTeX with native MathML | Proposed (pending human review) |
 | [0100](0100-light-theme.md) | Share the light theme as a local stylesheet | Proposed (pending human review) |
 | [0108](0108-ink-transitions.md) | Keep ink transitions optional | Proposed (pending human review) |
 | [0065](0065-teaching-and-switching-cost-time.md) | Expected time counts teaching, re-teaching and switching topic, so related questions chain | Accepted (first version, pending simulator validation) |
