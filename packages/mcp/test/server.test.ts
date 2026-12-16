@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { loadTunables, MemoryStore, openDatabase, TutorLog } from "@synapse/core";
 import { createServer } from "../src/server.js";
@@ -39,6 +39,23 @@ async function setup() {
   const tool = (name: string, args: object = {}) =>
     call(handler, "tools/call", { name, arguments: args });
   return { db, deps, handler, tool, learner: tutorLog.localLearner() };
+}
+
+// UUIDv7 has millisecond resolution. Keep consecutive turns in this scenario
+// distinct so the tests exercise format matching independently of timestamp ties.
+async function successiveTurns() {
+  const { db, tool } = await setup();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  return {
+    db,
+    tool(name: string, args: object) {
+      vi.advanceTimersByTime(1);
+      return tool(name, args);
+    },
+  };
 }
 
 function recordedAnswers(db: ReturnType<typeof openDatabase>) {
@@ -153,7 +170,7 @@ describe("MCP server", () => {
   it.each([displayed, { ...written, prompt: displayed }])(
     "distinguishes structured formats when the first prompt looks identical %o",
     async (first) => {
-      const { db, tool } = await setup();
+      const { db, tool } = await successiveTurns();
       await tool("record_answer", { question: first, answer: "2" });
       const second = await tool("record_answer", { question: choice, answer: "2" });
       expect(second.content[0].text).toBe("Answer saved.");
@@ -170,7 +187,7 @@ describe("MCP server", () => {
   );
 
   it("matches plain replies and previousAnswer to the latest displayed question", async () => {
-    const { db, tool } = await setup();
+    const { db, tool } = await successiveTurns();
     await tool("ask_question", { question: displayed });
     await tool("ask_question", { question: choice });
     await tool("record_answer", { question: displayed, answer: "2" });
