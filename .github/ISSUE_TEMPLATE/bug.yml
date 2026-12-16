@@ -48,9 +48,14 @@ body:
     attributes:
       label: Area
       options:
-        - Tutor skill
-        - MCP server
-        - Widget / UI
+        - Extraction
+        - Student model
+        - Selector
+        - Question generation
+        - Marking
+        - Simulator
+        - Database
+        - Apps (MCP server, widget, standalone app)
         - Docs
         - Infra / CI
         - Not sure

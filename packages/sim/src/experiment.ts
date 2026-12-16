@@ -10,7 +10,14 @@ import { courseItems, dirichletMarks, paperMarks, type Course } from "./course.j
 import type { Policy } from "./policies.js";
 import { mixSeed, normal, seeded } from "./random.js";
 import { runStudent, type BreakRule, type RunResult } from "./simulate.js";
-import { makeStudent, STUDENT_MODELS, type StudentModel, type Sweep } from "./students.js";
+import {
+  EVIDENCE,
+  makeStudent,
+  STUDENT_MODELS,
+  type StudentModel,
+  type Sweep,
+  type World,
+} from "./students.js";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -20,6 +27,7 @@ export interface Cell {
   policy: Policy;
   breaks: BreakRule;
   followStopRule: boolean;
+  endOnWin?: boolean;
   sweepName: string;
   sweep?: Sweep;
 }
@@ -30,9 +38,11 @@ export interface Row extends RunResult {
   policy: Policy;
   breaks: BreakRule;
   followStopRule: boolean;
+  endOnWin: boolean;
   sweepName: string;
   student: number;
   heldOutPaper: string;
+  world: World;
 }
 
 export interface ExperimentConfig {
@@ -43,6 +53,8 @@ export interface ExperimentConfig {
   /** Prior weight of the even syllabus prior, in papers (B11). */
   kappa: number;
   targets: readonly number[];
+  /** True-world values: "evidence" (default) or "run-001" guesses. */
+  world?: World;
 }
 
 /** Runs every cell for `students` students each. Students are shared across cells. */
@@ -57,11 +69,14 @@ export function runCells(
   const forecast = studyTimeFromTunables(tunables);
   const ids = course.items.map((i) => i.id);
 
-  // Course-level hidden truth: item difficulty, and the selector's noisy estimate (C4, guess sd 0.5).
+  // Course-level hidden truth: item difficulty, and the selector's noisy
+  // estimate (C4). Run 001 guessed noise SD 0.5; the evidence world uses 1.17.
+  const world = config.world ?? "evidence";
+  const difficultyNoise = world === "evidence" ? EVIDENCE.difficultyNoise : 0.5;
   const courseRandom = seeded(mixSeed(config.seed, 99));
   const trueDifficulty = new Map(ids.map((id) => [id, normal(courseRandom, 0, 1)]));
   const estimatedDifficulty = new Map(
-    ids.map((id) => [id, trueDifficulty.get(id)! + normal(courseRandom, 0, 0.5)]),
+    ids.map((id) => [id, trueDifficulty.get(id)! + normal(courseRandom, 0, difficultyNoise)]),
   );
 
   const rows: Row[] = [];
@@ -86,12 +101,14 @@ export function runCells(
         focusDefaults: focus,
         start,
         random: seeded(studentSeed),
+        world,
         ...(cell.sweep ? { sweep: cell.sweep } : {}),
       });
       const result = runStudent(student, {
         policy: cell.policy,
         breaks: cell.breaks,
         followStopRule: cell.followStopRule,
+        endOnWin: cell.endOnWin ?? false,
         start,
         examDate,
         mapItems,
@@ -110,9 +127,11 @@ export function runCells(
         policy: cell.policy,
         breaks: cell.breaks,
         followStopRule: cell.followStopRule,
+        endOnWin: cell.endOnWin ?? false,
         sweepName: cell.sweepName,
         student: k,
         heldOutPaper: heldOut.name,
+        world,
       };
       rows.push(row);
       onRow?.(row);
