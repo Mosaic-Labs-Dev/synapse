@@ -129,8 +129,16 @@ export class TutorLog {
       .all(learnerId) as unknown as LoggedNote[];
   }
 
-  /** Deletes everything held about the learner (ADR-0006, ADR-0069). */
+  /**
+   * Deletes everything held about the learner (ADR-0006, ADR-0069). The file is
+   * then rebuilt and the write-ahead log emptied, so no deleted text remains in
+   * free pages left by older versions or in the log (#252). Can't run inside a
+   * transaction, because VACUUM can't.
+   */
   deleteLearner(learnerId: string): void {
+    if (this.db.isTransaction) throw new Error("Cannot delete a learner inside a transaction");
     this.db.prepare("DELETE FROM learners WHERE id = ?").run(learnerId);
+    this.db.exec("VACUUM");
+    this.db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
   }
 }

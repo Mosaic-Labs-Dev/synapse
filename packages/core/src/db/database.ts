@@ -16,6 +16,9 @@ export function openDatabase(path: string, migrationsDir: string = MIGRATIONS_DI
   const db = new DatabaseSync(path);
   if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA foreign_keys = ON");
+  // Overwrite deleted content with zeros, so a deleted learner's text, or a
+  // table dropped by a migration, doesn't stay readable in the file (#252).
+  db.exec("PRAGMA secure_delete = ON");
   migrate(db, migrationsDir);
   return db;
 }
