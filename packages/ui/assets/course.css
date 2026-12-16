@@ -407,7 +407,7 @@ body:has([data-course]) {
 [data-course] .folder:focus-within {
   outline: var(--rule);
 }
-[data-course] :is(#course, fieldset, #review, #approval) {
+[data-course] :is(#course, fieldset, #review, #approval, #walkthrough) {
   display: flex;
   flex-direction: column;
   gap: 1rem;

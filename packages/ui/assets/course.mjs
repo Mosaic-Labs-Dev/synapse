@@ -82,6 +82,9 @@ export function mountCourse(root, host) {
     mic.setAttribute("aria-pressed", "false");
     field.after(mic);
     listen(field, "keydown", enter);
+    listen(field, "vanilla:pause", () => {
+      if (mic.getAttribute("aria-pressed") === "true") stopListening();
+    });
     listen(field, "input", () => {
       stopListening();
       resize(field);

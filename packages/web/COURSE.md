@@ -19,9 +19,11 @@ The [geometry provider](test/geometry-practice.mjs) uses scripted replies in mem
 
 ## Use your own course
 
-Stop the demo. Follow the [web setup](../../README.md#run-the-web-app) and [upload guide](UPLOAD.md). Run `npm.cmd run dev:web` in PowerShell or `npm run dev:web` in another shell. Keep any local development credentials private. Live extraction, generation and marking can incur charges. Reopening the page alone makes no model request.
+On Windows, extract the full ZIP. Place a private file named `.env` beside `package.json` with `OPENAI_API_KEY` set to your key. Check that the filename does not end in `.txt`. Stop any running demo. Double-click **Vanilla Study.cmd**, confirm the first install with **Y** and open the printed address. Keep the same folder to resume your work.
 
-The first visit shows a greeting, an optional introduction and a file drop. Review the disclosure before submitting files. When the course opens, **Next** starts the guided flow. The configured model chooses a question or a short lesson using excerpts from the saved course. The learner sees one activity at a time.
+For manual setup, follow the [web setup](../../README.md#run-the-web-app) and [upload guide](UPLOAD.md). Run `npm.cmd run dev:web` in PowerShell or `npm run dev:web` in another shell. Keep any local development credentials private. Live extraction, generation and marking can incur charges. Reopening the page alone makes no model request.
+
+The first visit shows a greeting, an optional introduction and a file drop. Review the disclosure before submitting files. While Vanilla prepares the course, try the optional byte question. Enter checks the answer on this page. The example disappears for file and syllabus reviews and ends when preparation finishes. It costs nothing extra and never affects progress. When the course opens, **Next** starts the guided flow. The configured model chooses a question or a short lesson using excerpts from the saved course. The learner sees one activity at a time.
 
 - Type or dictate a response. Enter submits, Shift+Enter adds a line. Choose one answer for a multiple-choice question. See [sketches and paper photos](../ui/WORKING.md) for private working.
 - Select the corner logo for sound and the next-activity request. Press Enter to queue it. A later request replaces it. Submit a blank field to clear it. A request influences the next generation only. It never gives credit, erases history or changes a pending test.
@@ -51,3 +53,7 @@ The controller calls an origin-checked local host. The server verifies the saved
 ## Verification and withdrawal
 
 Run `npm run check`. On a fresh demo server, open [the browser check](http://127.0.0.1:3000/check) for keyboard, photo, retry and comparison checks. Run it separately from manual study because the demo uses one local learner. Native camera and speech support depend on the device. See [ADR-0134](../../docs/decisions/0134-guided-activities.md) for rollback.
+
+## Browser checks
+
+Start a fresh demo process and visit [the activity check](http://127.0.0.1:3000/check) before answering anything. Open [the upload check](http://127.0.0.1:3000/check-upload) to exercise the sample, keyboard input, simulated local dictation, cancellation, retry and completion against a simulated stream. Both pages should show **PASS**. These checks are available only in the demo.

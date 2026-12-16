@@ -28,7 +28,23 @@ export function uploadPanel() {
           </div>
         </fieldset>
       </form>
-      <p role="status" id="progress"></p>
+      <p role="status" id="progress" class="quiet"></p>
+      <form id="walkthrough" hidden autocomplete="off">
+        <label for="sample-answer">Example · How many bits are in one byte?</label>
+        <div class="entry" id="sample-entry">
+          <textarea
+            id="sample-answer"
+            rows="1"
+            placeholder="Try an answer"
+            enterkeyhint="next"
+          ></textarea>
+        </div>
+        <p id="sample-result" role="status" hidden></p>
+        <p id="sample-guide" class="quiet" hidden>
+          Open the logo to guide your next activity. Press Enter to queue your request.
+        </p>
+        <button type="submit" class="next" id="sample-next">Next</button>
+      </form>
       <ul class="quiet" id="notices"></ul>
       <form id="review" hidden>
         <h2 tabindex="-1" id="review-title"></h2>
@@ -51,6 +67,43 @@ const client = html`<script type="module">
   const progress = get("progress");
   const notices = get("notices");
   const review = get("review");
+  // This optional example never submits to a host. Reviews interrupt it,
+  // and a completed or failed upload discards it without recording a mark.
+  const sample = get("walkthrough");
+  const field = get("sample-answer");
+  const result = get("sample-result");
+  function pauseSample() {
+    field.dispatchEvent(new Event("vanilla:pause"));
+    sample.hidden = true;
+  }
+  function showSample() {
+    sample.hidden = false;
+    if (result.hidden) field.focus();
+  }
+  function resetSample() {
+    pauseSample();
+    field.value = "";
+    field.style.height = "";
+    result.textContent = "";
+    result.hidden = get("sample-guide").hidden = true;
+    get("sample-entry").hidden = get("sample-next").hidden = false;
+  }
+  sample.onsubmit = (e) => {
+    e.preventDefault();
+    if (sample.hidden || !result.hidden) return;
+    if (!field.value.trim()) return field.focus();
+    field.dispatchEvent(new Event("vanilla:pause"));
+    const correct = /^(8|eight)(\\s+bits?)?[.!]?$/i.test(field.value.trim());
+    result.textContent = correct ? "✓" : "One byte contains 8 bits.";
+    get("sample-entry").hidden = get("sample-next").hidden = true;
+    result.hidden = get("sample-guide").hidden = false;
+  };
+  field.onkeydown = (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.repeat) return;
+    event.preventDefault();
+    sample.requestSubmit();
+  };
+
   const labels = {
     read: "Reading your files…",
     classify: "Sorting files…",
@@ -113,6 +166,7 @@ const client = html`<script type="module">
   }
 
   async function confirmReview(event) {
+    pauseSample();
     get("rows").replaceChildren();
     get("review-title").textContent = event.choices
       ? "Check how your files were sorted"
@@ -144,6 +198,7 @@ const client = html`<script type="module">
       body: JSON.stringify(answer),
     });
     if (!reply.ok) throw new Error("Review expired");
+    if (answer !== null) showSample();
   }
 
   for (const [id, other] of [
@@ -198,6 +253,7 @@ const client = html`<script type="module">
     get("selection").disabled = true;
     get("course").hidden = true;
     progress.textContent = "Uploading…";
+    showSample();
     const controller = new AbortController();
     try {
       const reply = await fetch("/api/upload/course", {
@@ -226,6 +282,8 @@ const client = html`<script type="module">
             return;
           }
           if (event.done) {
+            // Expose the next step only after all sample state is gone.
+            resetSample();
             for (const message of event.warnings) addText(notices, "li", message);
             progress.textContent = event.warnings.length
               ? "Some material was missed. Check the gaps above before continuing."
@@ -243,6 +301,7 @@ const client = html`<script type="module">
       progress.textContent =
         "Connection interrupted. Reopen to check whether the course was saved.";
     } finally {
+      if (!sample.hidden) resetSample();
       review.hidden = true;
       get("selection").disabled = !get("refresh").hidden;
       get("course").hidden = !get("refresh").hidden;
