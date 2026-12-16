@@ -20,15 +20,21 @@ export class TutorLog {
 
   /** The learner for a local install: created on first use, then reused. */
   localLearner(): string {
-    const row = this.db.prepare("SELECT id FROM learners ORDER BY id LIMIT 1").get() as
-      { id: string } | undefined;
-    if (row) return row.id;
-    const id = uuidv7();
-    const now = utcNow();
-    this.db
-      .prepare("INSERT INTO learners (id, created_at, updated_at) VALUES (?, ?, ?)")
-      .run(id, now, now);
-    return id;
+    const lookup = this.db.prepare("SELECT id FROM learners");
+    let rows = lookup.all();
+    if (rows.length === 0) {
+      // Both adapters can open the same installation. Recheck in the write.
+      const now = utcNow();
+      this.db
+        .prepare(
+          `INSERT INTO learners (id, created_at, updated_at)
+         SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM learners)`,
+        )
+        .run(uuidv7(), now, now);
+      rows = lookup.all();
+    }
+    if (rows.length !== 1) throw new Error("Ambiguous local learner");
+    return rows[0]!.id as string;
   }
 
   /** Records a question shown to the learner; returns its ID. */
