@@ -1,6 +1,6 @@
-// The web app's routes. A stub for now: the real screens (upload, questions
-// with answer timing, feedback) are roadmap task 13.
+// Local development web routes.
 
+import { mountUpload, type Upload } from "./upload.js";
 import { Hono } from "hono";
 import { loadOrCreate, type LlmClient, type Store, type Tunables } from "@synapse/core";
 import { statusPage } from "./status-page.js";
@@ -10,9 +10,10 @@ export interface Deps {
   tunables: Tunables;
   /** Null when no API key is configured; the app still runs, without LLM features. */
   llm: LlmClient | null;
+  upload?: Upload;
 }
 
-export function createApp({ store, tunables, llm }: Deps): Hono {
+export function createApp({ store, tunables, llm, upload }: Deps): Hono {
   const app = new Hono();
   const health = { ok: true, llmConfigured: llm !== null };
 
@@ -26,9 +27,10 @@ export function createApp({ store, tunables, llm }: Deps): Hono {
     };
   }
 
-  app.get("/", async (c) => c.html(statusPage(health, await studentStatus("dev"))));
+  app.get("/", async (c) => c.html(statusPage(health, await studentStatus("dev"), !!upload)));
   app.get("/api/health", (c) => c.json(health));
   app.get("/api/students/:id/status", async (c) => c.json(await studentStatus(c.req.param("id"))));
 
+  if (upload) mountUpload(app, upload, llm, tunables);
   return app;
 }

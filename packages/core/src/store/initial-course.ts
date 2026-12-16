@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { constants } from "node:fs";
 import { link, lstat, mkdir, open, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { CourseInputError, type ExtractedCourse } from "../extraction/extract.js";
@@ -23,7 +24,7 @@ export function initialCourse(dir: string, studentId: string) {
       const data = StudentData.parse({ ...emptyStudentData(studentId), map });
       const temp = join(dir, randomUUID() + ".tmp");
       await mkdir(dir, { recursive: true });
-      const handle = await open(temp, "wx");
+      const handle = await open(temp, "wx", constants.S_IRUSR | constants.S_IWUSR);
       try {
         try {
           await handle.writeFile(JSON.stringify({ ...data, extraction }));

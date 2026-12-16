@@ -9,13 +9,15 @@
 
 ## Context
 
-The development app can [read a course](../../packages/web/src/app.ts). The [offline example](../../packages/core/test/course-fixture.test.ts) currently requires a caller to compose all the extraction stages. [SQLite map storage](https://github.com/Mosaic-Labs-Dev/vanilla/issues/148) and [incremental updates](https://github.com/Mosaic-Labs-Dev/vanilla/issues/140) are separate work.
+The development app can [read a course](../../packages/web/src/app.ts). The [offline example](../../packages/core/test/course-fixture.test.ts) shows the individual calls for all the extraction stages. [SQLite map storage](https://github.com/Mosaic-Labs-Dev/vanilla/issues/148) and [incremental updates](https://github.com/Mosaic-Labs-Dev/vanilla/issues/140) are separate work.
 
 ## Decision
 
-We will offer a first upload on the local development page. Show the file classifications for confirmation before extraction, and ask for confirmation of an inferred syllabus. Use the [configured model](0016-extraction-on-students-own-model.md) and [local embeddings](0073-local-embedding-model.md). Keep file bytes off disk and display only the progress, file review and syllabus review needed to finish the job.
+We will offer a first upload on the local development page. Show the file classifications for confirmation before extraction, and ask for confirmation of an inferred syllabus. Use the [configured model](0016-extraction-on-students-own-model.md) and [local embeddings](0073-local-embedding-model.md). Process incoming file bytes in memory and display only the progress, file review and syllabus review needed to finish the job.
 
 [Shared core](0064-share-everything-thin-platform-adapters.md) will assemble the map and the evidence for it, including [reversible merges](0018-merge-cautiously.md), link checks and paper tags. Publish the complete result once, in the development store's existing format, only if the destination is absent. Never replace an earlier file. The empty learner and queue satisfy the [development reader](../../packages/core/src/store/json-file-store.ts). The [SQLite transition](https://github.com/Mosaic-Labs-Dev/vanilla/issues/233) reads only the map and queue from this file.
+
+See [running the development upload](../../packages/web/UPLOAD.md) for supported file types, limitations and offline checks.
 
 ## Alternatives considered
 
