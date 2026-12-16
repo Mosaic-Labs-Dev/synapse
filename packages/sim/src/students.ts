@@ -28,6 +28,60 @@ export const STUDENT_MODELS = [
 ] as const;
 export type StudentModel = (typeof STUDENT_MODELS)[number];
 
+/**
+ * Which set of true-world values to use.
+ * - "run-001": the guesses used in simulator run 001 (docs/evidence), kept to reproduce it.
+ * - "evidence": values set from published data where it exists (issues #68 to #73,
+ *   docs/evidence/simulator-run-002.md). Values with no data are marked unverified.
+ */
+export const WORLDS = ["evidence", "run-001"] as const;
+export type World = (typeof WORLDS)[number];
+
+/**
+ * The evidence world's values, each with its source.
+ */
+export const EVIDENCE = {
+  /**
+   * First-try log-odds correct after a text lesson: about 65% (0.62 logits),
+   * lower half near 55%, upper half near 75% (Koedinger et al. 2023,
+   * doi:10.1073/pnas.2221311120). Student SD 0.7 logits: MATHia replication
+   * intercept variances 0.32 to 0.81 (ERIC ED675636). Tutor steps, not
+   * multi-step exam questions: the level for our questions is unverified.
+   */
+  lessonTargetLogit: { mean: 0.62, studentSd: 0.7 },
+  /**
+   * Learning per practice opportunity, logits: 0.09 median over 27 datasets
+   * (Koedinger et al. 2023) to 0.48 (MATHia replication, ERIC ED675636).
+   * Where this course sits is unknown, so each student draws log-uniformly
+   * across the range.
+   */
+  deltaRange: [0.09, 0.48] as const,
+  /**
+   * Wrong answer with feedback teaches about as much as a right one:
+   * Rowland 2014 (doi:10.1037/a0037559), feedback g = 0.73 regardless of
+   * initial success. Exact per-trial share unverified.
+   */
+  wrongAnswerShare: 1,
+  /**
+   * LLM difficulty estimates correlate about 0.65 with real difficulty
+   * (Kolesnikova et al. 2026, arXiv 2605.18562). With true SD 1, noise SD
+   * sqrt(1 / 0.65^2 - 1) = 1.17.
+   */
+  difficultyNoise: 1.17,
+  /**
+   * SD of log answer time within an item: 1.45 to 1.96 in online-course data
+   * (arXiv 1801.07618). The lower value is used; course data includes
+   * off-task time.
+   */
+  timeNoise: 1.45,
+  /**
+   * No published per-minute fatigue values (#72); microbreaks show no
+   * significant performance gain (Albulescu et al. 2022). The truth has no
+   * fatigue; fatigue is a sweep.
+   */
+  fatigue: false,
+};
+
 /** How a true memory works. */
 export interface TrueMemory {
   start(at: Date): MemoryState;
@@ -97,6 +151,11 @@ export interface TrueParams {
   questionGainMultiplier: Record<PracticeFormat, number>;
   lessonGainMultiplier: Record<LessonFormat, number>;
   focus: FocusSettings;
+  /**
+   * Evidence world: log-odds of a first-try correct answer right after a
+   * text lesson. Undefined in run-001, which used lessonGain instead.
+   */
+  lessonTargetLogit?: number;
   /** True speed factor: 1 means the format baselines are right. */
   speed: number;
   /** Spread of log answer times around the true mean (guess). */
@@ -139,6 +198,7 @@ export interface MakeStudentArgs {
   start: Date;
   random: () => number;
   sweep?: Sweep;
+  world?: World;
 }
 
 export function makeStudent(args: MakeStudentArgs): TrueStudent {
@@ -175,6 +235,19 @@ export function makeStudent(args: MakeStudentArgs): TrueStudent {
     params.focus.workTimeConstant = uniform(random, 40, 300);
     params.focus.restTimeConstant = uniform(random, 2, 15);
     params.speed *= Math.exp(normal(random, 0, 0.4));
+  }
+
+  if ((args.world ?? "evidence") === "evidence") {
+    const [low, high] = EVIDENCE.deltaRange;
+    params.delta = Math.exp(uniform(random, Math.log(low), Math.log(high)));
+    params.wrongAnswerShare = EVIDENCE.wrongAnswerShare;
+    params.lessonTargetLogit = normal(
+      random,
+      EVIDENCE.lessonTargetLogit.mean,
+      EVIDENCE.lessonTargetLogit.studentSd,
+    );
+    params.timeNoise = EVIDENCE.timeNoise;
+    if (!EVIDENCE.fatigue) params.focus.effect = { accuracy: 0, gain: 0 };
   }
 
   const sweep = args.sweep ?? {};
