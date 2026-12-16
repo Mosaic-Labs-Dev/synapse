@@ -18,7 +18,7 @@ it("serves the local self-check and shared menu without touching learner data or
   expect(body).toContain(css);
   expect(body).toContain("<main data-study>");
   expect(body).toContain('id="prompt"');
-  expect(body).toContain('<textarea aria-labelledby="prompt"');
+  expect(body).toMatch(/<textarea\s+aria-labelledby="prompt"\s+inputmode="numeric"\s+rows="1"/);
   expect(body).toContain('class="study-answer" tabindex="-1" hidden');
   expect(body).toContain('class="study-next">Next</button>');
   expect(body).toContain('import { mountStudyMenu } from "/design/study.mjs"');

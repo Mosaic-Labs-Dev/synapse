@@ -73,9 +73,9 @@ export function mountStudyMenu(root, options = {}) {
   root.prepend(tools);
   options.decorateInput?.(field);
   function resize() {
+    send.disabled = !field.value.trim();
     field.style.height = "auto";
     if (field.scrollHeight) field.style.height = field.scrollHeight + "px";
-    send.disabled = !field.value.trim();
   }
   function setSound(enabled) {
     sound.setAttribute("aria-checked", String(Boolean(enabled)));

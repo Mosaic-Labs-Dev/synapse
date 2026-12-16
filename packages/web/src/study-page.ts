@@ -34,7 +34,12 @@ export function studyPage() {
               How many distinct values can three bits represent?
             </p>
             <div class="study-entry">
-              <textarea aria-labelledby="prompt" inputmode="numeric" enterkeyhint="next"></textarea>
+              <textarea
+                aria-labelledby="prompt"
+                inputmode="numeric"
+                rows="1"
+                enterkeyhint="next"
+              ></textarea>
             </div>
             <p class="study-answer" tabindex="-1" hidden>
               Each bit has two possible values. Three bits give 2 × 2 × 2 = 8 combinations.

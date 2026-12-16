@@ -29,6 +29,9 @@ async function exercise(mount) {
   check(menu.logo.textContent.trim() === "Vanilla", "visible name");
   menu.logo.click();
   check(menu.sound.hidden && document.activeElement === menu.field, "text only");
+  menu.field.value = "a sentence with several words that can wrap";
+  menu.field.dispatchEvent(new Event("input"));
+  check(menu.field.scrollHeight <= menu.field.clientHeight, "first input fits beside send");
   menu.field.value = "<em>repeat</em>";
   menu.field.dispatchEvent(new Event("input"));
   function key(value, extras) {
