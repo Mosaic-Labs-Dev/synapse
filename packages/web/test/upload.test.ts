@@ -9,6 +9,7 @@ import {
   initialCourse,
   JsonFileStore,
   loadTunables,
+  type Embedder,
   type LlmClient,
 } from "@synapse/core";
 import { geometryCourse } from "../../core/test/fixtures/geometry/course.js";
@@ -24,12 +25,12 @@ vi.mock("../src/pdf.js", () => ({
 }));
 
 const origin = "http://localhost";
-async function setup(llm: LlmClient | null, resumable = false) {
+async function setup(llm: LlmClient | null, resumable = false, embedder: Embedder | null = null) {
   const dir = await mkdtemp(join(tmpdir(), "synapse-web-upload-"));
   const store = new JsonFileStore(dir);
   const upload = {
     writer: initialCourse(dir, "dev"),
-    embedder: null,
+    embedder,
     ...(resumable ? { checkpoints: localUpload(dir).checkpoints! } : {}),
   };
   const app = createApp({ llm, store, tunables: await loadTunables(), upload });
@@ -68,6 +69,8 @@ it("streams the whole upload and pauses for one confirmation before creating a r
   const response = await submit(uploadData());
   expect(response.status).toBe(200);
   const steps: string[] = [];
+  const counts: { progress: string; completed: number; total: number }[] = [];
+  const previews: string[][] = [];
   let finished = false;
   const stream = response.body!.getReader();
   for (;;) {
@@ -76,6 +79,11 @@ it("streams the whole upload and pauses for one confirmation before creating a r
     const event = JSON.parse(new TextDecoder().decode(value));
     expect(event.error).toBeUndefined();
     if (event.step) steps.push(event.step);
+    if (event.progress) counts.push(event);
+    if (event.overview) {
+      expect(steps.at(-1)).toBe(previews.length ? "items" : "syllabus");
+      previews.push(event.overview);
+    }
     if (event.review) {
       expect(steps).toEqual(["read", "classify"]);
       expect(llm.requests).toHaveLength(event.choices.length);
@@ -92,6 +100,16 @@ it("streams the whole upload and pauses for one confirmation before creating a r
     }
   }
   expect(finished).toBe(true);
+  expect(previews).toEqual([
+    ["Rectangles", "Cuboids"],
+    ["Rectangles", "Area", "Cuboids"],
+    ["Rectangles", "Area", "Cuboids", "Base area", "Volume"],
+  ]);
+  expect(counts).toEqual(
+    Object.entries({ read: 4, classify: 4, items: 2 }).flatMap(([progress, total]) =>
+      Array.from({ length: total }, (_, i) => ({ progress, completed: i + 1, total })),
+    ),
+  );
   expect(steps).toEqual([
     "read",
     "classify",
@@ -157,6 +175,93 @@ it("streams the whole upload and pauses for one confirmation before creating a r
   expect(llm.requests).toHaveLength(replyCount);
   expect(await readFile(path, "utf8")).toBe(saved);
 });
+
+it("omits excluded and unsafe headings without interrupting extraction", async () => {
+  const { llm, replyCount } = geometryCourse();
+  const { submit, review } = await setup({
+    async complete(request) {
+      const reply = JSON.parse((await llm.complete(request)).text);
+      if (reply.kind === "past-paper") {
+        reply.kind = "lecture";
+        reply.title = "Excluded material";
+      } else if (reply.kind === "lecture") {
+        reply.title = reply.number === 1 ? "L1.pdf" : "Student: Jane Doe";
+        reply.description = "Private description";
+      }
+      if (reply.topics) reply.topics[0].title = "Email: private@example.org";
+      if (reply.items) {
+        reply.sections[0].title = "Answer key: B";
+        if (reply.sections[1]) reply.sections[1].title = "<b>Volume</b>";
+      }
+      return { text: JSON.stringify(reply) };
+    },
+  });
+  const data = uploadData();
+  data.set("profile", "Private introduction");
+  const reader = (await submit(data)).body!.getReader();
+  const previews = [];
+  let finished = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const event = JSON.parse(new TextDecoder().decode(value));
+    expect(event.error).toBeUndefined();
+    if (event.review) {
+      event.choices[1].kind = "other";
+      expect((await review(event.review, event.choices)).status).toBe(204);
+    }
+    if (event.overview) previews.push(event);
+    if (event.done) finished = true;
+  }
+  expect(previews).toEqual([{ overview: ["Cuboids"] }]);
+  expect(finished).toBe(true);
+  // The excluded paper's two calls were skipped.
+  expect(llm.requests).toHaveLength(replyCount - 2);
+});
+
+it.each([true, null, false, "yes"])(
+  "the reviewed API requires explicit approval to compare names after a local model failure (reply %j)",
+  async (answer) => {
+    const { llm, documents, replyCount } = geometryCourse();
+    const { submit, review, dir, app } = await setup(llm, false, {
+      async embed() {
+        throw new Error("Private model failure");
+      },
+    });
+    expect(await (await app.request("/")).text()).not.toMatch(
+      /Check how your files|Check the inferred syllabus|id="review"|Charges|extra cost/,
+    );
+    const reader = (await submit(uploadData())).body!.getReader();
+    const events = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const text = new TextDecoder().decode(value);
+      expect(text).not.toContain("Private");
+      const event = JSON.parse(text);
+      events.push(event);
+      if (event.review) {
+        if (event.labelMerge) {
+          expect(event.gaps[0].message).toContain("may miss repeated ideas");
+          expect(llm.requests).toHaveLength(documents.length + 3);
+          expect(await readdir(dir)).toEqual([]);
+        }
+        expect((await review(event.review, event.choices ?? answer)).status).toBe(204);
+      }
+    }
+    expect(events.filter((event) => event.labelMerge)).toHaveLength(1);
+    if (answer === true) {
+      expect(events.at(-1)).toMatchObject({ done: true });
+      expect(llm.requests).toHaveLength(replyCount);
+      const { map } = JSON.parse(await readFile(join(dir, "dev.json"), "utf8"));
+      expect(map.items).toHaveLength(2);
+    } else {
+      expect(events.at(-1)).toEqual({ error: "Upload cancelled." });
+      expect(llm.requests).toHaveLength(documents.length + 3);
+      expect(await readdir(dir)).toEqual([]);
+    }
+  },
+);
 
 it("skips unrelated files and reports saved coverage gaps without exposing passages or IDs", async () => {
   const { llm, documents, replyCount } = geometryCourse();
@@ -350,4 +455,67 @@ it("runs without checkpoints when the database can't be used, and tries again ne
     vi.unstubAllEnvs();
     warn.mockRestore();
   }
+});
+
+it("can recover from a rejected classification and report gaps with no review screen", async () => {
+  const { llm, documents, replyCount } = geometryCourse();
+  const rejected = new FakeLlm(
+    documents.map(() =>
+      JSON.stringify({
+        kind: "other",
+        title: "",
+        description: "",
+        year: null,
+        number: null,
+        numberEnd: null,
+        confidence: 0,
+        reason: "Unclear",
+      }),
+    ),
+  );
+  const { submit, dir } = await setup(
+    {
+      async complete(request) {
+        if (rejected.requests.length < documents.length) return rejected.complete(request);
+        const data = JSON.parse((await llm.complete(request)).text);
+        if (data.kind === "lecture" && data.number === 2) data.number = 3;
+        return { text: JSON.stringify(data) };
+      },
+    },
+    true,
+  );
+  async function attempt() {
+    const form = new FormData();
+    form.set("automatic", "yes");
+    for (const doc of documents)
+      form.append("files", new Blob([doc.pages.join("\f") + "\f"]), doc.name);
+    const text = await (await submit(form)).text();
+    expect(text).not.toContain('"review":');
+    return JSON.parse(text.trim().split("\n").at(-1)!);
+  }
+  expect((await attempt()).error).toMatch(/Include lecture/);
+  expect(await readdir(dir)).not.toContain("dev.json");
+  const final = await attempt();
+  expect(final.done).toBe(true);
+  expect(final.warnings).toContain("Lecture 2 is missing.");
+  expect(final.warnings).toContain("Pages without readable text in L1.pdf (1)");
+  expect(llm.requests).toHaveLength(replyCount);
+});
+
+it("identifies a textless PDF inside a mixed selection without publishing a partial course", async () => {
+  const { llm } = geometryCourse();
+  const { dir, submit } = await setup(llm);
+  const data = uploadData();
+  data.set("automatic", "yes");
+  data.append("files", new Blob(["\f"]), "scan.pdf");
+  const events = (await (await submit(data)).text())
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  expect(events.slice(-2)).toEqual([
+    { unreadable: "scan.pdf" },
+    { error: expect.stringMatching(/enable scans/) },
+  ]);
+  expect(llm.requests).toHaveLength(0);
+  expect(await readdir(dir)).toEqual([]);
 });

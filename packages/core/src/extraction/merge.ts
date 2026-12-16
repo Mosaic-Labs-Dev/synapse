@@ -90,13 +90,18 @@ export async function mergeLectureItems(
     const toJudge: { item: Item; candidates: Item[] }[] = [];
 
     for (const item of lecture.items) {
-      const exact = pool.find((p) => labelKey(p.label) === labelKey(item.label));
+      // A shared name cannot transfer an answer, its page evidence or the
+      // need to recall it. Keep different learning requirements separate.
+      const compatible = pool.filter((p) => sameRecall(p, item));
+      const exact = compatible.find((p) => labelKey(p.label) === labelKey(item.label));
       if (exact && !numbersDiffer(exact.label, item.label)) {
         merges.push(record(item, exact, "exact-label", "Same label."));
         continue;
       }
-      const byLabel = pool.filter((p) => labelSimilarity(p.label, item.label) >= labelThreshold);
-      const byVector = nearest(vectors, item, pool, shortlistSize);
+      const byLabel = compatible.filter(
+        (p) => labelSimilarity(p.label, item.label) >= labelThreshold,
+      );
+      const byVector = nearest(vectors, item, compatible, shortlistSize);
       const candidates = unique([...byLabel, ...byVector]).filter(
         (p) => !numbersDiffer(p.label, item.label),
       );
@@ -138,6 +143,14 @@ export async function mergeLectureItems(
     });
   }
   return { lectures: result, merges, judged };
+}
+
+function sameRecall(a: Item, b: Item) {
+  return (
+    a.recall?.kind === b.recall?.kind &&
+    a.recall?.cue === b.recall?.cue &&
+    a.recall?.answer === b.recall?.answer
+  );
 }
 
 /** Points links at the surviving items, dropping any that became self-links. */

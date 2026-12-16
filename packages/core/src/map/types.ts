@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 import { PaperStyle } from "../extraction/past-papers.js";
+import { Recall } from "../recall.js";
 
 /** Stable ID of an item. IDs never change once created (ADR-0008). */
 export const ItemId = z.string().min(1);
@@ -28,6 +29,8 @@ export const Item = z.object({
   label: z.string().min(1),
   // No item type (fact, method or application): ADR-0050 step 2 replaces that
   // part of ADR-0009, since the selector picks the question format.
+  /** Optional, page-checked target for a recall exercise. Other formats remain available. */
+  recall: Recall.optional().catch(undefined),
   /** Topic the item belongs to, used by the IRT topic layer (ADR-0010). */
   topicId: z.string().optional(),
   /** Group names from broad to specific, excluding the item's own label. */

@@ -150,13 +150,165 @@ it("replays a lesson until its own Next is pressed and never marks it", async ()
     const lesson = await s.next("show an image");
     expect(lesson.kind).toBe("image");
     expect(lesson.continuation).toBeTruthy();
-    expect((await s.next()).continuation).toEqual(lesson.continuation);
+    s.restart();
+    expect(await s.next("Test another idea")).toEqual({ ...lesson, usedInstruction: false });
+    expect(JSON.stringify(lesson)).not.toMatch(
+      /"(target|itemId|instruction|turns|lessons|study)":/,
+    );
+    expect((await s.send("practice", { consent: true })).status).toBe(409);
+    expect((await s.send("activity", { consent: true, instruction: "", study: true })).status).toBe(
+      409,
+    );
     expect(
       (await s.send("activity", { consent: true, instruction: "", continuation: "stale" })).status,
     ).toBe(409);
     expect(s.complete).toHaveBeenCalledTimes(1);
-    expect((await s.next("", lesson.continuation)).kind).toBe("drawing");
+    const check = await s.next("", lesson.continuation);
+    expect(check.kind).toBe("drawing");
+    s.restart();
+    expect(
+      (
+        await s.send("activity", {
+          consent: true,
+          instruction: "",
+          continuation: lesson.continuation,
+        })
+      ).status,
+    ).toBe(409);
+    expect((await s.next()).token).toBe(check.token);
+    expect(s.complete).toHaveBeenCalledTimes(2);
     expect(s.db.prepare("select id from answers").all()).toHaveLength(0);
+  } finally {
+    s.db.close();
+  }
+});
+
+it("retries a failed lesson check with the same continuation and rejects a late response", async () => {
+  const s = await setup();
+  try {
+    const lesson = await s.next("show an image");
+    const body = { consent: true, instruction: "", continuation: lesson.continuation };
+    s.complete.mockRejectedValueOnce(new Error("provider unavailable"));
+    expect((await s.send("activity", body)).status).toBe(503);
+    s.restart();
+    expect(await s.next()).toEqual({ ...lesson, usedInstruction: false });
+    expect(s.complete).toHaveBeenCalledTimes(2);
+    let begin!: () => void;
+    const started = new Promise<void>((resolve) => {
+      begin = resolve;
+    });
+    let finish!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    s.complete.mockImplementationOnce(async (request) => {
+      begin();
+      await hold;
+      return fixture.complete(request);
+    });
+    const slow = s.send("activity", body);
+    await started;
+    expect((await s.send("activity", body)).status).toBe(503);
+    expect(s.db.isTransaction).toBe(false);
+    s.restart();
+    expect(await s.next()).toEqual({ ...lesson, usedInstruction: false });
+    const winner = await s.next("", lesson.continuation);
+    finish();
+    expect((await slow).status).toBe(409);
+    expect((await s.next()).token).toBe(winner.token);
+    await s.mark(winner.token!, "3 rows of 4 squares");
+    expect((await s.send("activity", body)).status).toBe(409);
+    expect(s.db.prepare("SELECT id FROM practice_questions").all()).toHaveLength(1);
+    expect(s.db.prepare("SELECT id FROM answers").all()).toHaveLength(1);
+    expect(s.complete).toHaveBeenCalledTimes(5);
+  } finally {
+    s.db.close();
+  }
+});
+
+it.each(["profile", "learner"])(
+  "keeps the original lesson if the %s changes during generation",
+  async (change) => {
+    const s = await setup();
+    try {
+      const data = (await s.store.load("dev"))!;
+      const lesson = await s.next("show an image");
+      s.complete.mockImplementationOnce(async (request) => {
+        if (change === "profile") await s.store.save({ ...data, profile: "Changed." });
+        else s.db.exec("INSERT INTO learners SELECT 'other', created_at, updated_at FROM learners");
+        return fixture.complete(request);
+      });
+      const res = await s.send("activity", {
+        consent: true,
+        instruction: "",
+        continuation: lesson.continuation,
+      });
+      expect(res.status).toBe(409);
+      expect(s.db.prepare("SELECT id FROM practice_questions").all()).toEqual([]);
+      await s.store.save(data);
+      s.db.exec("DELETE FROM learners WHERE id = 'other'");
+      s.restart();
+      expect(await s.next()).toEqual({ ...lesson, usedInstruction: false });
+      expect(s.complete).toHaveBeenCalledTimes(2);
+    } finally {
+      s.db.close();
+    }
+  },
+);
+
+it("keeps a redirected lesson on its own topic across restart and grading", async () => {
+  const s = await setup();
+  try {
+    const area = { kind: "text", prompt: "Area counts squares in a single layer." };
+    const volume = { kind: "text", prompt: "Volume counts cubes across all layers." };
+    const redirect = "Explain volume instead";
+    async function guide(turn: object, continuation?: string, instruction = "") {
+      s.complete.mockImplementationOnce(async ({ messages }) => {
+        const request = JSON.parse(messages[0]!.content);
+        return { text: JSON.stringify({ target: request.targets[0].key, ...turn }) };
+      });
+      const response = await s.send("activity", {
+        consent: true,
+        study: true,
+        instruction,
+        continuation,
+      });
+      expect(response.status).toBe(200);
+      return (await response.json()) as { continuation?: string; token?: string };
+    }
+    const recent = () => {
+      const raw = s.complete.mock.calls.at(-1)![0].messages[0]!.content;
+      expect(raw).not.toContain("itemId");
+      return JSON.parse(raw).study.recent;
+    };
+    const first = await guide(area);
+    const second = await guide({ ...volume, target: 1 }, first.continuation, redirect);
+    s.restart();
+    const question = await guide(
+      {
+        kind: "worded",
+        prompt: "How many unit cubes fill a 2 by 3 by 4 box?",
+        marks: 1,
+        criteria: "Multiply all three dimensions.",
+        difficulty: 0,
+      },
+      second.continuation,
+    );
+    expect(recent()).toEqual([{ ...volume, instruction: redirect }]);
+    s.complete.mockResolvedValueOnce({
+      text: JSON.stringify({
+        parts: [
+          { itemId: "target", score: 0, markingConfidence: 1, feedback: "Include the height." },
+        ],
+      }),
+    });
+    await s.mark(question.token!, "6");
+    s.restart();
+    await guide({ kind: "text", prompt: "Each layer contains six cubes." });
+    expect(recent()).toEqual([
+      { ...volume, instruction: redirect },
+      expect.objectContaining({ kind: "worded", score: 0 }),
+    ]);
   } finally {
     s.db.close();
   }
@@ -533,3 +685,34 @@ it("uses only the most recent 15 activities while retaining all observations and
     s.db.close();
   }
 });
+
+it.each([
+  [401, "API key"],
+  [404, "model access"],
+  [429, "quota"],
+  [503, "unavailable"],
+] as const)(
+  "gives a safe recovery action on provider status %i without discarding the answer",
+  async (status, hint) => {
+    const s = await setup();
+    try {
+      const first = await s.next();
+      const answer = { token: first.token, consent: true, answer: "12 cm²", responseTimeMs: 100 };
+      s.complete.mockRejectedValueOnce(
+        Object.assign(new Error("private provider failure"), { status }),
+      );
+      const failure = await s.send("evaluate", answer);
+      expect(failure.status).toBe(503);
+      expect(failure.headers.get("X-Vanilla-Recovery")).toBe("1");
+      const text = await failure.text();
+      expect(text).toContain(hint);
+      expect(text).not.toContain("private");
+      s.restart();
+      expect((await s.next()).token).toBe(first.token);
+      expect((await s.send("evaluate", answer)).status).toBe(200);
+      expect(s.db.prepare("select id from answers").all()).toHaveLength(1);
+    } finally {
+      s.db.close();
+    }
+  },
+);

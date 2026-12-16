@@ -9,12 +9,14 @@ import {
   type ActivityRequest,
 } from "./activity.js";
 import { PracticeConflict, type PracticeStore } from "./db/practice-store.js";
+import { studyOrder } from "./guided-order.js";
 import type { FsrsState } from "./learner/types.js";
 import type { LlmClient } from "./llm/llm.js";
 import { studyTree, type StudyLeaf } from "./map/study-tree.js";
 import type { CourseMap, Item } from "./map/types.js";
 import { reviewFsrs } from "./model/fsrs.js";
 import { startingAbility, updateAbility } from "./model/irt.js";
+import { unambiguousRecalls } from "./recall.js";
 import type { QuestionSpec } from "./queue/types.js";
 import type { Tunables } from "./tunables/tunables.js";
 
@@ -23,7 +25,11 @@ type History = ReturnType<PracticeStore["history"]>;
 type Pending = NonNullable<ReturnType<PracticeStore["pending"]>>;
 type Study = NonNullable<ActivityRequest["study"]>;
 type Recent = Study["recent"][number];
-export type LessonContext = { kind: Activity["kind"]; itemId: string; turns?: Recent[] };
+export type LessonContext = {
+  kind: Activity["kind"];
+  itemId: string;
+  turns?: Array<Recent & { itemId?: string }>;
+};
 type StudyInput = { map: CourseMap; profile: string | undefined };
 
 function studyInfo(input: StudyInput, history: History) {
@@ -80,14 +86,45 @@ function context(
   instruction: string,
   lesson: LessonContext | undefined,
   previous: ActivityRequest["previous"],
-  firstVisits: number,
+  targets: ActivityRequest["targets"],
+  candidateIds: string[],
 ): Study {
-  const recent: Recent[] = [];
+  const last = history.at(-1);
+  const before = history.at(-2);
+  // One direct intervention per miss. If it didn't stick, make room for
+  // another idea before trying that item again. No invented observations.
+  const missed = last && last.score < 1 && (before?.itemId !== last.itemId || before.score === 1);
+  const first = targets[0]!;
+  const plan = instruction
+    ? "choose"
+    : lesson
+      ? "check"
+      : missed && previous
+        ? "reteach"
+        : first.visits === 0
+          ? "introduce"
+          : first.recall
+            ? "recall"
+            : "choose";
+
+  // Once the next target is fixed, other passages and their recent work
+  // cannot change the choice. Never expand the window to find older matches.
+  const focus =
+    plan === "choose"
+      ? undefined
+      : plan === "check" || plan === "reteach"
+        ? previous?.target
+        : first.key;
+  const relevant = new Set(focus === undefined ? candidateIds : [candidateIds[focus]]);
+  // Older lessons have no reliable item link after a redirect. Count them
+  // against the window but never forward them with a guessed attribution.
+  const recent: Array<Recent & { itemId?: string }> = [];
   for (const row of history.slice(-recentLimit)) {
     if (!row.activity) continue;
     const record = readActivity(row.activity);
     if (record.lessons) recent.push(...record.lessons);
     recent.push({
+      itemId: row.itemId,
       kind: record.attempt.kind,
       prompt: record.attempt.prompt,
       score: row.score,
@@ -98,22 +135,10 @@ function context(
     });
   }
   if (lesson?.turns) recent.push(...lesson.turns);
-  const last = history.at(-1);
-  const before = history.at(-2);
-  // One direct intervention per miss. If it didn't stick, make room for
-  // another idea before trying that item again. No invented observations.
-  const missed = last && last.score < 1 && (before?.itemId !== last.itemId || before.score === 1);
-  const plan = instruction
-    ? "choose"
-    : lesson
-      ? "check"
-      : missed && previous
-        ? "reteach"
-        : firstVisits === 0
-          ? "introduce"
-          : "choose";
   return {
-    recent: recent.slice(-recentLimit),
+    recent: recent
+      .slice(-recentLimit)
+      .flatMap(({ itemId, ...turn }) => (itemId && relevant.has(itemId) ? [turn] : [])),
     total: items.length,
     tested: new Set(history.map((h) => h.itemId)).size,
     plan,
@@ -143,6 +168,7 @@ function candidates(
       {
         item,
         visits: 0,
+        lastVisit: 0,
         ability: prior,
         lastScore: undefined as number | undefined,
         card: undefined as FsrsState | undefined,
@@ -153,11 +179,12 @@ function candidates(
   // Rebuild the entire trailing run. Deferring just the most recent card
   // lets two overdue partial recalls alternate forever, even across restarts.
   const deferred = new Set<string>();
-  for (const row of history) {
+  for (const [index, row] of history.entries()) {
     const current = state.get(row.itemId);
     if (!current) throw new PracticeConflict();
     current.ability = updateAbility(current.ability, row.question, row.score, tunables);
     current.visits++;
+    current.lastVisit = index + 1;
     current.lastScore = row.score;
     // Replay only explicitly tagged recall. No rating for a partial answer,
     // a choice, a request to change topic, or reading a worked solution.
@@ -187,19 +214,23 @@ function candidates(
   }
   // Validate the full historical set above. Only provider-eligible material
   // can participate in any position of the shortlist, including redirects.
-  const ordered = [...state.values()]
-    .filter(
-      ({ item }) =>
-        courseText.safeParse(item.label).success && courseText.safeParse(item.sourceQuote).success,
-    )
-    .sort(
-      (a, b) =>
-        Number(memory(b) === "due") - Number(memory(a) === "due") ||
-        a.visits - b.visits ||
-        (info ? Number(info.ready.has(b.item.id)) - Number(info.ready.has(a.item.id)) : 0) ||
-        a.ability.mean - b.ability.mean,
-    );
+  const ordered = [...state.values()].filter(
+    ({ item }) =>
+      courseText.safeParse(item.label).success && courseText.safeParse(item.sourceQuote).success,
+  );
   if (!ordered.length) return undefined;
+  const fresh = info && studyOrder(history, ordered.length, info.ready, deferred);
+  ordered.sort((a, b) => {
+    const dueA = memory(a) === "due";
+    const dueB = memory(b) === "due";
+    if (dueA !== dueB) return dueA ? -1 : 1;
+    if (fresh && !dueA) return fresh(a, b);
+    return (
+      a.visits - b.visits ||
+      (info ? Number(info.ready.has(b.item.id)) - Number(info.ready.has(a.item.id)) : 0) ||
+      a.ability.mean - b.ability.mean
+    );
+  });
   const priorId = lesson?.itemId ?? last?.itemId;
   const previous = ordered.find(({ item }) => item.id === priorId);
   const first = ordered[0]!;
@@ -231,8 +262,15 @@ function candidates(
   const choices = [
     ...new Set([first, current, ...(alternative ? [alternative] : []), ...(named ? [named] : [])]),
   ];
+  const recalls = study && !lesson ? unambiguousRecalls(study.map.items) : undefined;
   const targets: ActivityRequest["targets"] = choices.map(
-    ({ item, visits, card, lastScore }, key) => ({
+    ({ item, visits, card, lastScore, ability }, key) => ({
+      ...(study && visits
+        ? { estimate: { mean: ability.mean, uncertainty: ability.uncertainty } }
+        : {}),
+      ...(recalls?.has(item.id) && lastScore === 1 && memory({ item, card }) === "untagged"
+        ? { recall: recalls.get(item.id) }
+        : {}),
       key,
       ...(info?.details(item) ?? {}),
       label: item.label,
@@ -269,13 +307,15 @@ export async function nextActivity(
   tunables: Tunables,
   verify: () => Promise<void>,
   instruction: string,
-  lesson?: LessonContext,
+  continuation?: string,
   study?: StudyInput,
 ) {
   await verify();
-  const pending = store.pending();
+  const { pending, lesson, history } = store.resume(continuation, !!study);
+  if (lesson && !items.some((item) => item.id === lesson.itemId)) throw new PracticeConflict();
   if (pending) return { view: visible(pending), usedInstruction: false };
-  const history = store.history();
+  if (lesson && !continuation)
+    return { view: lesson.view, continuation: lesson.continuation, usedInstruction: false };
   const selection = candidates(items, history, tunables, instruction, lesson, study);
   if (!selection) return { view: { done: true as const }, usedInstruction: false };
   const { choices, targets, previous } = selection;
@@ -300,7 +340,8 @@ export async function nextActivity(
                 instruction,
                 lesson,
                 previous,
-                targets[0]!.visits,
+                targets,
+                choices.map(({ item }) => item.id),
               ),
             }
           : {}),
@@ -311,29 +352,17 @@ export async function nextActivity(
   if (!selected) throw new PracticeConflict();
   const { item, ability } = selected;
   if (!("criteria" in activity)) {
-    if (store.pending() || store.history().length !== history.length) throw new PracticeConflict();
+    const savedLesson = store.publishLesson(
+      activity,
+      item.id,
+      history.length,
+      lesson,
+      instruction,
+      !!study,
+    );
     return {
-      view: {
-        kind: activity.kind,
-        prompt: activity.prompt,
-        ...("visual" in activity && activity.visual ? { visual: activity.visual } : {}),
-      },
-      lesson: {
-        kind: activity.kind,
-        itemId: item.id,
-        ...(study
-          ? {
-              turns: [
-                ...(lesson?.turns ?? []),
-                {
-                  kind: activity.kind,
-                  prompt: activity.prompt,
-                  ...(instruction ? { instruction } : {}),
-                },
-              ].slice(-recentLimit),
-            }
-          : {}),
-      },
+      view: savedLesson.view,
+      continuation: savedLesson.continuation,
       usedInstruction: true,
     };
   }
@@ -373,6 +402,7 @@ export async function nextActivity(
           }
         : activity,
     ),
+    continuation,
   );
   return { view: visible(current), usedInstruction: true };
 }

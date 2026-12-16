@@ -65,10 +65,20 @@ it("upgrades an open free-text session and preserves its original digest and pos
      VALUES (?, ?, 'course', 0, ?, ?, ?, ?, ?, ?)`,
   ).run(token, learner, sessionId, questionId, part.id, digest, utcNow(), utcNow());
 
-  expect(migrate(db)).toContain(14);
+  const guided = "0014_guided_activity.sql";
+  copyFileSync(join(MIGRATIONS_DIR, guided), join(dir, guided));
+  expect(migrate(db, dir)).toContain(14);
   expect(store.pending()).toStrictEqual({ token, spec: written, difficulty: 0 });
   store.save(token, "ohm", 100, mark);
   expect(attempts.attempts(learner)[0]?.sessionId).toBe(sessionId);
+  const previous = store.history();
+  expect(migrate(db)).toContain(15);
+  expect(store.resume(undefined, true)).toEqual({
+    pending: undefined,
+    lesson: undefined,
+    history: previous,
+  });
+  expect(store.result(token)).toMatchObject({ answer: "ohm", score: 1 });
   const next = store.publish(written, 0, 1, recall);
   expect(store.pending()?.activity).toBe(recall);
   store.save(next.token, "ohm", 100, mark);
@@ -190,4 +200,120 @@ it("rolls back the entire turn when the private record fails", () => {
   expect(store.pending()).toBeUndefined();
   expect(db.prepare("SELECT id FROM questions").all()).toEqual([]);
   expect(db.prepare("SELECT id FROM sessions").all()).toEqual([]);
+});
+
+const teaching = { target: 0, kind: "text", prompt: "Resistance is measured in ohms." } as const;
+
+it("keeps a pending lesson private to the learner, course and mode without recording a visit", () => {
+  const { db, store, learner } = setup();
+  const other = uuidv7();
+  db.prepare("INSERT INTO learners VALUES (?, ?, ?)").run(other, utcNow(), utcNow());
+  const lesson = store.publishLesson(teaching, "unit", 0, undefined, "Quietly explain.", true);
+  expect(lesson.view).toEqual({ kind: teaching.kind, prompt: teaching.prompt });
+  expect(store.resume(undefined, true)).toEqual({ lesson, pending: undefined, history: [] });
+  for (const separate of [
+    new PracticeStore(db, other, "course"),
+    new PracticeStore(db, learner, "other"),
+  ]) {
+    expect(separate.resume(undefined, true).lesson).toBeUndefined();
+    expect(() => separate.resume(lesson.continuation, true)).toThrow(PracticeConflict);
+  }
+  expect(() => store.resume(undefined, false)).toThrow(PracticeConflict);
+  expect(() => store.resume(lesson.continuation, false)).toThrow(PracticeConflict);
+  expect(() => store.save(lesson.continuation, "ohm", 100, mark)).toThrow(PracticeConflict);
+  expect(db.prepare("SELECT id FROM sessions").all()).toEqual([]);
+  expect(db.prepare("SELECT id FROM questions").all()).toEqual([]);
+  new TutorLog(db).deleteLearner(learner);
+  expect(db.prepare("SELECT id FROM pending_lessons").all()).toEqual([]);
+});
+
+it.each([
+  "UPDATE pending_lessons SET id = 'changed'",
+  "UPDATE pending_lessons SET item_id = 'changed'",
+  "UPDATE pending_lessons SET answer_count = 1",
+  "UPDATE pending_lessons SET activity = replace(activity, 'ohms', 'volts')",
+  "UPDATE pending_lessons SET activity = 'private malformed JSON'",
+])("rejects altered lessons on resume and publication (%s)", (sql) => {
+  const { db, store } = setup();
+  const lesson = store.publishLesson(teaching, "unit", 0, undefined, "", false);
+  db.exec(sql);
+  expect(() => store.resume(undefined, false)).toThrow(PracticeConflict);
+  expect(() => store.publish(written, 0, 0, recall, lesson.continuation)).toThrow(PracticeConflict);
+  expect(store.pending()).toBeUndefined();
+});
+
+it("keeps the previous lesson and all marks when its replacement fails to save", () => {
+  const { db, store } = setup();
+  const question = store.publish(written, 0, 0);
+  store.save(question.token, "ohm", 100, mark);
+  const before = store.history();
+  const lesson = store.publishLesson(teaching, "unit", 1, undefined, "Explain it.", true);
+  db.exec(`CREATE TEMP TRIGGER fail_activity BEFORE INSERT ON guided_activities
+    BEGIN SELECT RAISE(ABORT, 'failed'); END`);
+  expect(() => store.publish(written, 0, 1, recall, lesson.continuation)).toThrow(/failed/);
+  expect(store.resume(lesson.continuation, true)).toEqual({
+    pending: undefined,
+    lesson,
+    history: before,
+  });
+  expect(db.prepare("SELECT id FROM sessions").all()).toHaveLength(1);
+  expect(() =>
+    store.publishLesson({ ...teaching, prompt: "See file.pdf" }, "unit", 1, lesson, "", true),
+  ).toThrow(PracticeConflict);
+  expect(store.resume(undefined, true).lesson).toEqual(lesson);
+});
+
+it("allows only the first writer to consume a continuation, including across connections", () => {
+  const dir = mkdtempSync(join(tmpdir(), "guided-race-"));
+  const file = join(dir, "grades.db");
+  const db = openDatabase(file);
+  const second = openDatabase(file);
+  try {
+    const learner = new TutorLog(db).localLearner();
+    const a = new PracticeStore(db, learner, "course");
+    const b = new PracticeStore(second, learner, "course");
+    const start = b.resume(undefined, true);
+    const first = a.publishLesson(teaching, "unit", 0, undefined, "", true);
+    expect(() =>
+      b.publishLesson(teaching, "unit", start.history.length, start.lesson, "", true),
+    ).toThrow(PracticeConflict);
+    expect(() => b.publish(written, 0, start.history.length)).toThrow(PracticeConflict);
+    const next = b.resume(first.continuation, true);
+    const replacement = a.publishLesson(teaching, "unit", 0, first, "Again.", true);
+    expect(replacement.continuation).not.toBe(first.continuation);
+    expect(() => b.publish(written, 0, 0, recall, next.lesson!.continuation)).toThrow(
+      PracticeConflict,
+    );
+    expect(b.resume(undefined, true).lesson).toEqual(replacement);
+    const question = b.publish(written, 0, 0, recall, replacement.continuation);
+    expect(() => a.publish(written, 0, 0, recall, replacement.continuation)).toThrow(
+      PracticeConflict,
+    );
+    expect(() => a.publishLesson(teaching, "unit", 0, replacement, "Again.", true)).toThrow(
+      PracticeConflict,
+    );
+    expect(a.resume(undefined, true).pending).toEqual(question);
+    expect(db.prepare("SELECT id FROM pending_lessons").all()).toEqual([]);
+    expect(db.prepare("SELECT id FROM practice_questions").all()).toHaveLength(1);
+  } finally {
+    second.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("reports a full database on answer save and leaves the original question recoverable", () => {
+  const { db, store } = setup();
+  const question = store.publish(written, 0, 0);
+  const pages = db.prepare("PRAGMA page_count").get()!.page_count;
+  const bytes = Number(db.prepare("PRAGMA page_size").get()!.page_size);
+  db.exec("PRAGMA max_page_count = " + pages);
+  expect(() => store.save(question.token, "x".repeat(bytes * Number(pages)), 100, mark)).toThrow(
+    expect.objectContaining({ code: "ERR_SQLITE_ERROR", errcode: 13 }),
+  );
+  expect(db.isTransaction).toBe(false);
+  expect(store.pending()).toEqual(question);
+  expect(store.history()).toEqual([]);
+  db.exec("PRAGMA max_page_count = " + Number(pages) * 2);
+  expect(store.save(question.token, "ohm", 100, mark)).toMatchObject({ answer: "ohm", score: 1 });
 });

@@ -63,6 +63,8 @@ export function coursePage(
               body: JSON.stringify(data),
             });
             if (response.status === 409) return { changed: true };
+            if (response.status === 503 && response.headers.get("X-Vanilla-Recovery") === "1")
+              return { recovery: await response.text() };
             if (!response.ok) throw new Error("Course unavailable");
             if (action === "example") {
               const current = response.headers.get("X-Vanilla-Course");

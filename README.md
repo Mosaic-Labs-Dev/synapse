@@ -1,21 +1,27 @@
 # Vanilla
 
-An open-source AI tutor that prepares a student for a specific exam. It aims for the most exam-day marks per minute of study, and runs inside AI chat clients (Claude and ChatGPT) as an MCP app, with a standalone web app for development and playtesting.
+Vanilla is an open-source exam tutor. Bring your lecture notes, supervisions, mark schemes, syllabus and past papers. The desktop and browser apps turn them into short lessons and practice questions, then use your answers to choose what to study next. A separate MCP server offers tools for chat clients.
 
-> **Status: early development.** The project skeleton is in place, but the core algorithms (building the map, choosing questions, tracking what the student knows) are still being built. It isn't ready for studying with yet.
+**Local trial.** The [goal](docs/decisions/0003-objective-exam-marks-per-minute.md) is to gain as many exam marks as possible per minute of study. The [current study order](docs/decisions/0139-guided-continuity.md) is experimental. Its effect on exam results is unknown. Check generated explanations, diagrams and marks against your course materials.
 
-**[Study your own course](packages/web/COURSE.md#use-your-own-course)** with Node.js 24 or newer. On Windows, extract the whole ZIP, put your private `.env` beside `package.json` and open **[Vanilla Desktop.cmd](scripts/desktop/README.md)** for the desktop trial or **Vanilla Study.cmd** for the browser. It starts empty in a fresh folder. Choose your own ZIP, PDFs or text files. Model calls can cost money. [The offline example](packages/web/COURSE.md#try-the-demo) has a separate launcher.
+## Try it on Windows
+
+1. Install [Node.js](https://nodejs.org/) 24 or newer with npm. Choose **Extract All** on the application ZIP. Keep your course ZIP separate.
+2. To [study your own course](packages/web/COURSE.md#use-your-own-course), put a private `.env` beside `package.json` with `OPENAI_API_KEY` set, or set both `SYNAPSE_LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`. Your provider receives course material and study data.
+3. Open **[Vanilla Desktop.cmd](scripts/desktop/README.md)** for a separate window or **Vanilla Study.cmd** for a browser. Press **Y** to install packages on first use and keep the console open. The desktop trial is unsigned and still needs native Windows testing.
+
+For a [scripted demo](packages/web/COURSE.md#try-the-demo) without an API key, open **Vanilla Demo.cmd** after step 1.
+
+**Already studying?** New desktop courses live in your OS profile. Browser study and older copies normally use `packages/web/.data`. Before replacing an application folder or switching launchers, close both apps and [back up your course and progress](scripts/desktop/README.md#make-an-offline-backup) with **Vanilla Backup.cmd**. Keep the original folder until you [confirm the transfer](scripts/desktop/README.md#replacing-the-app-or-using-both-launchers).
 
 ## How it works
 
-1. **The student uploads their course files:** lecture notes, problem sheets, past papers and the syllabus.
-2. **Vanilla builds a map** of the small, testable items in the course and how they depend on each other, and estimates how many marks each item is worth in the exam.
-3. **It picks the next question** that is expected to gain the most marks for the time it takes, given what the student already knows and what they are likely to forget before the exam.
-4. **Each answer updates its estimate** of what the student knows, and the next question is chosen from there.
+1. Vanilla builds a map of testable ideas and their prerequisites from your files.
+2. The tutor usually explains a new idea before asking you to try it. You can request a different example or change topic.
+3. Graded answers guide the next choice. A miss can lead to another explanation. Some facts and formulas also return for spaced recall.
+4. Vanilla saves your progress locally, including an open lesson or unanswered question. Each learner's history informs only that learner's study.
 
-LLM work runs on the student's own model or API key. Each student's data is used only for that student.
-
-The reasoning behind every design choice is in [docs/decisions/](docs/decisions/README.md), and every value it depends on is in [docs/parameters.md](docs/parameters.md). Screen mockups and format notes are in [docs/design/](docs/design/README.md).
+See the [design decisions](docs/decisions/README.md), [parameter register](docs/parameters.md) and [screen designs](docs/design/README.md).
 
 ## Contributing
 
@@ -23,22 +29,23 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) to get starte
 
 ## Layout
 
-One shared core with two front ends ([ADR-0049](docs/decisions/0049-typescript-monorepo-shared-core.md)):
+The apps share the [same core](docs/decisions/0064-share-everything-thin-platform-adapters.md).
 
 | Package | What it is |
 | --- | --- |
-| [`packages/core`](packages/core) | The learning logic as a plain library: the map, the learner record, the question queue, the tunables and the LLM interface. Knows nothing about any front end. |
+| [`packages/core`](packages/core) | The course map, learner model, guided practice, storage, tunables and model interface. |
 | [`packages/ui`](packages/ui) | Shared presentation components. The web page and the MCP status tool use the same text summary ([ADR-0064](docs/decisions/0064-share-everything-thin-platform-adapters.md), [proposed ADR-0078](docs/decisions/0078-shared-status-summary.md)). |
-| [`packages/web`](packages/web) | A minimal web app for development and playtesting. Uses your own OpenAI or Anthropic API key. |
+| [`packages/web`](packages/web) | The local study service, browser app and extraction tools. |
+| [`scripts/desktop`](scripts/desktop) | The Electron launcher and offline backup tool. |
 | [`packages/mcp`](packages/mcp) | The MCP server and its MCP Apps widget, for Claude and ChatGPT. |
 
-Inside core:
+### Inside core
 
-- `src/map/`, `src/learner/`, `src/queue/`: the data shapes, as [zod](https://zod.dev) schemas.
-- `src/store/`: where student data is kept. `MemoryStore` for tests, `JsonFileStore` for local development.
-- `src/tunables/` and [`tunables.yaml`](packages/core/tunables.yaml): every tunable value, keyed by its ID in the parameter register.
-- `src/llm/`: the `LlmClient` interface and `FakeLlm` for tests. [`completeJson`](packages/core/src/llm/json.ts) rejects repeated keys within a JSON object before schema validation, even when the spellings differ only by JSON escapes. It asks for one correction and raises `LlmOutputError` if the reply still fails validation.
-- `src/extraction/`, `src/model/`, `src/selector/`: the algorithms. Stubs for now, each linked to its issue.
+- `src/map/`, `src/learner/` and `src/queue/` define [Zod](https://zod.dev) schemas.
+- `src/store/` handles course files and in-memory tests. `src/db/` handles SQLite records and migrations.
+- `src/tunables/` reads [`tunables.yaml`](packages/core/tunables.yaml) by parameter ID.
+- `src/llm/` defines `LlmClient` and `FakeLlm` for tests. [`completeJson`](packages/core/src/llm/json.ts) rejects repeated keys within a JSON object before schema validation, even when the spellings differ only by JSON escapes. It asks for one correction and raises `LlmOutputError` if the reply still fails validation.
+- `src/extraction/` builds the course map. `src/model/` estimates ability and retention. [Guided practice](packages/core/src/guided.ts) uses its own [study order](packages/core/src/guided-order.ts). The exam selector lives in `src/selector/`.
 
 ## Getting started
 
@@ -67,9 +74,9 @@ npm run dev:mcp             # HTTP at http://localhost:3001/mcp
 npm run dev:mcp -- --stdio  # stdio, for a local desktop client
 ```
 
-To try it in a chat client, expose the HTTP server through a tunnel and add it as a custom connector. For a quick look without a client, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector): `npx @modelcontextprotocol/inspector` and connect to `http://localhost:3001/mcp`.
+Use stdio with a local desktop client. To inspect the HTTP server locally, run `npx @modelcontextprotocol/inspector` and connect the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) to `http://localhost:3001/mcp`.
 
-Both apps keep student data as JSON files in `.data/` inside the package folder (git-ignored). Set `SYNAPSE_DATA_DIR` to change it.
+MCP defaults to `packages/mcp/.data`. Keep its records separate from guided study. Both development servers read `SYNAPSE_DATA_DIR` and `SYNAPSE_DB_PATH`. Relative paths resolve inside each package. Check [desktop and browser storage](scripts/desktop/README.md#where-data-goes) before setting an absolute path in the shared `.env`.
 
 ## Scripts
 
@@ -79,12 +86,13 @@ Both apps keep student data as JSON files in `.data/` inside the package folder 
 | `npm run lint` | ESLint and Prettier check |
 | `npm run format` | Fix formatting |
 | `npm run typecheck` | Type-check the packages and tests |
-| `npm test` | Run all tests once (`npm run test:watch` to keep watching) |
+| `npm test` | Run the package tests once (`npm run test:watch` to keep watching) |
+| `node --test scripts/desktop/test/*.test.mjs` | Check desktop storage and offline backup with temporary files |
 | `npm run build` | Compile every package to `dist/` |
 
 ## Tunables
 
-Every value the design depends on is in [`packages/core/tunables.yaml`](packages/core/tunables.yaml), keyed by its ID in [docs/parameters.md](docs/parameters.md) ([ADR-0047](docs/decisions/0047-tunables-file-and-mcp-tool.md)). Read them through `Tunables`, never hard-code them:
+[`packages/core/tunables.yaml`](packages/core/tunables.yaml) uses IDs from [docs/parameters.md](docs/parameters.md) ([ADR-0047](docs/decisions/0047-tunables-file-and-mcp-tool.md)). Read these values through `Tunables`.
 
 ```ts
 import { loadTunables } from "@synapse/core";

@@ -145,7 +145,8 @@ export class AttemptStore {
       this.db.exec("RELEASE add_question");
       return id;
     } catch (error) {
-      this.db.exec("ROLLBACK TO add_question; RELEASE add_question");
+      // SQLITE_FULL can roll back the entire transaction, including this savepoint.
+      if (this.db.isTransaction) this.db.exec("ROLLBACK TO add_question; RELEASE add_question");
       throw error;
     }
   }
@@ -226,7 +227,8 @@ export class AttemptStore {
       this.db.exec("RELEASE add_attempt");
       return id;
     } catch (error) {
-      this.db.exec("ROLLBACK TO add_attempt; RELEASE add_attempt");
+      // SQLITE_FULL can roll back the entire transaction, including this savepoint.
+      if (this.db.isTransaction) this.db.exec("ROLLBACK TO add_attempt; RELEASE add_attempt");
       throw error;
     }
   }

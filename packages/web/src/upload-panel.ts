@@ -1,6 +1,6 @@
 import { html } from "hono/html";
 
-/** Same first-course contract as the development uploader (ADR-0085). */
+/** Automatic first course (proposed ADR-0140). */
 export function uploadPanel() {
   return html`
     <section class="sheet" id="upload" aria-label="Add course material" hidden>
@@ -11,38 +11,65 @@ export function uploadPanel() {
             <input class="picker" type="file" multiple accept=".pdf,.txt,.zip" id="files" />
           </label>
           <ul class="quiet" id="files-listed" aria-live="polite"></ul>
+          <details class="quiet" id="selection-list" hidden>
+            <summary id="file-count"></summary>
+            <ul id="file-names" tabindex="0" aria-label="All selected files"></ul>
+          </details>
           <label class="folder quiet"
             >Choose a folder
             <input class="picker" type="file" webkitdirectory multiple id="folder" />
           </label>
           <div class="quiet" id="approval" hidden>
-            <p>
-              Next shares PDF and text files with your model, including names and files in ZIPs and
-              subfolders. Remove private files first. Charges may apply. Your introduction is saved
-              locally for tutoring.
-            </p>
             <label id="vision-choice" hidden>
-              <input type="checkbox" id="vision" /> Read scans and diagrams. Sends entire PDFs to
-              OpenAI before sorting and costs extra.
+              <input type="checkbox" id="vision" />
+              <span
+                >Read scans and diagrams. Send full PDFs to OpenAI.
+                <span class="quiet">(optional)</span></span
+              >
             </label>
-            <p>
-              Vanilla does not search online for a syllabus. Comparing lectures may download a local
-              model. A saved course cannot be replaced here.
-            </p>
-            <button type="submit" class="next" aria-label="Next · Sort files">Next</button>
+            <button
+              type="submit"
+              class="next"
+              aria-label="Next · Sort files and start studying"
+              aria-description="Your AI provider receives file names, text, your introduction and study activity. Vanilla does not search online for a syllabus."
+            >
+              Next
+            </button>
           </div>
         </fieldset>
       </form>
-      <p role="status" id="progress" class="quiet"></p>
-      <ul class="quiet" id="notices"></ul>
-      <form id="review" hidden>
-        <h2 tabindex="-1" id="review-title"></h2>
-        <div id="rows"></div>
-        <div class="actions">
-          <button type="button" id="cancel">Cancel</button>
-          <button class="next" type="submit" aria-label="Next · Confirm and continue">Next</button>
+      <section id="waiting" hidden aria-labelledby="while">
+        <p id="while" class="quiet">Building your knowledge graph…</p>
+        <div id="upload-guide" hidden>
+          <div id="request-tip">
+            <h2 class="heading">Guide your tutor.</h2>
+            <p>Tap the logo, tell the AI what you’d like next and press Enter.</p>
+            <div class="examples">
+              <button type="button">Start with a worked example.</button>
+              <button type="button">I know the basics. Test me.</button>
+            </div>
+          </div>
+          <div id="sound-tip" hidden>
+            <h2 class="heading">Background music</h2>
+            <p>Tap Sound to switch it on or off.</p>
+          </div>
+          <button type="button" class="next" id="guide-next">Next</button>
         </div>
-      </form>
+        <div id="outline" hidden>
+          <h2 class="heading">A first look at your course</h2>
+          <p id="overview"></p>
+        </div>
+      </section>
+      <p id="stopped" class="heading" tabindex="-1" hidden></p>
+      <p role="status" id="progress" class="quiet"></p>
+      <details class="quiet" id="details" hidden>
+        <summary>Upload details</summary>
+        <ul id="notices" tabindex="0"></ul>
+      </details>
+      <div id="retry-actions" hidden>
+        <button type="button" class="quiet" id="change-files">Change files</button>
+        <button type="submit" form="course" class="next" id="retry">Retry</button>
+      </div>
       <a href="/" class="quiet" hidden id="recover">Reopen Vanilla</a>
       <a href="/" class="next" hidden id="refresh">Next</a>
       ${client}
@@ -54,113 +81,75 @@ export function uploadPanel() {
 const client = html`<script type="module">
   const get = (id) => document.getElementById(id);
   const progress = get("progress");
+  const waiting = get("waiting");
+  const guide = get("upload-guide");
+  const outline = get("outline");
+  const stopped = get("stopped");
+  const actions = get("retry-actions");
+  let selection;
+  let topics = [];
+  function preparing(active, reset = false) {
+    const changed = waiting.hidden === active;
+    waiting.hidden = !active;
+    progress.classList.toggle("spinning", active);
+    if (changed)
+      guide.dispatchEvent(new CustomEvent("vanilla:preview", { detail: { active, reset } }));
+    outline.hidden = !active || !topics.length;
+    if (!outline.hidden) {
+      const shown = topics.slice(0, 3);
+      if (shown.length < topics.length) shown.push(topics.length - shown.length + " more");
+      get("overview").textContent = new Intl.ListFormat("en").format(shown);
+    }
+  }
   const notices = get("notices");
-  const review = get("review");
+  const details = get("details");
   const labels = {
     read: "Reading your files…",
     classify: "Sorting files…",
     syllabus: "Checking for a syllabus…",
-    items: "Reading the lectures…",
+    items: "Finding key ideas…",
     merge: "Checking for repeated ideas…",
     links: "Finding prerequisites…",
-    validate: "Checking the outline and prerequisites…",
+    validate: "Checking connections…",
+    infer: "Organising topics…",
     papers: "Checking past papers…",
     save: "Saving your course…",
   };
-  const kinds = {
-    lecture: "Lecture",
-    syllabus: "Syllabus",
-    "past-paper": "Past paper",
-    other: "Exclude",
-    supervision: "Supervision (unsupported)",
-    "mark-scheme": "Mark scheme (unsupported)",
+  const phases = {
+    read: "reading your files",
+    classify: "sorting your files",
+    syllabus: "reading the syllabus",
+    items: "finding key ideas",
+    merge: "comparing topics",
+    links: "finding prerequisites",
+    validate: "checking connections",
+    infer: "organising topics",
+    papers: "reading past papers",
+    save: "saving your course",
   };
-
   function addText(parent, tag, text) {
     const el = document.createElement(tag);
     el.textContent = text;
     parent.append(el);
     return el;
   }
-  function fileRow(file) {
-    const box = document.createElement("fieldset");
-    get("rows").append(box);
-    addText(box, "legend", file.fileName);
-    const kind = document.createElement("select");
-    for (const [value, label] of Object.entries(kinds)) kind.add(new Option(label, value));
-    kind.value = file.kind;
-    addText(box, "label", "File type ").append(kind);
-    const detail = addText(box, "label", "");
-    const input = document.createElement("input");
-    input.type = "number";
-    function update() {
-      const paper = kind.value === "past-paper";
-      const lecture = kind.value === "lecture";
-      detail.hidden = !paper && !lecture;
-      detail.textContent = paper ? "Exam year " : "Lecture number ";
-      detail.append(input);
-      input.required = paper;
-      input.value = paper ? (file.year ?? "") : (file.number ?? "");
-      kind.setCustomValidity(
-        ["supervision", "mark-scheme"].includes(kind.value)
-          ? "Exclude this file or correct its type."
-          : "",
-      );
-    }
-    update();
-    kind.onchange = update;
-    return () => ({
-      fileName: file.fileName,
-      kind: kind.value,
-      year: kind.value === "past-paper" ? input.valueAsNumber : null,
-      number: kind.value === "lecture" && input.value ? input.valueAsNumber : null,
-    });
-  }
-
-  async function confirmReview(event) {
-    get("rows").replaceChildren();
-    get("review-title").textContent = event.choices
-      ? "Check how your files were sorted"
-      : "Check the inferred syllabus";
-    const edits = event.choices?.map(fileRow);
-    if (event.topics)
-      addText(
-        get("rows"),
-        "p",
-        "These topics come from your lectures. No online syllabus search was run.",
-      );
-    for (const gap of event.gaps ?? []) addText(get("rows"), "p", gap.message);
-    for (const topic of event.topics ?? []) addText(get("rows"), "p", topic);
-    progress.textContent = "";
-    review.hidden = false;
-    get("review-title").focus();
-    const answer = await new Promise((resolve) => {
-      review.onsubmit = (e) => {
-        e.preventDefault();
-        resolve(edits ? edits.map((read) => read()) : true);
-      };
-      get("cancel").onclick = () => resolve(null);
-    });
-    review.hidden = true;
-    progress.textContent = "Sending your choice…";
-    const reply = await fetch("/api/upload/review/" + event.review, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(answer),
-    });
-    if (!reply.ok) throw new Error("Review expired");
-  }
-
   for (const [id, other] of [
     ["folder", "files"],
     ["files", "folder"],
   ]) {
     get(id).onchange = () => {
       get(other).value = "";
+      selection = crypto.randomUUID();
       const files = get(id).files;
       const list = get("files-listed");
       list.replaceChildren();
-      for (const file of files) {
+      const all = get("selection-list");
+      all.hidden = !files.length;
+      all.open = false;
+      get("file-count").textContent =
+        files.length + (files.length === 1 ? " file selected" : " files selected");
+      get("file-names").replaceChildren();
+      for (const file of Array.from(files).slice(0, 3)) {
         const li = addText(list, "li", "");
         addText(
           li,
@@ -173,8 +162,14 @@ const client = html`<script type="module">
                 ? "ZIP"
                 : "Skip",
         );
-        addText(li, "span", file.name);
+        addText(li, "span", file.name).title = file.name;
       }
+      all.ontoggle = () => {
+        if (!all.open || get("file-names").childElementCount) return;
+        const rows = document.createDocumentFragment();
+        for (const file of files) addText(rows, "li", file.webkitRelativePath || file.name);
+        get("file-names").append(rows);
+      };
       get("recover").hidden = true;
       get("approval").hidden = !files.length;
       get("vision").checked = false;
@@ -183,6 +178,7 @@ const client = html`<script type="module">
       );
       progress.textContent = "";
       notices.replaceChildren();
+      details.hidden = true;
     };
   }
   const drop = get("drop");
@@ -198,10 +194,21 @@ const client = html`<script type="module">
     get("files").files = event.dataTransfer.files;
     get("files").onchange();
   };
+  get("change-files").onclick = () => {
+    actions.hidden = stopped.hidden = details.hidden = get("recover").hidden = true;
+    progress.textContent = "";
+    get("course").hidden = false;
+    get("files").focus();
+  };
   get("course").onsubmit = async (e) => {
     e.preventDefault();
     if (get("selection").disabled) return;
+    const resuming = !actions.hidden;
+    actions.hidden = stopped.hidden = true;
+    let phase = "read";
     notices.replaceChildren();
+    details.hidden = true;
+    details.open = false;
     const files = get("files").files.length ? get("files").files : get("folder").files;
     if (!files.length) {
       progress.textContent = "Choose files or a folder first.";
@@ -209,13 +216,18 @@ const client = html`<script type="module">
     }
     get("recover").hidden = true;
     const data = new FormData();
+    data.set("automatic", "yes");
+    data.set("selection", selection);
     const profile = get("intro").value.trim();
     if (profile) data.set("profile", profile);
     if (get("vision").checked) data.set("vision", "yes");
     for (const file of files) data.append("files", file, file.name);
     get("selection").disabled = true;
     get("course").hidden = true;
-    progress.textContent = "Uploading…";
+    topics = [];
+    get("overview").textContent = "";
+    preparing(true, !resuming);
+    progress.textContent = resuming ? "Resuming…" : "Uploading…";
     const controller = new AbortController();
     try {
       const reply = await fetch("/api/upload/course", {
@@ -236,21 +248,42 @@ const client = html`<script type="module">
         buffer = events.pop();
         for (const line of events) {
           const event = JSON.parse(line);
-          if (event.step) progress.textContent = labels[event.step];
+          if (event.step && Object.hasOwn(labels, event.step)) {
+            phase = event.step;
+            progress.textContent = labels[phase];
+          }
+          if (event.progress && labels[event.progress]) {
+            progress.textContent =
+              labels[event.progress] + " " + event.completed + " of " + event.total;
+          }
+          if (event.overview?.length) {
+            topics = event.overview;
+            preparing(true);
+          }
           for (const name of event.skipped ?? []) addText(notices, "li", "Skipped " + name);
-          if (event.review) await confirmReview(event);
+          if (event.unreadable) addText(notices, "li", "Couldn’t read " + event.unreadable);
+          if (event.review) throw new Error("Reopen Vanilla to update the uploader.");
           if (event.error) {
+            preparing(false);
             progress.textContent = event.error;
             return;
           }
           if (event.done) {
+            preparing(false);
             get("intro").value = "";
             for (const message of event.warnings) addText(notices, "li", message);
-            progress.textContent = event.warnings.length
-              ? "Some material was missed. Check the gaps above before continuing."
-              : "Your course is saved.";
-            get("refresh").hidden = false;
-            get("refresh").focus();
+            const hasNotes = notices.childElementCount > 0;
+            details.hidden = !hasNotes;
+            progress.textContent = "Your course is ready.";
+            const next = get("refresh");
+            next.hidden = false;
+            const editing =
+              !!get("note").value.trim() ||
+              get("note").parentElement.contains(document.activeElement);
+            // The learner requested study on submit. Don't interrupt an
+            // unfinished request or hide skipped material.
+            if (!editing && !hasNotes) next.click();
+            else if (!editing) next.focus();
             return;
           }
         }
@@ -262,10 +295,14 @@ const client = html`<script type="module">
       progress.textContent =
         "Connection interrupted. Reopen to check whether the course was saved.";
     } finally {
-      review.hidden = true;
+      preparing(false);
+      details.hidden = !notices.childElementCount;
       get("selection").disabled = !get("refresh").hidden;
-      get("course").hidden = !get("refresh").hidden;
-      if (get("refresh").hidden) get("files").focus();
+      if (get("refresh").hidden) {
+        stopped.textContent = "Paused while " + phases[phase] + ".";
+        stopped.hidden = actions.hidden = false;
+        if (!get("settings").contains(document.activeElement)) stopped.focus();
+      }
     }
   };
 </script>`;

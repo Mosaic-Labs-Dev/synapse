@@ -1,4 +1,4 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -161,10 +161,21 @@ it.each(topics)(
       expect(branch).toHaveLength(6);
       expect(branch[0]).toEqual({ label: topic, total: 1, tested: 0, meanScore: null });
       expect(selection().targets[0].passage).toBe(quote);
+      restart();
+      const afterLesson = llm.requests.length;
+      expect(await next()).toEqual({ ...first, usedInstruction: false });
+      expect(llm.requests).toHaveLength(afterLesson);
+      expect(db.prepare("SELECT id FROM sessions").all()).toEqual([]);
       const instruction = "Explain that in simpler words";
       const second = await next(instruction, first.continuation);
+      expect(second.continuation).not.toBe(first.continuation);
+      restart();
+      expect(await next("A different request")).toEqual({ ...second, usedInstruction: false });
+      expect(llm.requests).toHaveLength(afterLesson + 1);
+      expect(JSON.stringify(second)).not.toContain(instruction);
       const check = await next("", second.continuation);
       expect(check.prompt).toBe(stem);
+      expect(db.prepare("SELECT id FROM pending_lessons").all()).toEqual([]);
       expect(selection().study.plan).toBe("check");
       expect(selection().study.recent).toEqual([
         { kind: "text", prompt: lesson },
@@ -188,8 +199,18 @@ it.each(topics)(
         /Private marking|private-file|private answer/,
       );
       expect(db.prepare("SELECT id FROM answers").all()).toHaveLength(1);
+      restart();
+      const afterCorrection = llm.requests.length;
+      expect(await next()).toMatchObject({
+        kind: "text",
+        prompt: "Let's revisit " + label + ".",
+        usedInstruction: false,
+      });
+      expect(llm.requests).toHaveLength(afterCorrection);
+      expect(db.prepare("SELECT id FROM answers").all()).toHaveLength(1);
     } finally {
       db.close();
+      await rm(dir, { recursive: true, force: true });
     }
   },
 );

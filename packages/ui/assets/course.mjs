@@ -5,6 +5,8 @@ export function mountCourse(root, host) {
   const win = doc.defaultView;
   const get = (id) => root.querySelector("#" + id);
   const settings = get("settings");
+  const welcome = get("welcome");
+  const examples = get("examples");
   const sound = get("sound");
   const note = get("note");
   const answer = get("answer");
@@ -40,6 +42,7 @@ export function mountCourse(root, host) {
     stopListening();
     if (screen) screen.hidden = true;
     screen = get(name);
+    screen.classList.add("reveal");
     screen.hidden = false;
     settings.hidden = name === "welcome";
     settings.open = false;
@@ -56,7 +59,8 @@ export function mountCourse(root, host) {
       queued = note.value.trim();
       note.value = "";
       note.placeholder = queued ? "Request queued for next activity" : "What should we do next?";
-      settings.open = false;
+      if (root.dataset.tour === "request") advanceGuide();
+      else settings.open = false;
       focus(settings.querySelector("summary"));
     }
   }
@@ -79,6 +83,7 @@ export function mountCourse(root, host) {
     mic.innerHTML =
       '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10.5a7 7 0 0 0 14 0M12 17.5V22M9 22h6"/></svg>';
     mic.setAttribute("aria-label", "Dictate on this device");
+    mic.title = "Dictate on this device";
     mic.setAttribute("aria-pressed", "false");
     field.after(mic);
     listen(field, "keydown", enter);
@@ -136,14 +141,106 @@ export function mountCourse(root, host) {
     for (const field of root.querySelectorAll("textarea")) if (field.clientWidth) resize(field);
   });
   listen(win, "pagehide", stopListening);
+  // The guide borrows the actual controls. It can never extend an upload,
+  // open the keyboard on its own or spend a request.
+  let previewing = false;
+  const guide = get("upload-guide");
+  let advanceGuide;
+  if (guide) {
+    const suggestions = [...guide.querySelectorAll(".examples button")];
+    const proceed = get("guide-next");
+    let suggested;
+    let stage;
+    let timeout;
+    function pause() {
+      win.clearTimeout(timeout);
+    }
+    function hideGuide() {
+      pause();
+      delete root.dataset.tour;
+      guide.hidden = true;
+      if (previewing && !note.parentElement.contains(doc.activeElement)) settings.open = false;
+      previewing = false;
+    }
+    function spotlight() {
+      pause();
+      if (!stage || get("waiting").hidden) return hideGuide();
+      guide.hidden = false;
+      root.dataset.tour = stage;
+      get("request-tip").hidden = stage !== "request";
+      get("sound-tip").hidden = stage !== "sound";
+      previewing = true;
+      settings.open = true;
+      reflectSound();
+      if (
+        !guide.contains(doc.activeElement) &&
+        !settings.contains(doc.activeElement) &&
+        !win.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        // Three opening beats for the request and its examples, two for sound.
+        timeout = win.setTimeout(advanceGuide, stage === "request" ? 8100 : 5400);
+      }
+    }
+    advanceGuide = () => {
+      if (guide.hidden) return;
+      stage = stage === "request" ? "sound" : undefined;
+      spotlight();
+    };
+    listen(guide, "vanilla:preview", ({ detail }) => {
+      stage = detail.reset ? "request" : undefined;
+      if (detail.active) spotlight();
+      else hideGuide();
+    });
+    listen(proceed, "click", advanceGuide);
+    listen(guide, "focusin", pause);
+    listen(settings, "focusin", pause);
+    listen(settings, "pointerdown", pause);
+    listen(win, "pagehide", pause);
+    listen(doc, "keydown", (event) => {
+      if (!guide.hidden && event.key === "Escape" && !event.isComposing) {
+        stage = undefined;
+        hideGuide();
+      }
+    });
+    for (const button of suggestions) {
+      listen(button, "click", () => {
+        if (guide.hidden || get("waiting").hidden) return;
+        pause();
+        stopListening();
+        settings.open = true;
+        if (!note.value || suggested === note.value) {
+          suggested = button.textContent.trim();
+          note.value = suggested;
+        }
+        resize(note);
+        focus(note);
+      });
+    }
+    listen(note, "input", () => {
+      suggested = undefined;
+      pause();
+    });
+    events.signal.addEventListener("abort", hideGuide);
+  }
   listen(settings, "toggle", () => {
     stopListening();
     if (settings.open) {
       resize(note);
-      focus(note);
-    }
+      if (!previewing) focus(note);
+    } else if (previewing && guide && !guide.hidden) {
+      advanceGuide();
+    } else previewing = false;
   });
   function dismiss(event) {
+    if (guide && !guide.hidden) {
+      if (
+        event.type === "pointerdown" &&
+        !settings.contains(event.target) &&
+        !guide.contains(event.target)
+      )
+        advanceGuide();
+      return;
+    }
     if (settings.open && !settings.contains(event.target)) settings.open = false;
   }
   listen(doc, "pointerdown", dismiss);
@@ -238,7 +335,6 @@ export function mountCourse(root, host) {
   function render() {
     const { mode, prompt, parts, result, draft, busy, changed, status, options } = current;
     const writing = mode === "write";
-    win.scrollTo(0, 0);
     display(question, prompt ?? "", parts);
     const figure = get("illustration");
     if (renderedVisual !== current.visual) {
@@ -279,8 +375,12 @@ export function mountCourse(root, host) {
           ? (get("choices").querySelector("input:checked") ?? get("choices").querySelector("input"))
           : answer,
       );
-    else if (result && !changed) focus(get("mark-result"));
-    else focus(question);
+    else if (result && !changed) {
+      const mark = get("mark-result");
+      focus(mark);
+      mark.scrollIntoView({ block: "nearest" });
+    } else focus(question);
+    if (status) message.scrollIntoView({ block: "nearest" });
   }
 
   function finish(prompt) {
@@ -314,7 +414,11 @@ export function mountCourse(root, host) {
         current.submitted = { answer: current.draft, elapsed: current.elapsed };
     }
     current.busy = next.disabled = answer.readOnly = true;
+    // Keep the prompt and working in place through marking and retries. Only
+    // reveal the whole page again when a new activity actually arrives.
+    if (!submitting) examples.classList.remove("reveal");
     for (const radio of get("choices").querySelectorAll("input")) radio.disabled = true;
+    message.classList.add("spinning");
     message.textContent = submitting ? "Checking…" : "Preparing…";
     const instruction = queued;
     try {
@@ -323,7 +427,9 @@ export function mountCourse(root, host) {
         : await host.activity(instruction, current.continuation);
       if (events.signal.aborted) return;
       current.status = "";
-      if (result.changed) {
+      if (result.recovery) {
+        current.status = result.recovery;
+      } else if (result.changed) {
         current.changed = true;
         current.status = "Course changed. Reopen to continue.";
       } else if (submitting) {
@@ -331,6 +437,8 @@ export function mountCourse(root, host) {
         current.mode = "read";
       } else {
         working.forget(current);
+        win.scrollTo(0, 0);
+        examples.classList.add("reveal");
         if (result.usedInstruction && instruction === queued) {
           queued = "";
           note.placeholder = "What should we do next?";
@@ -346,24 +454,25 @@ export function mountCourse(root, host) {
         ? "Couldn’t check your answer. Try again."
         : "Couldn’t prepare this activity. Try again.";
     } finally {
+      message.classList.remove("spinning");
       current.busy = false;
       if (!events.signal.aborted) render();
     }
   }
 
-  function study() {
+  function study(fromUpload = false) {
     show("examples");
     get("response").hidden = true;
     if (!host.activity) {
       finish("Connect a model to study this course.");
       return;
     }
-    if (host.demo) advance();
+    if (host.demo || fromUpload) advance();
     else {
       current = {
         mode: "consent",
         prompt:
-          "Next shares your introduction, course excerpts, answers, progress and up to 15 recent activities with your model. Tutor requests are saved and shared. Charges may apply.",
+          "Next shares your profile, course excerpts, requests, answers and recent progress with your AI provider.",
       };
       render();
     }
@@ -373,15 +482,25 @@ export function mountCourse(root, host) {
     listen(refresh, "click", (event) => {
       if (refresh.getAttribute("href") !== "/") return;
       event.preventDefault();
-      study();
+      study(true);
     });
   listen(next, "click", advance);
+  for (const target of [question, get("mark-result")]) {
+    listen(target, "keydown", (event) => {
+      if (event.key !== "Enter" || event.repeat || event.isComposing || event.shiftKey) return;
+      if (current.mode !== "read" && current.mode !== "teach") return;
+      event.preventDefault();
+      advance();
+    });
+  }
   listen(get("continue"), "click", startUpload);
   if (root.dataset.course === "new" || root.dataset.course === "offline") {
     show("welcome");
+    focus(welcome);
     play(false);
     const introduce = () => {
-      if (screen !== get("welcome")) return;
+      if (screen !== welcome) return;
+      win.clearTimeout(timer);
       if (root.dataset.course === "offline") {
         show("examples");
         finish("Configure a model to add your course.");
@@ -391,8 +510,14 @@ export function mountCourse(root, host) {
       resize(get("intro"));
       focus(get("intro"));
     };
-    listen(screen, "click", introduce);
-    listen(screen, "animationend", introduce);
+    listen(welcome, "click", introduce);
+    listen(welcome, "keydown", (event) => {
+      if (event.isComposing || event.repeat || !["Enter", " "].includes(event.key)) return;
+      event.preventDefault();
+      play(false);
+      introduce();
+    });
+    listen(welcome, "animationend", introduce);
     timer = win.setTimeout(
       introduce,
       win.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1550 : 2700,

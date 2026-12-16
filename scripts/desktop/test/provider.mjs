@@ -59,8 +59,7 @@ globalThis.fetch = async (url, opts) => {
   });
 };
 process.parentPort.once("message", ({ data }) => {
-  start(data, {
-    OPENAI_API_KEY: "fake-test",
-    SYNAPSE_DATA_DIR: mkdtempSync(join(tmpdir(), "vanilla-test-")),
-  }).catch(() => process.exit(1));
+  start(data, { OPENAI_API_KEY: "fake-test" }, mkdtempSync(join(tmpdir(), "vanilla-test-"))).catch(
+    () => process.exit(1),
+  );
 });

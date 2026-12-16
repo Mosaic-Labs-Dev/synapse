@@ -59,6 +59,18 @@ async function checkCourse() {
   answer.dispatchEvent(new Event("input"));
   check(get("question").getBoundingClientRect().top === top, "Moving prompt");
   check(document.documentElement.scrollWidth <= globalThis.innerWidth, "Page overflow");
+  const settings = get("settings");
+  const mark = settings.querySelector("summary");
+  const draft = answer.value;
+  check(!settings.hidden && !settings.open && !get("sound").checkVisibility(), "Menu open at rest");
+  await new Promise((resolve) => {
+    settings.addEventListener("toggle", resolve, { once: true });
+    mark.click();
+  });
+  check(document.activeElement === get("note") && get("sound").checkVisibility(), "Menu missing");
+  check(document.documentElement.scrollWidth <= globalThis.innerWidth, "Menu overflow");
+  get("note").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  check(!settings.open && document.activeElement === mark && answer.value === draft, "Lost draft");
   // Exercise the real composer with a synthetic stroke and a local PNG.
   get("pen").click();
   const sketch = get("sketch");
@@ -128,6 +140,7 @@ async function checkCourse() {
     "Lost answer or parsed HTML",
   );
   check(get("feedback").textContent.includes("length times its width"), "Missing correction");
+  check(document.activeElement === get("mark-result"), "Feedback not focused");
   const second = settled();
   get("next").click();
   await second;
@@ -140,12 +153,18 @@ async function checkCourse() {
     get("working").hidden && !sketch.querySelector("polyline") && !get("preview").firstChild,
     "Stale working",
   );
+  const followUp = settled();
+  get("question").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  check(get("next").disabled, "Lesson keyboard continuation missing");
+  await followUp;
+  check(document.activeElement === answer && !get("response").hidden, "Lesson check missing");
 }
 
 async function checkUpload() {
   const {
     document,
     Event,
+    KeyboardEvent,
     DataTransfer,
     File,
     Response,
@@ -183,7 +202,11 @@ async function checkUpload() {
           },
         }),
       );
-    return new Response(null, { status: 204 });
+    if (url === "/api/course/example")
+      return Response.json({}, { headers: { "X-Vanilla-Course": "synthetic" } });
+    if (url === "/api/course/activity")
+      return Response.json({ kind: "text", prompt: "Your first lesson." });
+    throw new Error("Unexpected request");
   };
   let listening = false;
   globalThis.SpeechRecognition = class {
@@ -196,11 +219,35 @@ async function checkUpload() {
     }
   };
   get("welcome").click();
+  check(document.activeElement === get("intro") && !get("settings").hidden, "Introduction missing");
+  for (const modifier of [{ shiftKey: true }, { isComposing: true }, { repeat: true }]) {
+    get("intro").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ...modifier }));
+    check(get("upload").hidden && !requests.length, "Introduction skipped while editing");
+  }
   get("intro").parentElement.querySelector(".mic").click();
   check(listening, "Local microphone unavailable");
   get("intro").value = "Prefer short explanations";
   get("continue").click();
   check(!listening, "Microphone still active during upload");
+  check(document.activeElement === get("files") && get("approval").hidden, "File target missing");
+  const batch = new DataTransfer();
+  for (let i = 0; i < 60; i++)
+    batch.items.add(
+      new File(["sample"], "Lecture " + i + " with a long title for a narrow screen.pdf"),
+    );
+  get("files").files = batch.files;
+  get("files").dispatchEvent(new Event("change"));
+  check(
+    get("files-listed").children.length === 3 &&
+      get("file-count").textContent.includes("60 files") &&
+      !get("selection-list").open,
+    "Show a compact selection",
+  );
+  get("selection-list").open = true;
+  await new Promise((resolve) =>
+    get("selection-list").addEventListener("toggle", resolve, { once: true }),
+  );
+  check(get("file-names").children.length === 60, "Missing file names");
   const files = new DataTransfer();
   files.items.add(new File(["sample"], "course.zip"));
   get("files").files = files.files;
@@ -210,33 +257,135 @@ async function checkUpload() {
     !get("vision").checked && get("files-listed").textContent.includes("ZIP"),
     "Archive or consent missing",
   );
+  check(
+    get("starters").querySelectorAll("li").length === 3 && get("waiting").hidden,
+    "Missing prompts or early guide",
+  );
   const begin = () => get("course").requestSubmit();
   begin();
   check(
-    requests[0][1].get("profile") === "Prefer short explanations" && !requests[0][1].has("vision"),
+    requests[0][1].get("profile") === "Prefer short explanations" &&
+      requests[0][1].get("automatic") === "yes" &&
+      !requests[0][1].has("vision") &&
+      !get("review") &&
+      get("vision-choice").textContent.trim().replace(/\s+/g, " ") ===
+        "Read scans and diagrams. Send full PDFs to OpenAI. (optional)" &&
+      get("approval").children.length === 2,
     "Wrong permissions",
   );
-  send({ review: "cancel", topics: ["Topic"] });
-  await visible("review");
-  get("cancel").click();
+  check(
+    !get("upload-guide").hidden &&
+      get("settings").open &&
+      get("progress").classList.contains("spinning"),
+    "Preparation guide missing",
+  );
+  check(document.activeElement !== get("note"), "Opened the keyboard without a gesture");
+  const suggestions = get("upload-guide").querySelectorAll("button");
+  suggestions[0].click();
+  check(
+    get("note").value === suggestions[0].textContent.trim() &&
+      document.activeElement === get("note"),
+    "Cannot try a request",
+  );
+  get("note").value = "My own idea";
+  get("note").dispatchEvent(new Event("input"));
+  suggestions[1].click();
+  check(
+    get("note").value === "My own idea" && requests.length === 1,
+    "Example overwrote a draft or made a call",
+  );
+  get("note").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+  check(!get("sound-tip").hidden, "Sound tip missing after sending a request");
   send({ error: "Upload cancelled." });
-  await visible("course");
-  check(requests[1][1] === "null", "Cancellation lost");
+  await visible("retry-actions");
+  check(
+    !document.querySelector("[data-tour]") &&
+      !get("progress").classList.contains("spinning") &&
+      requests.length === 1,
+    "Cancellation lost",
+  );
+  get("change-files").click();
   begin();
+  check(!get("request-tip").hidden && get("sound-tip").hidden, "Two tips at once");
+  get("guide-next").click();
+  check(
+    get("request-tip").hidden && !get("sound-tip").hidden && get("settings").open,
+    "Sound switch missing",
+  );
+  get("guide-next").click();
+  check(!document.querySelector("[data-tour]"), "Spotlight left in place");
+  send({ progress: "read", completed: 1, total: 2 });
+  send({ overview: ["Signals", "Vectors"] });
+  await visible("outline");
+  check(
+    get("overview").textContent === "Signals and Vectors" &&
+      get("upload-guide").hidden &&
+      get("progress").textContent.includes("1 of 2"),
+    "No real progress",
+  );
+  send({ step: "items" });
   send({ error: "Try again." });
-  await visible("course");
+  await visible("retry-actions");
   check(get("intro").value === "Prefer short explanations", "Failed upload lost introduction");
+  check(
+    get("course").hidden &&
+      get("stopped").textContent.includes("finding key ideas") &&
+      get("files").files.length === 1,
+    "Error reset the upload",
+  );
+  get("retry").click();
+  check(
+    requests.length === 3 &&
+      requests[2][1].get("selection") === requests[1][1].get("selection") &&
+      get("upload-guide").hidden &&
+      get("course").hidden,
+    "Lost selection or repeated tour on retry",
+  );
+  send({ error: "Check the files." });
+  await visible("retry-actions");
+  get("change-files").click();
   get("vision").click();
   begin();
+  check(
+    get("outline").hidden && !get("overview").textContent && !get("upload-guide").hidden,
+    "Stale topics on retry",
+  );
   check(requests.length === 4 && requests[3][1].get("vision") === "yes", "Opt-in missing");
-  send({ review: "confirm", topics: ["Topic"] });
-  await visible("review");
-  get("review").requestSubmit();
-  await Promise.resolve();
-  check(requests[4][1] === "true", "Confirmation not sent");
-  send({ done: true, warnings: [] });
+  send({ done: true, warnings: ["One part could not be mapped."] });
   await visible("refresh");
-  check(!get("intro").value && requests.length === 5, "Stale introduction or extra call");
+  check(
+    !get("details").hidden && !get("details").open && get("notices").children.length === 1,
+    "Missing upload notes",
+  );
+  check(
+    get("waiting").hidden &&
+      !get("progress").classList.contains("spinning") &&
+      !get("settings").open,
+    "Preparation continued after save",
+  );
+  check(
+    !get("intro").value && requests.length === 4 && !get("review"),
+    "Stale introduction, confirmation or extra call",
+  );
+  const ready = new Promise((resolve) => {
+    const observer = new MutationObserver(() => {
+      if (get("next").disabled) return;
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(get("next"), { attributes: true });
+  });
+  get("refresh").click();
+  await ready;
+  check(
+    requests.length === 6 &&
+      requests[4][0] === "/api/course/example" &&
+      requests[5][0] === "/api/course/activity" &&
+      JSON.parse(requests[5][1]).instruction === "My own idea" &&
+      !get("examples").hidden &&
+      get("question").textContent === "Your first lesson.",
+    "Wrong course handoff or lost tutor instruction",
+  );
 }
 
 // Only this test process has these checks. Use / to try the sample by hand.

@@ -1,18 +1,18 @@
 import process from "node:process";
-import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { JsonFileStore, loadTunables, openDatabase } from "@synapse/core";
 import { createApp } from "../../packages/web/dist/app.js";
 import { llmFromEnv } from "../../packages/web/dist/llm-provider.js";
 import { localUpload } from "../../packages/web/dist/upload.js";
+import { desktopStorage } from "./storage.mjs";
 
-export async function start(secret, env) {
-  if (!secret || env.SYNAPSE_DATA_DIR === "") throw new Error("Missing local configuration.");
-  const dir = env.SYNAPSE_DATA_DIR ?? ".data";
-  const path = env.SYNAPSE_DB_PATH || join(dir, "synapse.db");
-  if (env.SYNAPSE_DB_PATH) process.env.SYNAPSE_DB_PATH = path;
+export async function start({ secret, userData }, env, web = process.cwd()) {
+  if (!secret) throw new Error("Missing local configuration.");
   const { llm } = llmFromEnv(env);
   if (!llm) throw new Error("Configure a provider.");
+  const { dir, path, legacy } = desktopStorage(env, web, userData);
+  // localUpload reads the database path from this utility process's env.
+  process.env.SYNAPSE_DB_PATH = path;
   let db;
   const study = createApp({
     llm,
@@ -31,7 +31,7 @@ export async function start(secret, env) {
         return study.fetch(request);
       },
     },
-    ({ port }) => process.parentPort.postMessage(port),
+    ({ port }) => process.parentPort.postMessage({ port, legacy }),
   );
   server.once("error", () => process.exit(1));
 }

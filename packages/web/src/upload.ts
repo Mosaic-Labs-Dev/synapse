@@ -1,5 +1,6 @@
+import { studyError } from "./study-error.js";
 import type { File } from "node:buffer";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Hono } from "hono";
@@ -73,9 +74,23 @@ export function localUpload(dir: string): Upload {
   };
 }
 
-async function document(file: File, vision?: LlmClient): Promise<UploadedDocument> {
+async function document(
+  file: File,
+  vision?: LlmClient,
+  readings?: Map<string, string[]>,
+): Promise<UploadedDocument> {
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (/\.pdf$/i.test(file.name)) return pdfDocument(file.name, bytes, vision);
+  if (/\.pdf$/i.test(file.name)) {
+    if (!vision || !readings) return pdfDocument(file.name, bytes, vision);
+    // PDF.js can consume the buffer. Key before decoding, and retain only a
+    // validated reading for the same, explicitly opted-in retry.
+    const key = createHash("sha256").update(bytes).digest("hex");
+    const pages = readings.get(key);
+    if (pages) return { name: file.name, pages };
+    const result = await pdfDocument(file.name, bytes, vision);
+    readings.set(key, result.pages);
+    return result;
+  }
   try {
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     return { name: file.name, pages: text.split("\f") };
@@ -84,12 +99,21 @@ async function document(file: File, vision?: LlmClient): Promise<UploadedDocumen
   }
 }
 
-// Keep passages, section titles and model-supplied IDs in the local file.
-function coverageReport({ uncoveredSections, papers }: ExtractedCourse): string[] {
+// The final report contains counts only. Earlier previews use filtered headings.
+function coverageReport(
+  { uncoveredSections, papers, files }: ExtractedCourse,
+  automatic: boolean,
+): string[] {
   const counts = new Map<string, number>();
   for (const { fileName } of uncoveredSections)
     counts.set(fileName, (counts.get(fileName) ?? 0) + 1);
   const warnings = Array.from(counts, ([name, n]) => `Sections without items in ${name} (${n})`);
+  if (automatic) {
+    const other = files.filter((f) => f.kind === "other");
+    for (const file of other) warnings.push("Unused file: " + file.fileName);
+    if (files.filter((f) => f.kind === "syllabus").length > 1)
+      warnings.push("Multiple outlines found. Topics were inferred from the course material.");
+  }
   for (const { fileName, unmapped, rejectedTags } of papers) {
     if (unmapped.length) warnings.push(`Unmapped parts in ${fileName} (${unmapped.length})`);
     if (rejectedTags.length) warnings.push(`Rejected tags in ${fileName} (${rejectedTags.length})`);
@@ -103,6 +127,9 @@ export function mountUpload(
   llm: LlmClient | null,
   tunables: Tunables,
 ) {
+  // At most the current selection on this single-learner host. A fresh
+  // import, disabled visual reading, success or restart releases the cache.
+  let retry: { id: string; readings: Map<string, string[]> } | undefined;
   const reviews = new Map<string, (answer: unknown) => void>();
   app.use("/api/upload/*", async (c, next) => {
     // The web app is bound to loopback. A different site must not spend the
@@ -171,6 +198,12 @@ export function mountUpload(
         }
       }
       try {
+        const automatic = form.get("automatic") === "yes";
+        const id = form.get("selection");
+        const vision = form.get("vision") === "yes" ? llm : undefined;
+        if (!automatic || !vision || typeof id !== "string" || !id) retry = undefined;
+        else if (retry?.id !== id) retry = { id, readings: new Map() };
+        const session = retry;
         const { selected, skipped } = await selectFiles(form.getAll("files"));
         await send({ step: "read", skipped });
         if (!selected.length)
@@ -178,10 +211,31 @@ export function mountUpload(
             "Choose text-based PDFs or UTF-8 text files, directly or in a ZIP.",
           );
         const files: UploadedDocument[] = [];
-        const vision = form.get("vision") === "yes" ? llm : undefined;
+        let labelsOnly = false;
+        const notes: string[] = [];
         for (const file of selected) {
           guard();
-          files.push(await document(file, vision));
+          const doc = await document(file, vision, session?.readings).catch(
+            async (error: unknown) => {
+              if (automatic) await send({ unreadable: file.name });
+              throw error;
+            },
+          );
+          if (automatic && !doc.pages.some((page) => page.trim())) {
+            await send({ unreadable: file.name });
+            throw new CourseInputError(
+              !vision && /\.pdf$/i.test(file.name)
+                ? "No readable text. Choose Change files and enable scans, or replace this PDF."
+                : "No readable text. Replace or remove the empty file.",
+            );
+          }
+          if (automatic && !vision && /\.pdf$/i.test(file.name)) {
+            const empty = doc.pages.filter((page) => !page.trim()).length;
+            if (empty)
+              notes.push("Pages without readable text in " + file.name + " (" + empty + ")");
+          }
+          files.push(doc);
+          await send({ progress: "read", completed: files.length, total: selected.length });
         }
         // A folder can contain a full term of lectures. Let the core schedule
         // independent steps but only spend on one model call at a time.
@@ -205,13 +259,41 @@ export function mountUpload(
             embedder,
             ...(checkpoints ? { checkpoints } : {}),
             progress: (step) => send({ step }),
-            confirmFiles: (choices, gaps) => review({ choices, gaps }),
-            confirmInferred: async (syllabus) =>
-              (await review({ topics: syllabus.topics.map((t) => t.title) })) === true,
+            fileProgress: (progress, completed, total) => send({ progress, completed, total }),
+            overview: (overview) => send({ overview }),
+            automatic,
+            onGaps: (gaps) => notes.push(...gaps.map((gap) => gap.message)),
+            ...(automatic
+              ? {
+                  // No learner decision depends on local model availability.
+                  // Only embedding failures trigger this narrower comparison.
+                  confirmLabelMerge: async () => {
+                    labelsOnly = true;
+                    return true;
+                  },
+                }
+              : {
+                  confirmFiles: (choices, gaps) => review({ choices, gaps }),
+                  confirmLabelMerge: async () =>
+                    (await review({
+                      labelMerge: true,
+                      gaps: [
+                        {
+                          message:
+                            "The comparison model is unavailable. Comparing names may miss repeated ideas. Continue with names only?",
+                        },
+                      ],
+                    })) === true,
+                  confirmInferred: async (syllabus) =>
+                    (await review({ topics: syllabus.topics.map((t) => t.title) })) === true,
+                }),
             async save(course) {
               await send({ step: "save" });
               await writer.save(course, profile.trim() || undefined);
-              await send({ done: true, warnings: coverageReport(course) });
+              if (retry === session) retry = undefined;
+              const warnings = [...coverageReport(course, automatic), ...notes];
+              if (labelsOnly) warnings.push("Similar topics with different names may repeat.");
+              await send({ done: true, warnings });
             },
           });
         } finally {
@@ -224,9 +306,8 @@ export function mountUpload(
               error:
                 error instanceof CourseInputError
                   ? error.message
-                  : error && typeof error === "object" && "status" in error && error.status === 429
-                    ? "Your provider reached a usage limit. Check your quota or retry later."
-                    : "Could not finish this step. Check the files, model and local storage.",
+                  : (studyError(error) ??
+                    "Could not finish this step. Check the files, model and local storage."),
             }),
           );
       }

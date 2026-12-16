@@ -19,21 +19,24 @@
 }
 [data-course] .figure-key {
   margin-block: 0;
+  padding-inline-start: 1.5rem;
   font-size: 1rem;
+  color: var(--ink-soft);
 }
 [data-course] .figure-replay {
   display: none;
   min-height: 2.75rem;
   margin-inline: auto;
   font-size: 1rem;
-  text-decoration: underline;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.25rem;
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-course] .figure-replay {
     display: block;
   }
   .figure-video :is(.figure-line, .figure-caption) {
-    --duration: calc(2700ms / var(--steps));
+    --duration: calc(var(--opening) / var(--steps));
     animation: trace-figure var(--duration) linear calc(var(--step) * var(--duration)) both;
   }
   .figure-video .figure-line {

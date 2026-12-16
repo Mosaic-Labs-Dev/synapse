@@ -12,6 +12,12 @@ body:has([data-course]) {
   --rule: 1px solid var(--ink-muted);
   --soft: 1px solid color-mix(in srgb, var(--ink) 34%, transparent);
   --top: max(var(--edge), env(safe-area-inset-top));
+  --bottom: max(var(--edge), env(safe-area-inset-bottom));
+  --left: max(var(--edge), env(safe-area-inset-left));
+  --right: max(var(--edge), env(safe-area-inset-right));
+  --header: calc(var(--top) + 5rem);
+  --mark: clamp(3.25rem, 5vw, 4.5rem);
+  --opening: 2700ms;
   --size: clamp(1.125rem, 1.5vw, 1.375rem);
   position: relative;
   min-height: 100vh;
@@ -22,7 +28,7 @@ body:has([data-course]) {
   font: var(--size)/1.5 var(--font-interface);
   overflow-wrap: anywhere;
   color: var(--ink);
-  padding: 0 var(--inset);
+  padding-inline: max(var(--inset), var(--left) + 1rem) max(var(--inset), var(--right) + 1rem);
 }
 [data-course],
 [data-course] * {
@@ -35,12 +41,13 @@ body:has([data-course]) {
   content: "";
   position: absolute;
   pointer-events: none;
-  inset: var(--top) var(--edge) max(var(--edge), env(safe-area-inset-bottom));
+  inset: var(--top) var(--right) var(--bottom) var(--left);
   border: var(--soft);
 }
 [data-course] :is(button, input, select, textarea, summary, a) {
   color: inherit;
   font: inherit;
+  scroll-margin-block: var(--header) var(--bottom);
 }
 [data-course] :is(button, summary, a) {
   cursor: pointer;
@@ -52,6 +59,7 @@ body:has([data-course]) {
 [data-course] :is(h1, h2, h3, p, blockquote, figure, fieldset, ul) {
   margin: 0;
   min-width: 0;
+  scroll-margin-block: var(--header) var(--bottom);
 }
 [data-course] :is(h1, h2, h3) {
   font: inherit;
@@ -63,7 +71,7 @@ body:has([data-course]) {
 [data-course] .sheet {
   width: min(100%, 40rem);
   margin: auto 0;
-  padding: calc(var(--top) + 5rem) 0 calc(var(--edge) + 3rem);
+  padding: var(--header) 0 calc(var(--bottom) + 3rem);
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -72,7 +80,12 @@ body:has([data-course]) {
 /* Growing the response must never move its prompt. */
 [data-course] :is(#about, #examples) {
   margin-block: 0;
-  padding-top: max(calc(var(--top) + 5rem), 34svh);
+  padding-top: max(var(--header), 34svh);
+}
+[data-course] .heading {
+  font-size: clamp(1.375rem, 3vw, 2rem);
+  line-height: 1.25;
+  text-wrap: balance;
 }
 [data-course] .quiet {
   font-size: 1rem;
@@ -88,14 +101,20 @@ body:has([data-course]) {
   border: var(--rule);
   border-radius: 100rem;
   padding: 0.5rem 1.5rem;
-  font-size: 1.08rem;
+  font-size: 1.125rem;
   text-decoration: none;
   margin-top: 1rem;
   min-height: 2.75rem;
 }
-[data-course] .next:hover {
+[data-course] .next:active {
   background: var(--ink);
   color: var(--paper);
+}
+@media (hover: hover) {
+  [data-course] .next:hover {
+    background: var(--ink);
+    color: var(--paper);
+  }
 }
 [data-course] .opening {
   display: flex;
@@ -104,6 +123,7 @@ body:has([data-course]) {
   justify-content: center;
   margin: auto;
   gap: clamp(2rem, 10vw, 11rem);
+  cursor: pointer;
 }
 [data-course] .opening h1 {
   font-size: min(23vw, 35svh, 17rem);
@@ -129,7 +149,7 @@ body:has([data-course]) {
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-course] .opening {
-    animation: course-welcome 2700ms ease-in-out both;
+    animation: course-welcome var(--opening) ease-in-out both;
   }
   @keyframes course-welcome {
     0%,
@@ -140,26 +160,40 @@ body:has([data-course]) {
       opacity: 0;
     }
   }
+  /* Match the last fifth of the greeting. No action waits for a fade. */
+  [data-course] :is(.sheet.reveal, #settings) {
+    animation: course-arrive calc(var(--opening) / 5) ease-out;
+  }
+  [data-course] :is(#comparison, #approval, .preferences, #sound) {
+    animation: course-arrive calc(var(--opening) / 10) ease-out;
+  }
+  @keyframes course-arrive {
+    from {
+      opacity: 0;
+    }
+  }
 }
 [data-course] #settings {
   position: fixed;
   z-index: 2;
-  inset: var(--top) var(--edge) auto;
+  inset: calc(var(--top) + 0.5rem) calc(var(--right) + 0.5rem) auto calc(var(--left) + 0.5rem);
   font-size: 1rem;
   pointer-events: none;
 }
 [data-course] #settings > * {
   pointer-events: auto;
 }
-[data-course] summary {
+[data-course] #settings summary {
   display: grid;
   place-items: center;
   list-style: none;
-  width: clamp(3.25rem, 5vw, 4.5rem);
+  width: var(--mark);
   aspect-ratio: 1;
   background: var(--surface);
+  border-radius: 50%;
+  overflow: hidden;
 }
-[data-course] summary::-webkit-details-marker {
+[data-course] #settings summary::-webkit-details-marker {
   display: none;
 }
 [data-course] summary img {
@@ -168,17 +202,17 @@ body:has([data-course]) {
 }
 [data-course] .preferences {
   position: absolute;
-  left: calc(clamp(3.25rem, 5vw, 4.5rem) + 0.5rem);
-  top: 0;
+  left: calc(var(--mark) + 0.5rem);
+  top: calc((var(--mark) - 2.75rem) / 2);
   width: min(28rem, calc(100% - 14rem));
   background: var(--surface);
   border: var(--rule);
-  border-radius: 1.55rem;
-  padding: 0.3rem 1rem 0.5rem;
+  border-radius: 1.5rem;
+  padding-inline: 1rem 0.5rem;
 }
 [data-course] #sound {
   position: absolute;
-  top: 0;
+  top: calc((var(--mark) - 2.75rem) / 2);
   right: 0;
   display: flex;
   align-items: center;
@@ -231,15 +265,19 @@ body:has([data-course]) {
 [data-course] .preferences:focus-within {
   border-color: var(--ink);
 }
-[data-course] #note::placeholder {
+[data-course] textarea::placeholder {
   color: var(--ink-muted);
   opacity: 1;
 }
-[data-course] :is(.mic, #pen, #camera) {
+[data-course] button:where(.mic, #pen, #camera) {
   display: grid;
   place-items: center;
   min-height: 2.75rem;
   min-width: 2.75rem;
+  color: var(--ink-muted);
+}
+[data-course] button:where(.mic, #pen, #camera):hover {
+  color: var(--ink);
 }
 [data-course] .mic[aria-pressed="true"],
 [data-course] #response [aria-expanded="true"] {
@@ -298,7 +336,7 @@ body:has([data-course]) {
 [data-course] #preview[aria-pressed="true"] {
   cursor: zoom-out;
   overflow: auto;
-  max-height: calc(100svh - var(--top) - 5rem - var(--edge));
+  max-height: calc(100svh - var(--header) - var(--bottom));
 }
 [data-course] #preview[aria-pressed="true"] img {
   width: auto;
@@ -308,11 +346,11 @@ body:has([data-course]) {
 [data-course] #notice:not(:empty) {
   position: fixed;
   z-index: 3;
-  bottom: var(--edge);
+  bottom: calc(var(--bottom) + 0.5rem);
   pointer-events: none;
   background: var(--paper);
   padding: 0.5rem;
-  max-width: calc(100% - 2 * var(--edge));
+  max-width: calc(100% - var(--left) - var(--right) - 1rem);
 }
 [data-course] #examples :is(h1, p, blockquote),
 [data-course] #about label {
@@ -333,9 +371,15 @@ body:has([data-course]) {
 }
 [data-course] #mark-result {
   margin-top: 0.5rem;
-  scroll-margin-top: calc(var(--top) + 5rem);
+  scroll-margin-block: var(--header) calc(var(--bottom) + 3rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
 }
 [data-course] #feedback {
+  min-width: 0;
+  flex: 1 1 12rem;
   white-space: pre-wrap;
 }
 [data-course] #verdict {
@@ -375,7 +419,7 @@ body:has([data-course]) {
 [data-course] #attempt:empty {
   display: none;
 }
-[data-course] :is(#message, #progress, #notices):empty {
+[data-course] :is(#message, #progress, #notices, #files-listed):empty {
   display: none;
 }
 [data-course] #drop {
@@ -386,9 +430,18 @@ body:has([data-course]) {
   padding: 2rem 0;
   position: relative;
 }
-[data-course] #drop:has(:focus-visible),
+[data-course] #selection:has(#approval:not([hidden])) #drop {
+  font-size: var(--size);
+  padding: 0.5rem 0;
+}
+[data-course] #drop:has(:focus-visible) {
+  outline: var(--rule);
+  outline-offset: 3px;
+}
 [data-course] #drop.drag {
   outline: var(--rule);
+  outline-style: dashed;
+  font-style: italic;
 }
 [data-course] .picker {
   position: absolute;
@@ -400,14 +453,18 @@ body:has([data-course]) {
 }
 [data-course] .folder {
   position: relative;
-  text-decoration: underline;
+  display: grid;
+  align-items: center;
+  min-height: 2.75rem;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.25rem;
   cursor: pointer;
   align-self: center;
 }
 [data-course] .folder:focus-within {
   outline: var(--rule);
 }
-[data-course] :is(#course, fieldset, #review, #approval) {
+[data-course] :is(#course, fieldset, #approval) {
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -425,6 +482,18 @@ body:has([data-course]) {
     max-width: 100%;
   }
 }
+[data-course] #vision-choice {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  cursor: pointer;
+  color: var(--ink);
+}
+[data-course] #vision {
+  flex: none;
+  accent-color: var(--ink);
+  margin: 0;
+}
 [data-course] input::file-selector-button {
   background: var(--ink);
   color: var(--paper);
@@ -438,53 +507,279 @@ body:has([data-course]) {
 [data-course] #files-listed {
   display: flex;
   gap: 1rem;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
   list-style: none;
   padding: 0;
 }
+[data-course] #files-listed li span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+[data-course] #selection-list {
+  align-self: center;
+}
+[data-course] #selection-list[open] {
+  width: 100%;
+}
+[data-course] #file-count {
+  text-align: center;
+}
+[data-course] #file-names {
+  list-style: none;
+  padding: 0.5rem;
+  max-height: 32svh;
+  overflow: auto;
+  text-align: left;
+}
+[data-course] #selection:has(#approval:not([hidden])),
+[data-course] #approval {
+  gap: 0.5rem;
+}
+[data-course] #approval .next {
+  margin-top: 0.5rem;
+}
 [data-course] #files-listed li {
+  min-width: 0;
   display: grid;
   justify-items: center;
   align-content: start;
-  width: 6rem;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(6rem, 100%);
   text-align: center;
 }
 [data-course] #files-listed b {
+  position: relative;
   font-weight: normal;
+  color: var(--ink-soft);
   border: var(--rule);
-  padding: 1rem 0.5rem 0.3rem;
+  padding: 1.5rem 0.5rem 0.25rem;
   margin-bottom: 0.5rem;
 }
-[data-course] #rows fieldset {
-  padding: 1rem 0;
-  border-top: var(--soft);
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+/* Fold the corner of each page without obscuring its format or filename. */
+[data-course] #files-listed b::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -1px;
+  width: 1rem;
+  height: 1rem;
+  border-left: var(--rule);
+  border-bottom: var(--rule);
+  background: linear-gradient(
+    45deg,
+    transparent calc(50% - 1px),
+    var(--ink-muted) 50%,
+    var(--paper) 50%
+  );
 }
-[data-course] #rows label {
-  display: grid;
-  font-size: 1rem;
-  gap: 0.3rem;
-  min-width: 0;
+[data-course] #upload:has(#course:not([hidden])) #progress {
+  order: -1;
 }
-[data-course] #rows legend {
-  max-width: 100%;
-  padding: 0 0.5rem 0 0;
-}
-[data-course] .actions {
+[data-course] #retry-actions {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
 }
-[data-course] #cancel {
-  font-size: 1rem;
-  color: var(--ink-muted);
+[data-course] #retry-actions .next {
+  margin-top: 0;
+}
+[data-course] #change-files {
+  min-height: 2.75rem;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+[data-course] #notices {
+  padding-inline-start: 1.25rem;
+  max-height: 32svh;
+  overflow: auto;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 40rem) {
+  [data-course] .opening {
+    gap: 0;
+  }
+  [data-course] .opening img {
+    width: min(48vw, 42svh, 21rem);
+  }
   [data-course] .preferences {
     top: calc(100% + 0.5rem);
     left: 0;
     width: 100%;
+  }
+  /* Give long answers and the drawing prompt the full measure. */
+  [data-course] #response {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  [data-course] #answer {
+    flex-basis: 100%;
+  }
+}
+
+[data-course] #starters {
+  display: grid;
+  gap: 0.25rem;
+}
+[data-course] #starters ul {
+  padding-inline-start: 1.15rem;
+}
+[data-course] #starters li::marker {
+  font-size: 0.75em;
+}
+[data-course] #waiting,
+[data-course] #upload-guide,
+[data-course] #outline {
+  display: grid;
+  gap: 1rem;
+}
+[data-course] #waiting {
+  margin-bottom: 0.5rem;
+}
+[data-course] #upload-guide .examples {
+  display: grid;
+  justify-items: start;
+}
+[data-course] #upload-guide .examples button {
+  text-align: left;
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+  font-style: italic;
+  text-decoration: underline 1px currentColor;
+  text-underline-offset: 0.25em;
+}
+[data-course] #upload-guide .examples button::before {
+  content: "“";
+}
+[data-course] #upload-guide .examples button::after {
+  content: "”";
+}
+[data-course] #upload-guide .examples button:hover {
+  text-decoration-thickness: 2px;
+}
+[data-course] .spinning::before {
+  content: "";
+  display: inline-block;
+  vertical-align: -0.1em;
+  width: 0.85em;
+  height: 0.85em;
+  border: 1px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  margin-inline-end: 0.6em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-course] .spinning::before {
+    animation: course-spin calc(var(--opening) / 3) linear infinite;
+  }
+  @keyframes course-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  [data-course] :is(#upload-guide, #outline) {
+    animation: course-arrive calc(var(--opening) / 5) ease-out;
+  }
+}
+@media (max-width: 40rem) {
+  [data-course] #upload:has(#waiting:not([hidden])) {
+    padding-top: calc(var(--header) + 3rem);
+  }
+}
+
+/* One live control at a time above a veil of ink. The progress line stays
+   legible and the layout stays scrollable on a small or zoomed display. */
+[data-course][data-tour]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: rgb(0 0 0 / 80%);
+}
+[data-course][data-tour] #upload {
+  width: 100%;
+  margin: 0;
+  min-height: 100svh;
+  padding-top: calc(var(--header) + 2rem);
+  animation: none;
+}
+[data-course][data-tour] #waiting {
+  flex: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: space-between;
+  align-items: center;
+}
+[data-course][data-tour] #outline {
+  display: none;
+}
+[data-course][data-tour] :is(#upload-guide, #while, #progress) {
+  z-index: 2;
+  position: relative;
+  color: white;
+}
+[data-course][data-tour] :is(#while, #progress) {
+  text-align: center;
+  opacity: 0.8;
+}
+[data-course][data-tour] #upload-guide {
+  padding: 0;
+  width: min(100%, 28rem);
+  align-self: flex-start;
+  margin-left: clamp(0rem, calc(100% - 28rem), 1rem);
+}
+[data-course][data-tour="sound"] #upload-guide {
+  text-align: right;
+  align-self: flex-end;
+  margin-left: 0;
+}
+[data-course][data-tour] #guide-next {
+  justify-self: end;
+  border-color: currentColor;
+  margin-top: 0;
+}
+[data-course][data-tour] #guide-next:is(:active, :hover) {
+  background: white;
+  color: black;
+}
+[data-course][data-tour] #upload-guide :focus-visible {
+  outline-color: white;
+}
+[data-course][data-tour] :is(#request-tip, #sound-tip) {
+  display: grid;
+  gap: 1rem;
+}
+[data-course][data-tour] #settings {
+  z-index: 3;
+}
+[data-course][data-tour] #settings > * {
+  border-radius: 2rem;
+}
+[data-course][data-tour="request"] #sound:not(:focus-within),
+[data-course][data-tour="sound"] #settings > :is(summary, .preferences):not(:focus-within) {
+  opacity: 0.25;
+  animation: none;
+}
+[data-course][data-tour="request"] #settings > :is(summary, .preferences),
+[data-course][data-tour="sound"] #sound {
+  box-shadow: 0 0 0 0.25rem var(--paper);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-course][data-tour]::after,
+  [data-course][data-tour] :is(#sound-tip, #request-tip) {
+    animation: course-arrive calc(var(--opening) / 5) ease-out;
+  }
+  [data-course][data-tour] #settings {
+    z-index: 3;
+  }
+  [data-course][data-tour] #settings > * {
+    transition: opacity calc(var(--opening) / 10);
+  }
+}
+@media (max-width: 40rem) {
+  [data-course][data-tour] #upload {
+    padding-top: calc(var(--header) + 5rem);
   }
 }

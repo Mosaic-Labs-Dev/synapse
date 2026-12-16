@@ -1,3 +1,6 @@
+import { Hono } from "hono";
+import { type initialCourse, loadTunables } from "@synapse/core";
+import { mountUpload } from "../src/upload.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { OpenAiLlm } from "../src/llm-openai.js";
 import { pdfDocument } from "../src/pdf.js";
@@ -117,4 +120,41 @@ it("fails explicitly for unsupported providers and sanitizes provider errors", a
     /^Could not read every PDF page\..*split long or large PDFs, or turn off visual reading\.$/,
   );
   expect(complete).not.toHaveBeenCalled();
+});
+
+it("reuses only validated page readings for the same selection, bytes and permission after failure", async () => {
+  const app = new Hono();
+  const readPdf = vi.fn().mockResolvedValue({ text: JSON.stringify({ pages: [first, second] }) });
+  const complete = vi.fn().mockRejectedValue(new Error("Transport failure"));
+  const writer: ReturnType<typeof initialCourse> = {
+    checkAvailable: async () => {},
+    save: vi.fn(),
+  };
+  mountUpload(app, { writer, embedder: null }, { complete, readPdf }, await loadTunables());
+  async function attempt(selection: string, vision = true, changed = false) {
+    const data = new FormData();
+    data.set("selection", selection);
+    data.set("automatic", "yes");
+    if (vision) data.set("vision", "yes");
+    data.append("files", new Blob([new Uint8Array(fixture()), changed ? "\n" : ""]), "diagram.pdf");
+    const reply = await app.request("/api/upload/course", {
+      method: "POST",
+      headers: { Origin: "http://localhost" },
+      body: data,
+    });
+    expect(await reply.text()).toContain("Could not finish");
+  }
+  await attempt("A");
+  await attempt("A");
+  expect(readPdf).toHaveBeenCalledOnce();
+  await attempt("A", true, true);
+  expect(readPdf).toHaveBeenCalledTimes(2);
+  await attempt("B");
+  expect(readPdf).toHaveBeenCalledTimes(3);
+  await attempt("B", false);
+  expect(readPdf).toHaveBeenCalledTimes(3);
+  expect(JSON.stringify(complete.mock.calls.at(-1))).not.toContain("A rising line");
+  await attempt("B");
+  expect(readPdf).toHaveBeenCalledTimes(4);
+  expect(writer.save).not.toHaveBeenCalled();
 });

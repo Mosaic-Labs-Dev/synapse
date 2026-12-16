@@ -1,10 +1,13 @@
-<div id="welcome" class="opening" hidden>
+<div id="welcome" class="opening" hidden tabindex="-1">
   <img class="logo" alt="Vanilla" width="408" height="408" />
   <h1>hi.</h1>
 </div>
 
 <details id="settings" hidden>
-  <summary aria-label="Vanilla settings and feedback">
+  <summary
+    aria-label="Guide your tutor and control sound"
+    title="Guide your tutor and control sound"
+  >
     <img class="logo" alt="Vanilla" width="408" height="408" />
   </summary>
   <div class="preferences">
@@ -12,12 +15,13 @@
       <textarea
         id="note"
         rows="1"
+        enterkeyhint="send"
         placeholder="What should we do next?"
         aria-label="Guide the next activity. Press Enter to queue a request for your tutor."
       ></textarea>
     </div>
   </div>
-  <button type="button" id="sound" role="switch" aria-checked="false">
+  <button type="button" id="sound" role="switch" aria-label="Sound" aria-checked="false">
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M2 10v4m5-9v14m5-17v20m5-16v12m5-8v4" />
       <path class="mute" d="M2 2l20 20" />
@@ -26,14 +30,23 @@
   </button>
 </details>
 <div id="about" class="sheet" hidden>
-  <label for="intro">tell us about yourself, it’s okay to ramble.</label>
-  <div class="entry">
+  <label class="heading" for="intro">tell us about yourself, it’s okay to ramble.</label>
+  <div class="entry synapse-motion-rule">
     <textarea
       id="intro"
+      aria-describedby="starters"
       rows="1"
       enterkeyhint="next"
       aria-description="Optional. Saved with your course for tutoring. Leave blank to skip."
     ></textarea>
+  </div>
+  <div class="quiet" id="starters">
+    <p>A few to get you started</p>
+    <ul>
+      <li>What do you study?</li>
+      <li>Where do you study?</li>
+      <li>How do you currently study?</li>
+    </ul>
   </div>
   <button class="next" id="continue" type="button">Next</button>
 </div>
@@ -42,7 +55,7 @@
   <h1 id="question" tabindex="-1"></h1>
   <div id="illustration" hidden></div>
   <div id="choices" role="radiogroup" aria-labelledby="question" hidden></div>
-  <div class="entry" id="response">
+  <div class="entry synapse-motion-rule" id="response">
     <textarea
       id="answer"
       rows="1"
@@ -112,8 +125,10 @@
       <div id="feedback"></div>
     </div>
   </div>
-  <p class="quiet" id="message" role="status"></p>
-  <button type="button" class="next" id="next">Next</button>
-  <a id="restart" class="next" href="/" hidden>Reopen course</a>
+  <div class="actions">
+    <p class="quiet" id="message" role="status"></p>
+    <button type="button" class="next" id="next">Next</button>
+    <a id="restart" class="next" href="/" hidden>Reopen course</a>
+  </div>
 </section>
 <div class="quiet" id="notice" role="status"></div>

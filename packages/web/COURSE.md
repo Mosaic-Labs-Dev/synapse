@@ -2,19 +2,27 @@
 
 ## Use your own course
 
-Install Node.js 24 or newer. On Windows, use **Extract All** on the application ZIP and open the folder inside it. Place a private file named `.env` beside `package.json` with `OPENAI_API_KEY` set to your key. Check that the filename does not end in `.txt`. Stop any running demo. For a separate application window, double-click **[Vanilla Desktop.cmd](../../scripts/desktop/README.md)**. For a local browser, open **Vanilla Study.cmd** and use the printed address. Confirm the first installation with **Y**. Keep the same folder to resume your work. Use a fresh extraction and a new private data directory for another course.
+1. Install Node.js 24 or newer with npm. On Windows, use **Extract All** on the application ZIP. Open the folder containing `package.json` and keep your course ZIP separate.
+2. Put a private `.env` file beside `package.json`. Check that Windows has not added `.txt`. Set `OPENAI_API_KEY` for OpenAI or both `SYNAPSE_LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` for Anthropic.
+3. Stop any running demo. Double-click **[Vanilla Desktop.cmd](../../scripts/desktop/README.md)** for an application window or **Vanilla Study.cmd** for the browser. Confirm first-time installation with **Y** and leave the console open. For browser study, open the printed address.
 
-Both options use paid API requests. Claude Pro does not cover them. For Anthropic set `SYNAPSE_LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY` instead.
+Both launchers use your provider's API. Reopening the page alone makes no model request. For manual setup, follow the [web setup](../../README.md#run-the-web-app) and [upload guide](UPLOAD.md).
 
-For manual setup, follow the [web setup](../../README.md#run-the-web-app) and [upload guide](UPLOAD.md). Run `npm.cmd run dev:web` in PowerShell or `npm run dev:web` in another shell. Keep any local development credentials private. Live extraction, generation and marking can incur charges. Reopening the page alone makes no model request.
+On first use, click the greeting or press Enter or Space to continue. Type an optional introduction and choose a ZIP, PDFs or UTF-8 text files. Check your selection before pressing **Next** to share it. Select the scans and diagrams checkbox only if you want to send complete PDFs to a PDF-capable OpenAI model.
 
-The first visit shows a greeting, an optional introduction and a file drop. Review the disclosure before submitting files. Choose a ZIP with folders, individual PDFs or UTF-8 text. Only enable **Read scans and diagrams** if you want to send each complete PDF to a PDF-capable OpenAI model before sorting. This costs extra. Check the file types, confirm the inferred outline if needed and read any warnings. **Next** opens study. By default a fresh topic starts with teaching and then a question. A miss can trigger a different explanation. The app uses the material you supply and never preloads a course in live study.
+Vanilla sorts [your material](UPLOAD.md) in the background. While the graph is being built, you can try a tutor request or mute the music. A short overview comes from the files. A clean import starts your first lesson automatically. If something is missing, expand **Upload details**. On a pause, use **Retry** without reselecting files or **Change files** to revise the selection.
 
-- Type or dictate a response. Enter submits, Shift+Enter adds a line. Choose one answer for a multiple-choice question. See [sketches and paper photos](../ui/WORKING.md) for private working.
-- Select the corner logo for sound and the next-activity request. Press Enter to queue it. A later request replaces it. Submit a blank field to clear it. The latest request guides the next activity. Earlier requests provide context. It never gives credit, erases history or changes a pending test.
-- The model assesses written and dictated answers, including the description of a drawing. Multiple-choice selections are marked against a private key. The question and submitted answer stay visible. A correct answer gets a tick. The system keeps its references private.
-- A lesson can be text, a diagram, a short vector animation or a worked example. Continue to a check with **Next**. The first generation after a lesson normally stays on the same item. An explicit request can redirect it.
-- A tagged formula or fact can return when its FSRS review is due. See [the proposed policy](../../docs/decisions/0134-guided-activities.md) for limits on timing and marks.
+## Study controls
+
+- **Continue.** Choose **Next**, or press Enter while a lesson or result has focus. A lesson can include a diagram, a short animation or a worked example. The next question usually checks that idea.
+- **Answer.** Type or dictate a response, or select one option. Enter submits and Shift+Enter adds a line in a text box. The model marks written answers, including descriptions of drawings. [Sketches and paper photos](../ui/WORKING.md) stay private. Multiple-choice answers use a stored key. A tick means full credit. Partial and incorrect answers can include a correction.
+- **Guide the tutor.** Open the corner logo to control sound or ask for a different example, explanation or topic. Press Enter to queue the request. A later request replaces it. Submit a blank field to clear it. The request guides the next new activity and leaves any unanswered question and existing marks intact.
+
+## How Vanilla chooses practice
+
+The tutor normally introduces an unfamiliar idea before testing it. After a miss, it can explain the idea again. Repeated misses can lead to another topic. For new work, Vanilla favors ideas whose prerequisites you have answered correctly, areas without a recent full mark and less practiced or weaker areas. An idea that has waited a long time can move ahead. Only graded answers count toward coverage.
+
+After a full mark on ordinary practice, a fact, constant or formula can get a separate recall card if the original text supports learning it by heart. The current checks recognize English cues and can miss or misread them. A scheduled review repeats the stored prompt. Partial credit defers the recall rating. Existing cards remain available. Neither a full mark nor a lesson proves unaided recall. The [study order and review policy](../../docs/decisions/0139-guided-continuity.md) are experimental.
 
 ## Try the demo
 
@@ -35,9 +43,15 @@ The [geometry provider](test/geometry-practice.mjs) uses scripted replies in mem
 
 ## Data and recovery
 
-Leave the introduction blank to skip it. Otherwise the course file keeps it for tutoring. After the study disclosure, selection uses the introduction, relevant excerpts, available past-paper style tags, branch progress and up to 15 recent prompts, requests, grades and short corrections. Completed grades continue to count after prompts leave this window. Requests and lessons are stored locally with the next assessment. The submitted answer goes to the marker for written questions. The model receives diagram data if the question has a figure. Keep personal or confidential material out of these fields. On-device dictation is available only in supported browsers. No cloud speech fallback runs. Sound may need a gesture. A deliberate mute lasts in the current tab.
+**Resume.** Reopen the same course and choose **Next** to resume a saved lesson or unanswered question. Its prompt comes from local storage. Marks persist across restarts. Unsubmitted drafts, working images and requests still waiting in the text box or queue stay in the current page.
 
-The server keeps the saved map and SQLite records locally. New assessments resume after a restart. An open lesson is temporary. Model calls can succeed even if saving fails. Retry the same answer to recover an existing mark. A changed answer against a completed turn is refused. Reopen after a course change. Use a fresh private data folder to try another course.
+**Storage.** New Windows desktop courses normally use `%APPDATA%\Vanilla\study`. Browser study and older desktop builds use `packages/web/.data`. With no override, desktop resumes a course there if it is the only one. An existing `SYNAPSE_DATA_DIR=.data` still selects `packages/web/.data`. If both folders have records, set `SYNAPSE_DATA_DIR` to the full path you want. Keep the course file `dev.json` and its matching SQLite database together. For another subject, select a fresh private data folder and leave `SYNAPSE_DB_PATH` unset.
+
+**Transfer.** Stop both launchers before [making an offline backup](../../scripts/desktop/README.md#make-an-offline-backup) with **Vanilla Backup.cmd**. Check both source paths. To [restore](../../scripts/desktop/README.md#replacing-the-app-or-using-both-launchers), set `SYNAPSE_DATA_DIR` to the full backup folder path in your new `.env` and remove `SYNAPSE_DB_PATH`. This folder becomes the active course. Keep a separate copy until you confirm your progress. Use only one launcher at a time.
+
+**Troubleshooting.** If generation or marking fails, follow the on-screen hint. Check free disk space, provider access or quota as indicated. Restart after changing `.env`. Retry the same answer to recover a saved mark. The server refuses a different answer to an already marked question. If the course changed, choose **Reopen course**. A provider request can succeed even when a local save fails.
+
+**Model context.** The course file keeps your optional introduction. The tutor can receive it with relevant passages, past-paper style tags, progress estimates, your current request and relevant entries from the [last 15 activities](../../docs/research/655-study-context.md). These can include prompts, earlier requests, grades and short corrections. Older grades still inform progress. For marking, the model receives the submitted written answer and any question diagram. Keep confidential material out of these fields. Dictation uses on-device support where available. Sound may need a gesture. A deliberate mute lasts in the current tab.
 
 ## Adapter contract
 
@@ -51,12 +65,13 @@ The live path requests the [fresh-course policy](../../docs/decisions/0138-fresh
 
 - The 1px decorative frame uses 34% ink. Place it at 2.2vw within 0.75–2.25rem plus safe-area clearance. Wash the grain with 80% paper. Use 6vw side padding within 2–6.5rem, a 40rem reading measure, 1rem gaps and 1.5 line spacing. Text is 1.5vw within 1.125–1.375rem, supporting text 1rem. Reserve the top edge plus 5rem, with the prompt at least 34svh down. Leave the bottom edge plus 3rem.
 - Keep the reviewed welcome timings of 2700ms with a fade over the last fifth, or 1550ms static with reduced motion. Limit the logo to the smallest of 36vw, 42svh and 21rem. The greeting uses 23vw, 35svh and 17rem. Separate them by 10vw within 2–11rem. Use grayscale at 1.5 contrast with multiply on light paper, inverted screen blending on dark paper. The checkout serves the existing 408px square reference with a text fallback. Reuse and distribution await [#515](https://github.com/Mosaic-Labs-Dev/vanilla/issues/515). *Still room* is the original 31.5-second synthetic keyboard and pad loop from the design exercise, with no external recording.
-- Use opaque muted ink for 1px interactive boundaries and primary ink for focus. The outline offset is 3px. Corner mark width is 5vw within 3.25–4.5rem. Keep a 0.5rem gap to the composer, cap it at 28rem and reserve 14rem for controls. Stack at 40rem. The request field stops growing at 32svh or 10rem. Use 2.75rem minimum height for sound, microphone and Next, 1.15rem icons on a 24-unit grid, a 1.6-unit stroke and a pill for Next. File tiles take 6rem each. The drop prompt uses 5vw within 2–3rem and review columns wrap below 12rem.
+- Use opaque muted ink for 1px interactive boundaries and primary ink for focus. The outline offset is 3px. Corner mark width is 5vw within 3.25–4.5rem. Keep a 0.5rem gap to the composer, cap it at 28rem and reserve 14rem for controls. Stack at 40rem. The request field stops growing at 32svh or 10rem. Use 2.75rem minimum height for sound, microphone and Next, 1.15rem icons on a 24-unit grid, a 1.6-unit stroke and a pill for Next. File tiles take 6rem each. The drop prompt uses 5vw within 2–3rem. Show up to three tiles and three preview headings. The expanded file and notice lists scroll within 32svh.
+- Use the greeting as the timing unit. Sheets fade over 540ms and controls over 270ms. The spinner turns in 900ms. The request spotlight lasts up to three beats (8100ms), then sound takes two (5400ms). Focus or interaction pauses the timer. Next advances and Escape dismisses. Reduced motion keeps the guide manual. Completion or failure ends it immediately. Use an 80% black backdrop with inactive menu controls at 25% opacity.
 - The figure uses an 18 × 9 em drawing area, a 3 em label margin on each side and a maximum width of 24rem. Scale labels from a 16-unit em. Use 1px axes and 1.6px paths. Split the opening animation duration equally over the paths. With reduced motion, show the complete figure immediately. Schematics use the same 3 em grid unit and stroke, compress empty grid lines and allow horizontal scrolling within large diagrams. The animation reveals components in order.
 
 ## Verification and withdrawal
 
-Run `npm run check`. On a fresh demo server, open [the browser check](http://127.0.0.1:3000/check) for keyboard, photo, retry and comparison checks. Run it separately from manual study because the demo uses one local learner. Native camera and speech support depend on the device. See [ADR-0134](../../docs/decisions/0134-guided-activities.md) for rollback.
+Run `npm run check` and the [desktop storage and backup checks](../../scripts/desktop/README.md#manual-verification). Native camera and speech support depend on the device. Follow the [withdrawal plan](../../docs/decisions/0139-guided-continuity.md#alternatives-and-withdrawal) to keep existing lesson and grade records readable.
 
 ## Browser checks
 

@@ -1,6 +1,7 @@
 // Initial upload, ADR-0050 and ADR-0085. Core owns the sequence, including
 // validation before publication. The host supplies file and review interfaces.
 import { z } from "zod";
+import { activityText, normalized } from "../activity-text.js";
 import type { LlmClient } from "../llm/llm.js";
 import { CourseMap } from "../map/types.js";
 import { loadTunables, type Tunables } from "../tunables/tunables.js";
@@ -10,7 +11,7 @@ import type { UploadedDocument } from "./document.js";
 import { inferSyllabus } from "./emergent-syllabus.js";
 import { extractLectureItems } from "./lecture-items.js";
 import { checkLinks, proposeLinks } from "./links.js";
-import { mergeLectureItems, type Embedder, type MergeRecord } from "./merge.js";
+import { mergeLectureItems, type Embedder, type MergeRecord, type MergeResult } from "./merge.js";
 import { readPastPaper, type PaperResult } from "./past-papers.js";
 import { STEP_CONTRACTS, type CheckpointedStep } from "./step-contracts.js";
 import { readSyllabus, type Syllabus } from "./syllabus.js";
@@ -35,13 +36,26 @@ export interface ExtractedCourse {
 }
 
 export type ExtractionStep =
-  "classify" | "syllabus" | "items" | "merge" | "links" | "validate" | "papers";
+  "classify" | "syllabus" | "items" | "merge" | "links" | "validate" | "infer" | "papers";
 
 export interface ExtractionOptions {
   tunables?: Tunables;
-  /** Use the local embedder (ADR-0073). Tests can use the label shortlist alone. */
+  /** Use the local embedder (ADR-0073). Null uses the label shortlist alone. */
   embedder?: Embedder | null;
+  /** Ask before using only labels if the local model fails. Otherwise propagate the failure. */
+  confirmLabelMerge?: () => Promise<boolean>;
   progress?: (step: ExtractionStep) => void | Promise<void>;
+  fileProgress?: (
+    step: "classify" | "items",
+    completed: number,
+    total: number,
+  ) => void | Promise<void>;
+  /** A submitted app upload can proceed without editors for file metadata or inferred topics. */
+  automatic?: boolean;
+  /** Missing and duplicate numbers are advisory in automatic mode. */
+  onGaps?: (gaps: Gap[]) => void;
+  /** Plain lecture and syllabus headings only, after selection. */
+  overview?: (titles: string[]) => void | Promise<void>;
   /** The web adapter returns edits in upload order. Never accept new file names. */
   confirmFiles?: (choices: FileChoice[], gaps: Gap[]) => Promise<unknown>;
   confirmInferred?: (syllabus: Syllabus) => Promise<boolean>;
@@ -58,6 +72,66 @@ export interface ExtractionOptions {
 
 /** Only fixed guidance is safe to display. Never forward an underlying model error. */
 export class CourseInputError extends Error {}
+
+// A preview is optional. Drop unsuitable headings without rejecting a course.
+// Never use a file name, description, item, quote or question as a substitute.
+function courseOverview(
+  documents: UploadedDocument[],
+  send: NonNullable<ExtractionOptions["overview"]>,
+) {
+  const fileNames = new Set(documents.map((doc) => normalized(doc.name.replace(/\.[^.]*$/, ""))));
+  const marking =
+    /\b(?:answers?(?: *keys?)?|solutions?|rubrics?|criteria|distractors?|correct *option|mark(?:ing)? *schemes?)\b/i;
+  const personal =
+    /\b(?:student(?: *id)?|name|e[- ]?mail|phone|professor|lecturer|contact|author)\b/i;
+  let previous: string[] = [];
+  return async (titles: string[]) => {
+    const seen = new Set<string>();
+    const labels: string[] = [];
+    for (const title of titles) {
+      if (
+        typeof title !== "string" ||
+        !/\p{L}/u.test(title) ||
+        /[^\p{L}\p{M}\p{N} ()&’',:–—-]/u.test(title) ||
+        !activityText.safeParse(title).success
+      )
+        continue;
+      const key = normalized(title);
+      if (seen.has(key) || fileNames.has(key) || marking.test(key) || personal.test(key)) continue;
+      seen.add(key);
+      labels.push(title.trim());
+    }
+    if (labels.length === previous.length && labels.every((s, i) => previous[i] === s)) return;
+    previous = labels;
+    await send(labels);
+  };
+}
+
+async function mergeWithReview(
+  { embedder, confirmLabelMerge }: ExtractionOptions,
+  merge: (embedder: Embedder | null) => Promise<MergeResult>,
+) {
+  if (!embedder || !confirmLabelMerge) return merge(embedder ?? null);
+  // Only an embedding failure can take this path. Embedding runs before
+  // any paid judgements. Never retry a judge or checkpoint failure here.
+  const unavailable = new Error("Local comparison model unavailable");
+  const local: Embedder = {
+    async embed(texts) {
+      try {
+        return await embedder.embed(texts);
+      } catch {
+        throw unavailable;
+      }
+    },
+  };
+  try {
+    return await merge(local);
+  } catch (error) {
+    if (error !== unavailable) throw error;
+  }
+  if ((await confirmLabelMerge()) !== true) throw new CourseInputError("Upload cancelled.");
+  return merge(null);
+}
 
 export async function extractMap(
   llm: LlmClient,
@@ -116,10 +190,15 @@ export async function extractMap(
   }
 
   await options.progress?.("classify");
+  let sorted = 0;
   const classified = await Promise.all(
-    documents.map((doc) =>
-      step("classify", [doc, settings], () => classifyDocument(llm, doc, tunables)),
-    ),
+    documents.map(async (doc) => {
+      const result = await step("classify", [doc, settings], () =>
+        classifyDocument(llm, doc, tunables),
+      );
+      await options.fileProgress?.("classify", ++sorted, documents.length);
+      return result;
+    }),
   );
   const choices = classified.map(({ fileName, kind, number, year }) => ({
     fileName,
@@ -127,6 +206,12 @@ export async function extractMap(
     number,
     year,
   }));
+  if (options.automatic)
+    options.onGaps?.(
+      findGaps(classified).filter(
+        (gap) => gap.kind === "missing-number" || gap.kind === "duplicate-number",
+      ),
+    );
   const files = options.confirmFiles
     ? FileChoice.array()
         .length(documents.length)
@@ -136,38 +221,64 @@ export async function extractMap(
     throw new CourseInputError("Confirm each uploaded file in order.");
   }
   const byName = new Map(documents.map((doc) => [doc.name, doc]));
-  const selected = (kind: DocumentKind) => files.filter((file) => file.kind === kind);
-  const lectures = selected("lecture").sort((a, b) => {
+  const selected = <K extends DocumentKind>(kind: K) =>
+    files.filter((file): file is FileChoice & { kind: K } => file.kind === kind);
+  function numbered(a: FileChoice, b: FileChoice) {
     if (a.number === null) return b.number === null ? 0 : 1;
     return b.number === null ? -1 : a.number - b.number;
-  });
-  if (!lectures.length) throw new CourseInputError("Include at least one lecture.");
-  if (selected("syllabus").length > 1) throw new CourseInputError("Select only one syllabus.");
-  if (selected("past-paper").some((paper) => paper.year === null)) {
-    throw new CourseInputError("Supply an exam year for each past paper.");
   }
-  if (selected("mark-scheme").length || selected("supervision").length) {
-    throw new CourseInputError(
-      "Mark schemes and supervision sheets are not supported yet. Exclude them to continue.",
-    );
+  // Prefer instructional material as the surviving source for duplicates.
+  // Never count a scheme as another paper or guess which paper it marks.
+  const materials = [
+    ...selected("lecture").sort(numbered),
+    ...selected("supervision").sort(numbered),
+    ...selected("mark-scheme"),
+  ];
+  if (!materials.length) {
+    // The automatic path has no editor to override a misclassification.
+    // Replaying the same rejected choices would make Retry ineffective.
+    if (options.automatic) for (const key of used) await options.checkpoints?.delete(key);
+    throw new CourseInputError("Include lecture notes, a supervision sheet or a mark scheme.");
+  }
+  const outlines = selected("syllabus");
+  if (!options.automatic) {
+    if (outlines.length > 1) throw new CourseInputError("Select only one syllabus.");
+    if (selected("past-paper").some((paper) => paper.year === null))
+      throw new CourseInputError("Supply an exam year for each past paper.");
   }
 
   await options.progress?.("syllabus");
-  const outline = selected("syllabus")[0];
+  const overview =
+    (options.automatic || options.confirmFiles) &&
+    options.overview &&
+    courseOverview(documents, options.overview);
+  const titlesByFile = new Map(
+    classified.filter((f) => f.kind === "lecture").map((f) => [f.fileName, f.title]),
+  );
+  const headings = materials.map(({ fileName, kind }) =>
+    kind === "lecture" ? [titlesByFile.get(fileName) ?? ""] : [],
+  );
+  await overview?.(headings.flat());
+  // If several outlines compete, infer from the actual content instead of
+  // silently attributing the entire course to the first uploaded syllabus.
+  const outline = outlines.length === 1 ? outlines[0] : undefined;
   let syllabus: Syllabus | null = null;
   if (outline) {
     const doc = byName.get(outline.fileName)!;
     syllabus = await step("syllabus", [doc], () => readSyllabus(llm, doc));
+    headings.push(syllabus.topics.map((topic) => topic.title));
+    await overview?.(headings.flat());
   }
 
   await options.progress?.("items");
+  let processed = 0;
   const extracted = await Promise.all(
-    lectures.map((lecture) => {
-      const doc = byName.get(lecture.fileName)!;
+    materials.map(async ({ fileName, kind }, index) => {
+      const doc = byName.get(fileName)!;
       const topics = syllabus?.topics ?? [];
       // Check before storing, so a rejected reply is asked for again.
-      return step("items", [doc, topics], async () => {
-        const lecture = await extractLectureItems(llm, doc, topics);
+      const result = await step("items", [doc, topics, kind, !!options.automatic], async () => {
+        const lecture = await extractLectureItems(llm, doc, topics, kind, options.automatic);
         const grouped = new Set(lecture.sections.flatMap((s) => s.itemIds));
         if (
           lecture.ungrounded.length ||
@@ -175,11 +286,19 @@ export async function extractMap(
           lecture.sections.some((s) => s.firstPage > s.lastPage || s.lastPage > doc.pages.length)
         ) {
           throw new CourseInputError(
-            "Lecture passages or section references could not be verified. Check the files and retry.",
+            "Source passages or section references could not be verified. Check the files and retry.",
           );
         }
         return lecture;
       });
+      await options.fileProgress?.("items", ++processed, materials.length);
+      if (overview && kind === "lecture") {
+        for (const section of result.sections) {
+          if (section.itemIds.length) headings[index]!.push(section.title);
+        }
+        await overview(headings.flat());
+      }
+      return result;
     }),
   );
   const uncoveredSections = await checked(() => {
@@ -191,38 +310,49 @@ export async function extractMap(
       }
       for (const item of lecture.items) {
         if (ids.has(item.id))
-          throw new CourseInputError("Item IDs overlap. Rename the lecture files and retry.");
+          throw new CourseInputError("Item IDs overlap. Rename the files and retry.");
         ids.add(item.id);
       }
     }
     if (!ids.size)
-      throw new CourseInputError("No lecture items were found. Check the files and retry.");
+      throw new CourseInputError(
+        materials.every((f) => f.kind === "lecture")
+          ? "No lecture items were found. Check the files and retry."
+          : "No study material was found. Add notes or worked problems.",
+      );
     return uncovered;
   });
   await options.progress?.("merge");
-  const embedder = options.embedder ?? null;
-  const merged = await step("merge", [extracted, settings, embedder !== null], () =>
-    mergeLectureItems(llm, embedder, extracted, tunables),
+  const merged = await mergeWithReview(options, (embedder) =>
+    step("merge", [extracted, settings, embedder !== null], () =>
+      mergeLectureItems(llm, embedder, extracted, tunables),
+    ),
   );
-  const items = merged.lectures.flatMap((lecture) => lecture.items);
+  // A sparse answer key may have no transferable method. It stays in the
+  // coverage log and must never create a fabricated topic.
+  const teaching = merged.lectures.filter((source) => source.items.length);
+  const items = teaching.flatMap((lecture) => lecture.items);
   await options.progress?.("links");
-  const proposed = await step("links", [merged.lectures], () => proposeLinks(llm, merged.lectures));
+  const proposed = await step("links", [teaching], () => proposeLinks(llm, teaching));
   await options.progress?.("validate");
-  const { edges, learnTogether, log } = checkLinks(merged.lectures, proposed);
+  const { edges, learnTogether, log } = checkLinks(teaching, proposed);
 
   // The fallback needs the checked links, so finish step 1 here (ADR-0050).
   if (!syllabus) {
-    const inputs = [merged.lectures, edges, settings];
+    await options.progress?.("infer");
+    const inputs = [teaching, edges, settings];
     const inferred = await step("inferred-syllabus", inputs, () =>
-      inferSyllabus(llm, merged.lectures, edges, tunables),
+      inferSyllabus(llm, teaching, edges, tunables),
     );
     syllabus = inferred.syllabus;
-    // Keep an inferred syllabus only once the student accepts it. A declined,
+    // Interactive clients can reject the outline. A declined,
     // cancelled or unanswered one is inferred again on retry, not replayed.
     const forget = () => options.checkpoints?.delete(keyFor("inferred-syllabus", inputs));
     let accepted: boolean;
     try {
-      accepted = (await options.confirmInferred?.(structuredClone(syllabus))) === true;
+      accepted = options.confirmInferred
+        ? (await options.confirmInferred(structuredClone(syllabus))) === true
+        : options.automatic === true;
     } catch (error) {
       // Keep the host's reason (e.g. "Upload cancelled.") if forgetting also fails.
       await Promise.resolve(forget()).catch(() => {});

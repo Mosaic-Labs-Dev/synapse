@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
+import { type Activity, readActivity, recentLimit } from "../activity.js";
 import { markingResultSchema, type MarkingResult } from "../marking/result.js";
 import type { IrtQuestion } from "../model/irt.js";
 import { Question, questionForChat, QuestionSpec } from "../queue/types.js";
@@ -7,6 +8,7 @@ import { AttemptStore } from "./attempt-store.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
 type Pending = { token: string; spec: QuestionSpec; difficulty: number; activity?: string };
+type Lesson = Exclude<Activity, { criteria: string }>;
 type Review = {
   itemId: string;
   score: number;
@@ -32,6 +34,43 @@ function checkedSpec(input: unknown, difficulty: number): QuestionSpec {
 function digest(spec: QuestionSpec, difficulty: number, activity?: string): string {
   const fields = activity === undefined ? [spec, difficulty] : [spec, difficulty, activity];
   return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
+}
+
+// Bind the entire private record to this particular presentation. Replaying a
+// lesson must never expose the target key, learner guidance or earlier turns.
+function lessonDigest(
+  learner: string,
+  course: string,
+  token: string,
+  study: boolean,
+  count: number,
+  item: string,
+  raw: string,
+) {
+  return createHash("sha256")
+    .update(JSON.stringify([learner, course, token, study, count, item, raw]))
+    .digest("hex");
+}
+
+function readLesson(raw: string, study: boolean, itemId: string) {
+  try {
+    const { attempt, lessons, instruction } = readActivity(raw);
+    if ("criteria" in attempt || (!study && (lessons || instruction !== undefined)))
+      throw new PracticeConflict();
+    const { kind, prompt, visual } = attempt;
+    // Keep each lesson bound to its own item even if a later request
+    // redirects to a different topic before the next assessment.
+    const turns = study
+      ? [
+          ...(lessons ?? []),
+          { itemId, kind, prompt, ...(instruction ? { instruction } : {}) },
+        ].slice(-recentLimit)
+      : undefined;
+    return { kind, turns, view: { kind, prompt, ...(visual ? { visual } : {}) } };
+  } catch {
+    // Neither JSON nor schema errors may include fragments of the record.
+    throw new PracticeConflict("Invalid pending lesson");
+  }
 }
 
 function parsePrivateJson(text: unknown): unknown {
@@ -143,6 +182,124 @@ export class PracticeStore {
     return this.current()?.pending;
   }
 
+  /** Read the next turn and the history it follows from one SQLite snapshot.
+   * An omitted study mode is the legacy assessment-only route. */
+  resume(continuation?: string, study?: boolean) {
+    return this.transaction(() => {
+      const pending = this.pending();
+      const history = pending ? [] : this.history();
+      const lesson = this.lesson(history.length);
+      if (
+        (lesson && (pending || lesson.study !== study)) ||
+        (continuation !== undefined && continuation !== lesson?.continuation)
+      )
+        throw new PracticeConflict("Lesson changed");
+      return { pending, history, lesson };
+    }, "BEGIN");
+  }
+
+  private lesson(expectedCount: number) {
+    const row = this.db
+      .prepare(
+        `SELECT id, item_id, study, answer_count, activity, lesson_digest
+         FROM pending_lessons WHERE learner_id = ? AND course_digest = ?`,
+      )
+      .get(this.learnerId, this.course);
+    if (!row) return undefined;
+    const { id: continuation, item_id: itemId, activity } = row;
+    const study = row.study === 1;
+    if (
+      typeof continuation !== "string" ||
+      typeof itemId !== "string" ||
+      typeof activity !== "string" ||
+      row.answer_count !== expectedCount ||
+      row.lesson_digest !==
+        lessonDigest(
+          this.learnerId,
+          this.course,
+          continuation,
+          study,
+          expectedCount,
+          itemId,
+          activity,
+        )
+    )
+      throw new PracticeConflict("Lesson changed");
+    return { continuation, study, itemId, ...readLesson(activity, study, itemId) };
+  }
+
+  // Compare again under the writer lock after generation. A different writer
+  // may have replaced the lesson without changing the number of answers.
+  private advance(expectedCount: number, continuation?: string) {
+    const progress = this.db
+      .prepare(
+        `SELECT COUNT(answer_id) AS count, COALESCE(MAX(position) + 1, 0) AS position
+         FROM practice_questions WHERE learner_id = ? AND course_digest = ?`,
+      )
+      .get(this.learnerId, this.course)!;
+    if (progress.count !== expectedCount) throw new PracticeConflict("Practice history changed");
+    const lesson = this.lesson(expectedCount);
+    if (lesson?.continuation !== continuation) throw new PracticeConflict("Lesson changed");
+    if (lesson) {
+      const removed = this.db
+        .prepare(
+          "DELETE FROM pending_lessons WHERE learner_id = ? AND course_digest = ? AND id = ?",
+        )
+        .run(this.learnerId, this.course, lesson.continuation);
+      if (!removed.changes) throw new PracticeConflict("Lesson changed");
+    }
+    return { lesson, position: progress.position! };
+  }
+
+  publishLesson(
+    activity: Lesson,
+    itemId: string,
+    expectedCount: number,
+    previous: { continuation: string } | undefined,
+    instruction: string,
+    study: boolean,
+  ) {
+    return this.transaction(() => {
+      const { lesson } = this.advance(expectedCount, previous?.continuation);
+      if (this.pending() || (lesson && lesson.study !== study)) throw new PracticeConflict();
+      const token = uuidv7();
+      const now = utcNow();
+      // The current prompt is part of the window, so keep only the preceding
+      // C97 - 1 lessons. The original guided mode discards requests after use.
+      const raw = JSON.stringify(
+        study
+          ? {
+              attempt: activity,
+              ...(instruction ? { instruction } : {}),
+              ...(lesson?.turns ? { lessons: lesson.turns.slice(1 - recentLimit) } : {}),
+            }
+          : activity,
+      );
+      this.db
+        .prepare(
+          `INSERT INTO pending_lessons
+             (id, learner_id, course_digest, study, answer_count, item_id,
+              activity, lesson_digest, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          token,
+          this.learnerId,
+          this.course,
+          Number(study),
+          expectedCount,
+          itemId,
+          raw,
+          lessonDigest(this.learnerId, this.course, token, study, expectedCount, itemId, raw),
+          now,
+          now,
+        );
+      const stored = this.lesson(expectedCount);
+      if (stored?.continuation !== token) throw new PracticeConflict();
+      return stored;
+    });
+  }
+
   private current() {
     const rows = this.db
       .prepare(
@@ -171,16 +328,12 @@ export class PracticeStore {
     difficulty: number,
     expectedCount: number,
     activity?: string,
+    continuation?: string,
   ): Pending {
-    return this.write(() => {
-      const progress = this.db
-        .prepare(
-          `SELECT COUNT(answer_id) AS count, COALESCE(MAX(position) + 1, 0) AS position
-           FROM practice_questions WHERE learner_id = ? AND course_digest = ?`,
-        )
-        .get(this.learnerId, this.course)!;
-      if (progress.count !== expectedCount) throw new PracticeConflict("Practice history changed");
+    return this.transaction(() => {
+      const { position, lesson } = this.advance(expectedCount, continuation);
       const existing = this.pending();
+      if (existing && lesson) throw new PracticeConflict();
       if (existing) return existing;
 
       const spec = checkedSpec(input, difficulty);
@@ -201,7 +354,7 @@ export class PracticeStore {
           token,
           this.learnerId,
           this.course,
-          progress.position!,
+          position,
           sessionId,
           questionId,
           part!.id,
@@ -248,7 +401,7 @@ export class PracticeStore {
   }
 
   save(token: string, answer: string, responseTimeMs: number, mark: MarkingResult): Result {
-    return this.write(() => {
+    return this.transaction(() => {
       const saved = this.result(token);
       if (saved) {
         if (saved.answer !== answer) throw new PracticeConflict("Answer already submitted");
@@ -307,9 +460,9 @@ export class PracticeStore {
   }
 
   // Reserve the writer before checking for races. No model call holds a lock.
-  private write<T>(work: () => T): T {
+  private transaction<T>(work: () => T, begin: "BEGIN" | "BEGIN IMMEDIATE" = "BEGIN IMMEDIATE"): T {
     const nested = this.db.isTransaction;
-    this.db.exec(nested ? "SAVEPOINT practice" : "BEGIN IMMEDIATE");
+    this.db.exec(nested ? "SAVEPOINT practice" : begin);
     try {
       const result = work();
       this.db.exec(nested ? "RELEASE practice" : "COMMIT");

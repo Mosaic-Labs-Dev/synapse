@@ -1,10 +1,9 @@
-import { randomUUID } from "node:crypto";
+import { studyError } from "./study-error.js";
 import type { DatabaseSync } from "node:sqlite";
 import {
   openPractice,
   PracticeConflict,
   type LlmClient,
-  type LessonContext,
   type Store,
   type Tunables,
 } from "@synapse/core";
@@ -21,8 +20,6 @@ export function mountPractice(
   database: () => DatabaseSync,
 ) {
   let busy = false;
-  let lesson:
-    { snapshot: string; context: LessonContext; continuation: string; view: object } | undefined;
   async function load() {
     const data = await store.load("dev");
     return data?.learner.studentId === "dev" ? data : null;
@@ -55,33 +52,18 @@ export function mountPractice(
           const practice = await openPractice(database(), llm, tunables, load, snapshot);
           if (continuation !== undefined && (typeof continuation !== "string" || !continuation))
             return invalid();
-          if (lesson?.snapshot !== snapshot) lesson = undefined;
-          if (lesson && continuation === undefined)
-            return c.json({ ...lesson.view, usedInstruction: false });
-          if (lesson && continuation !== lesson.continuation) throw new PracticeConflict();
-          const next = await practice.guided(instruction.trim(), lesson?.context, study === true);
+          const next = await practice.guided(instruction.trim(), continuation, study === true);
           const view = next.view;
-          lesson = undefined;
           if ("done" in view) return c.json(view);
-          const response = {
+          return c.json({
             ...view,
             usedInstruction: next.usedInstruction,
+            ...(next.continuation ? { continuation: next.continuation } : {}),
             parts: courseParts(view.prompt),
             ...("options" in view && view.options
               ? { optionParts: view.options.map(courseParts) }
               : {}),
-          };
-          if (next.lesson) {
-            const continuation = randomUUID();
-            lesson = {
-              snapshot,
-              context: next.lesson,
-              continuation,
-              view: { ...response, continuation },
-            };
-            return c.json({ ...response, continuation });
-          }
-          return c.json(response);
+          });
         }
         if (action === "practice") {
           const practice = await openPractice(database(), llm, tunables, load, snapshot);
@@ -112,7 +94,9 @@ export function mountPractice(
         });
       } catch (error) {
         if (error instanceof PracticeConflict) return c.text("Course or answer changed.", 409);
-        return c.text("Could not complete practice. Try again.", 503);
+        const hint = studyError(error);
+        if (hint) c.header("X-Vanilla-Recovery", "1");
+        return c.text(hint ?? "Could not complete practice. Try again.", 503);
       } finally {
         busy = false;
       }

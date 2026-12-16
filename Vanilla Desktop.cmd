@@ -49,7 +49,7 @@ echo Extract the whole Vanilla application ZIP before opening Vanilla Desktop.cm
 goto :stop
 :failed
 echo Could not start desktop study. Check the error above. Keep the original course folder.
-echo For browser study use Vanilla Study.cmd in this folder.
+echo Before using Vanilla Study.cmd, check the data folder in scripts\desktop\README.md.
 :stop
 pause
 exit /b 1

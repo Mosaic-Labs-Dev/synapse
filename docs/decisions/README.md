@@ -87,6 +87,8 @@ Read these in order to see how the design got to where it is.
 | [0133](0133-marked-practice.md) | Offer voluntary practice on saved course material | Proposed (pending human review) |
 | [0134](0134-guided-activities.md) | Guide one activity at a time | Proposed (pending human review) |
 | [0138](0138-fresh-course.md) | Teach from a fresh upload and recent study | Proposed (pending human review) |
+| [0139](0139-guided-continuity.md) | Keep a learner's place and distinguish application from recall | Proposed (pending human review) |
+| [0140](0140-automatic-materials.md) | Prepare the course in the background | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |

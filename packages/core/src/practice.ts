@@ -7,7 +7,7 @@ import { completeJson } from "./llm/json.js";
 import type { LlmClient } from "./llm/llm.js";
 import type { Item } from "./map/types.js";
 import { readActivity, activityText } from "./activity.js";
-import { nextActivity, type LessonContext } from "./guided.js";
+import { nextActivity } from "./guided.js";
 import { markChoice } from "./marking/choice.js";
 import { markFreeText } from "./marking/free-text.js";
 import { startingAbility, updateAbility } from "./model/irt.js";
@@ -121,10 +121,12 @@ export async function openPractice(
   async function verify() {
     const current = await load();
     if (!current || practiceSnapshot(current) !== course) throw new PracticeConflict();
+    const accounts = db.prepare("SELECT id FROM learners").all();
+    if (accounts.length !== 1 || accounts[0]?.id !== learner) throw new PracticeConflict();
   }
 
   return {
-    guided(instruction: string, lesson?: LessonContext, study = false) {
+    guided(instruction: string, continuation?: string, study = false) {
       return nextActivity(
         store,
         llm,
@@ -132,15 +134,15 @@ export async function openPractice(
         tunables,
         verify,
         instruction,
-        lesson,
+        continuation,
         study ? { map: data!.map, profile: data!.profile } : undefined,
       );
     },
     async next() {
       await verify();
-      let current = store.pending();
+      const { pending, history } = store.resume();
+      let current = pending;
       if (!current) {
-        const history = store.history();
         const target = nextItem(items, history, tunables);
         if (!target) return { done: true as const };
         const { item, ability } = target;

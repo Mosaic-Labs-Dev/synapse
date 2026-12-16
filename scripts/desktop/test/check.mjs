@@ -4,7 +4,7 @@ import { app } from "electron";
 import assert from "node:assert/strict";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath, URL } from "node:url";
-import { mkdtempSync } from "node:fs";
+import { lstatSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launch } from "../host.mjs";
@@ -39,18 +39,7 @@ app.once("browser-window-created", (_, win) => {
       await xp(
         '(()=>{const files=document.querySelector("#files");const dt=new DataTransfer();dt.items.add(new File(["An odd integer has remainder one after division by two."],"notes.txt"));files.files=dt.files;files.dispatchEvent(new Event("change")); document.querySelector("#course").requestSubmit()})()',
       );
-      for (const phrase of ["Check how", "Check the inferred"]) {
-        await wait(
-          '!document.querySelector("#review").hidden && document.querySelector("#review-title").textContent.includes("' +
-            phrase +
-            '")',
-        );
-        await xp('document.querySelector("#review").requestSubmit()');
-      }
-      await wait('!document.querySelector("#refresh").hidden');
-      await xp(
-        'document.querySelector("#refresh").click();document.querySelector("#next").click()',
-      );
+      assert.equal(await xp('document.querySelector("#review")'), null);
       await wait('document.querySelector("#question").textContent.includes("pairs")');
       await xp('document.querySelector("#next").click()');
       await wait('document.querySelector("#question").textContent.includes("remainder")');
@@ -59,6 +48,9 @@ app.once("browser-window-created", (_, win) => {
       );
       await wait('document.querySelector("#verdict").textContent.includes("✓")');
       assert(!(await xp("document.body.innerText")).includes("fake-test"));
+      for (const name of ["dev.json", "synapse.db"]) {
+        assert(lstatSync(join(app.getPath("userData"), "study", name)).isFile());
+      }
       globalThis.console.log(
         "DESKTOP PASS synthetic file, teaching, check, mark in real Electron with stub transport",
       );

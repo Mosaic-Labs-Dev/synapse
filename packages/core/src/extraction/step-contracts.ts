@@ -6,7 +6,12 @@
 import { z } from "zod";
 import { Classification, CLASSIFY_SYSTEM } from "./classify.js";
 import { INFER_SYLLABUS_SYSTEM, SyllabusNaming } from "./emergent-syllabus.js";
-import { LECTURE_ITEMS_SYSTEM, LectureExtraction } from "./lecture-items.js";
+import {
+  LECTURE_ITEMS_SYSTEM,
+  LectureExtraction,
+  MARK_SCHEME_ITEMS_SYSTEM,
+  SUPERVISION_ITEMS_SYSTEM,
+} from "./lecture-items.js";
 import { LinkReply, LINKS_SYSTEM } from "./links.js";
 import { MERGE_SYSTEM, MergeJudgement } from "./merge.js";
 import {
@@ -34,7 +39,10 @@ const contract = (prompts: string[], replies: z.ZodType[]): StepContract => ({
 export const STEP_CONTRACTS: Record<CheckpointedStep, StepContract> = {
   classify: contract([CLASSIFY_SYSTEM], [Classification]),
   syllabus: contract([SYLLABUS_SYSTEM], [SyllabusContent]),
-  items: contract([LECTURE_ITEMS_SYSTEM], [LectureExtraction]),
+  items: contract(
+    [LECTURE_ITEMS_SYSTEM, SUPERVISION_ITEMS_SYSTEM, MARK_SCHEME_ITEMS_SYSTEM],
+    [LectureExtraction],
+  ),
   merge: contract([MERGE_SYSTEM], [MergeJudgement]),
   links: contract([LINKS_SYSTEM], [LinkReply]),
   "inferred-syllabus": contract([INFER_SYLLABUS_SYSTEM], [SyllabusNaming]),

@@ -3,7 +3,7 @@
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   checkpointKey,
   CLASSIFY_SYSTEM,
@@ -322,6 +322,48 @@ it("recomputes classification and merging when only a tunable changes", async ()
   expect(stepsAsked(again.requests)).toEqual(new Set(["classify", "merge"]));
   expect(result.saved).toEqual(full.saved);
 });
+
+it("keeps a consented label merge separate from a merge with embeddings", async () => {
+  const { llm, documents, replyCount } = geometryCourse();
+  const checkpoints = memoryCheckpoints();
+  const error = new Error("Missing local model");
+  const embedder = { embed: async () => Promise.reject(error) };
+  const confirmLabelMerge = vi.fn(async () => true);
+  const options = { checkpoints, embedder, confirmLabelMerge };
+  // Without a review callback, callers still get the original failure.
+  await expect(run(llm, documents, { checkpoints, embedder })).rejects.toBe(error);
+  const first = await run(llm, documents, options);
+  expect(llm.requests).toHaveLength(replyCount);
+  // The label-only checkpoint still requires consent on a fresh upload
+  // with an embedder. It cannot count as a successful embedded merge.
+  expect((await run(llm, documents, options)).saved).toEqual(first.saved);
+  expect(confirmLabelMerge).toHaveBeenCalledTimes(2);
+  expect((await run(llm, documents, { checkpoints })).saved).toEqual(first.saved);
+  expect(llm.requests).toHaveLength(replyCount);
+});
+
+it.each(["judge", "checkpoint"])(
+  "does not offer label comparison for a %s failure",
+  async (failure) => {
+    const { llm, documents } = geometryCourse();
+    const checkpoints = memoryCheckpoints();
+    const error = new Error("Unavailable");
+    const confirmLabelMerge = vi.fn(async () => true);
+    await expect(
+      run(llm, documents, {
+        checkpoints,
+        embedder: { embed: async (texts) => texts.map(() => [1]) },
+        confirmLabelMerge,
+        progress(step) {
+          if (step !== "merge") return;
+          if (failure === "judge") vi.spyOn(llm, "complete").mockRejectedValueOnce(error);
+          else vi.spyOn(checkpoints, "put").mockRejectedValueOnce(error);
+        },
+      }),
+    ).rejects.toBe(error);
+    expect(confirmLabelMerge).not.toHaveBeenCalled();
+  },
+);
 
 it("recomputes only merging when an embedder becomes available", async () => {
   const full = await baseline();

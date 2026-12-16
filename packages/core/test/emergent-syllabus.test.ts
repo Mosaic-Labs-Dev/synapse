@@ -48,6 +48,20 @@ describe("clusterItems", () => {
 });
 
 describe("inferSyllabus", () => {
+  it.each([{ extra: [] }, { extra: [{ index: 1, title: "L2.pdf", summary: "" }] }])(
+    "avoids filename fallbacks and inherited keys when inferring topics ($#)",
+    async ({ extra }) => {
+      const model = new FakeLlm([
+        JSON.stringify({
+          courseTitle: "Examples",
+          topics: [{ index: 0, title: "Constructor", summary: "" }, ...extra],
+        }),
+      ]);
+      const result = await inferSyllabus(model, lectures, edges, await loadTunables());
+      expect(result.syllabus.topics.map((t) => t.title)).toEqual(["Constructor", "Topic 2"]);
+      expect(result.sections["constructor"]!.flat().sort()).toEqual(["a", "b", "c"]);
+    },
+  );
   it("lets the LLM name the topics only, and tags every item", async () => {
     const llm = new FakeLlm([
       JSON.stringify({

@@ -84,19 +84,105 @@ it("checks edited choices before the next step", async () => {
   expect(llm.requests).toHaveLength(documents.length);
 });
 
-it.each(["mark-scheme", "supervision"])("rejects an unsupported %s after review", async (kind) => {
-  const { llm, documents } = geometryCourse();
-  const save = vi.fn();
-  await expect(
-    extractMap(llm, documents, emptyMap(), {
-      async confirmFiles(choices) {
-        return choices.map((file) => (file.kind === "past-paper" ? { ...file, kind } : file));
+it.each(["mark-scheme", "supervision"])(
+  "reviews a %s but will not publish an unsupported claim",
+  async (kind) => {
+    const { llm, documents } = geometryCourse();
+    const save = vi.fn();
+    const client: LlmClient = {
+      async complete(request) {
+        if (llm.requests.length === documents.length + 3) {
+          return {
+            text: JSON.stringify({
+              sections: [{ title: "Methods", firstPage: 1, lastPage: 1 }],
+              items: [
+                {
+                  slug: "area",
+                  label: "Use square units",
+                  section: 0,
+                  subtopic: "Dimensions",
+                  pages: [1],
+                  sourceQuote: "Multiply a length by a width to give an area in square units.",
+                  exampleQuestion:
+                    "What dimensions would you use to describe the surface area of a cube?",
+                  topicId: null,
+                },
+              ],
+            }),
+          };
+        }
+        return llm.complete(request);
       },
-      save,
-    }),
-  ).rejects.toThrow(/not supported/);
-  expect(llm.requests).toHaveLength(documents.length);
-  expect(save).not.toHaveBeenCalled();
+    };
+    await expect(
+      extractMap(client, documents, emptyMap(), {
+        async confirmFiles(choices) {
+          return choices.map((file) => (file.kind === "past-paper" ? { ...file, kind } : file));
+        },
+        save,
+      }),
+    ).rejects.toThrow(/passages/);
+    expect(llm.requests).toHaveLength(documents.length + 3);
+    expect(save).not.toHaveBeenCalled();
+  },
+);
+
+it("retains a missing exam year as unknown during automatic course setup", async () => {
+  const { llm, documents } = geometryCourse();
+  const save = vi.fn<(course: ExtractedCourse) => Promise<void>>();
+  const client: LlmClient = {
+    async complete(request) {
+      const reply = await llm.complete(request);
+      const data = JSON.parse(reply.text);
+      if (data.kind === "past-paper") data.year = null;
+      return { text: JSON.stringify(data) };
+    },
+  };
+  await extractMap(client, documents, emptyMap(), { automatic: true, save });
+  expect(save.mock.calls[0]![0].papers).toMatchObject([{ year: null, fileName: "Exam.pdf" }]);
+});
+
+it("infers a single outline when multiple syllabus files compete without asking the learner to choose", async () => {
+  const { llm, documents } = geometryCourse();
+  const save = vi.fn<(course: ExtractedCourse) => Promise<void>>();
+  const client: LlmClient = {
+    async complete(request) {
+      if (llm.requests.length === 4) {
+        await llm.complete(request);
+        return {
+          text: JSON.stringify({
+            kind: "syllabus",
+            title: "Old outline",
+            description: "Outline",
+            year: null,
+            number: null,
+            numberEnd: null,
+            confidence: 1,
+            reason: "Title",
+          }),
+        };
+      }
+      if (request.system?.startsWith("You name the topics"))
+        return {
+          text: JSON.stringify({
+            courseTitle: "Geometry",
+            topics: [
+              { index: 0, title: "Areas", summary: "Find an area" },
+              { index: 1, title: "Volumes", summary: "Find a volume" },
+            ],
+          }),
+        };
+      return llm.complete(request);
+    },
+  };
+  await extractMap(
+    client,
+    [...documents, { name: "old.txt", pages: ["Other outline"] }],
+    emptyMap(),
+    { automatic: true, save },
+  );
+  expect(save.mock.calls[0]![0].syllabus.source).toBe("inferred");
+  expect(save.mock.calls[0]![0].files.filter((file) => file.kind === "syllabus")).toHaveLength(2);
 });
 
 it.each([
