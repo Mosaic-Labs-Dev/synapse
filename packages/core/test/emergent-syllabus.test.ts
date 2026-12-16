@@ -71,6 +71,44 @@ describe("inferSyllabus", () => {
     expect(result.crossLectureLinks).toEqual([{ from: "L1.pdf", to: "L2.pdf", count: 1 }]);
   });
 
+  it.each([
+    { direction: "forward", links: [link("i8", "i9"), link("i9", "i10")] },
+    { direction: "reverse", links: [link("i9", "i8"), link("i10", "i9")] },
+  ])("counts $direction links across single- and double-digit positions", async ({ links }) => {
+    const course = Array.from({ length: 11 }, (_, index) => ({
+      fileName: `L${index + 1}.pdf`,
+      items: [item(`i${index}`, "circuits")],
+    }));
+    const topics = course.map((_, index) => ({
+      index,
+      title: index >= 9 ? "Amplifiers" : `Topic ${index}`,
+      summary: "",
+    }));
+    const llm = new FakeLlm([JSON.stringify({ courseTitle: "Electronics", topics })]);
+    const result = await inferSyllabus(llm, course, links, await loadTunables());
+
+    const sent = llm.requests[0]!.messages[0]!.content;
+    expect(sent).toContain("(1 links with lecture 8)");
+    expect(sent).toContain("(1 links with lecture 9)");
+    expect(result.crossLectureLinks.slice(-2)).toEqual([
+      { from: "L9.pdf", to: "L10.pdf", count: 1 },
+      { from: "L10.pdf", to: "L11.pdf", count: 1 },
+    ]);
+    expect(result.syllabus.topics.at(-1)?.lectures).toEqual(["L10.pdf", "L11.pdf"]);
+    expect(result.itemTopics).toMatchObject({ i8: "topic-8", i9: "amplifiers", i10: "amplifiers" });
+  });
+
+  it("ignores missing endpoints, same-lecture links and non-neighbours", async () => {
+    const course = [...lectures, { fileName: "L3.pdf", items: [item("last", "filters")] }];
+    const ignored = [link("missing", "x"), link("a", "missing"), link("x", "y"), link("a", "last")];
+    const llm = new FakeLlm([JSON.stringify({ courseTitle: "Electronics", topics: [] })]);
+    const result = await inferSyllabus(llm, course, ignored, await loadTunables());
+    expect(result.crossLectureLinks.map((pair) => pair.count)).toEqual([0, 0]);
+    const sent = llm.requests[0]!.messages[0]!.content;
+    expect(sent).toContain("(0 links with lecture 0)");
+    expect(sent).toContain("(0 links with lecture 1)");
+  });
+
   it("joins neighbouring lectures the LLM gives the same title", async () => {
     const llm = new FakeLlm([
       JSON.stringify({

@@ -1,7 +1,9 @@
 // Questions, answers and notes from the chat tutor, in the SQLite store
 // (ADR-0069). Every row carries the learner's ID and UTC times.
 
+import { askQuestion, type ChatResult, type ChatTurn } from "./chat-turn.js";
 import type { DatabaseSync } from "node:sqlite";
+import type { QuestionFormat } from "../queue/types.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
 export interface LoggedAnswer {
@@ -38,37 +40,55 @@ export class TutorLog {
   }
 
   /** Records a question shown to the learner; returns its ID. */
-  addQuestion(learnerId: string, prompt: string): string {
+  addQuestion(learnerId: string, prompt: string, format: QuestionFormat = "free-text"): string {
     const id = uuidv7();
     const now = utcNow();
     this.db
       .prepare(
-        "INSERT INTO questions (id, learner_id, format, prompt, source, created_at, updated_at) VALUES (?, ?, 'free-text', ?, 'chat', ?, ?)",
+        "INSERT INTO questions (id, learner_id, format, prompt, source, created_at, updated_at) VALUES (?, ?, ?, ?, 'chat', ?, ?)",
       )
-      .run(id, learnerId, prompt, now, now);
+      .run(id, learnerId, format, prompt, now, now);
     return id;
   }
 
   /** The question most recently shown, if any. */
-  lastQuestion(learnerId: string): { id: string; prompt: string } | null {
+  lastQuestion(learnerId: string): { id: string; prompt: string; format: QuestionFormat } | null {
     const row = this.db
-      .prepare("SELECT id, prompt FROM questions WHERE learner_id = ? ORDER BY id DESC LIMIT 1")
-      .get(learnerId) as { id: string; prompt: string } | undefined;
+      .prepare(
+        "SELECT id, prompt, format FROM questions WHERE learner_id = ? ORDER BY id DESC LIMIT 1",
+      )
+      .get(learnerId) as { id: string; prompt: string; format: QuestionFormat } | undefined;
     return row ?? null;
   }
 
   /**
-   * Saves an answer to a question. The latest question with the same prompt is
-   * reused, or the question is recorded if new. The same answer to the same
-   * question twice in a row is saved once. Returns whether it was saved.
+   * Reuses the latest question with this prompt and, if supplied, format.
+   * Plain replies have no format and can refer to any displayed question.
+   * Saves consecutive identical answers to one question once.
    */
-  addAnswer(learnerId: string, questionPrompt: string, response: string): boolean {
+  addAnswer(
+    learnerId: string,
+    questionPrompt: string,
+    response: string,
+    format?: QuestionFormat,
+  ): boolean {
+    // A chat client may echo only the stem of the question just shown.
+    // Require the numbered choice boundary used by questionForChat.
+    const latest = format === undefined ? this.lastQuestion(learnerId) : null;
+    if (latest?.format === "multiple-choice") {
+      const choices = latest.prompt.lastIndexOf("\n1. ");
+      if (choices > 0 && latest.prompt.slice(0, choices) === questionPrompt) {
+        questionPrompt = latest.prompt;
+      }
+    }
     const known = this.db
       .prepare(
-        "SELECT id FROM questions WHERE learner_id = ? AND prompt = ? ORDER BY id DESC LIMIT 1",
+        `SELECT id FROM questions
+         WHERE learner_id = ? AND prompt = ? AND format = COALESCE(?, format)
+         ORDER BY id DESC LIMIT 1`,
       )
-      .get(learnerId, questionPrompt) as { id: string } | undefined;
-    const questionId = known?.id ?? this.addQuestion(learnerId, questionPrompt);
+      .get(learnerId, questionPrompt, format ?? null) as { id: string } | undefined;
+    const questionId = known?.id ?? this.addQuestion(learnerId, questionPrompt, format);
     const previous = this.db
       .prepare(
         "SELECT question_id, response FROM answers WHERE learner_id = ? ORDER BY id DESC LIMIT 1",
@@ -92,6 +112,11 @@ export class TutorLog {
         "INSERT INTO notes (id, learner_id, item_id, body, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
       )
       .run(uuidv7(), learnerId, itemId, body, now, now);
+  }
+
+  /** Show a new question, or recover a previously completed request (A17). */
+  askQuestion(learnerId: string, turn: ChatTurn): ChatResult {
+    return askQuestion(this.db, this, learnerId, turn);
   }
 
   answers(learnerId: string): LoggedAnswer[] {

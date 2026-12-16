@@ -22,6 +22,19 @@ export function openDatabase(path: string, migrationsDir: string = MIGRATIONS_DI
 
 /** Applies every migration not yet recorded, in number order. Returns the numbers applied. */
 export function migrate(db: DatabaseSync, migrationsDir: string = MIGRATIONS_DIR): number[] {
+  // DROP TABLE can cascade through a parent's children. SQLite ignores changes
+  // to foreign_keys inside a transaction, so suspend it before BEGIN (ADR-0076).
+  if (db.isTransaction) throw new Error("Cannot migrate inside a transaction");
+  const foreignKeys = db.prepare("PRAGMA foreign_keys").get()?.foreign_keys;
+  if (foreignKeys) db.exec("PRAGMA foreign_keys = OFF");
+  try {
+    return applyMigrations(db, migrationsDir);
+  } finally {
+    if (foreignKeys) db.exec("PRAGMA foreign_keys = ON");
+  }
+}
+
+function applyMigrations(db: DatabaseSync, migrationsDir: string): number[] {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -47,9 +60,11 @@ export function migrate(db: DatabaseSync, migrationsDir: string = MIGRATIONS_DIR
         file,
         utcNow(),
       );
+      const violation = db.prepare("PRAGMA foreign_key_check").get();
+      if (violation) throw new Error(`FOREIGN KEY constraint failed in ${violation.table}`);
       db.exec("COMMIT");
     } catch (error) {
-      db.exec("ROLLBACK");
+      if (db.isTransaction) db.exec("ROLLBACK");
       throw new Error(`Migration ${file} failed: ${(error as Error).message}`, { cause: error });
     }
     applied.push(version);

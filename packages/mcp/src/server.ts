@@ -7,6 +7,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { loadOrCreate, type Store, type Tunables, type TutorLog } from "@synapse/core";
 import { statusSummary } from "@synapse/ui";
+import { inlineTokenCss } from "@synapse/ui/inline";
 import { z } from "zod";
 import { registerTutorTools, TUTOR_INSTRUCTIONS } from "./tutor-tools.js";
 
@@ -29,6 +30,14 @@ export function createServer({ store, tunables, tutorLog }: Deps): McpServer {
   );
 
   registerTutorTools(server, tutorLog, tutorLog.localLearner());
+
+  // Static CSS only. Tool responses stay text-only until the widget in #129.
+  server.registerResource(
+    "design-tokens",
+    "synapse://ui/tokens.css",
+    { mimeType: "text/css", description: "Shared Synapse styles with embedded fonts and grain." },
+    (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/css", text: inlineTokenCss() }] }),
+  );
 
   // Reports what the server holds, to check the path from the chat to core and back.
   server.registerTool(
