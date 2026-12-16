@@ -69,8 +69,9 @@ export function runCells(
   const forecast = studyTimeFromTunables(tunables);
   const ids = course.items.map((i) => i.id);
 
-  // Course-level hidden truth: item difficulty, and the selector's noisy
-  // estimate (C4). Run 001 guessed noise SD 0.5; the evidence world uses 1.17.
+  // Draw one difficulty and one estimate per map item, shared across students.
+  // Both noise SDs are scenario assumptions (C41). Question-level error (C4)
+  // remains unverified.
   const world = config.world ?? "evidence";
   const difficultyNoise = world === "evidence" ? EVIDENCE.difficultyNoise : 0.5;
   const courseRandom = seeded(mixSeed(config.seed, 99));
