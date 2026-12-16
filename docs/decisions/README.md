@@ -138,6 +138,8 @@ Read these in order to see how the design got to where it is.
 | [0079](0079-evaluate-question-difficulty.md) | Test a learner-specific correction to generated question difficulty | Proposed (pending human review) |
 | [0081](0081-stated-link-evidence.md) | Cite the target passage for stated prerequisites | Proposed (pending human review) |
 | [0101](0101-simulator-intervals.md) | Compare selector rules with paired intervals over complete paper rotations | Proposed (pending human review) |
+| [0103](0103-text-lesson.md) | Draft a text lesson and its worded check together | Proposed (pending human review) |
+| [0118](0118-lesson-prose.md) | Check decoded prose in generated text lessons | Proposed (pending human review) |
 
 ## Statuses
 
