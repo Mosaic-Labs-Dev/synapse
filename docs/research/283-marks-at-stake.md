@@ -24,9 +24,9 @@ C18's "about half a paper's worth" has no source. Practice sheets are written by
 
 **How they combine with the syllabus prior.** Practice and supervision questions are tagged like a past paper, and their marks per topic count as λ papers' worth of evidence on top of the syllabus prior, with λ = 0.5 (C18):
 
-share_k = (κ·m_k + λ·q_k + Σ_p marks_p,k) ÷ (κ + λ + Σ_p total_p)
+share_k = (κ·m_k + λ·q_k + Σ_p w_p·marks_p,k) ÷ (κ + λ + Σ_p w_p·total_p)
 
-Here q_k is the practice questions' share of marks on topic k (parts tagged to no item are dropped, as for papers in §6), and m_k = 1/K. With no practice questions, λ = 0. This follows C3's order: practice questions first, then the syllabus. The alternative, mixing them into the prior inside κ, needs a mixing weight that has no source. The choice is a judgement call, open for review in [#617](https://github.com/Mosaic-Labs-Dev/vanilla/issues/617).
+All marks here are **shares of one paper**: a paper's full marks total 1, so marks_p,k and total_p are fractions, never printed marks. This is what makes κ and λ "papers' worth". With printed marks (say 100 per paper), κ = 1 would be negligible and the update would act like frequency alone, which fails in §7. w_p = 1, or [B12](../parameters.md#b12) for a paper from before the current syllabus or format. q_k is topic k's share of the **mapped** practice marks: parts tagged to no item are dropped and q is renormalised over the rest, so Σ_k q_k = 1 and matches the λ in the denominator. (Papers get the same correction the other way round, by shrinking total_p, §6.) m_k = 1/K. With no practice questions, λ = 0. This follows C3's order: practice questions first, then the syllabus. The alternative, mixing them into the prior inside κ, needs a mixing weight that has no source. The choice is a judgement call, open for review in [#617](https://github.com/Mosaic-Labs-Dev/vanilla/issues/617).
 
 ## 5. How much past papers move the prior (κ, B12, threshold)
 
@@ -38,9 +38,9 @@ Nothing found sets κ for 1 or 2 papers. Our own backtest (§7) is consistent wi
 
 Tagged items take their share of each part by [C36](../parameters.md#c36) (Accepted). For items in the topic that no past part tagged, ADR-0059 says "an equal slice". The alternatives (weighting by how many items depend on an item, or by lecture position) either double count [ADR-0052](../decisions/0052-prerequisites-carry-value.md)'s prerequisite credit or have no source. Recommend spreading the topic's prior mass **equally over all its items**, tagged or not ([B29](../parameters.md#b29)), team judgement. This is the same Dirichlet update at item level, with the prior split equally among a topic's n_k items. An item i in topic k gets
 
-share_i = (κ·m_k/n_k + λ·q_i + Σ_p marks_p,i) ÷ (κ + λ + Σ_p total_p)
+share_i = (κ·m_k/n_k + λ·q_i + Σ_p w_p·marks_p,i) ÷ (κ + λ + Σ_p w_p·total_p)
 
-where marks_p,i is item i's share of paper p by C36 and q_i its share of the practice questions. Summed over the topic's items, this gives share_k from §4.
+where marks_p,i is item i's share of paper p by C36 (a fraction of that paper's full marks) and q_i its share of the mapped practice marks. Summed over the topic's items, this gives share_k from §4.
 
 Giving the prior mass only to items no part has tagged (the earlier ADR-0059 and B29 wording) fails two ways. An item's share can drop when it is first tagged with a small part. For example, take κ = 1, two topics and five items in the topic, so 0.1 each. One paper puts 0.02 of its marks on item X and nothing else in the topic. X falls to 0.01, while the other four rise to 0.0625. And once every item in a topic is tagged, the prior mass goes to nobody, so the shares no longer sum to 1. Both rules are listed in [#617](https://github.com/Mosaic-Labs-Dev/vanilla/issues/617).
 
@@ -67,13 +67,13 @@ Use two measures for every comparison, each computed on a held-out paper predict
 | **κ = 1** | 0.80 | **−2.18** | −2.43 |
 | κ = 0.5 | 0.80 | −2.19 | −2.50 |
 | κ = 0.25 | 0.80 | −2.22 | −2.63 |
-| Frequency only (κ = 0) | 0.80 | −3.90 | −8.54 |
+| Frequency only (κ = 0) | 0.80 | −∞ | −∞ |
 
 What it shows:
 
 - **Past-paper frequency beats the equal prior** on every fold for both measures. Per-fold covered marks were 0.64, 1.0, 0.83, 0.63 and 0.90 against 0.50.
-- **The prior is needed.** Frequency alone gives a topic that first appears on the next paper a near-zero share. That happened on two folds (log-likelihood −8.5 and −5.2).
-- **Covered marks cannot tell κ values apart**: any κ > 0 keeps the frequency ranking. Log-likelihood is flat from κ = 0.5 to 2 (−2.19 to −2.20), with κ = 1 best by 0.01. This is consistent with κ = 1 but does not fit it.
+- **The prior is needed.** Frequency alone gives a topic that first appears on the next paper a share of exactly zero, so the log-likelihood of that paper is −∞. That happened on two of the five folds. (Any finite figure for κ = 0 depends on an arbitrary floor on the share, so none is reported.)
+- **Covered marks cannot tell κ values apart**: any κ > 0 keeps the frequency ranking. Log-likelihood is flat from κ = 0.5 to 2 (−2.18 to −2.20), with κ = 1 best by 0.01. This is consistent with κ = 1 but does not fit it.
 
 Limits: one course, one exam setter, labels by a language model with no hand check, an inferred syllabus, and only 5 folds. The syllabus and format are assumed unchanged across the six papers, so B12 is not tested. One topic comes from a "model paper" lecture, which may echo recent papers. Evidence: **weak** (our own data, small).
 
