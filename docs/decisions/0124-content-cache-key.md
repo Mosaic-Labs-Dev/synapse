@@ -30,6 +30,8 @@ We will (proposed):
 ## Consequences
 
 - Callers must pass the same instructions, model ID and item content they send to the model, or the cache never hits. A digest is opaque, so a debugging view has to show its inputs separately.
+- Two `prepare` calls for the same key that overlap while generating both call the model and both store an entry; [#604](https://github.com/Mosaic-Labs-Dev/vanilla/issues/604) tracks whether to prevent that.
+- An MCP host may not tell the server which chat model it runs, which the generator version expects. What to pass then is open under [#580](https://github.com/Mosaic-Labs-Dev/vanilla/issues/580).
 - Learner export is not implemented in the store yet; [#590](https://github.com/Mosaic-Labs-Dev/vanilla/issues/590) builds it and must include `content_cache` rows.
 - Rollback: the table is new and nothing else reads it. Withdraw the code through a reviewed PR and add a migration that drops `content_cache`; merged migrations stay as they are.
 

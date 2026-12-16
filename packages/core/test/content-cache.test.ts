@@ -180,11 +180,16 @@ describe("ContentCache", () => {
     const { cache, learner } = setup();
     const easy = cache.put(learner, key, { kind: "question", spec: choice, difficulty: -1 });
     const hard = cache.put(learner, key, { kind: "question", spec: choice, difficulty: 1.5 });
-    expect(cache.find(learner, key)).toMatchObject({ id: easy, difficulty: -1 });
-    expect(cache.list(learner, key).map(({ id, difficulty }) => ({ id, difficulty }))).toEqual([
-      { id: easy, difficulty: -1 },
-      { id: hard, difficulty: 1.5 },
-    ]);
+    // Both entries may share a millisecond, so their order in `list` isn't fixed.
+    const listed = cache.list(learner, key).map(({ id, difficulty }) => ({ id, difficulty }));
+    expect(listed).toHaveLength(2);
+    expect(listed).toEqual(
+      expect.arrayContaining([
+        { id: easy, difficulty: -1 },
+        { id: hard, difficulty: 1.5 },
+      ]),
+    );
+    expect(cache.find(learner, key)).toMatchObject(listed[0]!);
     cache.show(learner, hard);
     expect(cache.list(learner, key).map(({ id }) => id)).toEqual([easy]);
   });
@@ -205,7 +210,12 @@ describe("ContentCache", () => {
     expect(a.difficulty).toBe(0);
     expect(b.difficulty).toBe(1);
     expect(a.id).not.toBe(b.id);
-    expect(cache.list(learner, key).map(({ id }) => id)).toEqual([a.id, b.id]);
+    expect(
+      cache
+        .list(learner, key)
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual([a.id, b.id].sort());
   });
 
   it("leaves the answer key out of the display read", () => {

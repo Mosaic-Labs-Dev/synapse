@@ -190,12 +190,19 @@ export class ContentCache {
     return { id, difficulty, display: display(key.kind, spec) };
   }
 
-  /** The oldest unshown entry for this learner and key, for display. */
+  /**
+   * The first unshown entry for this learner and key in `list` order, for display.
+   * Entries stored in the same millisecond come back in no set order.
+   */
   find(learnerId: string, keyInput: ContentKey): CacheHit | undefined {
     return this.list(learnerId, keyInput)[0];
   }
 
-  /** Every unshown entry for this learner and key, oldest first, so a caller can choose by difficulty. */
+  /**
+   * Every unshown entry for this learner and key, so a caller can choose by difficulty.
+   * Sorted by UUIDv7 `id`, which orders by creation time to the millisecond only: entries
+   * stored in the same millisecond come back in no set order (`uuidv7` in ids.ts).
+   */
   list(learnerId: string, keyInput: ContentKey): CacheHit[] {
     return this.findRows(learnerId, ContentKey.parse(keyInput)).map(hit);
   }
