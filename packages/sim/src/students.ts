@@ -63,10 +63,10 @@ export const EVIDENCE = {
    */
   wrongAnswerShare: 1,
   /**
-   * Scenario assumption (C41, unverified). Adding independent normal noise
-   * with SD 1.17 to a standard normal difficulty implies Pearson 0.6497.
-   * Kolesnikova et al. (2026, arXiv 2605.18562v1) report Spearman ranks in
-   * primary-school maths. The abstract gives no error scale in logits.
+   * Scenario assumption (C41, unverified). Run 002 treated a Spearman rank
+   * correlation of about 0.65 (Kolesnikova et al., arXiv 2605.18562v1)
+   * as Pearson. For unit variance and independent additive noise this gave
+   * sqrt(1 / 0.65^2 - 1) ≈ 1.17. Rank agreement cannot calibrate logit error.
    * See docs/evidence/simulator-run-002-difficulty.md and #73.
    */
   difficultyNoise: 1.17,
