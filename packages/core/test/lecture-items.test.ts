@@ -32,6 +32,44 @@ describe("quoteAppears", () => {
     ).toBe(true);
   });
 
+  it.each([
+    ["<", ">", "≤"],
+    [">", "<", "≥"],
+    ["≤", "≥", "<"],
+    ["≥", "≤", ">"],
+    ["<=", ">=", "<"],
+    [">=", "<=", ">"],
+    ["≮", "≯", "<"],
+    ["≫", "≪", ">"],
+    ["⩽", "⩾", "<"],
+  ])("checks direction and strictness of %s on the cited page", (op, reversed, changed) => {
+    const page = { name: "limits", pages: [`x ${op} 0`, `x ${reversed} 0`] };
+    expect(quoteAppears(`X\n${op}0`, [1], page)).toBe(true);
+    expect(quoteAppears(`x ${reversed} 0`, [1], page)).toBe(false);
+    expect(quoteAppears(`x ${changed} 0`, [1], page)).toBe(false);
+    expect(quoteAppears("x0", [1], page)).toBe(false);
+  });
+
+  it.each([
+    ["<", "≤"],
+    [">", "≥"],
+  ])("recognises a spaced %s= without matching just one half", (op, inclusive) => {
+    const page = { name: "limits", pages: [`x ${op}\n= 0`, `x ${inclusive} 0`] };
+    expect(quoteAppears(`x ${inclusive} 0`, [1], page)).toBe(true);
+    expect(quoteAppears(`x ${op} = 0`, [2], page)).toBe(true);
+    expect(quoteAppears(`x ${op}`, [1], page)).toBe(false);
+    expect(quoteAppears("= 0", [1], page)).toBe(false);
+    expect(quoteAppears("x", [1], page)).toBe(true);
+    expect(quoteAppears(inclusive, [2], page)).toBe(false);
+  });
+
+  it("keeps equality distinct from inequality", () => {
+    const page = { name: "limits", pages: ["x != 0", "x = 0"] };
+    expect(quoteAppears("x ≠ 0", [1], page)).toBe(true);
+    expect(quoteAppears("x = 0", [1], page)).toBe(false);
+    expect(quoteAppears("x != 0", [2], page)).toBe(false);
+  });
+
   it("only looks on the cited pages", () => {
     expect(quoteAppears("law of demand", [3], lecture)).toBe(false);
   });
@@ -43,6 +81,18 @@ describe("checkLectureItems", () => {
     { title: "Elasticity", firstPage: 3, lastPage: 3 },
     { title: "Applications", firstPage: 4, lastPage: 4 },
   ];
+
+  it("flags only the item whose inequality reverses the cited page", () => {
+    const result = checkLectureItems(
+      { name: "Limits.pdf", pages: ["x < 0", "x > 0"] },
+      {
+        sections: [{ title: "Signs", firstPage: 1, lastPage: 2 }],
+        items: [item("correct", 0, [1], "x < 0"), item("reversed", 0, [2], "x < 0")],
+      },
+      new Set(),
+    );
+    expect(result.ungrounded).toEqual(["limits-reversed"]);
+  });
 
   it("builds items with source pointers and flags ungrounded quotes and empty sections", () => {
     const result = checkLectureItems(

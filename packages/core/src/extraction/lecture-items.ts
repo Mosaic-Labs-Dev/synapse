@@ -145,12 +145,13 @@ export function checkLectureItems(
 }
 
 /**
- * Whether the quote appears on the cited pages. PDF text breaks lines and
- * hyphenates oddly, so compare letters and digits only, ignoring case.
+ * Check for a fragment on a cited page, allowing for PDF layout and ligatures.
+ * A match alone cannot establish that the page supports a claim (ADR-0081).
  */
 export function quoteAppears(quote: string, pages: number[], lecture: UploadedDocument): boolean {
   const needle = normalise(quote);
-  if (needle.length === 0) return false;
+  // Preserve the requirement for text or a digit, even when symbols survive.
+  if (!/[\p{L}\p{N}]/u.test(needle) && !needle.includes(LIGATURE)) return false;
   return pages.some((p) => normalise(lecture.pages[p - 1] ?? "").includes(needle));
 }
 
@@ -167,8 +168,15 @@ function normalise(text: string): string {
       // eslint-disable-next-line no-control-regex -- matching control characters is the point
       .replace(/[\u0000-\u0008\u000e-\u001f]/g, LIGATURE)
       .replace(/ffi|ffl|ff|fi|fl/g, LIGATURE)
+      // Keep each comparison in one character so a fragment ending in "<"
+      // cannot match the start of "<=", even when a PDF wraps between signs.
+      .replace(/<\s*=/g, "≤")
+      .replace(/>\s*=/g, "≥")
+      .replace(/!\s*=/g, "≠")
+      // Keep Unicode math symbols (Sm) so less common pairs like ≮ and ≯
+      // also stay distinct.
       // eslint-disable-next-line no-control-regex -- keeps the ligature marker
-      .replace(/[^\p{L}\p{N}\u0001]+/gu, "")
+      .replace(/[^\p{L}\p{N}\p{Sm}\u0001]+/gu, "")
   );
 }
 
