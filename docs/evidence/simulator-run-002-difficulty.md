@@ -2,7 +2,7 @@
 
 **2026-12-16 · Clarification of the “Noise in difficulty estimates” row in [run 002](simulator-run-002.md#what-changed-from-run-001).**
 
-The noise standard deviation of **1.17 logits is a scenario assumption** ([C41](../parameters.md#c41), team judgement, unverified). The reported correlation of about 0.65 follows from that assumption. The cited abstract does not establish a numerical target or measure error on this scale. The original report, results and settings remain available for reproduction.
+The noise standard deviation of **[1.17 logits](../../packages/sim/src/students.ts) is a scenario assumption** ([C41](../parameters.md#c41), team judgement, unverified). The reported correlation of about 0.65 follows from that assumption. The cited abstract reports no numerical target or error on this scale. The original report, results and settings remain available for reproduction.
 
 ## What the simulator implies
 
@@ -31,6 +31,12 @@ These are population values. A finite course can give different sample correlati
 Across the 18 cells in [the reported comparison](simulator-run-002.md#results), [Thompson sampling](../decisions/0053-pick-by-sampling-uncertainty.md) went from zero wins and four losses to ten wins and zero losses. The runs also differed in lesson effects, learning steps, feedback, answer times, fatigue and session endings. The comparison cannot isolate the effect of difficulty noise. The result remains provisional under [ADR-0055](../decisions/0055-simulate-before-shipping-selection-rules.md).
 
 [Issue #73](https://github.com/Mosaic-Labs-Dev/vanilla/issues/73) tracks evidence for the simulated world. Calibrating this setting would require paired reference and estimated difficulties on a common scale for comparable items. [Issue #115](https://github.com/Mosaic-Labs-Dev/vanilla/issues/115) tracks further simulation work.
+
+## Reproducibility check
+
+Compared [the baseline](https://github.com/Mosaic-Labs-Dev/vanilla/tree/5e0318fd246eb2dadae4b4ab73acb3be312b780e) with the comments-only simulator changes in [PR #231](https://github.com/Mosaic-Labs-Dev/vanilla/pull/231) using Node.js 24.22.3. The [synthetic test course](../../packages/sim/test/sim.test.ts) lets us check determinism without the original course files.
+
+Use the `MAP` and `PAPERS` strings as the CLI inputs. Run each world separately with `--seed 3 --students 2 --days 4`, all models and policies, and a fresh output file per run. Each pair of 108-row JSONL files matched byte for byte. This checks that the clarification preserves seeded behaviour on the fixture. The original course experiment was not rerun.
 
 ## Sources checked on 2026-12-16
 

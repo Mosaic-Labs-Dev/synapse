@@ -63,9 +63,11 @@ export const EVIDENCE = {
    */
   wrongAnswerShare: 1,
   /**
-   * LLM difficulty estimates correlate about 0.65 with real difficulty
-   * (Kolesnikova et al. 2026, arXiv 2605.18562). With true SD 1, noise SD
-   * sqrt(1 / 0.65^2 - 1) = 1.17.
+   * Scenario assumption (C41, unverified). Adding independent normal noise
+   * with SD 1.17 to a standard normal difficulty implies Pearson 0.6497.
+   * Kolesnikova et al. (2026, arXiv 2605.18562v1) report Spearman ranks in
+   * primary-school maths. The abstract gives no error scale in logits.
+   * See docs/evidence/simulator-run-002-difficulty.md and #73.
    */
   difficultyNoise: 1.17,
   /**
