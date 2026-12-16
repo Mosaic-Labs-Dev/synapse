@@ -84,6 +84,7 @@ Read these in order to see how the design got to where it is.
 | [0037](0037-runtime-model-bursts.md) | Runtime model: the app runs continuously, the AI works in bursts | Proposed |
 | [0038](0038-untested-items-stay-uncertain.md) | Untested items stay uncertain until they are asked about | Accepted |
 | [0039](0039-per-item-marking.md) | Mark each item within an answer separately | Accepted |
+| [0097](0097-explain-missed-parts.md) | Explain missed rubric parts after marking | Proposed (pending human review) |
 | [0040](0040-show-share-of-items-tested.md) | Show the share of items actually tested | Proposed |
 | [0041](0041-multi-item-to-confirm-single-to-diagnose.md) | Multi-item questions to confirm, single-item questions to diagnose | Proposed |
 | [0042](0042-misconception-distractors.md) | Design each multiple-choice distractor around a misconception | Proposed |
