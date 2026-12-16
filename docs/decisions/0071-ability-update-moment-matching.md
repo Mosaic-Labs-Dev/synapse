@@ -28,6 +28,7 @@
 
 ## Consequences
 
+- **B1 is proposed (pending human review in [#332](https://github.com/Mosaic-Labs-Dev/vanilla/issues/332)).** Keep 1.5 logits at C13 = 1 as an **unverified** comparator before topic sharing. The [sensitivity study](../research/286-initial-uncertainty.md) finds different minima under different simulated assumptions. Calibration requires later answers from the same student. Revisit the width when the topic layer changes what the prior must cover. The refit threshold [C17](../parameters.md#c17) remains unset.
 - One rule handles multiple choice, free text and partial credit.
 - Cheap: 81 likelihood evaluations per answer, and the same grid gives the expected chance correct over our uncertainty, which the selector needs.
 - The grid ignores the 0.0000002% of prior mass beyond 6 standard deviations, which is negligible.
