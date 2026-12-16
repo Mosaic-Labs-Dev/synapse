@@ -1,0 +1,19 @@
+export interface StatusCounts {
+  items: number;
+  edges: number;
+  queuedQuestions: number;
+  tunables: number;
+}
+
+function count(value: number, noun: string): string {
+  return `${value} ${noun}${value === 1 ? "" : "s"}`;
+}
+
+/** Plain text for the development page and text-only chat clients. */
+export function statusSummary({ items, edges, queuedQuestions, tunables }: StatusCounts): string {
+  return (
+    `The map has ${count(items, "item")} and ${count(edges, "link")}. ` +
+    `The queue holds ${count(queuedQuestions, "question")}. ` +
+    `The server has ${count(tunables, "tunable")}.`
+  );
+}

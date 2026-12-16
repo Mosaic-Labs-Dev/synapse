@@ -128,7 +128,11 @@ export async function mergeLectureItems(
     const keptIds = new Set(kept.map((k) => k.id));
     const ordered = lecture.items.filter((it) => keptIds.has(it.id));
     pool.push(...ordered);
-    result.push({ fileName: lecture.fileName, items: ordered });
+    result.push({
+      fileName: lecture.fileName,
+      items: ordered,
+      ungrounded: lecture.ungrounded?.filter((id) => keptIds.has(id)),
+    });
   }
   return { lectures: result, merges, judged };
 }

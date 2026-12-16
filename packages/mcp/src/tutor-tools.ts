@@ -4,13 +4,45 @@
 // (#52). Everything is saved in the SQLite store (ADR-0069).
 
 import type { McpServer } from "@modelcontextprotocol/server";
-import type { TutorLog } from "@synapse/core";
+import { QuestionSpec, questionForChat, type TutorLog } from "@synapse/core";
 import { z } from "zod";
+
+// A serialized spec must never bypass the safe display projection as plain text.
+const plainQuestion = z
+  .string()
+  .regex(/\S/)
+  .refine((value) => {
+    const text = value.trim();
+    if (!text.startsWith("{")) return true;
+    try {
+      JSON.parse(text);
+      return false;
+    } catch {
+      // Literal braces in mathematics and code are still ordinary text.
+      return true;
+    }
+  }, "Send a question object directly instead of a JSON string");
+
+const questionInput = z
+  .union([plainQuestion, QuestionSpec], {
+    error(issue) {
+      // The SDK otherwise collapses a missing object field to "Invalid input".
+      if (issue.code !== "invalid_union") return;
+      const path = issue.errors[1]?.find((e) => e.path.length)?.path.join(".");
+      return path
+        ? `Missing or invalid question.${path}`
+        : "Expected a plain question or question object";
+    },
+  })
+  .describe(
+    "MCP clients may show tool arguments. Use plain text including any choices to hide the answer key and rubric. Send a structured spec as an object.",
+  );
 
 /** Sent to the chat model when it connects, so it uses these tools for quizzing. */
 export const TUTOR_INSTRUCTIONS =
   "Synapse is the learner's tutor. Whenever the user asks to be quizzed, tested, revised or " +
   "tutored on any subject, use these tools instead of searching memory or past chats. " +
+  "Clients may show tool arguments. Use plain text with any choices to hide the answer key and rubric. " +
   "Loop: (1) in a new chat, call get_learner_record; (2) call ask_question with exactly ONE " +
   "question and show the learner that question; they answer in the chat box (typing, voice or " +
   "a photo); (3) when the learner replies, give at most two sentences of feedback, then call " +
@@ -29,7 +61,7 @@ export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: 
         "the previous question as previousAnswer: that is how it gets saved. In a new chat, call " +
         "get_learner_record first.",
       inputSchema: z.object({
-        question: z.string().describe("The single question to ask"),
+        question: questionInput,
         previousAnswer: z
           .string()
           .optional()
@@ -46,20 +78,21 @@ export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: 
     async ({ question, previousAnswer, note }) => {
       // Saving rides on the next question, so it doesn't depend on the model
       // remembering a separate record_answer call (ChatGPT skipped it in testing).
+      const { prompt, format } = questionForChat(question);
       const previous = log.lastQuestion(learnerId);
       if (previousAnswer && previous) log.addAnswer(learnerId, previous.prompt, previousAnswer);
       if (note) log.addNote(learnerId, note);
-      log.addQuestion(learnerId, question);
+      log.addQuestion(learnerId, prompt, format);
       return {
         content: [
           {
             type: "text",
             text:
-              `Question to show the learner: "${question}". When they answer, give brief feedback, ` +
+              `Question to show the learner: "${prompt}". When they answer, give brief feedback, ` +
               "then call ask_question again with their answer as previousAnswer.",
           },
         ],
-        structuredContent: { question },
+        structuredContent: { question: prompt },
       };
     },
   );
@@ -71,10 +104,11 @@ export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: 
       description:
         "Save the learner's answer to a question. Use this for the last answer of a session; " +
         "otherwise pass the answer to ask_question as previousAnswer.",
-      inputSchema: z.object({ question: z.string(), answer: z.string() }),
+      inputSchema: z.object({ question: questionInput, answer: z.string() }),
     },
     async ({ question, answer }) => {
-      const saved = log.addAnswer(learnerId, question, answer);
+      const { prompt, format } = questionForChat(question);
+      const saved = log.addAnswer(learnerId, prompt, answer, format);
       return { content: [{ type: "text", text: saved ? "Answer saved." : "Already saved." }] };
     },
   );
