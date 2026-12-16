@@ -2,6 +2,7 @@
 // chat retry policy. Here every submission is a distinct attempt.
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import { markingResultSchema, type MarkingResult } from "../marking/result.js";
 import { RubricPart } from "../queue/types.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
@@ -115,6 +116,29 @@ export class AttemptStore {
          WHERE learner_id = ? AND question_id = ? ORDER BY item_id`,
       )
       .all(learnerId, questionId) as (RubricPart & { id: string })[];
+  }
+
+  /** Resolve the marker's item IDs within this question only (ADR-0074).
+   * Leave whole-answer confidence, points and time absent unless supplied. */
+  addMarkedAttempt(
+    learnerId: string,
+    input: Omit<NewAttempt, "partMarks">,
+    result: MarkingResult,
+  ): string {
+    const data = attempt.omit({ partMarks: true }).parse(input);
+    const parts = this.rubricParts(learnerId, data.questionId);
+    const ids = new Map(parts.map(({ itemId, id }) => [itemId, id]));
+    const marking = markingResultSchema({
+      itemIds: [...ids.keys()],
+      rubric: parts.map(({ id: _id, ...part }) => part),
+    }).parse(result);
+    return this.addAttempt(learnerId, {
+      ...data,
+      partMarks: marking.parts.map(({ itemId, ...mark }) => ({
+        rubricPartId: ids.get(itemId)!,
+        ...mark,
+      })),
+    });
   }
 
   /** Save the answer and all supplied parts together, also inside an outer transaction. */

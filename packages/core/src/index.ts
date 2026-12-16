@@ -6,6 +6,7 @@ export * from "./queue/types.js";
 export { markingResultSchema, type MarkingResult } from "./marking/result.js";
 
 export * from "./store/store.js";
+export { openStudyStore } from "./store/study-store.js";
 export { MemoryStore } from "./store/memory-store.js";
 export { JsonFileStore } from "./store/json-file-store.js";
 

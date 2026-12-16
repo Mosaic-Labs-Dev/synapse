@@ -17,11 +17,7 @@ export function emptyStudentData(studentId: string): StudentData {
   return { map: emptyMap(), learner: emptyLearnerRecord(studentId), queue: [] };
 }
 
-/**
- * Where student data lives. Front ends pick an implementation:
- * MemoryStore for tests, JsonFileStore for local development.
- * Storage for the remote server is #9.
- */
+/** Whole-record API retained for tests and the legacy JSON format. */
 export interface Store {
   /** Returns the student's data, or null if we have none. */
   load(studentId: string): Promise<StudentData | null>;
@@ -31,6 +27,9 @@ export interface Store {
 }
 
 /** Loads the student's data, or starts them with an empty record. */
-export async function loadOrCreate(store: Store, studentId: string): Promise<StudentData> {
+export async function loadOrCreate(
+  store: Pick<Store, "load">,
+  studentId: string,
+): Promise<StudentData> {
   return (await store.load(studentId)) ?? emptyStudentData(studentId);
 }
