@@ -16,6 +16,7 @@
         aria-label="Private note until you leave this page"
       ></textarea>
     </div>
+    <button id="practice" type="button" hidden>Marked practice</button>
     <a class="quiet" href="/status" target="_blank" rel="noopener">Server status</a>
   </div>
   <button type="button" id="sound" role="switch" aria-checked="false">
@@ -41,11 +42,25 @@
 
 <section id="examples" class="sheet" hidden aria-labelledby="question">
   <h1 id="question" tabindex="-1"></h1>
+  <div id="practice-consent" hidden>
+    Your model receives course excerpts and answers. Charges may apply. Answers and marks are saved
+    locally. Use the logo to return to self-check.
+  </div>
   <div class="entry" id="response">
-    <textarea id="answer" rows="1" aria-labelledby="question" enterkeyhint="next"></textarea>
+    <textarea
+      id="answer"
+      rows="1"
+      aria-labelledby="question"
+      aria-describedby="message"
+      enterkeyhint="next"
+    ></textarea>
   </div>
   <div id="comparison" hidden>
     <p id="attempt"></p>
+    <div id="mark-result" hidden tabindex="-1">
+      <strong id="verdict"></strong>
+      <div id="feedback"></div>
+    </div>
     <figure>
       <figcaption class="quiet" id="citation"></figcaption>
       <blockquote id="quote" tabindex="-1"></blockquote>

@@ -1,4 +1,4 @@
-import { courseExamples, emptyMap, type Store } from "@synapse/core";
+import { practiceSnapshot, courseExamples, emptyMap, type Store } from "@synapse/core";
 import { courseParts } from "@synapse/ui/course";
 import type { Hono } from "hono";
 
@@ -40,6 +40,7 @@ export function mountCourseReview(app: Hono, store: Store) {
       try {
         const data = await store.load("dev");
         if (data && data.learner.studentId !== "dev") return c.text("Course unavailable.", 409);
+        if (data) c.header("X-Vanilla-Course", practiceSnapshot(data));
         const examples = courseExamples("dev", data?.map ?? emptyMap());
         const result = read(examples);
         if (!result) return c.text("Course changed. Reopen this course.", 409);

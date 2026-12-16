@@ -23,7 +23,7 @@ export function mountCourseAssets(app: Hono) {
   });
 }
 
-export function coursePage(state: "new" | "saved" | "offline" | "unavailable") {
+export function coursePage(state: "new" | "saved" | "offline" | "unavailable", practice = false) {
   return html`<!doctype html>
     <html lang="en">
       <head>
@@ -45,14 +45,23 @@ export function coursePage(state: "new" | "saved" | "offline" | "unavailable") {
         </main>
         <script type="module">
           import { mountCourse } from "/course.mjs";
+          let snapshot;
           async function post(action, data) {
             const response = await fetch("/api/course/" + action, {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                "Content-Type": "application/json",
+                ...(snapshot ? { "X-Vanilla-Course": snapshot } : {}),
+              },
               body: JSON.stringify(data),
             });
             if (response.status === 409) return { changed: true };
             if (!response.ok) throw new Error("Course unavailable");
+            if (action === "example") {
+              const current = response.headers.get("X-Vanilla-Course");
+              if (snapshot && snapshot !== current) return { changed: true };
+              snapshot = current;
+            }
             return response.json();
           }
           mountCourse(document.querySelector("[data-course]"), {
@@ -73,6 +82,13 @@ export function coursePage(state: "new" | "saved" | "offline" | "unavailable") {
               }
             },
             next: (after) => post("example", { after }),
+            ...(${practice ? "true" : "false"}
+              ? {
+                  practice: () => post("practice", { consent: true }),
+                  mark: (token, answer, responseTimeMs) =>
+                    post("mark", { consent: true, token, answer, responseTimeMs }),
+                }
+              : {}),
             compare: (token, answer) => post("compare", { token, answer }),
           });
           document.getElementById("loading").hidden = true;

@@ -1,8 +1,16 @@
 // Run from the repository root with Node and tsx. See ../COURSE.md.
 // The sample server has no upload writer, filesystem store, key or live provider.
 import { serve } from "@hono/node-server";
-import { env } from "node:process";
-import { emptyMap, emptyStudentData, extractMap, loadTunables, MemoryStore } from "@synapse/core";
+import { geometryProvider } from "./geometry-practice.mjs";
+import { env, argv } from "node:process";
+import {
+  emptyMap,
+  emptyStudentData,
+  openDatabase,
+  extractMap,
+  loadTunables,
+  MemoryStore,
+} from "@synapse/core";
 import { geometryCourse } from "../../core/test/fixtures/geometry/course.ts";
 import { createApp } from "../src/app.ts";
 
@@ -10,7 +18,14 @@ const store = new MemoryStore();
 const { documents, llm } = geometryCourse();
 const map = await extractMap(llm, documents, emptyMap(), { embedder: null });
 await store.save({ ...emptyStudentData("dev"), map });
-const app = createApp({ store, llm: null, tunables: await loadTunables() });
+const demo = argv.includes("--practice");
+const db = demo ? openDatabase(":memory:") : null;
+const app = createApp({
+  store,
+  llm: demo ? geometryProvider() : null,
+  tunables: await loadTunables(),
+  ...(db ? { practiceDb: () => db } : {}),
+});
 
 async function checkCourse() {
   const { document, KeyboardEvent, Event, MutationObserver } = globalThis;

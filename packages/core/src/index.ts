@@ -65,3 +65,6 @@ export { selectNext, type Framing, type Selection } from "./selector/select.js";
 export * from "./selector/score.js";
 export { storedCourseItems } from "./selector/stored-items.js";
 export * from "./selector/pacing.js";
+
+export { openPractice, practiceSnapshot } from "./practice.js";
+export { PracticeConflict } from "./db/practice-store.js";

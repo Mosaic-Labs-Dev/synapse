@@ -179,6 +179,11 @@ body:has([data-course]) {
 [data-course] .preferences a {
   display: inline-block;
 }
+[data-course] #practice {
+  min-height: 2.75rem;
+  margin-right: 1rem;
+  text-decoration: underline;
+}
 [data-course] #sound {
   position: absolute;
   top: 0;
@@ -274,6 +279,19 @@ body:has([data-course]) {
 [data-course] #attempt {
   font-style: italic;
   overflow-wrap: anywhere;
+}
+[data-course] #mark-result {
+  margin-top: 0.5rem;
+  scroll-margin-top: calc(var(--top) + 5rem);
+}
+[data-course] #feedback {
+  white-space: pre-wrap;
+}
+[data-course] #verdict {
+  color: light-dark(maroon, salmon);
+}
+[data-course] #verdict.correct {
+  color: light-dark(darkgreen, lightgreen);
 }
 [data-course] figure {
   margin-top: 2rem;

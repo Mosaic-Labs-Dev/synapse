@@ -4,6 +4,7 @@ export function mountCourse(root, host) {
   const win = doc.defaultView;
   const get = (id) => root.querySelector("#" + id);
   const settings = get("settings");
+  const practice = get("practice");
   const sound = get("sound");
   const note = get("note");
   const answer = get("answer");
@@ -16,9 +17,11 @@ export function mountCourse(root, host) {
   const listen = (element, type, fn) =>
     element.addEventListener(type, fn, { signal: events.signal });
   let screen;
-  let mode = "load";
-  let token;
-  let busy = false;
+  // One in-memory draft per mode. Switching never starts or repeats a request.
+  const review = { mode: "load" };
+  const marked = { mode: "consent", prompt: "Marked practice" };
+  let current = review;
+  let startedAt;
   let stopSpeech;
   let timer;
 
@@ -182,11 +185,6 @@ export function mountCourse(root, host) {
     show("upload");
     focus(get("files"));
   }
-  function clearComparison() {
-    answer.value = "";
-    get("comparison").hidden = true;
-    for (const id of ["attempt", "citation", "quote"]) get(id).replaceChildren();
-  }
   function display(element, text, parts) {
     if (!parts) {
       element.textContent = text;
@@ -203,98 +201,183 @@ export function mountCourse(root, host) {
       }),
     );
   }
-  function finish(text) {
-    clearComparison();
-    question.textContent = text;
-    mode = "end";
-    next.hidden = true;
-    get("response").hidden = true;
-    if (!settings.open) focus(question);
-  }
-  function explain(text) {
-    message.textContent = text;
-    if (!settings.open) focus(question);
+  function showComparison(result) {
+    const mark = get("mark-result");
+    const verdict = get("verdict");
+    const feedback = get("feedback");
+    get("comparison").hidden = !result;
+    mark.hidden = !result || current !== marked;
+    for (const element of [get("attempt"), verdict, feedback, get("citation"), get("quote")]) {
+      element.replaceChildren();
+    }
+    get("quote").closest("figure").hidden = current === marked && result?.score === 1;
+    if (!result) return;
+    get("attempt").textContent = current.draft;
+    if (current === marked) {
+      const correct = result.score === 1;
+      verdict.classList.toggle("correct", correct);
+      verdict.textContent = correct
+        ? "✓ Correct"
+        : result.score > 0
+          ? "Partly correct"
+          : "Incorrect";
+      if (!correct) display(feedback, result.feedback, result.parts);
+    }
+    get("citation").textContent =
+      result.fileName +
+      " · " +
+      (result.pages.length === 1 ? "p. " : "pp. ") +
+      result.pages.join(", ");
+    display(get("quote"), result.quote, current === marked ? result.quoteParts : result.parts);
   }
 
-  async function advance() {
-    if (busy || mode === "end") return;
+  function render() {
+    const { mode, prompt, parts, result, draft, busy, changed, status } = current;
+    const writing = mode === "write";
+    win.scrollTo(0, 0);
+    practice.textContent = current === marked ? "Ungraded self-check" : "Marked practice";
+    display(question, prompt ?? "", parts);
+    get("practice-consent").hidden = mode !== "consent";
+    if (mode === "consent") question.setAttribute("aria-describedby", "practice-consent");
+    else question.removeAttribute("aria-describedby");
+    get("response").hidden = !writing;
+    answer.value = draft ?? "";
+    answer.readOnly = !!busy || !!changed;
+    showComparison(result);
+    message.textContent = status ?? "";
+    get("restart").hidden = !changed;
+    next.hidden = !!changed || mode === "end";
+    next.disabled = !!busy;
+    next.textContent = mode === "review" ? "Review again" : "Next";
+    if (writing) {
+      resize(answer);
+      if (current === marked && !answer.readOnly) startedAt = win.performance.now();
+    }
+    if (settings.open) return;
+    if (writing && !changed) focus(answer);
+    else if (result && !changed) get(current === marked ? "mark-result" : "quote").focus();
+    else focus(question);
+  }
+
+  function finish(text) {
+    current.mode = "end";
+    current.prompt = text;
+    render();
+  }
+
+  // Count time with the marked question open, excluding other modes and provider waits.
+  function saveDraft() {
+    if (current.mode !== "write") return;
+    current.draft = answer.value;
+    if (startedAt !== undefined) {
+      marked.elapsed += win.performance.now() - startedAt;
+      startedAt = undefined;
+    }
+  }
+  listen(practice, "click", () => {
+    if (practice.hidden) return;
     stopListening();
-    const comparing = mode === "write";
-    if (comparing && !answer.value.trim()) {
+    saveDraft();
+    settings.open = false;
+    current = current === review ? marked : review;
+    render();
+  });
+
+  async function advance() {
+    const session = current;
+    if (session.busy || session.changed || session.mode === "end") return;
+    stopListening();
+    const submitting = session.mode === "write";
+    if (submitting && !answer.value.trim()) {
       message.textContent = "Try an answer first.";
       focus(answer);
       return;
     }
-    busy = true;
+    saveDraft();
+    session.busy = true;
     next.disabled = true;
     answer.readOnly = true;
-    message.textContent = comparing ? "Opening the passage…" : "Opening your course…";
+    const grading = session === marked;
+    session.status = grading
+      ? submitting
+        ? "Marking your answer…"
+        : "Preparing a question…"
+      : submitting
+        ? "Opening the passage…"
+        : "Opening your course…";
+    message.textContent = session.status;
     try {
-      const result = await (comparing ? host.compare(token, answer.value) : host.next(token));
-      if (events.signal.aborted) return;
-      message.textContent = "";
-      if (result.changed) {
-        mode = "end";
-        next.hidden = true;
-        get("restart").hidden = false;
-        explain(
-          comparing
-            ? "Course changed. Copy your answer before reopening."
-            : "Course changed. Reopen to continue.",
-        );
-        return;
-      }
-      win.scrollTo(0, 0);
-      if (comparing) {
-        get("response").hidden = true;
-        get("comparison").hidden = false;
-        get("attempt").textContent = answer.value;
-        get("citation").textContent =
-          result.fileName +
-          " · " +
-          (result.pages.length === 1 ? "p. " : "pp. ") +
-          result.pages.join(", ");
-        display(get("quote"), result.quote, result.parts);
-        mode = "read";
-        if (!settings.open) get("quote").focus();
-      } else if (result.done) {
-        finish(token ? "That’s the last example." : "No examples with a source passage yet.");
-        if (token) {
-          next.hidden = false;
-          next.textContent = "Review again";
-          token = undefined;
-          mode = "load";
+      const { token, draft } = session;
+      let result;
+      if (grading && submitting) {
+        // Repeating the same submission after a lost reply preserves its original timing.
+        if (session.submitted?.answer !== draft) {
+          session.submitted = { answer: draft, elapsed: session.elapsed };
         }
+        result = await host.mark(token, draft, session.submitted.elapsed);
+      } else if (grading) {
+        result = await host.practice();
       } else {
-        token = result.token;
-        display(question, result.prompt, result.parts);
-        next.textContent = "Next";
-        clearComparison();
-        get("response").hidden = false;
-        message.textContent = "Ungraded self-check";
-        mode = "write";
-        resize(answer);
-        answer.readOnly = false;
-        if (!settings.open) focus(answer);
+        result = await (submitting ? host.compare(token, draft) : host.next(token));
+      }
+      if (events.signal.aborted) return;
+      session.status = "";
+      if (result.changed) {
+        session.changed = true;
+        session.status = submitting
+          ? "Course changed. Copy your answer before reopening."
+          : "Course changed. Reopen to continue.";
+      } else if (submitting) {
+        session.result = result;
+        session.mode = "read";
+      } else if (result.done) {
+        session.mode = !grading && token ? "review" : "end";
+        session.prompt = grading
+          ? "No more marked questions available."
+          : token
+            ? "That’s the last example."
+            : "No examples with a source passage yet.";
+        session.parts =
+          session.token =
+          session.draft =
+          session.result =
+          session.submitted =
+            undefined;
+      } else {
+        session.mode = "write";
+        session.prompt = result.prompt;
+        session.parts = result.parts;
+        session.token = result.token;
+        session.draft = "";
+        session.result = undefined;
+        session.submitted = undefined;
+        session.elapsed = 0;
+        session.status = grading ? "Marked practice" : "Ungraded self-check";
       }
     } catch {
-      message.textContent = "Couldn’t open the course. Try again.";
-      if (comparing && !settings.open) focus(answer);
+      session.status = grading
+        ? submitting
+          ? "Couldn’t confirm your mark. Try again."
+          : "Couldn’t prepare a question. Try again."
+        : "Couldn’t open the course. Try again.";
     } finally {
-      next.disabled = false;
-      answer.readOnly = mode === "end";
-      busy = false;
+      session.busy = false;
+      if (!events.signal.aborted && current === session) render();
     }
   }
 
+  function study() {
+    show("examples");
+    practice.hidden = !host.practice;
+    get("response").hidden = true;
+    advance();
+  }
   const refresh = get("refresh");
   if (refresh)
     listen(refresh, "click", (event) => {
       if (refresh.getAttribute("href") !== "/") return;
       event.preventDefault();
-      show("examples");
-      get("response").hidden = true;
-      advance();
+      study();
     });
   listen(next, "click", advance);
   listen(get("continue"), "click", startUpload);
@@ -318,11 +401,11 @@ export function mountCourse(root, host) {
       introduce,
       win.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1550 : 2700,
     );
+  } else if (root.dataset.course === "saved") {
+    study();
   } else {
     show("examples");
-    get("response").hidden = true;
-    if (root.dataset.course === "saved") advance();
-    else finish("Couldn’t open your saved course. Check local storage.");
+    finish("Couldn’t open your saved course. Check local storage.");
   }
   return () => {
     events.abort();
