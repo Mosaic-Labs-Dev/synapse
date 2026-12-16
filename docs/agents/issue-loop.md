@@ -63,7 +63,7 @@ Follow [red-team.md](red-team.md). Post the table on the PR. Every row ends as f
 
 ## 8. Hand off
 
-- Mark the PR ready for review. Don't merge it: it merges into `dev` once another account approves it.
+- Mark the PR ready for review. Don't merge it: once the red team has passed it, its checks are green and another account has approved it, the person you work for or a maintainer merges it into `dev`.
 - Post the report from AGENTS.md on the issue.
 - Start the next issue from the latest `dev`, never from your last branch.
 

@@ -36,7 +36,7 @@ The full version is [docs/agents/issue-loop.md](docs/agents/issue-loop.md). In s
 5. **Build** on a branch from the latest `dev`, with the PR against `dev`, in the shared core unless the work is genuinely about one platform.
 6. **Verify.** `npm run check` passes locally. Tests cover the acceptance criteria in the issue.
 7. **Red-team the PR.** Run the review in [docs/agents/red-team.md](docs/agents/red-team.md) on your own diff and post its table on the PR. Fix or ticket every finding. When red-team agents are running, they do this once you mark the PR ready.
-8. **Hand off.** Mark the PR ready, comment on the issue in the report format below, and stop. Don't merge your own PR: it merges into `dev` once another account approves it, and a maintainer promotes `dev` to `main`.
+8. **Hand off.** Mark the PR ready, comment on the issue in the report format below, and stop. Don't merge your own PR: once the red team has passed it, its checks are green and another account has approved it, the person you work for or a maintainer merges it into `dev`, and a maintainer promotes `dev` to `main`.
 
 ## Hard rules
 
