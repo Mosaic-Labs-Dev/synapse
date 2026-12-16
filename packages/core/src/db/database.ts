@@ -7,17 +7,49 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
+import { DEFAULT_TUNABLES_PATH, parseTunables, Tunables } from "../tunables/tunables.js";
 import { utcNow } from "./ids.js";
 
 export const MIGRATIONS_DIR = fileURLToPath(new URL("../../migrations/", import.meta.url));
 
+// SQLite can bypass its busy handler when two readers try to promote their
+// locks. Only retry the WAL transition, before any application writes (ADR-0083).
+function enableWal(db: DatabaseSync) {
+  const defaults = new Tunables(parseTunables(readFileSync(DEFAULT_TUNABLES_PATH, "utf8")));
+  const waitMs = defaults.number("C70");
+  const deadline = performance.now() + waitMs;
+  const sleeper = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
+  const SQLITE_BUSY = 5; // Primary result code in the low byte (A13).
+  for (;;) {
+    try {
+      const row = db.prepare("PRAGMA journal_mode = WAL").get();
+      if (row?.journal_mode !== "wal") throw new Error("Could not enable SQLite WAL mode");
+      break;
+    } catch (error) {
+      const code = (error as { errcode?: number }).errcode;
+      if (code === undefined || (code & 0xff) !== SQLITE_BUSY || performance.now() >= deadline) {
+        throw error;
+      }
+      // Yield for SQLite's initial busy-handler delay (C70), without spinning.
+      Atomics.wait(sleeper, 0, 0, 1);
+    }
+  }
+  // Install the native handler after the WAL switch so the waits cannot stack.
+  db.exec(`PRAGMA busy_timeout = ${waitMs}`);
+}
+
 /** Opens (or creates) the store at `path`, or in memory for ":memory:", and migrates it. */
 export function openDatabase(path: string, migrationsDir: string = MIGRATIONS_DIR): DatabaseSync {
   const db = new DatabaseSync(path);
-  if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
-  db.exec("PRAGMA foreign_keys = ON");
-  migrate(db, migrationsDir);
-  return db;
+  try {
+    if (path !== ":memory:") enableWal(db);
+    db.exec("PRAGMA foreign_keys = ON");
+    migrate(db, migrationsDir);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }
 
 /** Applies every migration not yet recorded, in number order. Returns the numbers applied. */
@@ -27,20 +59,21 @@ export function migrate(db: DatabaseSync, migrationsDir: string = MIGRATIONS_DIR
     name TEXT NOT NULL,
     applied_at TEXT NOT NULL
   ) STRICT`);
-  const done = new Set(
-    (db.prepare("SELECT version FROM schema_migrations").all() as { version: number }[]).map(
-      (r) => r.version,
-    ),
-  );
+  const recorded = db.prepare("SELECT version FROM schema_migrations WHERE version = ?");
   const files = readdirSync(migrationsDir)
     .filter((f) => /^\d{4}_.+\.sql$/.test(f))
     .sort();
   const applied: number[] = [];
   for (const file of files) {
     const version = Number(file.slice(0, 4));
-    if (done.has(version)) continue;
-    db.exec("BEGIN");
+    if (recorded.get(version)) continue;
+    db.exec("BEGIN IMMEDIATE");
     try {
+      // A competing opener may have committed while this connection waited.
+      if (recorded.get(version)) {
+        db.exec("COMMIT");
+        continue;
+      }
       db.exec(readFileSync(`${migrationsDir}/${file}`, "utf8"));
       db.prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)").run(
         version,
@@ -49,7 +82,7 @@ export function migrate(db: DatabaseSync, migrationsDir: string = MIGRATIONS_DIR
       );
       db.exec("COMMIT");
     } catch (error) {
-      db.exec("ROLLBACK");
+      if (db.isTransaction) db.exec("ROLLBACK");
       throw new Error(`Migration ${file} failed: ${(error as Error).message}`, { cause: error });
     }
     applied.push(version);

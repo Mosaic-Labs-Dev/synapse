@@ -5,7 +5,7 @@
 - **Deciders:** Pending [#258](https://github.com/Mosaic-Labs-Dev/vanilla/issues/258)
 - **Supersedes:** None
 - **Superseded by:** None
-- **Parameters:** [C70](../parameters.md#c70)
+- **Parameters:** [A13](../parameters.md#a13), [C70](../parameters.md#c70)
 
 ## Context
 
@@ -15,7 +15,7 @@ Two local processes can open the same file through the [shared store](0069-sqlit
 
 Use a finite SQLite busy timeout for each file connection. Read C70 from the installation defaults before any learner is available. The [5,000 ms used by better-sqlite3](https://github.com/WiseLibs/better-sqlite3/blob/e6f92bfec30f843d9b48f6e68dba9ab170361e7f/docs/api.md#L39) is a starting point for the [Node store](0070-node-sqlite-library.md). Its suitability here is **team judgement, unverified**. Measure contention and latency under [#260](https://github.com/Mosaic-Labs-Dev/vanilla/issues/260).
 
-Retry a busy WAL switch within a bounded wait. SQLite can skip its busy handler when promoting a lock would risk deadlock. Reserve the writer with `BEGIN IMMEDIATE` before checking whether a migration still needs to run. Commit each file and its ledger entry together. Propagate hard errors and close the connection on failed startup.
+Retry a busy WAL switch within a bounded wait. Use [the first SQLite busy delay](https://github.com/sqlite/sqlite/blob/79cb568b7712566fecc287dbf8a2ad515578cc5c/src/main.c#L1770-L1771) between attempts. Apply the native timeout only after the switch, so those two budgets cannot stack for WAL setup. SQLite can skip its busy handler when promoting a lock would risk deadlock. Reserve the writer with `BEGIN IMMEDIATE` before checking whether a migration still needs to run. Commit each file and its ledger entry together. Propagate hard errors and close the connection on failed startup.
 
 ## Alternatives considered
 
