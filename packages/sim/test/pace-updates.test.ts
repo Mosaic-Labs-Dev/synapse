@@ -1,5 +1,6 @@
 import { loadTunables, settingsFromTunables } from "@synapse/core";
 import { describe, expect, it } from "vitest";
+import { EVIDENCE } from "../src/students.js";
 import { estimates, replay, study } from "./pace-updates.js";
 
 describe("synthetic pace comparison (#308)", () => {
@@ -44,10 +45,32 @@ describe("synthetic pace comparison (#308)", () => {
     expect(predict(Math.E, 1).current.forecast).toBeGreaterThan(missing.current.forecast);
   });
 
+  it("rescales each wide draw to preserve the ordinary conditional mean", async () => {
+    const scenarios = await study();
+    const wide = scenarios.find((s) => s.scenario === "wide")!.histories;
+    const held = scenarios.find((s) => s.scenario === "sameMean")!.histories;
+    // E[exp(error)] = exp(variance / 2). B10's historical ordinary variance is 0.09.
+    const ordinaryMean = Math.exp(0.09 / 2);
+    const wideMean = Math.exp(EVIDENCE.timeNoise ** 2 / 2);
+    wide.forEach((history, learner) => {
+      history.forEach(({ minutes }, day) => {
+        const adjusted = held[learner]![day]!.minutes!;
+        expect(adjusted / minutes!).toBeCloseTo(ordinaryMean / wideMean);
+      });
+    });
+  });
+
   it("holds later targets and draws fixed, with reversals only under additive costs", async () => {
     const scenarios = await study();
     const histories = (name: string) => scenarios.find((s) => s.scenario === name)!.histories;
     const ordinary = histories("ordinary");
+    const breakMinutes = (await loadTunables()).get<number[]>("C52")[1]!;
+    ordinary.forEach((history, learner) => {
+      const first = history[0]!.minutes!;
+      expect(histories("interrupted")[learner]![0]!.minutes).toBe(first + breakMinutes);
+      expect(histories("missing")[learner]![0]!.minutes).toBeNull();
+      expect(histories("fluent")[learner]![0]!.minutes).toBe(first * Math.exp(-EVIDENCE.timeNoise));
+    });
     histories("persistent").forEach((history, learner) => {
       const once = histories("fluent")[learner]!;
       expect(history[0]).toEqual(once[0]);
