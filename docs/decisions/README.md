@@ -118,6 +118,7 @@ Read these in order to see how the design got to where it is.
 | [0108](0108-ink-transitions.md) | Keep ink transitions optional | Proposed (pending human review) |
 | [0065](0065-teaching-and-switching-cost-time.md) | Expected time counts teaching, re-teaching and switching topic, so related questions chain | Accepted (first version, pending simulator validation) |
 | [0066](0066-prior-learning-gain-per-format.md) | Learning gain for each question and teaching format depends on the student's current ability, with research-based starting values | Accepted (first version, pending simulator validation) |
+| [0114](0114-programming-assessment.md) | Defer executable programming answers | Proposed |
 | [0067](0067-model-quality-cost-picker.md) | In chat, use the chat's model; with an API key, the student picks a quality and cost tier | Accepted |
 | [0068](0068-local-and-self-hosted-only-for-now.md) | Local and self-hosted only for now; no official hosted server until there is demand | Accepted |
 | [0069](0069-sqlite-store-portable-to-postgres.md) | Store everything in one SQLite file, with conventions that port cleanly to Postgres | Accepted |
