@@ -50,6 +50,13 @@ describe("JSON replies containing Markdown", () => {
     expect(llm.requests[1]!.messages.at(-1)!.content).toMatch(/not valid JSON/);
   });
 
+  it("requests a correction when a heading looks like an unfinished array", async () => {
+    const ambiguous = '[5" diameter]\n```json\n{"sourceQuote":"example"}\n```';
+    const llm = new FakeLlm([ambiguous, json]);
+    expect(await completeJson(llm, { messages: [] }, schema)).toEqual(quote);
+    expect(llm.requests).toHaveLength(2);
+  });
+
   it("rejects a truncated object even when it contains a valid example", () => {
     expect(() => extractJson('{"sourceQuote":"Use ```true``` here"')).toThrow(SyntaxError);
   });
