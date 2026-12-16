@@ -1,0 +1,204 @@
+// Shared study history (ADR-0069, ADR-0076). TutorLog retains its separate
+// chat retry policy. Here every submission is a distinct attempt.
+import type { DatabaseSync } from "node:sqlite";
+import { z } from "zod";
+import { RubricPart } from "../queue/types.js";
+import { utcNow, uuidv7 } from "./ids.js";
+
+export type StudySession = {
+  id: string;
+  startedAt: string;
+  endedAt: string | null;
+};
+
+// Observed values and units follow A11.
+const fraction = z.number().min(0).max(1);
+const partMark = z.strictObject({
+  rubricPartId: z.string(),
+  /** Share of this part's available marks earned (C69). */
+  score: fraction,
+  markingConfidence: fraction.optional(),
+  feedback: z.string().optional(),
+  misconception: z.string().optional(),
+});
+
+const attempt = z.strictObject({
+  sessionId: z.string(),
+  questionId: z.string(),
+  response: z.string(),
+  responseTimeMs: z.number().nonnegative().optional(),
+  /** Awarded points for the whole answer, only when supplied. */
+  marks: z.number().nonnegative().optional(),
+  markingConfidence: fraction.optional(),
+  guessing: z.boolean().optional(),
+  partMarks: z.array(partMark).optional(),
+});
+export type NewAttempt = z.infer<typeof attempt>;
+
+export type StoredAttempt = {
+  id: string;
+  questionId: string;
+  sessionId: string | null;
+  response: string;
+  createdAt: string;
+  responseTimeMs: number | null;
+  marks: number | null;
+  markingConfidence: number | null;
+  guessing: boolean | null;
+};
+
+export type StoredPartMark = {
+  id: string;
+  rubricPartId: string;
+  itemId: string;
+  score: number;
+  markingConfidence: number | null;
+  feedback: string | null;
+  misconception: string | null;
+};
+
+type AttemptRow = Omit<StoredAttempt, "guessing"> & { guessing: 0 | 1 | null };
+
+export class AttemptStore {
+  constructor(private readonly db: DatabaseSync) {}
+
+  startSession(learnerId: string): string {
+    const id = uuidv7();
+    const now = utcNow();
+    this.db
+      .prepare(
+        `INSERT INTO sessions (id, learner_id, started_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+      .run(id, learnerId, now, now, now);
+    return id;
+  }
+
+  endSession(learnerId: string, sessionId: string): void {
+    const now = utcNow();
+    const result = this.db
+      .prepare(
+        `UPDATE sessions SET ended_at = ?, updated_at = ?
+         WHERE learner_id = ? AND id = ? AND ended_at IS NULL`,
+      )
+      .run(now, now, learnerId, sessionId);
+    if (!result.changes) throw new Error("No matching open session");
+  }
+
+  sessions(learnerId: string): StudySession[] {
+    return this.db
+      .prepare(
+        `SELECT id, started_at AS startedAt, ended_at AS endedAt
+         FROM sessions WHERE learner_id = ? ORDER BY started_at, id`,
+      )
+      .all(learnerId) as StudySession[];
+  }
+
+  addRubricPart(learnerId: string, questionId: string, part: RubricPart): string {
+    const { itemId, marks, criteria } = RubricPart.parse(part);
+    const id = uuidv7();
+    const now = utcNow();
+    this.db
+      .prepare(
+        `INSERT INTO rubric_parts
+           (id, learner_id, question_id, item_id, marks, criteria, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(id, learnerId, questionId, itemId, marks, criteria, now, now);
+    return id;
+  }
+
+  rubricParts(learnerId: string, questionId: string): (RubricPart & { id: string })[] {
+    return this.db
+      .prepare(
+        `SELECT id, item_id AS itemId, marks, criteria FROM rubric_parts
+         WHERE learner_id = ? AND question_id = ? ORDER BY item_id`,
+      )
+      .all(learnerId, questionId) as (RubricPart & { id: string })[];
+  }
+
+  /** Save the answer and all supplied parts together, also inside an outer transaction. */
+  addAttempt(learnerId: string, input: NewAttempt): string {
+    const data = attempt.parse(input);
+    const id = uuidv7();
+    const now = utcNow();
+    this.db.exec("SAVEPOINT add_attempt");
+    try {
+      this.db
+        .prepare(
+          `INSERT INTO answers
+             (id, learner_id, question_id, session_id, response, response_time_ms,
+              marks, marking_confidence, guessing, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          id,
+          learnerId,
+          data.questionId,
+          data.sessionId,
+          data.response,
+          data.responseTimeMs ?? null,
+          data.marks ?? null,
+          data.markingConfidence ?? null,
+          data.guessing === undefined ? null : Number(data.guessing),
+          now,
+          now,
+        );
+      if (data.partMarks?.length) {
+        const insert = this.db.prepare(
+          `INSERT INTO answer_part_marks
+             (id, learner_id, question_id, answer_id, rubric_part_id, score,
+              marking_confidence, feedback, misconception, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        );
+        for (const part of data.partMarks) {
+          insert.run(
+            uuidv7(),
+            learnerId,
+            data.questionId,
+            id,
+            part.rubricPartId,
+            part.score,
+            part.markingConfidence ?? null,
+            part.feedback ?? null,
+            part.misconception ?? null,
+            now,
+            now,
+          );
+        }
+      }
+      this.db.exec("RELEASE add_attempt");
+      return id;
+    } catch (error) {
+      this.db.exec("ROLLBACK TO add_attempt; RELEASE add_attempt");
+      throw error;
+    }
+  }
+
+  /** Includes chat history. Missing observations stay null, including unknown guessing flags. */
+  attempts(learnerId: string): StoredAttempt[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id, question_id AS questionId, session_id AS sessionId, response,
+           created_at AS createdAt, response_time_ms AS responseTimeMs,
+           marks, marking_confidence AS markingConfidence, guessing
+         FROM answers WHERE learner_id = ? ORDER BY created_at, id`,
+      )
+      .all(learnerId) as AttemptRow[];
+    return rows.map((row) => ({
+      ...row,
+      guessing: row.guessing === null ? null : Boolean(row.guessing),
+    }));
+  }
+
+  partMarks(learnerId: string, answerId: string): StoredPartMark[] {
+    return this.db
+      .prepare(
+        `SELECT m.id, m.rubric_part_id AS rubricPartId, r.item_id AS itemId, m.score,
+           m.marking_confidence AS markingConfidence, m.feedback, m.misconception
+         FROM answer_part_marks m JOIN rubric_parts r ON r.id = m.rubric_part_id
+         WHERE m.learner_id = ? AND m.answer_id = ? ORDER BY r.item_id`,
+      )
+      .all(learnerId, answerId) as StoredPartMark[];
+  }
+}

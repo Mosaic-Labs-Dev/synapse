@@ -3,12 +3,24 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { MIGRATIONS_DIR, migrate, openDatabase, TutorLog, utcNow, uuidv7 } from "../src/index.js";
+import {
+  AttemptStore,
+  MIGRATIONS_DIR,
+  migrate,
+  openDatabase,
+  TutorLog,
+  utcNow,
+  uuidv7,
+} from "../src/index.js";
 
 function addLearner(db: DatabaseSync) {
   const id = uuidv7();
   const now = utcNow();
-  db.prepare("INSERT INTO learners (id, created_at, updated_at) VALUES (?, ?, ?)").run(id, now, now);
+  db.prepare("INSERT INTO learners (id, created_at, updated_at) VALUES (?, ?, ?)").run(
+    id,
+    now,
+    now,
+  );
   return id;
 }
 
@@ -47,7 +59,9 @@ describe("session and marking migration", () => {
       history.map((row) => ({ ...row, ...missing })),
     );
     expect(log.addAnswer(learner, "New", "Third")).toBe(true);
-    expect(db.prepare("SELECT * FROM answers WHERE response = 'Third'").get()).toMatchObject(missing);
+    expect(db.prepare("SELECT * FROM answers WHERE response = 'Third'").get()).toMatchObject(
+      missing,
+    );
     expect(log.answers(other)).toEqual([expect.objectContaining({ answer: "Second" })]);
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
@@ -66,5 +80,210 @@ describe("session and marking migration", () => {
     expect(db.prepare("SELECT version FROM schema_migrations").all()).toEqual([{ version: 1 }]);
     expect(db.prepare("SELECT * FROM answers ORDER BY id").all()).toEqual(history);
     expect(db.prepare("SELECT name, sql FROM sqlite_schema ORDER BY name").all()).toEqual(schema);
+  });
+});
+
+const part = { itemId: "units", marks: 1, criteria: "Give the correct unit" };
+
+function setup() {
+  const db = openDatabase(":memory:");
+  const log = new TutorLog(db);
+  const learner = log.localLearner();
+  const store = new AttemptStore(db);
+  const sessionId = store.startSession(learner);
+  const questionId = log.addQuestion(learner, "Find the length.");
+  const rubricPartId = store.addRubricPart(learner, questionId, part);
+  const input = {
+    sessionId,
+    questionId,
+    response: "2 cm",
+    partMarks: [{ rubricPartId, score: 0 }],
+  };
+  return { db, log, learner, store, input };
+}
+
+describe("AttemptStore", () => {
+  it("round-trips an open then closed session and distinct results for each item", () => {
+    const { db, learner, store, input } = setup();
+    const { sessionId, questionId } = input;
+    expect(store.sessions(learner)).toEqual([
+      { id: sessionId, startedAt: expect.stringMatching(/Z$/), endedAt: null },
+    ]);
+    const quantity = { itemId: "quantity", marks: 2, criteria: "Find the magnitude" };
+    const quantityId = store.addRubricPart(learner, questionId, quantity);
+    const unitId = input.partMarks[0]!.rubricPartId;
+    expect(store.rubricParts(learner, questionId)).toEqual([
+      { ...quantity, id: quantityId },
+      { ...part, id: unitId },
+    ]);
+
+    const measurements = { responseTimeMs: 1250, marks: 2, markingConfidence: 0.8, guessing: true };
+    const answerId = store.addAttempt(learner, {
+      ...input,
+      ...measurements,
+      partMarks: [
+        {
+          rubricPartId: unitId,
+          score: 0,
+          markingConfidence: 0,
+          misconception: "Wrong unit",
+          feedback: "Use metres",
+        },
+        { rubricPartId: quantityId, score: 1, markingConfidence: 1 },
+      ],
+    });
+    store.endSession(learner, sessionId);
+    expect(store.sessions(learner)[0]?.endedAt).toMatch(/Z$/);
+    expect(store.attempts(learner)).toEqual([
+      {
+        id: answerId,
+        sessionId,
+        questionId,
+        response: input.response,
+        createdAt: expect.stringMatching(/Z$/),
+        ...measurements,
+      },
+    ]);
+    expect(store.partMarks(learner, answerId)).toEqual([
+      {
+        id: expect.any(String),
+        itemId: "quantity",
+        rubricPartId: quantityId,
+        score: 1,
+        markingConfidence: 1,
+        feedback: null,
+        misconception: null,
+      },
+      {
+        id: expect.any(String),
+        itemId: "units",
+        rubricPartId: unitId,
+        score: 0,
+        markingConfidence: 0,
+        feedback: "Use metres",
+        misconception: "Wrong unit",
+      },
+    ]);
+
+    for (const table of ["sessions", "answers", "rubric_parts", "answer_part_marks"]) {
+      expect(db.prepare("SELECT strict FROM pragma_table_list WHERE name = ?").get(table)).toEqual({
+        strict: 1,
+      });
+      for (const row of db.prepare(`SELECT * FROM ${table}`).all()) {
+        expect(row.id).toMatch(
+          /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/,
+        );
+        expect(row.learner_id).toBe(learner);
+        expect(row.created_at).toMatch(/Z$/);
+        expect(row.updated_at).toMatch(/Z$/);
+      }
+    }
+  });
+
+  it("records identical responses as separate attempts and distinguishes zero from missing", () => {
+    const { learner, store, input } = setup();
+    const first = store.addAttempt(learner, input);
+    const zeros = { responseTimeMs: 0, marks: 0, markingConfidence: 0, guessing: false };
+    const next = store.addAttempt(learner, { ...input, ...zeros });
+    expect(first).not.toBe(next);
+    const attempts = store.attempts(learner);
+    expect(attempts).toHaveLength(2);
+    expect(attempts.find((a) => a.id === first)).toMatchObject({
+      responseTimeMs: null,
+      marks: null,
+      markingConfidence: null,
+      guessing: null,
+    });
+    expect(attempts.find((a) => a.id === next)).toMatchObject(zeros);
+    const initialMarks = store.partMarks(learner, first);
+    const laterMarks = store.partMarks(learner, next);
+    expect(initialMarks).toHaveLength(1);
+    expect(laterMarks).toHaveLength(1);
+    expect(initialMarks[0]!.id).not.toBe(laterMarks[0]!.id);
+  });
+
+  it("rejects foreign links and keeps reads and session changes local to one learner", () => {
+    const { db, log, learner, store, input } = setup();
+    const other = addLearner(db);
+    const otherQuestion = log.addQuestion(other, "Another question");
+    const otherSession = store.startSession(other);
+    const otherPart = store.addRubricPart(other, otherQuestion, part);
+    const answer = store.addAttempt(learner, input);
+
+    expect(() =>
+      store.addAttempt(learner, { ...input, questionId: otherQuestion, partMarks: [] }),
+    ).toThrow(/FOREIGN KEY/);
+    expect(() => store.addAttempt(learner, { ...input, sessionId: otherSession })).toThrow(
+      /FOREIGN KEY/,
+    );
+    expect(() => store.addRubricPart(learner, otherQuestion, part)).toThrow(/FOREIGN KEY/);
+    expect(() =>
+      store.addAttempt(learner, {
+        ...input,
+        partMarks: [{ rubricPartId: otherPart, score: 1 }],
+      }),
+    ).toThrow(/FOREIGN KEY/);
+    expect(() => store.endSession(other, input.sessionId)).toThrow(/open session/);
+    expect(store.sessions(other)).toMatchObject([{ id: otherSession }]);
+    expect(store.sessions(learner)).toMatchObject([{ id: input.sessionId, endedAt: null }]);
+    expect(store.attempts(other)).toEqual([]);
+    expect(store.rubricParts(other, input.questionId)).toEqual([]);
+    expect(store.partMarks(other, answer)).toEqual([]);
+    expect(store.attempts(learner)).toHaveLength(1);
+  });
+
+  it("rejects duplicate items, repeated parts and parts from a different question atomically", () => {
+    const { db, log, learner, store, input } = setup();
+    const other = log.addQuestion(learner, "Find the width.");
+    const otherPart = store.addRubricPart(learner, other, part);
+    expect(() => store.addRubricPart(learner, input.questionId, part)).toThrow(/UNIQUE/);
+
+    db.exec("BEGIN");
+    const saved = store.addAttempt(learner, input);
+    for (const rubricPartId of [otherPart, input.partMarks[0]!.rubricPartId, uuidv7()]) {
+      expect(() =>
+        store.addAttempt(learner, {
+          ...input,
+          partMarks: [...input.partMarks, { rubricPartId, score: 1 }],
+        }),
+      ).toThrow(/FOREIGN KEY|UNIQUE/);
+    }
+    db.exec("COMMIT");
+    expect(store.attempts(learner)).toMatchObject([{ id: saved }]);
+    expect(db.prepare("SELECT answer_id FROM answer_part_marks").all()).toEqual([
+      { answer_id: saved },
+    ]);
+  });
+
+  it("rejects invalid observations instead of silently turning NaN into null", () => {
+    const { learner, store, input } = setup();
+    for (const change of [
+      { marks: NaN },
+      { responseTimeMs: -1 },
+      { markingConfidence: 2 },
+      { partMarks: [{ rubricPartId: input.partMarks[0]!.rubricPartId, score: -1 }] },
+    ]) {
+      expect(() => store.addAttempt(learner, { ...input, ...change })).toThrow();
+    }
+    expect(store.attempts(learner)).toEqual([]);
+  });
+
+  it("cascades learner deletion through every new table, retaining another learner's rows", () => {
+    const { db, log, learner, store, input } = setup();
+    store.addAttempt(learner, input);
+    const other = addLearner(db);
+    const questionId = log.addQuestion(other, "Find the width.");
+    const rubricPartId = store.addRubricPart(other, questionId, part);
+    store.addAttempt(other, {
+      questionId,
+      sessionId: store.startSession(other),
+      response: "3 m",
+      partMarks: [{ rubricPartId, score: 1 }],
+    });
+    log.deleteLearner(learner);
+    for (const table of ["sessions", "questions", "answers", "rubric_parts", "answer_part_marks"]) {
+      expect(db.prepare(`SELECT learner_id FROM ${table}`).all()).toEqual([{ learner_id: other }]);
+    }
+    expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   });
 });
