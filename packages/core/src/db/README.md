@@ -22,3 +22,17 @@ Use `AttemptStore` from `@synapse/core` with the same `openDatabase` connection 
 4. Use `attempts(learnerId)` for the history, including chat answers, and `partMarks(learnerId, answerId)` for one answer's results. Call `endSession(learnerId, sessionId)` when study ends.
 
 On the answer, supply only observed `responseTimeMs`, `marks` (awarded points), `markingConfidence` and `guessing`. Missing fields read back as null. The store does not calculate totals, infer timings or apply a confidence weight. See [A11](../../../../docs/parameters.md#a11) for units and [ADR-0076](../../../../docs/decisions/0076-attempt-ownership.md) for migration and rollback.
+
+## Question reviews
+
+Use `new QuestionReviews(db, learnerId)` with the [checked question path](../questions/README.md).
+`list()` reads that learner's [private review records](../../migrations/0012_question_reviews.sql).
+Each contains a review ID, format, chosen item IDs, UTC creation time and
+[fixed reasons](../questions/question-review.ts). Empty reasons indicate a pass.
+No prompt, key, source, response or provider error is stored. Deleting the learner
+deletes their reviews. A review ID is separate from the question ID assigned
+[on display](generated-questions.md).
+
+Run the review outside a transaction. The store requires a single committed
+insert before releasing a question. It throws if a caller's transaction could
+roll back the review or SQLite ignores the insert.

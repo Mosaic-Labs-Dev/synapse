@@ -18,6 +18,14 @@ export type { LlmClient, LlmMessage, LlmRequest, LlmResponse } from "./llm/llm.j
 export { FakeLlm } from "./llm/fake-llm.js";
 export { generateShortAnswer } from "./questions/short-answer.js";
 export {
+  QuestionDropReason,
+  type CheckedQuestion,
+  generateCheckedShortAnswer,
+  prepareQuestionReview,
+  reviewQuestion,
+} from "./questions/question-review.js";
+export { QuestionReviews } from "./db/question-reviews.js";
+export {
   LessonSpec,
   lessonSpecSchema,
   prepareTextLesson,

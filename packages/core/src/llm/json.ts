@@ -21,6 +21,11 @@ export function extractJson(reply: string): unknown {
   return parseUniqueJson((fenced ? fenced[1]! : reply).trim());
 }
 
+/** Parse a whole reply, including for hosts that deliver it later. */
+export function extractWholeJson(reply: string): unknown {
+  return extractJson(unwrapWholeReply(reply));
+}
+
 /**
  * Sends the request, parses the reply as JSON and validates it with `schema`.
  * If that fails, tells the model what was wrong and tries once more.
@@ -40,7 +45,7 @@ export async function completeJson<T>(
     lastReply = text;
     let parsed: unknown;
     try {
-      parsed = extractJson(options.wholeReply ? unwrapWholeReply(text) : text);
+      parsed = options.wholeReply ? extractWholeJson(text) : extractJson(text);
     } catch {
       lastProblem = "The reply was not valid JSON.";
       messages = retryMessages(request, text, lastProblem);
