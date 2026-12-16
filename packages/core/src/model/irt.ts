@@ -5,6 +5,9 @@ import type { Ability } from "../learner/types.js";
 import type { Question } from "../queue/types.js";
 import type { Tunables } from "../tunables/tunables.js";
 
+/** Stored inputs suffice. Full queue records remain valid, including object literals. */
+export type IrtQuestion = Pick<Question, "id" | "format" | "difficulty" | "options">;
+
 /** What the IRT model needs to know about one question. */
 export interface QuestionParams {
   /** Difficulty on the ability scale, in logits (C4). */
@@ -31,7 +34,10 @@ export function guessingFloor(question: Pick<Question, "format" | "options">): n
 }
 
 /** The IRT parameters of a stored question, with discrimination from C13. */
-export function questionParams(question: Question, tunables: Tunables): QuestionParams {
+export function questionParams(
+  question: Question | IrtQuestion,
+  tunables: Tunables,
+): QuestionParams {
   if (question.difficulty === null) {
     throw new Error(`Question ${question.id} has no difficulty estimate yet (C4)`);
   }
@@ -151,7 +157,7 @@ export function updateAbilityWith(prior: Ability, q: QuestionParams, score: numb
  */
 export function updateAbility(
   prior: Ability,
-  question: Question,
+  question: Question | IrtQuestion,
   score: number,
   tunables: Tunables,
 ): Ability {

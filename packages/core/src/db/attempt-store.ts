@@ -1,3 +1,6 @@
+import type { IrtQuestion } from "../model/irt.js";
+import { generatedQuestion, questionForModel, type QuestionRow } from "./stored-question.js";
+
 // Shared study history (ADR-0069, ADR-0076). TutorLog retains its separate
 // chat retry policy. Here every submission is a distinct attempt.
 import type { DatabaseSync } from "node:sqlite";
@@ -47,6 +50,9 @@ export type StoredAttempt = {
   guessing: boolean | null;
 };
 
+export type NewGeneratedQuestion = z.input<typeof generatedQuestion>;
+export type AttemptWithQuestion = StoredAttempt & { question: IrtQuestion };
+
 export type StoredPartMark = {
   id: string;
   rubricPartId: string;
@@ -61,6 +67,33 @@ type AttemptRow = Omit<StoredAttempt, "guessing"> & { guessing: 0 | 1 | null };
 
 export class AttemptStore {
   constructor(private readonly db: DatabaseSync) {}
+
+  /** Preserve attempts() order and read the questions in the same snapshot. */
+  attemptsWithQuestions(learnerId: string): AttemptWithQuestion[] {
+    this.db.exec("SAVEPOINT read_attempts");
+    try {
+      const history = this.attempts(learnerId);
+      const rows = this.db
+        .prepare(
+          `SELECT id, format, difficulty, options FROM questions
+           WHERE learner_id = ? AND id IN (
+             SELECT question_id FROM answers WHERE learner_id = ?
+           )`,
+        )
+        .all(learnerId, learnerId) as (QuestionRow & { id: string })[];
+      const questions = new Map(rows.map((row) => [row.id, row]));
+      const result = history.map((attempt) => {
+        const row = questions.get(attempt.questionId);
+        if (!row) throw new Error("Missing question for this learner's attempt");
+        return { ...attempt, question: questionForModel(attempt.questionId, row) };
+      });
+      this.db.exec("RELEASE read_attempts");
+      return result;
+    } catch (error) {
+      this.db.exec("ROLLBACK TO read_attempts; RELEASE read_attempts");
+      throw error;
+    }
+  }
 
   startSession(learnerId: string): string {
     const id = uuidv7();
@@ -92,6 +125,29 @@ export class AttemptStore {
          FROM sessions WHERE learner_id = ? ORDER BY started_at, id`,
       )
       .all(learnerId) as StudySession[];
+  }
+
+  /** Record a generated question when shown, together with all its rubric parts. */
+  addGeneratedQuestion(learnerId: string, input: NewGeneratedQuestion): string {
+    const { format, prompt, difficulty, options, rubric } = generatedQuestion.parse(input);
+    const id = uuidv7();
+    const now = utcNow();
+    this.db.exec("SAVEPOINT add_question");
+    try {
+      this.db
+        .prepare(
+          `INSERT INTO questions
+             (id, learner_id, format, prompt, source, difficulty, options, created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'generated', ?, ?, ?, ?)`,
+        )
+        .run(id, learnerId, format, prompt, difficulty, options, now, now);
+      for (const part of rubric) this.addRubricPart(learnerId, id, part);
+      this.db.exec("RELEASE add_question");
+      return id;
+    } catch (error) {
+      this.db.exec("ROLLBACK TO add_question; RELEASE add_question");
+      throw error;
+    }
   }
 
   addRubricPart(learnerId: string, questionId: string, part: RubricPart): string {
