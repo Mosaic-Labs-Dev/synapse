@@ -1,6 +1,6 @@
 # ADR-0085: Save the first completed course from a local web upload
 
-- **Status:** Proposed (pending human review for [#136](https://github.com/Mosaic-Labs-Dev/vanilla/issues/136))
+- **Status:** Proposed (pending human review in [#271](https://github.com/Mosaic-Labs-Dev/vanilla/issues/271))
 - **Date:** 2026-12-16
 - **Deciders:** Pending
 - **Supersedes:** None

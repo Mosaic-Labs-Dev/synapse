@@ -8,6 +8,7 @@ export { markingResultSchema, type MarkingResult } from "./marking/result.js";
 export * from "./store/store.js";
 export { MemoryStore } from "./store/memory-store.js";
 export { JsonFileStore } from "./store/json-file-store.js";
+export { initialCourse } from "./store/initial-course.js";
 
 export * from "./tunables/spec.js";
 export * from "./tunables/tunables.js";
@@ -25,7 +26,7 @@ export * from "./extraction/links.js";
 export * from "./extraction/merge.js";
 export * from "./extraction/emergent-syllabus.js";
 export * from "./extraction/past-papers.js";
-export { extractMap } from "./extraction/extract.js";
+export * from "./extraction/extract.js";
 
 export { openDatabase, migrate, MIGRATIONS_DIR } from "./db/database.js";
 export { uuidv7, utcNow } from "./db/ids.js";
