@@ -24,11 +24,13 @@ export function extractJson(reply: string): unknown {
 /**
  * Sends the request, parses the reply as JSON and validates it with `schema`.
  * If that fails, tells the model what was wrong and tries once more.
+ * Set wholeReply to reject prose and competing blocks around a result.
  */
 export async function completeJson<T>(
   llm: LlmClient,
   request: LlmRequest,
   schema: z.ZodType<T>,
+  options: { wholeReply?: boolean } = {},
 ): Promise<T> {
   let messages = request.messages;
   let lastReply = "";
@@ -38,7 +40,7 @@ export async function completeJson<T>(
     lastReply = text;
     let parsed: unknown;
     try {
-      parsed = extractJson(text);
+      parsed = extractJson(options.wholeReply ? unwrapWholeReply(text) : text);
     } catch {
       lastProblem = "The reply was not valid JSON.";
       messages = retryMessages(request, text, lastProblem);
@@ -50,6 +52,19 @@ export async function completeJson<T>(
     messages = retryMessages(request, text, lastProblem);
   }
   throw new LlmOutputError(lastProblem, lastReply);
+}
+
+function unwrapWholeReply(reply: string): string {
+  const text = reply.trim();
+  // Remove only an outer wrapper. Multiple blocks leave invalid JSON between the fences.
+  const json = /^```(?:json)?([\s\S]*)```$/.exec(text)?.[1]?.trim() ?? text;
+  if (!json.includes("```")) return json;
+
+  // Any remaining fences must be inside JSON strings. Validate before escaping
+  // backticks so extractJson cannot select an example inside a field. Avoid
+  // reserialising the value, which would discard duplicate keys before extraction.
+  JSON.parse(json);
+  return json.replaceAll("`", "\\u0060");
 }
 
 function retryMessages(request: LlmRequest, reply: string, problem: string) {

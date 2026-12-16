@@ -30,5 +30,6 @@ export async function markFreeText(
     llm,
     { system: SYSTEM, messages: [{ role: "user", content }] },
     markingResultSchema(spec),
+    { wholeReply: true },
   );
 }
