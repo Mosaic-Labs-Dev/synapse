@@ -98,6 +98,8 @@ This is the rule most likely to be broken, so it comes first among the design ru
 
 Stop rather than guess. Comment on the issue with what you tried, what's missing and what would unblock it, add a `Blocked by #N` line if another issue is the cause, push any work in progress to the draft PR, and move on to the next eligible issue. Typical blocks: a missing value (open `research-needed`), a contradiction with an ADR (open a decision-review issue), a failing test you didn't cause (open a bug), missing access or secrets.
 
+A judgement call that isn't a value (a module boundary, an approach) can go ahead if it is easy to undo: open a `type:decision-review` issue with the options, your choice, and how to roll it back ([issue-loop.md](docs/agents/issue-loop.md#judgement-calls)).
+
 ## Reporting
 
 End every issue with one comment in this shape, on the issue:

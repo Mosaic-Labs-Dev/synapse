@@ -76,6 +76,27 @@ Follow [red-team.md](red-team.md). Post the table on the PR. Every row ends as f
 
 Never work around a block by guessing, widening scope, or changing tests, CI or settings.
 
+## Judgement calls
+
+Values are never guessed (see When blocked). Other choices the ADRs and docs don't settle, such as a module boundary, an API shape or an implementation approach, can go ahead with your best recommendation, as long as you make them easy to undo:
+
+1. Keep the choice in one module or one commit, so reverting it is small.
+2. Open a `type:decision-review` issue with: the decision, the options, your recommendation and why, the evidence, what you built, the PRs and branches affected, and **exactly how to roll it back**.
+3. Link it from the PR. Any ADR you write for it stays `Proposed`.
+
+If an issue contradicts an accepted ADR, that is not a judgement call: stop and open a decision-review issue.
+
+## Answering the red team
+
+When the red team sends a PR back (`needs-changes`), answer each unsupported row on its merits, with evidence: code, tests, data or sources.
+
+- **It's right:** fix it in the PR.
+- **It needs evidence nobody has yet:** open a `research-needed` issue and link it.
+- **You disagree:** reply under the review with a short rebuttal that cites the evidence. Don't give in to avoid an argument, and don't dismiss a point without a reason.
+- **It's a real judgement call, or the same point has gone two rounds:** open a `type:decision-review` issue that states both sides, link it, and move on.
+
+Then run `npm run check`, push, remove `needs-changes` and `red-teamed`, and post a comment starting with `Status: ready for red team` that lists what changed and which points you contest. Record lasting outcomes in the relevant ADR or doc.
+
 ## Time
 
 Record how many minutes the issue took in the report. These records are how the size estimates get checked against reality; nobody has to guess them.
