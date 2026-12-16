@@ -58,8 +58,11 @@ export function designPage() {
           .flat {
             background: var(--paper);
           }
-          .ink > div {
+          .ink > div,
+          .type > div {
+            align-items: baseline;
             margin-block: 1rem;
+            row-gap: normal;
           }
           .ink dt::before {
             content: "";
@@ -79,7 +82,7 @@ export function designPage() {
             color: var(--ink-muted);
           }
           .heading {
-            font-size: larger;
+            font-size: large;
           }
         </style>
       </head>
@@ -114,9 +117,9 @@ export function designPage() {
             </div>
           </dl>
           <h2>Type</h2>
-          <dl>
+          <dl class="type">
             <div>
-              <dt class="heading">Bodoni Moda · <em>Italic</em></dt>
+              <dt class="heading">Bodoni Moda <em>Italic</em></dt>
               <dd><code>--font-heading</code></dd>
             </div>
             <div>
