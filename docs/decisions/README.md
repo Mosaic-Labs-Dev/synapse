@@ -97,6 +97,7 @@ Read these in order to see how the design got to where it is.
 | [0044](0044-reserve-past-papers-use-isomorphs.md) | Reserve past papers for timed practice; drill with isomorphs | Proposed |
 | [0045](0045-exam-date-optional.md) | The exam date is optional | Accepted |
 | [0046](0046-no-exam-date-long-term-retention.md) | Without an exam date, find a rough one, or maximise average recall over a rolling window | Accepted |
+| [0112](0112-exam-windows.md) | Compare approximate dates without revealing the exam day | Proposed |
 | [0047](0047-tunables-file-and-mcp-tool.md) | Tunables live in one file, adjustable through an MCP tool | Accepted |
 | [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
 | [0049](0049-typescript-monorepo-shared-core.md) | One TypeScript core with a web front end and an MCP front end | Proposed |
