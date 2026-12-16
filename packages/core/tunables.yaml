@@ -18,7 +18,7 @@
 
 B1:
   name: Starting uncertainty for an untested item
-  description: Standard deviation of ability for an item with no answers yet, in logits. The 1.5 starting value at C13 = 1 remains unverified. Simulations test sensitivity (ADR-0071). The threshold for a per-student refit (C17) is undecided.
+  description: Standard deviation of ability for an item with no answers yet, in logits. The 1.5 starting value at C13 = 1 remains unverified. Tune the starting width in simulation. Once the student has enough answers, re-fit it by empirical Bayes from the spread of that student's own estimates (ADR-0057). The threshold (C17) is undecided.
   group: B
   type: number
   min: 0
