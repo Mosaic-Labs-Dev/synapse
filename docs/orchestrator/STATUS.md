@@ -4,6 +4,12 @@
 
 The [decision index](../decisions/README.md) records accepted and proposed choices. An implementation can exist while its design is still under review. Check the linked proposal and the deployed migration version before changing a stored record.
 
+## Guided build under review
+
+[PR #636](https://github.com/Mosaic-Labs-Dev/vanilla/pull/636) is a draft for local trials. [Review](https://github.com/Mosaic-Labs-Dev/vanilla/pull/636#pullrequestreview-6382160377) raised scope and policy concerns. Wait for #638, #653, #656 and #658. [#662](https://github.com/Mosaic-Labs-Dev/vanilla/issues/662) keeps the C97–C99 assumptions open. The [scan review](https://github.com/Mosaic-Labs-Dev/vanilla/issues/661) distinguishes a quote match from an accurate transcription.
+
+[Split decision #663](https://github.com/Mosaic-Labs-Dev/vanilla/issues/663) recommends integrating #632 and #634 separately first. Omit the overlapping 1a91a32 when separating the work. Preserve #643's sound label. Review guided activity and 0014, sketch input, launcher changes and selection fixes before fresh-course support. Separate desktop setup, study continuity and 0015, backup, automatic import and page coverage in that order. Recheck names, migrations and recovery on each new base. Keep one owner per issue. Until then withhold the draft and preserve all existing courses and receipts.
+
 ## What a learner can do
 
 [Page audit #659](https://github.com/Mosaic-Labs-Dev/vanilla/issues/659) adds [page ranges](../../packages/web/UPLOAD.md#reviewing-coverage) for readable teaching pages where no eligible item has matching evidence. This catches omitted sections outside A5. A matched page can still have missed concepts. In a separate synthetic stress check with ten chains of six skills, two misses per skill followed by full marks gave the first attempt at the last skill on attempt 134. All 60 had a full mark by attempt 195. The tutor continued practice. This tests scheduling only. To withdraw, remove the optional page check and warning, preserving courses and grades.
