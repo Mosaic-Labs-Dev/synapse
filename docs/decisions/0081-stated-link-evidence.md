@@ -29,7 +29,11 @@ If the citation is missing or fails to match, keep the dependency as `inferred` 
 
 ## Consequences
 
-Exact equality applies between the two model outputs. The [page matcher](../../packages/core/src/extraction/lecture-items.ts) compares normalised letters and digits, allowing for PDF ligatures. A model-selected quote can be a single letter. The matcher can even accept `x > 0` for a page saying `x < 0` ([#247](https://github.com/Mosaic-Labs-Dev/vanilla/issues/247)). A reviewer must check the actual page, whether it states a dependency and which way that dependency runs. Copying a quote costs reply tokens, and a transcription error can lose a genuine statement. Live accuracy remains **unverified** ([#139](https://github.com/Mosaic-Labs-Dev/vanilla/issues/139)).
+Exact equality applies between the two model outputs. The [page matcher](../../packages/core/src/extraction/lecture-items.ts) looks for a fragment on a cited page. It normalises Unicode (NFKC), case, spacing, line breaks, hyphenation and PDF ligatures. The [comparison tests](../../packages/core/test/lecture-items.test.ts) distinguish `x < 0` from `x > 0` and `x ≤ 0` ([#247](https://github.com/Mosaic-Labs-Dev/vanilla/issues/247)). The spellings `<=` and `>=` match `≤` and `≥`, even with whitespace between the two characters. An operator alone cannot ground an item.
+
+A single letter can still occur on the page. Punctuation can also disappear, so even a match can obscure a decimal point or a minus sign. A reviewer must check the actual page, whether it states a dependency and which way that dependency runs. Copying a quote costs reply tokens, and a transcription error can lose a genuine statement. Live accuracy remains **unverified** ([#139](https://github.com/Mosaic-Labs-Dev/vanilla/issues/139)).
+
+Previously extracted items retain their original grounding flags. To repeat the check on source files, use the [items command](../../packages/web/src/cli/items.ts) with `--fresh` in a separate output directory. This calls the configured model again.
 
 For hand-checking, the [CLI](../../packages/web/src/cli/links.ts) keeps the original claim and any supplied string citation under `proposed[].downgrade` in the local `links.json`. Treat that file as private course data. The downgrade log uses only a proposal number and a fixed reason. See the [review](https://github.com/Mosaic-Labs-Dev/vanilla/pull/234#pullrequestreview-6363538732) and [offline CLI test](../../packages/web/test/links-cli.test.ts).
 
