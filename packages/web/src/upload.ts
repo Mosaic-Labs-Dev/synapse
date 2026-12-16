@@ -1,9 +1,12 @@
 import type { File } from "node:buffer";
 import { randomUUID } from "node:crypto";
+import { link, mkdir, open, unlink } from "node:fs/promises";
+import { join } from "node:path";
 import type { Hono } from "hono";
 import { stream } from "hono/streaming";
 import {
   CourseInputError,
+  CourseValidationError,
   emptyMap,
   extractMap,
   initialCourse,
@@ -18,12 +21,14 @@ import { pdfDocument } from "./pdf.js";
 export interface Upload {
   writer: ReturnType<typeof initialCourse>;
   embedder: Embedder | null;
+  reviewDir?: string;
 }
 
 export function localUpload(dir: string): Upload {
   // Avoid loading the native embedding runtime on a status-only visit.
   return {
     writer: initialCourse(dir, "dev"),
+    reviewDir: dir,
     embedder: {
       async embed(texts) {
         const { defaultEmbedder } = await import("./embedder-local.js");
@@ -60,9 +65,50 @@ function coverageReport({ uncoveredSections }: ExtractedCourse): string[] {
   return Array.from(counts, ([name, n]) => `Sections without items in ${name} (${n})`);
 }
 
+async function savePaperReview(dir: string, contents: string): Promise<string> {
+  // A dot before the UUID keeps this outside the student file namespace.
+  const name = `paper-review.${randomUUID()}.json`;
+  const path = join(dir, name);
+  const temp = path + ".tmp";
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const handle = await open(temp, "wx", 0o600);
+  try {
+    await handle.writeFile(contents).finally(() => handle.close());
+    // Publish only a complete report and never replace an existing file.
+    await link(temp, path);
+  } finally {
+    await unlink(temp);
+  }
+  return name;
+}
+
+async function uploadError(error: unknown, reviewDir?: string): Promise<string> {
+  if (!(error instanceof CourseInputError))
+    return "Could not finish this step. Check the files, model and local storage.";
+  if (!(error instanceof CourseValidationError) || !reviewDir) return error.message;
+
+  // Select fields explicitly. Paper results also contain the uploaded text.
+  const rows = error.problems
+    .filter((p) => p.kind === "unmapped" || p.kind === "tag")
+    .map((p) => ({
+      fileName: p.fileName,
+      partId: p.partId,
+      problem: p.kind === "tag" ? "Rejected item ID" : "Missing primary or conflicting tags",
+      itemId: p.kind === "tag" ? p.itemId : undefined,
+    }));
+  if (!rows.length) return error.message;
+
+  try {
+    const name = await savePaperReview(reviewDir, JSON.stringify(rows, null, 2));
+    return `${error.message} See ${name} in the local data directory.`;
+  } catch {
+    return `${error.message} Could not save the local review report.`;
+  }
+}
+
 export function mountUpload(
   app: Hono,
-  { writer, embedder }: Upload,
+  { writer, embedder, reviewDir }: Upload,
   llm: LlmClient | null,
   tunables: Tunables,
 ) {
@@ -152,14 +198,7 @@ export function mountUpload(
         });
       } catch (error) {
         if (!out.aborted && !c.req.raw.signal.aborted)
-          await out.writeln(
-            JSON.stringify({
-              error:
-                error instanceof CourseInputError
-                  ? error.message
-                  : "Could not finish this step. Check the files, model and local storage.",
-            }),
-          );
+          await out.writeln(JSON.stringify({ error: await uploadError(error, reviewDir) }));
       }
     });
   });

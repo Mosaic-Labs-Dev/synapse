@@ -1,10 +1,17 @@
-import { mkdtemp, readFile, readdir } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
-import { FakeLlm, initialCourse, JsonFileStore, loadTunables, type LlmClient } from "@synapse/core";
+import { FakeLlm, JsonFileStore, loadTunables, type LlmClient } from "@synapse/core";
 import { geometryCourse } from "../../core/test/fixtures/geometry/course.js";
 import { createApp } from "../src/app.js";
+import { localUpload } from "../src/upload.js";
+
+vi.mock("node:crypto", async (original) => {
+  const crypto = await original<typeof import("node:crypto")>();
+  return { ...crypto, randomUUID: vi.fn(crypto.randomUUID) };
+});
 
 // The fixture begins at page text. Replace only PDF decoding at this boundary.
 vi.mock("../src/pdf.js", () => ({
@@ -18,7 +25,7 @@ const origin = "http://localhost";
 async function setup(llm: LlmClient | null) {
   const dir = await mkdtemp(join(tmpdir(), "synapse-web-upload-"));
   const store = new JsonFileStore(dir);
-  const upload = { writer: initialCourse(dir, "dev"), embedder: null };
+  const upload = { ...localUpload(dir), embedder: null };
   const app = createApp({ llm, store, tunables: await loadTunables(), upload });
   const submit = (data: FormData, from = origin) =>
     app.request("/api/upload/course", { method: "POST", headers: { Origin: from }, body: data });
@@ -132,6 +139,7 @@ it("skips unrelated files and reports uncovered sections without exposing passag
     if (event.done) notices.push(...event.warnings);
   }
   expect(notices).toEqual([...extras, "Sections without items in L1.pdf (1)"]);
+  expect(await readdir(dir)).toEqual(["dev.json"]);
   expect(llm.requests).toHaveLength(replyCount);
   expect(JSON.stringify(llm.requests)).not.toMatch(/DS_Store|notes.png|private unrelated file/);
   const { extraction, map } = JSON.parse(await readFile(join(dir, "dev.json"), "utf8"));
@@ -146,22 +154,35 @@ it("skips unrelated files and reports uncovered sections without exposing passag
   expect(paper.itemShares).toEqual({ "l1-area": 1 / 3, "l2-volume": 2 / 3 });
 });
 
-it.each(["untagged part", "secondary only", "unknown secondary"])(
-  "blocks a paper tag problem (%s) without saving or exposing diagnostics",
+const paperFailures = [
+  "untagged part",
+  "secondary only",
+  "unknown secondary",
+  "conflicting tags",
+  "report collision",
+];
+it.each(paperFailures)(
+  "blocks publication and keeps paper diagnostics local (%s)",
   async (problem) => {
     const { llm, replyCount } = geometryCourse();
+    const existingId = randomUUID();
     const { submit, review, dir, writer } = await setup({
       async complete(request) {
         const reply = JSON.parse((await llm.complete(request)).text);
         if (reply.parts) {
           const [area, volume] = reply.parts;
-          if (problem === "untagged part") area.primary = [];
+          if (problem === "untagged part" || problem === "report collision") area.primary = [];
           if (problem === "secondary only") volume.primary = [];
           if (problem === "unknown secondary") volume.secondary.push("private-id");
+          if (problem === "conflicting tags") reply.parts.push({ ...volume, primary: ["l1-area"] });
+          if (problem === "report collision") vi.mocked(randomUUID).mockReturnValueOnce(existingId);
         }
         return { text: JSON.stringify(reply) };
       },
     });
+    const existing = `paper-review.${existingId}.json`;
+    if (problem === "report collision")
+      await writeFile(join(dir, existing), "private earlier report");
     const save = vi.spyOn(writer, "save");
     const response = await submit(uploadData());
     expect(response.headers.get("cache-control")).toBe("no-store");
@@ -172,18 +193,44 @@ it.each(["untagged part", "secondary only", "unknown secondary"])(
       if (done) break;
       const text = new TextDecoder().decode(value);
       expect(text).not.toMatch(/private|Calculate its volume|l1-area|l2-volume|Q1\(/i);
+      expect(text).not.toContain(dir);
       const event = JSON.parse(text);
       if (event.review) expect((await review(event.review, event.choices)).status).toBe(204);
       expect(event.step).not.toBe("save");
       expect(event.warnings).toBeUndefined();
       if (event.error || event.done) results.push(event);
     }
-    expect(results).toEqual([
-      { error: "Some past-paper tags could not be verified. Check the papers and retry." },
-    ]);
     expect(llm.requests).toHaveLength(replyCount);
     expect(save).not.toHaveBeenCalled();
-    expect(await readdir(dir)).toEqual([]);
+    const message = "Some past-paper tags could not be verified. Check the papers and retry.";
+    const names = await readdir(dir);
+    expect(names).toHaveLength(1);
+    const name = names[0]!;
+    expect(name).toMatch(/^paper-review\.[a-f0-9-]+\.json$/);
+    const path = join(dir, name);
+    const contents = await readFile(path, "utf8");
+    if (problem === "report collision") {
+      expect(name).toBe(existing);
+      expect(contents).toBe("private earlier report");
+      expect(results).toEqual([{ error: `${message} Could not save the local review report.` }]);
+      return;
+    }
+    expect(results).toEqual([{ error: `${message} See ${name} in the local data directory.` }]);
+    if (process.platform !== "win32") expect((await stat(path)).mode & 0o777).toBe(0o600);
+    expect(JSON.parse(contents)).toEqual([
+      problem === "unknown secondary"
+        ? {
+            fileName: "Exam.pdf",
+            partId: "Q1(b)",
+            problem: "Rejected item ID",
+            itemId: "private-id",
+          }
+        : {
+            fileName: "Exam.pdf",
+            partId: problem === "untagged part" ? "Q1(a)" : "Q1(b)",
+            problem: "Missing primary or conflicting tags",
+          },
+    ]);
   },
 );
 

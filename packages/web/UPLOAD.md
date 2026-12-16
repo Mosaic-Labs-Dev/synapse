@@ -15,7 +15,9 @@ After a successful upload the development page shows counts of empty sections fo
 - `uncoveredSections` records each section without items, including its filename, title and pages.
 - Each supplied paper part needs a primary tag. Every primary and secondary tag must refer to an item in the final map. No papers are required.
 
-A part without a primary tag or a rejected tag stops publication before the file is written. The [shared validator](../core/src/extraction/README.md) keeps the paper results, including `unmapped` and `rejectedTags`, on the private error for review during the run. The web app shows a fixed message. It does not save failed results or send private details to the browser.
+The [shared validator](../core/src/extraction/README.md) blocks publication if a part lacks a primary tag, assignments conflict or any item ID is rejected. The web app leaves `dev.json` untouched. Look for the generated `paper-review.<uuid>.json` filename in the error message and open that file in your local data directory. The browser receives the report name only. If the report cannot be saved, the message says so.
+
+The report lists the paper filename, part ID and problem. Missing primaries and conflicting tags share one label because both leave a part unmapped. A rejected tag also lists its item ID. Check these entries against the source before retrying. The report omits question text and passages. Treat it as private and keep it out of uploads. Each report gets a new filename with owner-only read and write permissions on POSIX systems. Retrying repeats the extraction calls.
 
 An item without a valid section or a remaining prerequisite cycle also stops publication. An independent item can have no prerequisites. A missing exam year, an ungrounded quote, an invalid section reference, overlapping item IDs, duplicate part IDs in a paper or no lecture items at all will stop publication. Check the files before retrying. To repeat an upload after publication, keep the original course intact and start in a fresh private directory.
 
