@@ -1,3 +1,5 @@
+// A resumed run can receive identical documents and different settings,
+// embedding availability or confirmed exam years. Vary one input at a time.
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
