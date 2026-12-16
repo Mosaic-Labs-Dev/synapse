@@ -15,7 +15,13 @@
 
 We will require each automatically marked part to identify its source or derivation, the permitted values, any rules about written precision and units, and how these affect credit. Preserve the original answer alongside any conversion. Keep method marks and caps explicit.
 
-Use documented bounds as written. When rounding is the task, apply the stated rule to the unrounded reference. Use equality only for a justified exact target. A new practice task can specify its own checkable instruction. If missing or conflicting evidence could change the award, regenerate the question or defer the complete result for review. Never fill an unresolved part with zero.
+Use documented bounds as written. When rounding is the task, apply the stated rule to the unrounded reference. Use equality only for a justified exact target. A new practice task can specify its own checkable instruction.
+
+If missing or conflicting evidence could change the award, the proposed fallback under [#344](https://github.com/Mosaic-Labs-Dev/vanilla/issues/344) depends on when the gap appears.
+
+- **Before presenting a question**, regenerate it with supported criteria.
+- **After submission**, keep the original answer and the reason for deferral in the [learner’s own record](0006-per-student-data-only.md). Show the learner which rule is missing and let them continue. The learner can check the source and supply the applicable scheme. There is no external reviewer in the [local app](0068-local-and-self-hosted-only-for-now.md).
+- **While any part is unresolved**, withhold the [complete result](0074-marking-result.md). Assign no score, including zero, and make no ability or memory update for any item in that attempt, even if its award is clear. The [numerical marker](https://github.com/Mosaic-Labs-Dev/vanilla/issues/161) can reassess the original answer if the evidence resolves every part. Otherwise the attempt stays unmarked.
 
 ## Alternatives considered
 
@@ -29,4 +35,4 @@ The [shared core](0064-share-everything-thin-platform-adapters.md) would need to
 ## Sources
 
 - [Scheme comparisons and full citations](../research/328-numerical-criteria.md), including GATE DA 2024 Q64–65, IPhO 2025 Q1–3 and the STACK and HELM tests.
-- The missing-evidence policy is team judgement, **unverified** pending comparison with independently marked examples. [#344](https://github.com/Mosaic-Labs-Dev/vanilla/issues/344) records the alternatives and rollback.
+- The fallback is team judgement, **unverified**. [#416](https://github.com/Mosaic-Labs-Dev/vanilla/issues/416) tracks the independent comparison of awards, errors and lost coverage on unseen papers. [#344](https://github.com/Mosaic-Labs-Dev/vanilla/issues/344) records the decision and rollback options.
