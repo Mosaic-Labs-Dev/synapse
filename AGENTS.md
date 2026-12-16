@@ -4,11 +4,11 @@ Instructions for coding agents (Claude Code, Codex and others) working in this r
 
 The step-by-step guides are in [docs/agents/](docs/agents/README.md). Read the one for the job before you start it.
 
-## What Synapse is
+## What Vanilla is
 
-Synapse is an open-source AI tutor that prepares a student for a specific exam. Its objective is expected exam-day marks per minute of study ([ADR-0003](docs/decisions/0003-objective-exam-marks-per-minute.md)). It runs locally or self-hosted only for now: a standalone desktop app with the student's own API key, or a local or self-hosted MCP server ([ADR-0068](docs/decisions/0068-local-and-self-hosted-only-for-now.md)).
+Vanilla is an open-source AI tutor that prepares a student for a specific exam. Its objective is expected exam-day marks per minute of study ([ADR-0003](docs/decisions/0003-objective-exam-marks-per-minute.md)). It runs locally or self-hosted only for now: a standalone desktop app with the student's own API key, or a local or self-hosted MCP server ([ADR-0068](docs/decisions/0068-local-and-self-hosted-only-for-now.md)).
 
-**Name:** the product is being renamed to **Vanilla**. Until a rename issue lands, keep using "Synapse" in code, package names and docs, and don't rename anything on your own.
+Use **Vanilla** for the product, `@vanilla/*` for private workspace packages and `VANILLA_*` for configuration. Keep legacy installation support isolated in the core compatibility module.
 
 **The design lives in [docs/decisions/](docs/decisions/README.md)**, with every value in [docs/parameters.md](docs/parameters.md). It is being rebuilt from first principles ([ADR-0002](docs/decisions/0002-rebuild-from-first-principles.md)): don't reintroduce an earlier idea without a new ADR.
 
