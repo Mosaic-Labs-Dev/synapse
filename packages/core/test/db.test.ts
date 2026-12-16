@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,6 +15,114 @@ describe("uuidv7", () => {
 });
 
 describe("migrations", () => {
+  const cache = "0008_content_cache.sql";
+  const checkpoints = "0008_extraction_checkpoints.sql";
+
+  it.each([false, true])(
+    "refuses duplicates before creating a file or switching to WAL (existing database %s)",
+    (existing) => {
+      const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+      try {
+        const path = join(dir, "store.db");
+        if (existing) {
+          const db = new DatabaseSync(path);
+          try {
+            db.exec("PRAGMA journal_mode = DELETE; CREATE TABLE saved (id TEXT) STRICT;");
+          } finally {
+            db.close();
+          }
+        }
+        writeFileSync(join(dir, cache), "SELECT 1;");
+        writeFileSync(join(dir, checkpoints), "SELECT 2;");
+        const entries = readdirSync(dir).sort();
+        const before = existing ? readFileSync(path) : undefined;
+        expect(() => openDatabase(path, dir)).toThrow(/Duplicate migration version 8/);
+        expect(readdirSync(dir).sort()).toEqual(entries);
+        if (before) expect(readFileSync(path).equals(before)).toBe(true);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  for (const enableForeignKeyConstraints of [true, false]) {
+    it.each(["fresh", cache, checkpoints])(
+      `rejects duplicate versions before any write on %s (foreign keys ${enableForeignKeyConstraints})`,
+      (history) => {
+        const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+        const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints });
+        try {
+          const files = new Map([
+            [
+              cache,
+              "CREATE TABLE cache (id TEXT PRIMARY KEY) STRICT; INSERT INTO cache VALUES ('a');",
+            ],
+            [
+              checkpoints,
+              "CREATE TABLE checkpoints (id TEXT PRIMARY KEY) STRICT; INSERT INTO checkpoints VALUES ('b');",
+            ],
+          ]);
+          if (history !== "fresh") {
+            writeFileSync(join(dir, history), files.get(history)!);
+            expect(migrate(db, dir)).toEqual([8]);
+          }
+          for (const [file, sql] of files) {
+            if (file !== history) writeFileSync(join(dir, file), sql);
+          }
+          writeFileSync(join(dir, "0001_earlier.sql"), "CREATE TABLE earlier (id TEXT) STRICT;");
+
+          const snapshot = () => ({
+            schema: db.prepare("SELECT name, sql FROM sqlite_schema ORDER BY name").all(),
+            ledger: history === "fresh" ? [] : db.prepare("SELECT * FROM schema_migrations").all(),
+            data:
+              history === "fresh"
+                ? []
+                : db
+                    .prepare(
+                      history === cache ? "SELECT * FROM cache" : "SELECT * FROM checkpoints",
+                    )
+                    .all(),
+            changes: db.prepare("SELECT total_changes() AS n").get(),
+            foreignKeys: db.prepare("PRAGMA foreign_keys").get(),
+          });
+          const before = snapshot();
+          for (let attempt = 0; attempt < 2; attempt++) {
+            expect(() => migrate(db, dir)).toThrow(
+              `Duplicate migration version 8: ${cache} and ${checkpoints}`,
+            );
+            expect(snapshot()).toEqual(before);
+            expect(db.isTransaction).toBe(false);
+          }
+          db.exec("BEGIN");
+          expect(() => migrate(db, dir)).toThrow(/inside a transaction/);
+          expect(db.isTransaction).toBe(true);
+          db.exec("ROLLBACK");
+        } finally {
+          db.close();
+          rmSync(dir, { recursive: true, force: true });
+        }
+      },
+    );
+  }
+
+  it("orders unique sparse versions and ignores files outside the migration pattern", () => {
+    const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+    const db = new DatabaseSync(":memory:");
+    try {
+      writeFileSync(join(dir, "0010_insert.sql"), "INSERT INTO cache VALUES ('a');");
+      writeFileSync(join(dir, cache), "CREATE TABLE cache (id TEXT PRIMARY KEY) STRICT;");
+      for (const name of ["008_short.sql", "00008_long.sql", "0008_.sql", "0008_copy.sql.bak"]) {
+        writeFileSync(join(dir, name), "invalid SQL");
+      }
+      expect(migrate(db, dir)).toEqual([8, 10]);
+      expect(migrate(db, dir)).toEqual([]);
+      expect(db.prepare("SELECT * FROM cache").all()).toEqual([{ id: "a" }]);
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("applies numbered files once, in order", () => {
     const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
     try {
