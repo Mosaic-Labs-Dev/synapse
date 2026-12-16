@@ -2,7 +2,9 @@
 
 ## Try the demo
 
-Use Node.js 24 or newer. From a fresh checkout, in the folder containing `package-lock.json`, run the following in PowerShell.
+Use Node.js 24 or newer. On Windows choose **Extract All** on the source ZIP. Open the folder inside and double-click **Vanilla Demo.cmd**. Press **Y** to install on first use. Leave the window open.
+
+For manual setup in a fresh checkout, open PowerShell in the folder containing `package-lock.json`.
 
 ```powershell
 npm.cmd ci --include=dev

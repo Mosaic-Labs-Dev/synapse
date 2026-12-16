@@ -21,8 +21,8 @@ export function uploadPanel() {
               Charges may apply. Other files are skipped.
             </p>
             <p>
-              Vanilla does not search online for a syllabus. Check any inferred outline. First use
-              downloads a local embedding model. A saved course cannot be replaced here.
+              Vanilla does not search online for a syllabus. Check any inferred outline. Comparing
+              lectures may download a local model. A saved course cannot be replaced here.
             </p>
             <button type="submit" class="next" aria-label="Next · Sort files">Next</button>
           </div>

@@ -6,6 +6,8 @@ An open-source AI tutor that prepares a student for a specific exam. It aims for
 
 > The project was previously called Synapse. Package names (`@synapse/*`) and environment variables (`SYNAPSE_*`) keep the old name until they are renamed in code.
 
+**[Try guided study](packages/web/COURSE.md)** on Node.js 24 or newer. On Windows, extract the ZIP and open **Vanilla Demo.cmd**. The sample needs no key. For live AI marking and your own PDFs, see [Use your own course](packages/web/COURSE.md#use-your-own-course).
+
 ## How it works
 
 1. **The student uploads their course files:** lecture notes, problem sheets, past papers and the syllabus.
