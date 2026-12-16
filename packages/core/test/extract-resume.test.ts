@@ -423,6 +423,19 @@ describe("an inferred syllabus", () => {
     expect(third.requests).toEqual([]);
   });
 
+  it("keeps the cancel reason when forgetting the inferred syllabus also fails", async () => {
+    const checkpoints = {
+      ...memoryCheckpoints(),
+      delete: async () => Promise.reject(new Error("database is locked")),
+    };
+    await expect(
+      run(fake("classify", "items", "links", "inferred"), [lecture], {
+        checkpoints,
+        confirmInferred: async () => Promise.reject(new CourseInputError("Upload cancelled.")),
+      }),
+    ).rejects.toThrow(/Upload cancelled/);
+  });
+
   it("is inferred again when the lecture items it read change", async () => {
     const { store, edit } = editableCheckpoints();
     const confirmInferred = async () => true;
@@ -435,4 +448,64 @@ describe("an inferred syllabus", () => {
     await run(again, [lecture], { checkpoints: store, confirmInferred });
     expect(stepsAsked(again.requests)).toEqual(new Set(["links", "inferred-syllabus"]));
   });
+});
+
+it("infers the syllabus again when only the checked links it read change", async () => {
+  const lecture = {
+    name: "Areas.pdf",
+    pages: ["Length is measured in metres. The area is length times width."],
+  };
+  const item = (slug: string, sourceQuote: string) => ({
+    slug,
+    label: slug,
+    section: 0,
+    subtopic: "Area",
+    pages: [1],
+    sourceQuote,
+    exampleQuestion: `What is ${slug}?`,
+    topicId: null,
+  });
+  const fake = (links: unknown[]) =>
+    new FakeLlm(
+      [
+        {
+          kind: "lecture",
+          title: "Areas",
+          description: "A lesson",
+          year: null,
+          number: 1,
+          numberEnd: null,
+          confidence: 1,
+          reason: "Lecture heading",
+        },
+        {
+          sections: [{ title: "Area", firstPage: 1, lastPage: 1 }],
+          items: [
+            item("length", "Length is measured in metres."),
+            item("area", "The area is length times width."),
+          ],
+        },
+        { links },
+        { courseTitle: "Geometry", topics: [{ index: 0, title: "Areas", summary: "Area" }] },
+      ].map((reply) => JSON.stringify(reply)),
+    );
+  const { store, edit } = editableCheckpoints();
+  const confirmInferred = async () => true;
+  const link = {
+    from: "areas-length",
+    to: "areas-area",
+    confidence: 0.95,
+    source: "stated",
+    evidence: "The area is length times width.",
+    ambiguous: false,
+    reason: "Area uses length.",
+  };
+  const first = await run(fake([link]), [lecture], { checkpoints: store, confirmInferred });
+  expect(first.map.edges).toHaveLength(1);
+  // As if the links step had proposed the reverse link, which the check rejects.
+  // The lectures are unchanged, so only the edges in the inferred step's key differ.
+  edit('"from":"areas-length","to":"areas-area"', '"from":"areas-area","to":"areas-length"');
+  const again = new FakeLlm([]);
+  await run(again, [lecture], { checkpoints: store, confirmInferred }).catch(() => {});
+  expect(stepsAsked(again.requests)).toEqual(new Set(["inferred-syllabus"]));
 });

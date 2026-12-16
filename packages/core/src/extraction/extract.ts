@@ -219,13 +219,17 @@ export async function extractMap(
     syllabus = inferred.syllabus;
     // Keep an inferred syllabus only once the student accepts it. A declined,
     // cancelled or unanswered one is inferred again on retry, not replayed.
-    let accepted = false;
+    const forget = () => options.checkpoints?.delete(keyFor("inferred-syllabus", inputs));
+    let accepted: boolean;
     try {
       accepted = (await options.confirmInferred?.(structuredClone(syllabus))) === true;
-    } finally {
-      if (!accepted) await options.checkpoints?.delete(keyFor("inferred-syllabus", inputs));
+    } catch (error) {
+      // Keep the host's reason (e.g. "Upload cancelled.") if forgetting also fails.
+      await Promise.resolve(forget()).catch(() => {});
+      throw error;
     }
     if (!accepted) {
+      await forget();
       throw new CourseInputError("Confirm the inferred syllabus or upload a course outline.");
     }
     for (const item of items) item.topicId = inferred.itemTopics[item.id];

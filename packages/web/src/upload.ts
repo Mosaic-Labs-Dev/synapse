@@ -42,9 +42,9 @@ export function localUpload(dir: string): Upload {
     }
     return store;
   };
-  // Checkpoints only save model calls. If the database is locked by another
-  // process or can't be opened, run the step without them rather than fail
-  // the upload.
+  // Reading or writing a checkpoint only saves model calls. If the database is
+  // locked by another process or can't be opened, run the step without it
+  // rather than fail the upload.
   async function tryStore<T>(use: (s: ExtractionCheckpoints) => Promise<T>, fallback: T) {
     try {
       return await use(await open());
@@ -59,7 +59,9 @@ export function localUpload(dir: string): Upload {
     checkpoints: {
       get: (key) => tryStore((s) => s.get(key), undefined),
       put: (key, value) => tryStore((s) => s.put(key, value), undefined),
-      delete: (key) => tryStore((s) => s.delete(key), undefined),
+      // A failed delete would leave a rejected reply to be replayed on retry,
+      // so it fails the upload instead.
+      delete: async (key) => (await open()).delete(key),
     },
     embedder: {
       async embed(texts) {

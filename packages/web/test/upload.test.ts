@@ -294,8 +294,9 @@ it("runs without checkpoints when the database can't be used, and tries again ne
     const checkpoints = localUpload(dir).checkpoints!;
     await expect(checkpoints.put("k", { done: true })).resolves.toBeUndefined();
     await expect(checkpoints.get("k")).resolves.toBeUndefined();
-    await expect(checkpoints.delete("k")).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalled();
+    // A failed delete would leave a rejected reply to replay, so it is not hidden.
+    await expect(checkpoints.delete("k")).rejects.toThrow();
 
     // The failed open is not kept, so the next use opens the store.
     vi.stubEnv("SYNAPSE_DB_PATH", join(dir, "synapse.db"));
