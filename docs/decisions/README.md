@@ -118,6 +118,7 @@ Read these in order to see how the design got to where it is.
 | [0072](0072-selector-v1-working-choices.md) | Working choices in the first selector code | Proposed |
 | [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Accepted |
 | [0076](0076-attempt-ownership.md) | Check learner ownership when storing attempts | Proposed (pending human review) |
+| [0081](0081-stated-link-evidence.md) | Cite the target passage for stated prerequisites | Proposed (pending human review) |
 
 ## Statuses
 
