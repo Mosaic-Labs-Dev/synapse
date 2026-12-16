@@ -19,7 +19,11 @@ marked the answer.
 
 We will offer `generateFeedback(llm, question, answer, result)` in
 [shared core](0064-share-everything-thin-platform-adapters.md). Call it after
-marking with the same question and answer. The caller keeps the attempt identity.
+marking with the same question and answer. Supply text including any units,
+or a number. For a question with options, a number is the zero-based choice
+index under [A12](../parameters.md#a12). The model receives the selected text
+alongside the options. The caller keeps the attempt identity.
+
 After validating the result against the question, ask the
 [student's model](0016-extraction-on-students-own-model.md) to compare the answer
 with each missed part's criteria and address any recorded misconception. Group
@@ -43,6 +47,11 @@ The extra request can add latency and cost. The amount is **unverified**.
 [completeJson](../../packages/core/src/llm/json.ts) can retry an invalid reply.
 If generation fails, the caller still has the original verdicts. Avoid logging
 model errors or replies that might contain the student's answer.
+
+The ID and field checks run on parsed JSON. If an object repeats a key such as
+`itemId`, the shared parser keeps only its last value. An explanation could
+reach the wrong item. [#337](https://github.com/Mosaic-Labs-Dev/vanilla/issues/337)
+tracks detection in the parser. Duplicate items in the parsed array fail validation.
 
 A valid explanation can still misread the answer, repeat a mistaken diagnosis or
 follow an instruction in the answer. Accuracy, useful detail and effects on
