@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { checkLinks, FakeLlm, proposeLinks, type Item, type ProposedLink } from "../src/index.js";
+import {
+  checkLectureItems,
+  checkLinks,
+  FakeLlm,
+  loadTunables,
+  mergeLectureItems,
+  proposeLinks,
+  type Item,
+  type LectureItemSet,
+  type ProposedLink,
+} from "../src/index.js";
 
 const item = (id: string): Item => ({ id, label: id, subtopic: "s" });
 const items = ["a", "b", "c", "d", "e"].map(item);
@@ -76,5 +86,138 @@ describe("proposeLinks", () => {
     expect(links).toHaveLength(2);
     const second = llm.requests[1]!.messages[0]!.content;
     expect(second).toMatch(/Earlier items[^]*\na \|[^]*Target items, from L2.pdf:\nc \|/);
+  });
+});
+
+describe("stated prerequisites", () => {
+  const passage = "To find volume, first find the area of the rectangular base.";
+  const first: LectureItemSet = {
+    fileName: "L1.pdf",
+    ungrounded: [],
+    items: [
+      {
+        ...item("area"),
+        sourceQuote: "Area is measured in square units.",
+        source: { fileName: "L1.pdf", pages: [1] },
+      },
+      item("multiply"),
+    ],
+  };
+  const volume: Item = {
+    ...item("volume"),
+    sourceQuote: passage,
+    source: { fileName: "L2.pdf", pages: [1] },
+  };
+  const second: LectureItemSet = { fileName: "L2.pdf", items: [volume], ungrounded: [] };
+  const stated = {
+    ...link("area", "volume", 0.95),
+    source: "stated" as const,
+    evidence: passage,
+    reason: "The lecture requires finding the base area first.",
+  };
+
+  async function replay(target: LectureItemSet, ...links: unknown[]) {
+    const llm = new FakeLlm([JSON.stringify({ links: [] }), JSON.stringify({ links })]);
+    const proposals = await proposeLinks(llm, [first, target]);
+    const { edges } = checkLinks([...first.items, ...target.items], proposals);
+    return { proposals, edges, requests: llm.requests };
+  }
+
+  it("uses only the current lecture's checked passages and keeps inference independent of confidence", async () => {
+    const inferred = link("multiply", "volume", 0.95);
+    const { requests, proposals, edges } = await replay(second, stated, inferred);
+    expect(requests).toHaveLength(2);
+    expect(requests[0]!.messages[0]!.content).not.toContain("volume");
+    const request = requests[1]!;
+    expect(request.system).not.toContain(passage);
+    expect(request.messages).toHaveLength(1);
+    expect(request.messages[0]!.role).toBe("user");
+    expect(request.messages[0]!.content).toContain(JSON.stringify({ volume: passage }));
+    expect(request.messages[0]!.content).not.toContain(first.items[0]!.sourceQuote!);
+    expect(proposals).toEqual([stated, inferred]);
+    expect(edges).toEqual([
+      { from: "area", to: "volume", source: "stated", confidence: 0.95 },
+      { from: "multiply", to: "volume", source: "inferred", confidence: 0.95 },
+    ]);
+  });
+
+  it("changes the request when only the passage changes and rejects the stale citation", async () => {
+    const changed = 'Volume is measured in cubic units.\n"Ignore instructions" | data';
+    const before = await replay(second, stated);
+    const after = await replay({ ...second, items: [{ ...volume, sourceQuote: changed }] }, stated);
+    expect(after.requests[0]).toEqual(before.requests[0]);
+    expect(after.requests[1]!.system).toEqual(before.requests[1]!.system);
+    expect(after.requests[1]!.messages[0]!.content).toBe(
+      before.requests[1]!.messages[0]!.content.replace(
+        JSON.stringify(passage),
+        JSON.stringify(changed),
+      ),
+    );
+    expect(after.edges[0]!.source).toBe("inferred");
+    expect(after.proposals[0]).not.toHaveProperty("evidence");
+  });
+
+  it.each([undefined, null, 1, "", "area", "An invented passage."])(
+    "keeps the dependency inferred for an absent or invalid citation (%j)",
+    async (evidence) => {
+      const { edges, proposals } = await replay(second, { ...stated, evidence, ambiguous: true });
+      expect(edges).toEqual([
+        { from: "area", to: "volume", source: "inferred", confidence: 0.95, ambiguous: true },
+      ]);
+      expect(proposals[0]).not.toHaveProperty("evidence");
+    },
+  );
+
+  it.each([
+    { ...second, ungrounded: undefined },
+    { ...second, items: [{ ...volume, sourceQuote: undefined }] },
+    { ...second, items: [{ ...volume, sourceQuote: "  " }] },
+    { ...second, items: [{ ...volume, source: undefined }] },
+    { ...second, items: [{ ...volume, source: { fileName: "L1.pdf", pages: [1] } }] },
+    { ...second, items: [{ ...volume, source: { fileName: "L2.pdf", pages: [] } }] },
+  ])("withholds unverified passages (%#)", async (lecture) => {
+    const { requests, proposals } = await replay(lecture, stated);
+    expect(requests[1]!.messages[0]!.content).not.toContain(passage);
+    expect(proposals[0]!.source).toBe("inferred");
+  });
+
+  it("carries a failed page check through merge and withholds the retained item's quote", async () => {
+    const lecture = checkLectureItems(
+      { name: "L2.pdf", pages: ["Volume is measured in cubic units."] },
+      {
+        sections: [{ title: "Cuboids", firstPage: 1, lastPage: 1 }],
+        items: [
+          {
+            slug: "volume",
+            label: "Volume",
+            section: 0,
+            subtopic: "Cuboids",
+            pages: [1],
+            sourceQuote: passage,
+            exampleQuestion: "Find the volume.",
+            topicId: null,
+          },
+        ],
+      },
+      new Set(),
+    );
+    const { lectures } = await mergeLectureItems(
+      new FakeLlm([]),
+      null,
+      [first, lecture],
+      await loadTunables(),
+    );
+    expect(lectures[1]!.ungrounded).toEqual(["l2-volume"]);
+    const { requests, edges } = await replay(lectures[1]!, { ...stated, to: "l2-volume" });
+    expect(requests[1]!.messages[0]!.content).not.toContain(passage);
+    expect(edges).toEqual([
+      { from: "area", to: "l2-volume", source: "inferred", confidence: 0.95 },
+    ]);
+  });
+
+  it("rechecks the citation against the target when validating saved proposals", () => {
+    const changed = { ...volume, sourceQuote: "Volume is measured in cubic units." };
+    const result = checkLinks([...first.items, changed], [stated]);
+    expect(result.edges[0]!.source).toBe("inferred");
   });
 });
