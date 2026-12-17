@@ -5,8 +5,9 @@
 // the paper's matches are resolved. Anything else, including a missing or
 // pending choice, is withheld: "Save for timed conditions" keeps the original
 // out of style examples, and unanswered or unresolved papers are withheld.
-// The paper text and choices come from the store once #402 records them.
+// Stored papers come from MapStore.paperParts() through stylePapersFromStore.
 
+import type { StoredPaper } from "../db/map-store.js";
 import type { Tunables } from "../tunables/tunables.js";
 
 /** The student's confirmed choice for a paper (C30). */
@@ -70,6 +71,43 @@ export function pickStyleExamples(
     (a, b) => b.shared - a.shared || compare(a.paperId, b.paperId) || compare(a.partId, b.partId),
   );
   return candidates.slice(0, count).map(({ paperId, partId, text }) => ({ paperId, partId, text }));
+}
+
+/**
+ * Papers from MapStore.paperParts() for the picker. A stored "practice"
+ * choice is the student's confirmed allow; "timed" and no choice are
+ * withheld. Only parts whose own wording was kept (fullText) can be examples;
+ * a kept wording is what reuse needs. Primary items, where known, order the
+ * parts; give them by file name and part ID.
+ */
+export function stylePapersFromStore(
+  papers: readonly StoredPaper[],
+  primaryItems: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>> = new Map(),
+): StylePaper[] {
+  return papers.map((paper) => {
+    const parts = paper.parts.flatMap((part) =>
+      part.fullText === null
+        ? []
+        : [
+            {
+              id: part.id,
+              text: part.fullText,
+              primaryItemIds: primaryItems.get(paper.fileName)?.get(part.id) ?? [],
+            },
+          ],
+    );
+    return {
+      id: paper.fileName,
+      ...(paper.reservation === "practice"
+        ? { choice: "allow-practice" as const }
+        : paper.reservation === "timed"
+          ? { choice: "save-for-timed" as const }
+          : {}),
+      reusePermitted: parts.length > 0,
+      resolved: paper.reservation !== null,
+      parts,
+    };
+  });
 }
 
 /** How many style examples to give the generator (C107). Throws while it is TBD. */

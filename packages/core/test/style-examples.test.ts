@@ -6,6 +6,7 @@ import {
   mayUseAsStyleExamples,
   pickStyleExamples,
   styleExampleCount,
+  stylePapersFromStore,
   TunableNotSetError,
   type QuestionSpec,
   type StylePaper,
@@ -62,6 +63,50 @@ describe("which papers may be style examples (ADR-0044)", () => {
   it("reads the count from tunables, which is still TBD (C107)", async () => {
     const tunables = await loadTunables();
     expect(() => styleExampleCount(tunables)).toThrow(TunableNotSetError);
+  });
+});
+
+describe("papers from the store", () => {
+  const part = (id: string, fullText: string | null) => ({
+    id,
+    question: "Q1",
+    label: id,
+    text: "short ask",
+    share: 0.5,
+    marks: null,
+    fullText,
+  });
+  const stored = [
+    {
+      fileName: "timed.pdf",
+      year: 2024,
+      reservation: "timed" as const,
+      parts: [part("Q1(a)", "t")],
+    },
+    { fileName: "unset.pdf", year: 2023, reservation: null, parts: [part("Q1(a)", "u")] },
+    {
+      fileName: "practice.pdf",
+      year: 2022,
+      reservation: "practice" as const,
+      parts: [part("Q1(a)", "kept wording"), part("Q1(b)", null)],
+    },
+    {
+      fileName: "no-text.pdf",
+      year: 2021,
+      reservation: "practice" as const,
+      parts: [part("Q1", null)],
+    },
+  ];
+
+  it("uses only practice papers' kept wording; timed and unset papers are withheld", () => {
+    const papers = stylePapersFromStore(
+      stored,
+      new Map([["practice.pdf", new Map([["Q1(a)", ["ohm"]]])]]),
+    );
+    expect(papers.filter(mayUseAsStyleExamples).map((p) => p.id)).toEqual(["practice.pdf"]);
+    expect(pickStyleExamples(papers, ["ohm"], 10)).toEqual([
+      { paperId: "practice.pdf", partId: "Q1(a)", text: "kept wording" },
+    ]);
   });
 });
 

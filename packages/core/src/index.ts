@@ -27,6 +27,7 @@ export {
   mayUseAsStyleExamples,
   pickStyleExamples,
   styleExampleCount,
+  stylePapersFromStore,
   type PaperChoice,
   type StyleExample,
   type StylePaper,
