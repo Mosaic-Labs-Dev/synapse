@@ -101,9 +101,14 @@ export class MapStore {
       const course = this.course();
       if (!course) return null;
       const rows = this.reader(course.id);
-      const files = rows<MapData["files"][number]>(
-        "file_name AS fileName, kind, number, year",
+      const files = rows<MapData["files"][number] & { reserved?: number | null }>(
+        "file_name AS fileName, kind, number, year, timed_reserved AS reserved",
         "source_files",
+      ).map(({ reserved, ...file }) =>
+        // A choice not made yet stays absent, as it was supplied.
+        reserved === null || reserved === undefined
+          ? file
+          : { ...file, reservation: reserved ? ("timed" as const) : ("practice" as const) },
       );
       const topics = rows<{ lectures: string }>(
         "topic_key AS id, title, summary, lectures",

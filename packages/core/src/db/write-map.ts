@@ -34,8 +34,17 @@ export function writeMap(db: DatabaseSync, learner: string, data: MapData): void
     return (...row: SQLInputValue[]) => insert.run(uuidv7(), learner, course, now, now, ...row);
   }
 
-  const file = writer("source_files", "position, file_name, kind, number, year");
-  data.files.forEach((f, i) => file(i, f.fileName, f.kind, f.number, f.year));
+  const file = writer("source_files", "position, file_name, kind, number, year, timed_reserved");
+  data.files.forEach((f, i) =>
+    file(
+      i,
+      f.fileName,
+      f.kind,
+      f.number,
+      f.year,
+      f.reservation ? Number(f.reservation === "timed") : null,
+    ),
+  );
   const topic = writer("topics", "position, topic_key, title, summary, lectures");
   syllabus.topics.forEach((t, i) => topic(i, t.id, t.title, t.summary, JSON.stringify(t.lectures)));
 
