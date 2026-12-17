@@ -6,9 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import type { DatabaseSync } from "node:sqlite";
 import { openChatStudy, PracticeConflict, type Store, type Tunables } from "@synapse/core";
 import { z } from "zod";
-
-/** The course is the one the local web app or extraction CLI saved. */
-const COURSE_STUDENT_ID = "dev";
+import { chooseCourse, chooseText, courseName } from "./courses.js";
 
 const fraction = z.number().min(0).max(1);
 
@@ -23,7 +21,8 @@ export const STUDY_INSTRUCTIONS =
   "If the learner mentions their exam date, save it with set_exam_date. Use study_progress when they ask how they are doing. " +
   "If the learner shares old marked work (supervision or past-paper answers), import it: call list_topics, " +
   "match each question part to the one topic it tests, mark it against that topic's passage (keep the " +
-  "marker's score when one is written on the work), and call record_past_attempt once per part.";
+  "marker's score when one is written on the work), and call record_past_attempt once per part. " +
+  "A learner can keep one course per paper: list_courses names them, and every tool takes `course`.";
 
 export function registerStudyTool(
   server: McpServer,
@@ -31,7 +30,41 @@ export function registerStudyTool(
   store: Store,
   tunables: Tunables,
 ): void {
-  const shares = async () => (await store.paperShares?.(COURSE_STUDENT_ID)) ?? [];
+  // Opens the study loop on the chosen course, or says which courses to choose from.
+  async function open(course: string | undefined) {
+    const chosen = await chooseCourse(store, course);
+    if ("choose" in chosen) return { ok: false as const, error: chooseText(chosen.choose) };
+    const id = chosen.id;
+    const study = await openChatStudy(
+      db,
+      tunables,
+      () => store.load(id),
+      async () => (await store.paperShares?.(id)) ?? [],
+    );
+    return { ok: true as const, study };
+  }
+
+  server.registerTool(
+    "list_courses",
+    {
+      title: "Saved courses",
+      description:
+        "List the learner's saved courses by name. Each has its own exam date and history.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      const saved = (await store.list?.()) ?? [];
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text: saved.length ? saved.map((c) => `- ${c}`).join("\n") : "No course is saved yet.",
+          },
+        ],
+        structuredContent: { courses: saved },
+      };
+    },
+  );
   server.registerTool(
     "study_next",
     {
@@ -41,6 +74,7 @@ export function registerStudyTool(
         "updates what Vanilla knows about the learner and returns the next topic to ask about, chosen for " +
         "the most exam marks per minute. Call with no arguments to start or to see the waiting topic.",
       inputSchema: z.object({
+        course: courseName,
         previous: z
           .object({
             question: z.string().regex(/\S/).describe("The question exactly as you showed it"),
@@ -60,8 +94,10 @@ export function registerStudyTool(
           .describe("True if the learner skipped the last question without answering"),
       }),
     },
-    async ({ previous, skipped }) => {
-      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID), shares);
+    async ({ course, previous, skipped }) => {
+      const opened = await open(course);
+      if (!opened.ok) return opened.error;
+      const { study } = opened;
       let brief;
       try {
         brief = await study.next(
@@ -117,14 +153,17 @@ export function registerStudyTool(
       description:
         "Save the date of the learner's exam for this course, so questions are chosen for marks on that day.",
       inputSchema: z.object({
+        course: courseName,
         date: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/u)
           .describe("The exam date as YYYY-MM-DD"),
       }),
     },
-    async ({ date }) => {
-      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID), shares);
+    async ({ course, date }) => {
+      const opened = await open(course);
+      if (!opened.ok) return opened.error;
+      const { study } = opened;
       const saved = await study.setExamDate(date);
       return {
         content: [
@@ -144,10 +183,12 @@ export function registerStudyTool(
       description:
         "Show how the learner stands on each topic of their course: attempts, whether it is learned, and " +
         "the estimated chance of getting it right now. Weakest topics come first.",
-      inputSchema: z.object({}),
+      inputSchema: z.object({ course: courseName }),
     },
-    async () => {
-      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID), shares);
+    async ({ course }) => {
+      const opened = await open(course);
+      if (!opened.ok) return opened.error;
+      const { study } = opened;
       const progress = await study.progress();
       if (!progress)
         return { content: [{ type: "text" as const, text: "No course is loaded yet." }] };
@@ -176,10 +217,12 @@ export function registerStudyTool(
       description:
         "List the topics of the learner's course with their ids, to match old marked work to topics before " +
         "recording it with record_past_attempt.",
-      inputSchema: z.object({}),
+      inputSchema: z.object({ course: courseName }),
     },
-    async () => {
-      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID), shares);
+    async ({ course }) => {
+      const opened = await open(course);
+      if (!opened.ok) return opened.error;
+      const { study } = opened;
       const topics = await study.topics();
       if (!topics)
         return { content: [{ type: "text" as const, text: "No course is loaded yet." }] };
@@ -205,6 +248,7 @@ export function registerStudyTool(
         "Record one part of the learner's old marked work (answered before, outside Vanilla) against one " +
         "course topic, so what they already know counts. Call once per question part.",
       inputSchema: z.object({
+        course: courseName,
         itemId: z.string().regex(/\S/).describe("The topic id from list_topics"),
         question: z.string().regex(/\S/).describe("The question part as it was set"),
         answer: z.string().regex(/\S/).describe("The learner's answer to that part"),
@@ -217,8 +261,10 @@ export function registerStudyTool(
           .describe("The day it was answered, YYYY-MM-DD"),
       }),
     },
-    async (past) => {
-      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID), shares);
+    async ({ course, ...past }) => {
+      const opened = await open(course);
+      if (!opened.ok) return opened.error;
+      const { study } = opened;
       let saved;
       try {
         saved = await study.recordPast(past);

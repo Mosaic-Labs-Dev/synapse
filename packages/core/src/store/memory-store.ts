@@ -17,4 +17,8 @@ export class MemoryStore implements Store {
   async delete(studentId: string): Promise<void> {
     this.students.delete(studentId);
   }
+
+  async list(): Promise<string[]> {
+    return [...this.students.keys()].sort();
+  }
 }
