@@ -14,4 +14,10 @@ Keep the old file, so a stored question can be traced to the text that produced
 it. `test/prompts.test.ts` snapshots every file here, so editing a file in place
 fails the tests; a new file needs its snapshot written with `npx vitest run -u`.
 
+Each generated question and lesson stores the name and version of the prompt
+files that wrote it (`SHORT_ANSWER_PROMPTS`, `TEXT_LESSON_PROMPTS`), in the
+`prompts` column of `content_cache` and `questions`. Read it back with
+`ContentCache.prompts` or `AttemptStore.questionPrompts`. Removing a released
+file fails `test/prompt-provenance.test.ts`.
+
 Extraction and marking prompts are still in their modules.

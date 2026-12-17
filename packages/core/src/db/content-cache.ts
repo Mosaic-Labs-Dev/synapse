@@ -9,9 +9,11 @@
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import { PromptRefs } from "../prompts/prompts.js";
 import { LessonSpec } from "../questions/text-lesson.js";
 import { Question, QuestionSpec, type RubricPart } from "../queue/types.js";
 import { AttemptStore } from "./attempt-store.js";
+import { storedPrompts } from "./stored-question.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
 const nonBlank = z.string().regex(/\S/, "Expected non-blank text");
@@ -30,9 +32,14 @@ export const ContentKey = z
   .transform((key) => ({ ...key, itemIds: [...new Set(key.itemIds)].sort() }));
 export type ContentKey = z.input<typeof ContentKey>;
 
+/**
+ * `prompts` names the prompt files that wrote the content (#595), for example
+ * SHORT_ANSWER_PROMPTS or TEXT_LESSON_PROMPTS. Leave it out for content that did
+ * not come from a prompt file.
+ */
 export type CachedContent =
-  | { kind: "question"; spec: QuestionSpec; difficulty: number | null }
-  | { kind: "lesson"; spec: LessonSpec; difficulty: number | null };
+  | { kind: "question"; spec: QuestionSpec; difficulty: number | null; prompts?: PromptRefs }
+  | { kind: "lesson"; spec: LessonSpec; difficulty: number | null; prompts?: PromptRefs };
 
 /** A question as it may be displayed or sent to a tool: no rubric and no correct option. */
 export type DisplayQuestion = {
@@ -68,7 +75,13 @@ export type AnswerKey = { rubric: RubricPart[]; correctOption?: number; expected
  */
 export type CacheHit = { id: string; difficulty: number | null; display: DisplayContent };
 
-type Row = { id: string; kind: "question" | "lesson"; spec: string; difficulty: number | null };
+type Row = {
+  id: string;
+  kind: "question" | "lesson";
+  spec: string;
+  difficulty: number | null;
+  prompts: string | null;
+};
 
 /**
  * The generator version: a digest of everything that changes what the generator
@@ -163,6 +176,7 @@ export class ContentCache {
         ? QuestionSpec.parse(content.spec)
         : LessonSpec.parse(content.spec);
     const difficulty = Question.shape.difficulty.parse(content.difficulty);
+    const prompts = content.prompts === undefined ? null : PromptRefs.parse(content.prompts);
     checkFits(key, { ...content, spec } as CachedContent);
     const id = uuidv7();
     const now = utcNow();
@@ -170,8 +184,8 @@ export class ContentCache {
       .prepare(
         `INSERT INTO content_cache
            (id, learner_id, kind, item_ids, format, origin, paper_part_id, generator_version,
-            spec, difficulty, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            spec, difficulty, prompts, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -184,6 +198,7 @@ export class ContentCache {
         key.generatorVersion,
         JSON.stringify(spec),
         difficulty,
+        prompts === null ? null : JSON.stringify(prompts),
         now,
         now,
       );
@@ -230,7 +245,7 @@ export class ContentCache {
     try {
       const row = this.db
         .prepare(
-          `SELECT id, kind, spec, difficulty FROM content_cache
+          `SELECT id, kind, spec, difficulty, prompts FROM content_cache
            WHERE learner_id = ? AND id = ? AND shown_at IS NULL`,
         )
         .get(learnerId, entryId) as Row | undefined;
@@ -241,6 +256,7 @@ export class ContentCache {
       const questionId = this.attempts.addGeneratedQuestion(learnerId, {
         spec: question,
         difficulty: row.difficulty,
+        prompts: storedPrompts(row.prompts) ?? undefined,
       });
       const now = utcNow();
       const result = this.db
@@ -262,7 +278,7 @@ export class ContentCache {
   answerKey(learnerId: string, entryId: string): AnswerKey {
     const row = this.db
       .prepare(
-        "SELECT id, kind, spec, difficulty FROM content_cache WHERE learner_id = ? AND id = ?",
+        "SELECT id, kind, spec, difficulty, prompts FROM content_cache WHERE learner_id = ? AND id = ?",
       )
       .get(learnerId, entryId) as Row | undefined;
     if (!row) throw new Error("No entry with this ID for this learner");
@@ -276,10 +292,22 @@ export class ContentCache {
       : { rubric: question.rubric };
   }
 
+  /**
+   * The prompt files that wrote an entry, or null when it did not come from one.
+   * The question row recorded by `show` carries the same list.
+   */
+  prompts(learnerId: string, entryId: string): PromptRefs | null {
+    const row = this.db
+      .prepare("SELECT prompts FROM content_cache WHERE learner_id = ? AND id = ?")
+      .get(learnerId, entryId) as { prompts: string | null } | undefined;
+    if (!row) throw new Error("No entry with this ID for this learner");
+    return storedPrompts(row.prompts);
+  }
+
   private findRows(learnerId: string, key: z.output<typeof ContentKey>): Row[] {
     return this.db
       .prepare(
-        `SELECT id, kind, spec, difficulty FROM content_cache
+        `SELECT id, kind, spec, difficulty, prompts FROM content_cache
          WHERE learner_id = ? AND kind = ? AND format = ? AND origin = ?
            AND paper_part_id IS ? AND generator_version = ? AND item_ids = ?
            AND shown_at IS NULL
