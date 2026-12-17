@@ -7,6 +7,7 @@ import {
   type Tunables,
 } from "@synapse/core";
 import type { Batching } from "./batching.js";
+import type { QuitModel } from "./quitting.js";
 import { courseItems, dirichletMarks, paperMarks, type Course } from "./course.js";
 import type { Policy } from "./policies.js";
 import { mixSeed, normal, seeded } from "./random.js";
@@ -35,6 +36,8 @@ export interface Cell {
   markingError?: MarkingError;
   /** Batched selection (#469); left out means one question at a time. */
   batching?: Batching;
+  /** Early quitting (#572); left out means nobody quits early. */
+  quit?: QuitModel;
 }
 
 export interface Row extends RunResult {
@@ -53,6 +56,8 @@ export interface Row extends RunResult {
   markingError: MarkingError | null;
   /** The batching inputs of the run, or null for one question at a time. */
   batching: Batching | null;
+  /** The quit model of the run, or null for no early quitting. */
+  quit: QuitModel | null;
 }
 
 export interface ExperimentConfig {
@@ -135,6 +140,7 @@ export function runCells(
         targets: config.targets,
         ...(cell.markingError ? { markingError: cell.markingError } : {}),
         ...(cell.batching ? { batching: cell.batching } : {}),
+        ...(cell.quit ? { quit: cell.quit } : {}),
       });
       const row: Row = {
         ...result,
@@ -154,6 +160,7 @@ export function runCells(
         world,
         markingError: cell.markingError ?? null,
         batching: cell.batching ?? null,
+        quit: cell.quit ?? null,
       };
       rows.push(row);
       onRow?.(row);
