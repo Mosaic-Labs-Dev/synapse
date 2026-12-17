@@ -33,6 +33,20 @@ export {
   type ShortAnswerOptions,
 } from "./questions/short-answer.js";
 export {
+  checkIsomorph,
+  generateIsomorph,
+  isomorphSource,
+  ISOMORPH_PROMPTS,
+  mayShowOriginal,
+  prepareIsomorph,
+  type IsomorphCheck,
+  type IsomorphChecks,
+  type IsomorphDraft,
+  type IsomorphSource,
+  type IsomorphVerdict,
+  type IsomorphWithheldReason,
+} from "./questions/isomorph.js";
+export {
   mayUseAsStyleExamples,
   pickStyleExamples,
   styleExampleCount,
@@ -98,6 +112,7 @@ export * from "./db/attempt-store.js";
 export * from "./db/access-keys.js";
 export * from "./db/content-cache.js";
 export * from "./model/tested-share.js";
+export * from "./model/topic-layer.js";
 export {
   chanceCorrect,
   expectedChanceCorrect,
@@ -117,6 +132,7 @@ export { storedCourseItems } from "./selector/stored-items.js";
 export * from "./selector/practice-pick.js";
 export * from "./selector/pacing.js";
 export * from "./selector/stop-rule.js";
+export * from "./selector/planner.js";
 export * from "./selector/exams.js";
 
 export { openPractice, practiceSnapshot } from "./practice.js";

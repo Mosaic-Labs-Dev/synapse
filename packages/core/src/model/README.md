@@ -50,3 +50,28 @@ for d, g, s in product([-28, 756], [D(0), D("0.25")], [D(0), D("0.5"), D(1)]):
     sd = (sum((t-mean)**2*w for t, w in points) / norm).sqrt()
     print(d, g, s, f"{mean:.14f}", f"{sd:.14f}")
 ```
+
+# Sharing between items: the topic layer
+
+[The topic layer](topic-layer.ts) follows [ADR-0010](../../../../docs/decisions/0010-student-model-irt.md): items in a topic share information ([B2](../../../../docs/parameters.md#b2)), and prerequisites nudge an untested item's starting ability ([C1](../../../../docs/parameters.md#c1)). Both values are unset until [#306](https://github.com/Mosaic-Labs-Dev/vanilla/issues/306) supplies evidence. While they are unset, `sharedAbilities` returns each item's direct estimate and the plain start from [A9](../../../../docs/parameters.md#a9) and [B1](../../../../docs/parameters.md#b1).
+
+## Model
+
+Item ability = topic level + item effect. The topic level starts at A9 with SD B2; the item effect has mean 0 and SD B1. With no evidence an item starts at A9 with SD √(B1² + B2²), and its topic at A9 with SD B2 ([ADR-0057](../../../../docs/decisions/0057-cold-start-average-wide-uncertainty.md)).
+
+## Evidence from a tested item
+
+The input is each tested item's **direct** posterior N(m, s²): its own answers applied to the plain N(A9, B1²) start with `updateAbility`. Dividing that posterior by the start leaves a normal likelihood for the item's ability, the site approximation of expectation propagation ([Minka 2001](https://tminka.github.io/papers/ep/minka-thesis.pdf)). Adding the item effect's variance turns it into evidence on the topic level, which simplifies to
+
+| | Contribution to the topic level |
+| --- | --- |
+| Precision | (B1² − s²) / B1⁴ |
+| Precision × shift | (m − A9) / B1² |
+
+The topic posterior adds these to the prior precision 1/B2². An item with s ≥ B1 has no usable likelihood in this form and adds nothing.
+
+## Estimates the layer returns
+
+- **Untested item:** mean = topic mean + the C1 nudge; SD = √(B1² + topic SD²), so it never drops below B1 ([ADR-0038](../../../../docs/decisions/0038-untested-items-stay-uncertain.md)).
+- **C1 nudge:** C1 × the mean of (m − A9) over the item's tested direct prerequisites. Only direct estimates are read, so an inherited shift is never passed on. While the topic layer is on, a prerequisite in the same topic is skipped, because its evidence already reaches the item through the topic level. Two-hop paths and background updates after an answer are [#109](https://github.com/Mosaic-Labs-Dev/vanilla/issues/109).
+- **Tested item:** its own likelihood combined with the topic level estimated from the other items, plus the item effect. Prerequisites do not nudge a tested item.
