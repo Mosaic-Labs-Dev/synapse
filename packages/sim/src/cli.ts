@@ -6,6 +6,7 @@
 //     [--marking-error '{"worded":{"falsePositive":0.1,"falseNegative":0.05}}'] \
 //     [--batch-sizes 1,3 --refill-at 0,1 --batch-mode write-time,show-time \
 //      --latency '{"1":[0.2,0.3],"3":[0.4,0.6]}'] \
+//     [--quit-chance 0,0.02 --quit-after-wrong 0,1 --quit-difficulty 0,0.5] \
 //     [--seed 1] --out results.jsonl
 //   npm run sim -- report results.jsonl [more.jsonl ...] > report.md
 //
@@ -16,6 +17,7 @@ import { parseArgs } from "node:util";
 import { loadTunables } from "@vanilla/core";
 import { batchingGrid, parseLatency, type Batching } from "./batching.js";
 import { parsePapers, parseReviewMap } from "./course.js";
+import { quitGrid, type QuitModel } from "./quitting.js";
 import { runCells, type Cell, type Row } from "./experiment.js";
 import { POLICIES, type Policy } from "./policies.js";
 import { renderReport } from "./report.js";
@@ -59,6 +61,9 @@ async function main(argv: string[]): Promise<void> {
       "refill-at": { type: "string" },
       "batch-mode": { type: "string" },
       latency: { type: "string" },
+      "quit-chance": { type: "string" },
+      "quit-after-wrong": { type: "string" },
+      "quit-difficulty": { type: "string" },
       out: { type: "string" },
     },
   });
@@ -86,6 +91,22 @@ async function main(argv: string[]): Promise<void> {
           values["refill-at"]!.split(",").map(Number),
           parseLatency(values.latency!),
         );
+  // Early quitting (C89): no built-in values. The terms default to no effect.
+  const numbers = (text: string | undefined) => (text ?? "0").split(",").map(Number);
+  if (
+    values["quit-chance"] === undefined &&
+    (values["quit-after-wrong"] !== undefined || values["quit-difficulty"] !== undefined)
+  ) {
+    throw new Error("--quit-after-wrong and --quit-difficulty need --quit-chance");
+  }
+  const quits: (QuitModel | undefined)[] =
+    values["quit-chance"] === undefined
+      ? [undefined]
+      : quitGrid(
+          numbers(values["quit-chance"]),
+          numbers(values["quit-after-wrong"]),
+          numbers(values["quit-difficulty"]),
+        );
   const map = parseReviewMap(readFileSync(values.map, "utf8"));
   const papers = parsePapers(readFileSync(values.papers, "utf8"), map.items);
   const models = (
@@ -97,18 +118,21 @@ async function main(argv: string[]): Promise<void> {
     for (const days of values.days.split(",").map(Number)) {
       for (const policy of policies) {
         for (const batching of batchings) {
-          cells.push({
-            model,
-            daysToExam: days,
-            policy,
-            breaks: values.breaks as BreakRule,
-            followStopRule: values["stop-rule"],
-            endOnWin: values["end-on-win"],
-            sweepName: values["sweep-name"],
-            ...(values.sweep ? { sweep: JSON.parse(values.sweep) } : {}),
-            ...(markingError ? { markingError } : {}),
-            ...(batching ? { batching } : {}),
-          });
+          for (const quit of quits) {
+            cells.push({
+              model,
+              daysToExam: days,
+              policy,
+              breaks: values.breaks as BreakRule,
+              followStopRule: values["stop-rule"],
+              endOnWin: values["end-on-win"],
+              sweepName: values["sweep-name"],
+              ...(values.sweep ? { sweep: JSON.parse(values.sweep) } : {}),
+              ...(markingError ? { markingError } : {}),
+              ...(batching ? { batching } : {}),
+              ...(quit ? { quit } : {}),
+            });
+          }
         }
       }
     }

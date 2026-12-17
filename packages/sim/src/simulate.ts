@@ -25,6 +25,7 @@ import {
 } from "@vanilla/core";
 import { emptyBatchStats, validateBatching, type BatchStats, type Batching } from "./batching.js";
 import { choose, chooseFrom, optionsFor, type Policy } from "./policies.js";
+import { quitChance, validateQuitModel, type QuitModel } from "./quitting.js";
 import { mixSeed, normal, pick as pickFrom, seeded } from "./random.js";
 import { trueExpectedMarks, type TrueStudent } from "./students.js";
 
@@ -121,6 +122,11 @@ export interface RunConfig {
    * moment they are needed with no latency.
    */
   batching?: Batching;
+  /**
+   * Early quitting (#572, C89). Left out, nobody ends a session early. A quit
+   * ends the session at once, with no end-on-win question.
+   */
+  quit?: QuitModel;
 }
 
 export interface RunResult {
@@ -145,6 +151,8 @@ export interface RunResult {
   misMarked: number;
   /** Waiting, refills and staleness; only for batched runs (#469). */
   batchStats?: BatchStats;
+  /** Sessions the student ended early; only for runs with quitting on (#572). */
+  earlyQuits?: number;
 }
 
 /** Runs one student under one rule. The student object is copied, not changed. */
@@ -171,6 +179,10 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   // Batching draws on its own streams, so it never changes the other draws.
   const latencyRandom = seeded(mixSeed(config.seed, 5));
   const staleRandom = seeded(mixSeed(config.seed, 6));
+  // Its own stream, so runs without quitting are unchanged.
+  const quitRandom = seeded(mixSeed(config.seed, 7));
+  if (config.quit) validateQuitModel(config.quit);
+  let earlyQuits = 0;
   const batching = config.batching;
   if (batching) validateBatching(batching);
   const refillAt = batching?.refillAt ?? 0;
@@ -225,6 +237,7 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     // (show time). Each session starts empty, so its first batch waits too.
     let prepared: Candidate[] = [];
     let pending: { readyAt: number; batch: Candidate[] } | undefined;
+    let quitEarly = false;
 
     while (used < available) {
       // Breaks (ADR-0060).
@@ -312,12 +325,26 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
       result.questions++;
       if (pick.lessonFormat) result.lessons++;
       if (beliefs.get(pick.itemId)!.memory && !pick.lessonFormat) result.reviews++;
+
+      // Early quitting (#572): one draw per answer; it counts only if time is left.
+      if (config.quit) {
+        const chance = quitChance(
+          config.quit,
+          !outcome.marked,
+          student.difficulty.get(pick.itemId)!,
+        );
+        if (quitRandom() < chance && used < available) {
+          quitEarly = true;
+          earlyQuits++;
+          break;
+        }
+      }
     }
 
     // Prepared questions left at the end of a session are discarded.
     if (batchStats) batchStats.unshown += prepared.length + (pending?.batch.length ?? 0);
 
-    if (config.endOnWin && asked > 0 && !lastCorrect) {
+    if (config.endOnWin && asked > 0 && !lastCorrect && !quitEarly) {
       const now = new Date(dayStart.getTime() + (9 * 60 + used) * MINUTE);
       const easiest = scoreCandidates(context(now, previous, believedFocus))
         .filter((c) => !c.lessonFormat)
@@ -368,6 +395,7 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   result.meanHops = hopCount > 0 ? hopTotal / hopCount : 0;
   result.calibrationError = result.questions > 0 ? calibrationTotal / result.questions : 0;
   if (batchStats) result.batchStats = batchStats;
+  if (config.quit) result.earlyQuits = earlyQuits;
   return result;
 
   /**

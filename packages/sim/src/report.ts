@@ -2,6 +2,7 @@
 
 import type { Batching } from "./batching.js";
 import type { Row } from "./experiment.js";
+import { quitLabel } from "./quitting.js";
 
 export interface Comparison {
   /** What the comparison tests, such as "ADR-0053 sampling". */
@@ -42,7 +43,7 @@ export interface PairedStat {
 }
 
 // Older JSONL results lack these fields. Keep unknown settings separate from explicit ones.
-type LaterFields = "world" | "endOnWin" | "markingError" | "misMarked" | "batching";
+type LaterFields = "world" | "endOnWin" | "markingError" | "misMarked" | "batching" | "quit";
 export type ReportRow = Omit<Row, LaterFields> & Partial<Pick<Row, LaterFields>>;
 
 export function cellKey(row: ReportRow): string {
@@ -52,8 +53,19 @@ export function cellKey(row: ReportRow): string {
 
 // The cell without its marking errors: the error-free run it is compared with.
 function baseKey(row: ReportRow): string {
-  const key = conditionKey(row);
+  return withQuit(row, withBatching(row, conditionKey(row)));
+}
+
+function withBatching(row: ReportRow, key: string): string {
   return row.batching ? `${key}, ${batchLabel(row.batching)}` : key;
+}
+
+function withQuit(row: ReportRow, key: string): string {
+  return row.quit ? `${key}, ${quitLabel(row.quit)}` : key;
+}
+
+function withMarking(row: ReportRow, key: string): string {
+  return row.markingError ? `${key}, marking error ${JSON.stringify(row.markingError)}` : key;
 }
 
 /** How a batched run's inputs read in the report. */
@@ -235,16 +247,17 @@ export interface BatchingStat extends PairedStat {
 export function batchingEffects(rows: readonly ReportRow[]): BatchingStat[] {
   const unbatched = new Map<string, ReportRow>();
   const pairKey = (row: ReportRow) =>
-    [conditionKey(row), JSON.stringify(row.markingError ?? null), row.policy, row.student].join(
-      "\n",
-    );
+    [
+      withQuit(row, conditionKey(row)),
+      JSON.stringify(row.markingError ?? null),
+      row.policy,
+      row.student,
+    ].join("\n");
   for (const row of rows) if (!row.batching) unbatched.set(pairKey(row), row);
   const groups = new Map<string, { rows: ReportRow[]; diffs: number[] }>();
   for (const row of rows.toSorted((a, b) => a.student - b.student)) {
     if (!row.batching) continue;
-    const cell = row.markingError
-      ? `${conditionKey(row)}, marking error ${JSON.stringify(row.markingError)}`
-      : conditionKey(row);
+    const cell = withMarking(row, withQuit(row, conditionKey(row)));
     const key = [cell, row.policy, batchLabel(row.batching)].join("\n");
     if (!groups.has(key)) groups.set(key, { rows: [], diffs: [] });
     const group = groups.get(key)!;
@@ -281,6 +294,69 @@ export function batchingEffects(rows: readonly ReportRow[]): BatchingStat[] {
   }
   return stats.sort((a, b) =>
     [a.cell, a.policy, a.batching].join("\n") < [b.cell, b.policy, b.batching].join("\n") ? -1 : 1,
+  );
+}
+
+/** One rule with early quitting against the same rule and students with none. */
+export interface QuitStat extends PairedStat {
+  cell: string;
+  policy: string;
+  quit: string;
+  runs: number;
+  /** Share of sessions the student ended early. */
+  earlyQuitShare: number;
+  minutesStudied: number;
+  /** Share of sessions ending on a right answer. */
+  winShare: number;
+}
+
+/**
+ * Paired difference in exam marks from early quitting (#572), per rule and
+ * cell, so rules such as the ADR-0054 stop rule and ADR-0005 end on a win can
+ * be compared with quitting on.
+ */
+export function quitEffects(rows: readonly ReportRow[]): QuitStat[] {
+  const without = new Map<string, ReportRow>();
+  const pairKey = (row: ReportRow) =>
+    [withMarking(row, withBatching(row, conditionKey(row))), row.policy, row.student].join("\n");
+  for (const row of rows) if (!row.quit) without.set(pairKey(row), row);
+  const groups = new Map<string, { rows: ReportRow[]; diffs: number[] }>();
+  for (const row of rows.toSorted((a, b) => a.student - b.student)) {
+    if (!row.quit) continue;
+    const cell = withMarking(row, withBatching(row, conditionKey(row)));
+    const key = [cell, row.policy, quitLabel(row.quit)].join("\n");
+    if (!groups.has(key)) groups.set(key, { rows: [], diffs: [] });
+    const group = groups.get(key)!;
+    group.rows.push(row);
+    const base = without.get(pairKey(row));
+    if (base && base.seed === row.seed && base.heldOutPaper === row.heldOutPaper)
+      group.diffs.push(row.examMarks - base.examMarks);
+  }
+  const stats: QuitStat[] = [];
+  for (const [key, { rows: runs, diffs }] of groups) {
+    const [cell, policy, quit] = key.split("\n") as [string, string, string];
+    const n = diffs.length;
+    const m = n ? diffs.reduce((a, b) => a + b, 0) / n : NaN;
+    const sd = n > 1 ? Math.sqrt(diffs.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1)) : NaN;
+    const half = (1.96 * sd) / Math.sqrt(n);
+    const sum = (f: (r: ReportRow) => number) => runs.reduce((a, r) => a + f(r), 0);
+    const sessions = sum((r) => r.sessions);
+    stats.push({
+      cell,
+      policy,
+      quit,
+      runs: runs.length,
+      n,
+      meanDifference: m,
+      low: m - half,
+      high: m + half,
+      earlyQuitShare: sessions ? sum((r) => r.earlyQuits ?? 0) / sessions : NaN,
+      minutesStudied: sum((r) => r.minutesStudied) / runs.length,
+      winShare: sessions ? sum((r) => r.sessionsEndingOnWin) / sessions : NaN,
+    });
+  }
+  return stats.sort((a, b) =>
+    [a.cell, a.policy, a.quit].join("\n") < [b.cell, b.policy, b.quit].join("\n") ? -1 : 1,
   );
 }
 
@@ -379,6 +455,38 @@ export function renderReport(rows: readonly ReportRow[], targets: readonly numbe
           b.n,
           b.n < 2 ? "–" : fmt(b.meanDifference),
           b.n < 2 ? "–" : `${fmt(b.low)} to ${fmt(b.high)}`,
+          result,
+        ].join(" | ")} |`,
+      );
+    }
+    lines.push("");
+  }
+
+  const quitting = quitEffects(rows);
+  if (quitting.length > 0) {
+    lines.push(
+      "## Early quitting (paired difference in exam marks against no early quitting, 95% interval)",
+      "",
+      "A quit ends the session at once, with no end-on-win question. Compare rules, stop-rule and end-on-win settings across cells.",
+      "",
+      "| Cell | Rule | Quitting | Runs | Sessions ended early | Sessions ending on a win | Minutes studied | Pairs | Difference | 95% interval | Result |",
+      "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    );
+    const share = (x: number) => (Number.isFinite(x) ? `${fmt(100 * x, 1)}%` : "–");
+    for (const q of quitting) {
+      const result = q.n < 2 ? "insufficient pairs" : verdict(q);
+      lines.push(
+        `| ${[
+          tableCell(q.cell),
+          tableCell(q.policy),
+          tableCell(q.quit),
+          q.runs,
+          share(q.earlyQuitShare),
+          share(q.winShare),
+          fmt(q.minutesStudied, 0),
+          q.n,
+          q.n < 2 ? "–" : fmt(q.meanDifference),
+          q.n < 2 ? "–" : `${fmt(q.low)} to ${fmt(q.high)}`,
           result,
         ].join(" | ")} |`,
       );
