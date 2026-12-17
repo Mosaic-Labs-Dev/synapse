@@ -135,9 +135,10 @@ if (role === "red-team") {
     .sort((a, b) => a.number - b.number);
   if (fixes.length) out("fix-pr", fixes[0].number, fixes[0].head.ref);
 
-  // 2. Red-teamed issues that are ready to build: every blocker closed or merged into dev.
+  // 2. Issues that are ready to build: every blocker closed or merged into dev.
+  //    Build-only mode (AGENTS.md): no red-team pass is needed first.
   const ready = issues
-    .filter((i) => has(i, "red-teamed") && free(i, "issue"))
+    .filter((i) => free(i, "issue"))
     .filter((i) => !i.labels.some((l) => NOT_BUILT.includes(l.name)))
     .filter((i) => !prFor.has(i.number) && !inDev.has(i.number))
     .filter((i) => openBlockers(i.number).length === 0)

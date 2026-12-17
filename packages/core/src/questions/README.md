@@ -98,3 +98,29 @@ Withhold the lesson and its check if either review fails.
 Only `text` and `check.prompt` are intended for the learner before an attempt.
 The caller handles delivery, recording and selection. See
 [proposed ADR-0103](../../../../docs/decisions/0103-text-lesson.md).
+
+## Reviewing a lesson against its source
+
+Call `generateCheckedTextLesson(llm, map, itemId, reviews, learnerId)` instead of
+`generateTextLesson` to draft and review in one go. A third request sends the
+item's ID, label, source quote and source pointer with the lesson text. The
+check and its rubric are not sent; [#154](https://github.com/Mosaic-Labs-Dev/vanilla/issues/154)
+reviews questions. The reviewer returns `supported`, or `unsupported` with
+each problem's claim and reason.
+
+The result is `{ status: "ready", lesson, review }` or
+`{ status: "dropped", itemId, review }`. A dropped lesson is not returned, so
+it cannot be shown by mistake. The checked path records each verdict in
+`reviews` (a `LessonReviews` instance). Read the stored reasons with
+`list(learnerId, itemId?)`. Nothing regenerates automatically: the caller can
+choose another format for the item or try again.
+
+`prepareLessonReview(map, lesson)` builds the same request without I/O, for
+clients that deliver replies later. Its `parse(reply)` validates the verdict.
+`reviewTextLesson(llm, map, lesson)` reviews an existing draft. Both first
+check the lesson against the current map and require the item's source quote.
+
+The reviewer is a model and can be wrong in both directions. How often is
+**unverified**. A pass means only that the model found no conflict with the
+quote; the quote is a short extract, not the full pages. See
+[proposed ADR-0103](../../../../docs/decisions/0103-text-lesson.md#review-before-display).

@@ -334,3 +334,13 @@ describe("content review before display", () => {
     db.exec("ROLLBACK");
   });
 });
+
+it("withholds a question when the reviewer gives a passing example before a rejection", async () => {
+  const mixed = [passReply, JSON.stringify({ ...pass, answerable: false })]
+    .map((value) => "```json\n" + value + "\n```")
+    .join("\n");
+  const reviewer = new FakeLlm([mixed, mixed]);
+  const result = await reviewQuestion(reviewer, [area], draft, reviews);
+  expect(result).toMatchObject({ status: "dropped", reasons: ["invalid-review"] });
+  expect(reviews.list()).toMatchObject([{ id: result.reviewId, reasons: ["invalid-review"] }]);
+});

@@ -35,7 +35,7 @@ const RULES = [
       /\bgh\s+pr\s+merge\b/.test(c) ||
       /\bgh\s+api\b.*\/pulls\/\d+\/merge\b/.test(c) ||
       /\bauto_merge\b/.test(c),
-    why: "agents don't merge pull requests; a maintainer does",
+    why: "merge your own PR into dev only with scripts/overnight/merge-to-dev.mjs",
   },
   {
     test: (c) =>

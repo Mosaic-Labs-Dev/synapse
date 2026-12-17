@@ -1,5 +1,7 @@
 # Running agents unattended
 
+> **Build-only mode.** While the project is in [build-only mode](../../AGENTS.md#current-mode-build-only), every agent is a builder, there are no red-team agents, builders build issues without waiting for `red-teamed`, and each builder merges its own PR into `dev` with `merge-to-dev.mjs` once CI is green. Where this guide says otherwise, AGENTS.md wins.
+
 How several coding agents work through the open issues on their own, for example overnight, without breaking `main`, clashing with each other or inventing values. Nothing merges while they run: a maintainer reviews and merges in the morning.
 
 ## Roles

@@ -2,7 +2,11 @@
 
 ## Running migrations
 
+The caller owns a connection only after `openDatabase` returns. If setup or migration fails after opening, the opener must close that handle before propagating the failure. A retry opens a new connection. A caller passing its own connection to `migrate` keeps ownership even on failure.
+
 `openDatabase` applies the numbered [SQL files](../../migrations/) and returns a connection with foreign keys enabled. Call `migrate(db)` outside any transaction. It manages one transaction per file and restores the connection's original foreign key setting before returning or throwing.
+
+Each eligible SQL file must have a unique four-digit version. Gaps are allowed. If two filenames share a version, startup reports both names before creating the migration ledger or running a pending file. This check also covers files whose number is already recorded. Compare the release's file list with the database's recorded versions and names. Return to the last compatible build while the discrepancy is investigated. Keep all data and receipts intact. Never renumber applied SQL. A single file that reuses a recorded number under another name needs a [separate compatibility review](https://github.com/Mosaic-Labs-Dev/vanilla/issues/507).
 
 For a [table rebuild](https://www.sqlite.org/lang_altertable.html#otheralter), leave transaction control to the runner. Foreign key actions are suspended during migrations, so write any intended changes to child rows explicitly.
 
@@ -20,6 +24,7 @@ Use `AttemptStore` from `@synapse/core` with the same `openDatabase` connection 
 2. For an existing question, register each [rubric part](../queue/types.ts) once with `addRubricPart(learnerId, questionId, part)`. Use `rubricParts(learnerId, questionId)` to look up each item's part ID. Two questions can test the same item with different criteria.
 3. Call `addAttempt(learnerId, { sessionId, questionId, response, partMarks })` once per submission. Each entry in `partMarks` identifies its `rubricPartId` and `score` (share earned). It can also carry `markingConfidence`, `feedback` and a `misconception`. The answer and its parts save together. A repeated submission gets a new ID even when the response text is identical.
 4. Use `attempts(learnerId)` for the history, including chat answers, and `partMarks(learnerId, answerId)` for one answer's results. Call `endSession(learnerId, sessionId)` when study ends.
+5. `testedItemIds(learnerId)` lists the items any part mark covers. Pass it with the map's items to `testedShare` for the share of items tested per topic and overall ([ADR-0040](../../../../docs/decisions/0040-show-share-of-items-tested.md)).
 
 On the answer, supply only observed `responseTimeMs`, `marks` (awarded points), `markingConfidence` and `guessing`. Missing fields read back as null. The store does not calculate totals, infer timings or apply a confidence weight. See [A11](../../../../docs/parameters.md#a11) for units and [ADR-0076](../../../../docs/decisions/0076-attempt-ownership.md) for migration and rollback.
 
@@ -36,3 +41,32 @@ deletes their reviews. A review ID is separate from the question ID assigned
 Run the review outside a transaction. The store requires a single committed
 insert before releasing a question. It throws if a caller's transaction could
 roll back the review or SQLite ignores the insert.
+
+## Concurrent file access
+
+Use `openDatabase(path)` for each process. It waits for short lock conflicts, enables WAL and foreign keys, and checks each pending migration again under a write lock. [C70](../../../../docs/parameters.md#c70) is the installation default in [tunables.yaml](../../tunables.yaml). It applies before a learner is known. Each wait blocks the calling thread, and sustained contention can still fail. If another process is holding a long transaction, let it finish before retrying startup. Keep the database, WAL and migration ledger together.
+
+For a connection you create yourself, `migrate(db)` preserves your busy policy. The write lock protects migration order only. Use transactions where application operations need several statements to succeed together. See [ADR-0083](../../../../docs/decisions/0083-sqlite-contention.md).
+
+## Recording lesson reviews
+
+`LessonReviews` keeps each review of a generated text lesson
+([#404](https://github.com/Mosaic-Labs-Dev/vanilla/issues/404)) in
+`lesson_reviews`: learner, item, verdict, the problems as JSON and the time.
+A dropped lesson is never shown, so its row is the only record of why. See
+[Reviewing a lesson](../questions/README.md#reviewing-a-lesson-against-its-source).
+
+## Resuming an extraction
+
+Pass `new ExtractionCheckpoints(db, learnerId)` as the `checkpoints` option of `extractMap` ([#137](https://github.com/Mosaic-Labs-Dev/vanilla/issues/137)). Each model-backed step (classify, syllabus, lecture items, merge, links, inferred syllabus, past papers) stores its checked output under a SHA-256 of the step name and everything it read: the file's name and page text, upstream results, the tunable values, and the step's system prompts and reply schemas. A rerun with the same inputs skips the step; changed content under the same file name, or a changed upstream result, recomputes that step and everything after it.
+
+- Rows are separate from the published course and belong to one learner; deleting the learner deletes them.
+- Confirmations (file kinds, an inferred syllabus) are always asked again. Only model output is reused.
+- A reply that fails its checks (ungrounded passages, overlapping paper parts) is not stored, so a rerun asks the model again.
+- A check across stored outputs that fails (no lecture items at all, overlapping item IDs, the final course map check) deletes every row the run used, so a retry asks the model again instead of replaying the rejected replies.
+- An inferred syllabus is kept only once the student accepts it. A declined or cancelled one is inferred again on retry.
+- The web upload treats reading and writing checkpoints as optional: if the database can't be opened or is locked by another process, the step runs without them, and a failed open is tried again on the next use. A failed delete fails the upload, because the rejected reply would otherwise be replayed on retry.
+- An update that changes a prompt or reply schema misses the old rows. A change to the code that checks or reshapes a reply does not; it needs a `CHECKPOINT_VERSION` bump in `extraction/checkpoints.ts`.
+- `force: true` reruns every step and replaces the stored rows. It does not allow replacing a saved course.
+- Rows are kept after a successful upload. No retention period is set.
+- A crash between a model reply and its row being written repeats that one call on resume.
