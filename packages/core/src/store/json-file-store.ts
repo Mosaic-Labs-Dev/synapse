@@ -20,6 +20,26 @@ export class JsonFileStore implements Store {
     return StudentData.parse(JSON.parse(text));
   }
 
+  async paperShares(studentId: string): Promise<Record<string, number>[]> {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(await readFile(this.pathFor(studentId), "utf8"));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw error;
+    }
+    const papers = (raw as { extraction?: { papers?: unknown } })?.extraction?.papers;
+    if (!Array.isArray(papers)) return [];
+    return papers
+      .map((p) => (p as { itemShares?: unknown })?.itemShares)
+      .filter(
+        (shares): shares is Record<string, number> =>
+          typeof shares === "object" &&
+          shares !== null &&
+          Object.values(shares).every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0),
+      );
+  }
+
   async save(data: StudentData): Promise<void> {
     const valid = StudentData.parse(data);
     await mkdir(this.dir, { recursive: true });

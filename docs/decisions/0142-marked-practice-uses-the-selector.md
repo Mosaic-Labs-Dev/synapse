@@ -15,7 +15,7 @@
 
 Marked practice calls `pickNext` ([ADR-0051](0051-score-by-change-in-exam-day-marks.md)) through [`pickPracticeItem`](../../packages/core/src/selector/practice-pick.ts):
 
-- **Marks at stake:** the even Dirichlet prior of [ADR-0059](0059-topic-weights-bayesian-update.md) with no papers, so every item has the same share. Only the ratio matters to the ranking.
+- **Marks at stake:** the Dirichlet update of [ADR-0059](0059-topic-weights-bayesian-update.md): an even prior worth B11 papers plus each tagged paper's item shares saved with the course. With no papers every item has the same share. Only the ratio matters to the ranking.
 - **Reference difficulty:** 0 logits, the cold-start reference of [ADR-0057](0057-cold-start-average-wide-uncertainty.md).
 - **Beliefs:** rebuilt from stored practice in presentation order: the ability update of [ADR-0071](0071-ability-update-moment-matching.md), the learning step (B9, B22, C62) while an item is unlearned, and FSRS memory from the first fully right answer (C43). Feedback shows the source passage after every answer, so an attempted item counts as taught.
 - **Exam date:** the learner's date when given. Without one, the end of the C44 window stands in until the rolling-window objective of [ADR-0046](0046-no-exam-date-long-term-retention.md) is built.

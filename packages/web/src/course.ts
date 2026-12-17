@@ -92,7 +92,12 @@ export function mountProgress(
         const data = await store.load("dev");
         if (data?.learner.studentId !== "dev" || practiceSnapshot(data) !== snapshot)
           return c.text("Course changed.", 409);
-        const study = await openChatStudy(database(), tunables, async () => data);
+        const study = await openChatStudy(
+          database(),
+          tunables,
+          async () => data,
+          async () => (await store.paperShares?.("dev")) ?? [],
+        );
         if (typeof date === "string") await study.setExamDate(date);
         return c.json(await study.progress());
       } catch (error) {

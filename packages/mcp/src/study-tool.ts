@@ -28,6 +28,7 @@ export function registerStudyTool(
   store: Store,
   tunables: Tunables,
 ): void {
+  const shares = async () => (await store.paperShares?.(COURSE_STUDENT_ID)) ?? [];
   server.registerTool(
     "study_next",
     {
@@ -57,7 +58,7 @@ export function registerStudyTool(
       }),
     },
     async ({ previous, skipped }) => {
-      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID));
+      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID), shares);
       let brief;
       try {
         brief = await study.next(
@@ -120,7 +121,7 @@ export function registerStudyTool(
       }),
     },
     async ({ date }) => {
-      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID));
+      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID), shares);
       const saved = await study.setExamDate(date);
       return {
         content: [
@@ -143,7 +144,7 @@ export function registerStudyTool(
       inputSchema: z.object({}),
     },
     async () => {
-      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID));
+      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID), shares);
       const progress = await study.progress();
       if (!progress)
         return { content: [{ type: "text" as const, text: "No course is loaded yet." }] };

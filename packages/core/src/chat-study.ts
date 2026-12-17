@@ -76,6 +76,8 @@ export async function openChatStudy(
   db: DatabaseSync,
   tunables: Tunables,
   load: () => Promise<StudentData | null>,
+  /** Tagged past papers' item shares, for exam weights (ADR-0059). */
+  papers: () => Promise<Record<string, number>[]> = async () => [],
 ) {
   async function course() {
     const data = await load();
@@ -153,6 +155,7 @@ export async function openChatStudy(
           now,
           ...(c.examDate ? { examDate: new Date(`${c.examDate}T09:00:00Z`) } : {}),
           ...(skippedItem ? { exclude: skippedItem } : {}),
+          papers: await papers(),
         });
         if (!pick) return { done: true };
         const item = c.items.find((i) => i.id === pick.itemId)!;
