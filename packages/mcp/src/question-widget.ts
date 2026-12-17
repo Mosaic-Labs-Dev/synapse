@@ -1,0 +1,49 @@
+import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+import { McpServer } from "@modelcontextprotocol/server";
+import { questionCss, stateHtml } from "@synapse/ui";
+import { inlineTokenCss } from "@synapse/ui/inline";
+import { buildSync } from "esbuild";
+import { fileURLToPath } from "node:url";
+
+const uri = "ui://synapse/question.html";
+let html: string | undefined;
+
+function questionDocument() {
+  if (html) return html;
+  const entry = new URL(
+    import.meta.url.endsWith(".ts") ? "./question-app.ts" : "./question-app.js",
+    import.meta.url,
+  );
+  const script = buildSync({
+    entryPoints: [fileURLToPath(entry)],
+    bundle: true,
+    write: false,
+    minify: true,
+    // SDK debug logs can include the entire brief and the learner’s answer.
+    drop: ["console"],
+    conditions: entry.pathname.endsWith(".ts") ? ["development"] : [],
+  }).outputFiles[0]!.text;
+  html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <style>${inlineTokenCss()}
+    body { background: var(--paper) var(--grain); color: var(--ink); font-family: var(--font-interface) }
+    ${questionCss}</style></head><body>
+    <main>${stateHtml({ kind: "working", step: "Getting your topic" })}</main>
+    <script>${script}</script></body></html>`;
+  return html;
+}
+
+// Keep the study tool's schema and callback intact. The SDK exposes metadata
+// at registration time and the study module registers several tools together.
+export class StudyServer extends McpServer {
+  override registerTool = new Proxy(super.registerTool, {
+    apply(register, server, [name, config, callback]) {
+      if (name === "study_next") {
+        registerAppResource(server, "question", uri, {}, () => ({
+          contents: [{ uri, mimeType: RESOURCE_MIME_TYPE, text: questionDocument() }],
+        }));
+        config = { ...config, _meta: { ...config._meta, ui: { resourceUri: uri } } };
+      }
+      return Reflect.apply(register, server, [name, config, callback]);
+    },
+  });
+}

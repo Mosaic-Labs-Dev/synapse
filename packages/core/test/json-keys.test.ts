@@ -41,6 +41,21 @@ describe("completeJson with duplicate keys", () => {
     expect(llm.requests[1]?.messages[0]).toEqual({ role: "assistant", content: ambiguous });
   });
 
+  it.each([
+    [ambiguous, "{}", "schema"],
+    ["{}", ambiguous, "json"],
+  ] as const)(
+    "reports only the final failed check after %s then %s",
+    async (first, last, failure) => {
+      const llm = new FakeLlm([first, last]);
+      await expect(completeJson(llm, { messages: [] }, schema)).rejects.toMatchObject({
+        failure,
+        reply: last,
+      });
+      expect(llm.requests).toHaveLength(2);
+    },
+  );
+
   it("keeps the final ambiguous reply on LlmOutputError after one retry", async () => {
     const last = fenced(ambiguous);
     const llm = new FakeLlm([ambiguous, last]);
