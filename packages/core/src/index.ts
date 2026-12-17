@@ -45,6 +45,7 @@ export {
   type LessonReviewOptions,
 } from "./questions/lesson-review.js";
 export { LessonReviews, type StoredLessonReview } from "./db/lesson-reviews.js";
+export { ContestedMarks, type ContestedMark } from "./db/contested-marks.js";
 export { completeJson, extractJson, LlmOutputError } from "./llm/json.js";
 export { markFreeText } from "./marking/free-text.js";
 
