@@ -32,6 +32,46 @@ describe("label helpers", () => {
 describe("mergeLectureItems", async () => {
   const tunables = await loadTunables();
 
+  it("needs no vectors when only one lecture has items", async () => {
+    const lectures = [
+      { fileName: "Empty", items: [] },
+      {
+        fileName: "Area",
+        items: [item("a", "Rectangle area"), item("b", "Triangle area")],
+        ungrounded: ["b"],
+      },
+    ];
+    const unavailable: Embedder = {
+      async embed() {
+        throw new Error("No local model");
+      },
+    };
+    for (const input of [[], lectures.slice(0, 1), lectures.slice(1), lectures]) {
+      const result = await mergeLectureItems(new FakeLlm([]), unavailable, input, tunables);
+      expect(result).toEqual({ lectures: input, merges: [], judged: 0 });
+    }
+  });
+
+  it("reports embedding failures when items from different lectures can match", async () => {
+    const unavailable: Embedder = {
+      async embed() {
+        throw new Error("No local model");
+      },
+    };
+    await expect(
+      mergeLectureItems(
+        new FakeLlm([]),
+        unavailable,
+        [
+          { fileName: "Area", items: [item("a", "Rectangle area")] },
+          { fileName: "Empty", items: [] },
+          { fileName: "Box", items: [item("b", "Base of a cuboid")] },
+        ],
+        tunables,
+      ),
+    ).rejects.toThrow("No local model");
+  });
+
   it("merges exact labels for free and keeps the earliest ID", async () => {
     const llm = new FakeLlm([]);
     const result = await mergeLectureItems(
