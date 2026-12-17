@@ -2,6 +2,8 @@
 
 The rules are in [AGENTS.md](../../AGENTS.md). This is the procedure, step by step.
 
+> **Build-only mode.** The project is in [build-only mode](../../AGENTS.md#current-mode-build-only): skip the red-team steps (3 and 7), build any eligible issue without waiting for `red-teamed`, and merge your own PR into `dev` once CI is green. Anything uncertain becomes an open issue, not a stop.
+
 ## 1. Pick and claim
 
 Eligible issues are open, unassigned or assigned to the person you work for, labelled `size:S` or `size:M`, and every issue in their `Blocked by #N` lines (or GitHub's "blocked by" relationship) is closed or has its PR merged into `dev` ([the dev branch](overnight-run.md#the-dev-branch)). Take them in this order:
@@ -25,9 +27,9 @@ Before writing code, read and list in your plan:
 
 If an accepted ADR and the issue disagree, the ADR wins. Stop, comment on the issue, and open a `type:decision-review` issue.
 
-## 3. Red-team the issue
+## 3. Note what's uncertain
 
-Run the issue review in [red-team.md](red-team.md#red-teaming-an-issue) before planning, and post it on the issue. Build only when no row is unsupported; otherwise fix the issue text, ticket what needs research, or stop.
+Paused in build-only mode: don't red-team the issue. If a value or claim it relies on has no source, open a `research-needed` issue, link it, and carry on with the value marked `TBD`.
 
 ## 4. Plan
 
@@ -59,17 +61,17 @@ Plan
 
 ## 7. Red-team the PR
 
-Follow [red-team.md](red-team.md). Post the table on the PR. Every row ends as fixed, or ticketed with a new issue number.
+Paused in build-only mode: skip this step.
 
 ## 8. Hand off
 
-- Mark the PR ready for review. Don't merge it: once the red team passes it, the runner merges it into `dev`.
+- Mark the PR ready. Once its checks are green, merge it into `dev` with `node scripts/overnight/merge-to-dev.mjs <owner/repo> <pr>`. If it conflicts with `dev`, merge `origin/dev` into the branch (never rebase), run `npm run check`, push and try again. Never merge into `main`.
 - Post the report from AGENTS.md on the issue.
 - Start the next issue from the latest `dev`, never from your last branch.
 
 ## When blocked
 
-- **Missing value or evidence:** open a `research-needed` issue ([research-needed.md](research-needed.md)). If the issue allows it, finish the code with the value read from `tunables.yaml` and the parameter row marked `TBD`; otherwise stop.
+- **Missing value or evidence:** open a `research-needed` issue ([research-needed.md](research-needed.md)) and finish the code with the value read from `tunables.yaml` and the parameter row marked `TBD`. The issue stays open for tracking.
 - **Waiting on another issue:** add `Blocked by #N` to the issue body, comment, stop.
 - **CI fails on something you didn't change:** open a `type:bug` issue with the log, comment, stop. If `main` itself is red, that's `P0`.
 - **Can't finish:** push the work in progress to the draft PR, comment where it stands, and post the report with `Status: stopped`.

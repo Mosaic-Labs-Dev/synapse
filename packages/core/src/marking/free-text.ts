@@ -22,7 +22,8 @@ export async function markFreeText(
   answer: string,
 ): Promise<MarkingResult> {
   const spec = QuestionSpec.parse(question);
-  if (spec.format !== "free-text") throw new Error("Expected a free-text question");
+  if (spec.answerType !== "text")
+    throw new Error("Expected a free-text question with a text answer");
   if (typeof answer !== "string" || !answer.trim()) throw new Error("Expected a non-blank answer");
 
   const content = JSON.stringify({ prompt: spec.prompt, rubric: spec.rubric, answer });
