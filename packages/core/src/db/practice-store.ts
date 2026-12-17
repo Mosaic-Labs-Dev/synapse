@@ -54,11 +54,12 @@ export class PracticeStore {
     const rows = this.db
       .prepare(
         `SELECT r.item_id AS itemId, m.score, q.id, q.format, q.difficulty,
-           a.created_at AS answeredAt
+           COALESCE(p.answered_at, a.created_at) AS answeredAt
          ${completed}
          JOIN questions q ON q.learner_id = p.learner_id AND q.id = p.question_id
          JOIN answers a ON a.learner_id = p.learner_id AND a.id = p.answer_id
-         WHERE p.learner_id = ? AND p.course_digest = ? ORDER BY p.position`,
+         WHERE p.learner_id = ? AND p.course_digest = ?
+         ORDER BY COALESCE(p.answered_at, a.created_at), p.position`,
       )
       .all(this.learnerId, this.course);
     return rows.map(({ itemId, score, id, format, difficulty, answeredAt }) => {
@@ -169,6 +170,70 @@ export class PracticeStore {
       const stored = this.pending();
       if (!stored || stored.token !== token) throw new PracticeConflict();
       return stored;
+    });
+  }
+
+  /**
+   * Stores an answer given before, outside the app, as a completed turn
+   * (ADR-0145). It replays in date order with every other answer and leaves
+   * any pending turn as it is.
+   */
+  record(
+    input: ShortAnswer,
+    difficulty: number,
+    answer: string,
+    mark: MarkingResult,
+    answeredAt: Date,
+  ): void {
+    this.write(() => {
+      const spec = checkedSpec(input, difficulty);
+      const parsed = markingResultSchema(spec).safeParse(mark);
+      if (!parsed.success) throw new Error("Invalid practice mark");
+      if (typeof answer !== "string" || !answer.trim() || Number.isNaN(answeredAt.getTime())) {
+        throw new Error("Invalid practice response");
+      }
+      const sessionId = this.attempts.startSession(this.learnerId);
+      const questionId = this.attempts.addGeneratedQuestion(this.learnerId, { spec, difficulty });
+      const [rubricPart] = this.attempts.rubricParts(this.learnerId, questionId);
+      const { itemId: _itemId, ...part } = parsed.data.parts[0]!;
+      // Response time is unknown for work done elsewhere, so it stays null.
+      const answerId = this.attempts.addAttempt(this.learnerId, {
+        sessionId,
+        questionId,
+        response: answer,
+        marks: part.score * spec.rubric[0]!.marks,
+        markingConfidence: part.markingConfidence,
+        partMarks: [{ rubricPartId: rubricPart!.id, ...part }],
+      });
+      this.attempts.endSession(this.learnerId, sessionId);
+      const { position } = this.db
+        .prepare(
+          `SELECT COALESCE(MAX(position) + 1, 0) AS position
+           FROM practice_questions WHERE learner_id = ? AND course_digest = ?`,
+        )
+        .get(this.learnerId, this.course)!;
+      const now = utcNow();
+      this.db
+        .prepare(
+          `INSERT INTO practice_questions
+             (id, learner_id, course_digest, position, session_id, question_id,
+              rubric_part_id, spec_digest, answer_id, answered_at, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          uuidv7(),
+          this.learnerId,
+          this.course,
+          position!,
+          sessionId,
+          questionId,
+          rubricPart!.id,
+          digest(spec, difficulty),
+          answerId,
+          answeredAt.toISOString(),
+          now,
+          now,
+        );
     });
   }
 

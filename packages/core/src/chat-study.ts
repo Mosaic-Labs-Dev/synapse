@@ -50,10 +50,19 @@ export type ChatBrief =
       done: false;
       topic: string;
       subtopic?: string;
+      /** True for an item never studied: teach it briefly from the passage first. */
+      lesson: boolean;
       sourceQuote: string;
       fileName: string;
       pages: number[];
     };
+
+/** An answer the learner gave before, outside the app, with its mark. */
+export interface PastAttempt extends ChatMark {
+  itemId: string;
+  /** The day it was answered, YYYY-MM-DD. */
+  answeredOn: string;
+}
 
 /** One item's standing, for the learner to see. */
 export interface TopicProgress {
@@ -74,6 +83,8 @@ export async function openChatStudy(
   db: DatabaseSync,
   tunables: Tunables,
   load: () => Promise<StudentData | null>,
+  /** Tagged past papers' item shares, for exam weights (ADR-0059). */
+  papers: () => Promise<Record<string, number>[]> = async () => [],
 ) {
   async function course() {
     const data = await load();
@@ -151,6 +162,7 @@ export async function openChatStudy(
           now,
           ...(c.examDate ? { examDate: new Date(`${c.examDate}T09:00:00Z`) } : {}),
           ...(skippedItem ? { exclude: skippedItem } : {}),
+          papers: await papers(),
         });
         if (!pick) return { done: true };
         const item = c.items.find((i) => i.id === pick.itemId)!;
@@ -170,14 +182,69 @@ export async function openChatStudy(
         );
       }
       const item = c.items.find((i) => i.id === pending!.spec.itemIds[0])!;
+      const studied = c.store.history().some((h) => h.itemId === item.id);
       return {
         done: false,
+        lesson: !studied,
         topic: item.label,
         ...(item.subtopic ? { subtopic: item.subtopic } : {}),
         sourceQuote: item.sourceQuote,
         fileName: item.source.fileName,
         pages: item.source.pages,
       };
+    },
+
+    /** The course items an imported answer can be matched to. */
+    async topics() {
+      const c = await course();
+      if (!c) return undefined;
+      return c.items.map((item) => ({
+        id: item.id,
+        label: item.label,
+        ...(item.subtopic ? { subtopic: item.subtopic } : {}),
+      }));
+    },
+
+    /**
+     * Stores an answer marked before, outside the app, as a completed turn
+     * (ADR-0145). A pending brief stays as it is.
+     */
+    async recordPast(past: PastAttempt, now = new Date()): Promise<boolean> {
+      const c = await course();
+      if (!c) return false;
+      const item = c.items.find((i) => i.id === past.itemId);
+      if (!item) throw new PracticeConflict(`Unknown item: ${past.itemId}`);
+      if (!past.answer.trim() || !past.question.trim())
+        throw new PracticeConflict("Expected the question and the answer");
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(past.answeredOn))
+        throw new PracticeConflict("Expected the date answered as YYYY-MM-DD");
+      const answeredAt = new Date(`${past.answeredOn}T00:00:00Z`);
+      if (Number.isNaN(answeredAt.getTime()) || answeredAt.getTime() > now.getTime())
+        throw new PracticeConflict("The date answered must be a real day, not in the future");
+      c.store.record(
+        {
+          version: 1,
+          format: "free-text",
+          answerType: "text",
+          prompt: past.question,
+          itemIds: [item.id],
+          rubric: [{ itemId: item.id, marks: 1, criteria: item.sourceQuote }],
+        },
+        0,
+        past.answer,
+        {
+          parts: [
+            {
+              itemId: item.id,
+              score: past.score,
+              markingConfidence: past.markingConfidence,
+              feedback: past.feedback.trim() || "Imported past work.",
+            },
+          ],
+        },
+        answeredAt,
+      );
+      return true;
     },
 
     /** Records the exam date (YYYY-MM-DD) for this course. */

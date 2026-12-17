@@ -720,3 +720,38 @@ describe("set_exam_date and study_progress", () => {
     expect(progress.content[0].text).toContain("Area of a rectangle");
   });
 });
+
+describe("list_topics and record_past_attempt", () => {
+  it("lists topic ids and records an old marked answer against one", async () => {
+    const db = openDatabase(":memory:");
+    const store = new MemoryStore();
+    const data = emptyStudentData("dev");
+    data.map.items = [
+      {
+        id: "area",
+        label: "Area of a rectangle",
+        sourceQuote: "The area of a rectangle is its length times its width.",
+        source: { fileName: "L1.pdf", pages: [2] },
+      },
+    ];
+    await store.save(data);
+    const deps = { store, tunables: await loadTunables(), tutorLog: new TutorLog(db), db };
+    const handler = createMcpHandler(() => createServer(deps));
+    const tool = (name: string, args: object = {}) =>
+      call(handler, "tools/call", { name, arguments: args });
+    expect((await tool("list_topics")).content[0].text).toBe("- area: Area of a rectangle");
+    const attempt = {
+      itemId: "area",
+      question: "Find the area of a 3 by 4 rectangle.",
+      answer: "12",
+      score: 1,
+      markingConfidence: 0.8,
+      feedback: "Correct.",
+      answeredOn: "2026-11-01",
+    };
+    expect((await tool("record_past_attempt", attempt)).content[0].text).toBe("Recorded.");
+    const unknown = await tool("record_past_attempt", { ...attempt, itemId: "volume" });
+    expect(unknown.isError).toBe(true);
+    expect((await tool("study_progress")).content[0].text).toContain("1 attempt, learned");
+  });
+});

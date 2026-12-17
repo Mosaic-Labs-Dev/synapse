@@ -69,3 +69,25 @@ it("picks without an exam date and returns nothing for an empty course", async (
   expect(pickPracticeItem({ ...input, items })?.itemId).toMatch(/area|volume/u);
   expect(pickPracticeItem({ ...input, items: [] })).toBeUndefined();
 });
+
+it("gives the first turn on an item the lesson gain rather than the practice step", async () => {
+  const tunables = await loadTunables();
+  const course = practiceCourse(items, []);
+  const once = practiceBeliefs(course, [turn("area", 0.5)], tunables).get("area")!;
+  const twice = practiceBeliefs(course, [turn("area", 0.5), turn("area", 0.5)], tunables).get(
+    "area",
+  )!;
+  expect(once.taught).toBe(true);
+  expect(twice.ability.mean).not.toBe(once.ability.mean);
+});
+
+it("weights items by tagged past papers on top of the even prior", () => {
+  const even = practiceCourse(items, []);
+  expect(even.get("area")!.marks).toBe(even.get("volume")!.marks);
+  const weighted = practiceCourse(items, [], [{ area: 1 }], 1);
+  // κ = 1 paper split evenly, plus one paper all on area: 1.5 / 2 against 0.5 / 2.
+  expect(weighted.get("area")!.marks).toBeCloseTo(0.75);
+  expect(weighted.get("volume")!.marks).toBeCloseTo(0.25);
+  // Shares for items outside the course are ignored.
+  expect(practiceCourse(items, [], [{ other: 1 }], 1).get("area")!.marks).toBeCloseTo(0.5);
+});

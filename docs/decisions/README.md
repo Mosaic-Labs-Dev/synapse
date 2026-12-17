@@ -89,6 +89,8 @@ Read these in order to see how the design got to where it is.
 | [0142](0142-marked-practice-uses-the-selector.md) | Marked practice picks items with the exam selector | Proposed (pending human review) |
 | [0143](0143-chat-study-one-call-per-question.md) | The chat study loop takes one tool call per question | Proposed (pending human review) |
 | [0144](0144-build-the-course-in-chat-by-replay.md) | Build the course in chat by replaying extraction with stored replies | Proposed (pending human review) |
+| [0145](0145-import-past-marked-answers.md) | Import past marked answers as completed practice turns | Proposed (pending human review) |
+| [0146](0146-several-courses-in-chat.md) | Keep several courses in the chat app, one record each | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |

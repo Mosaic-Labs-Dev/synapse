@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   emptyStudentData,
   loadTunables,
@@ -93,4 +93,81 @@ it("saves the exam date for the course and reports progress weakest first", asyn
   expect(progress.topics).toHaveLength(2);
   expect(progress.topics.at(-1)).toMatchObject({ attempts: 1, learned: true });
   expect(progress.topics[0]!.chanceNow).toBeLessThan(progress.topics[1]!.chanceNow);
+});
+
+it("marks a never-studied topic as a lesson and later turns as practice", async () => {
+  const data = course();
+  data.map.items = data.map.items.slice(0, 1);
+  const { study } = await setup(data);
+  expect(await study.next()).toMatchObject({ done: false, lesson: true });
+  expect(await study.next(mark(0))).toMatchObject({ done: false, lesson: false });
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+const past = (itemId: string, answeredOn: string, score = 1) => ({
+  itemId,
+  question: "State the rule.",
+  answer: "Length times width.",
+  score,
+  markingConfidence: 0.9,
+  feedback: "",
+  answeredOn,
+});
+
+it("lists the course topics for matching old work", async () => {
+  const { study } = await setup();
+  expect(await study.topics()).toEqual([
+    { id: "area", label: "Area of a rectangle" },
+    { id: "volume", label: "Volume of a cuboid" },
+  ]);
+});
+
+it("imports old marked answers so the next pick moves on from what is already known", async () => {
+  // A middle draw makes Thompson sampling use each belief's mean.
+  vi.spyOn(Math, "random").mockReturnValue(0.75);
+  const now = new Date();
+  const day = (n: number) => new Date(now.getTime() + n * 86_400_000).toISOString().slice(0, 10);
+  const fresh = await setup();
+  const { study, history } = await setup();
+  // An exam tomorrow, so the pick does not hinge on forgetting before it.
+  for (const s of [fresh.study, study]) await s.setExamDate(day(1));
+  const first = await fresh.study.next(undefined, now);
+  if (!("topic" in first)) throw new Error("Expected a brief");
+  const known = course().map.items.find((i) => i.label === first.topic)!.id;
+  // Eight right answers a week apart, as from a term of supervisions.
+  for (const n of [-56, -49, -42, -35, -28, -21, -14, -7])
+    expect(await study.recordPast(past(known, day(n)), now)).toBe(true);
+  expect(history().map((h) => h.itemId)).toEqual(Array(8).fill(known));
+  const next = await study.next(undefined, now);
+  if (!("topic" in next)) throw new Error("Expected a brief");
+  expect(next.topic).not.toBe(first.topic);
+});
+
+it("replays imports in date order and leaves a waiting brief in place", async () => {
+  const { study, history } = await setup();
+  const brief = await study.next();
+  await study.recordPast(past("volume", "2026-11-02", 0));
+  await study.recordPast(past("area", "2026-11-01", 1));
+  expect(history().map((h) => [h.itemId, h.answeredAt.toISOString()])).toEqual([
+    ["area", "2026-11-01T00:00:00.000Z"],
+    ["volume", "2026-11-02T00:00:00.000Z"],
+  ]);
+  // The same brief waits; it is no longer a lesson once its topic has history.
+  expect(await study.next()).toMatchObject({ topic: (brief as { topic: string }).topic });
+  await study.next(mark(1));
+  expect(history()).toHaveLength(3);
+});
+
+it("rejects an unknown topic, a bad date and a future date", async () => {
+  const { study, history } = await setup();
+  await expect(study.recordPast(past("nope", "2026-11-01"))).rejects.toBeInstanceOf(
+    PracticeConflict,
+  );
+  await expect(study.recordPast(past("area", "1 Nov"))).rejects.toBeInstanceOf(PracticeConflict);
+  await expect(
+    study.recordPast(past("area", "2027-01-02"), new Date("2027-01-01T12:00:00Z")),
+  ).rejects.toBeInstanceOf(PracticeConflict);
+  expect(history()).toHaveLength(0);
+  expect(await (await setup(null)).study.recordPast(past("area", "2026-11-01"))).toBe(false);
 });
