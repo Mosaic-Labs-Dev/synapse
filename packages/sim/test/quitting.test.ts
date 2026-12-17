@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadTunables } from "@synapse/core";
+import { loadTunables } from "@vanilla/core";
 import { parsePapers, parseReviewMap } from "../src/course.js";
 import { runCells, type Cell, type Row } from "../src/experiment.js";
 import { POLICIES } from "../src/policies.js";
