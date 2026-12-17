@@ -1,0 +1,15 @@
+# List prices per model, for extraction cost estimates (C106 in docs/parameters.md).
+#
+# Each entry needs the pricing page it was copied from and the day it was
+# checked, so a stale price is visible in the run summary. A model with no entry
+# is reported as "cost unknown", never guessed. No price has been checked yet.
+#
+# Entry shape:
+#   - provider: openai
+#     model: <model name as the API reports it>
+#     inputPerMillion: <US dollars per million input tokens>
+#     outputPerMillion: <US dollars per million output tokens>
+#     source: <pricing page URL>
+#     checkedOn: <YYYY-MM-DD>
+
+prices: []
