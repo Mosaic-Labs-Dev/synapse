@@ -120,7 +120,7 @@ export * from "./extraction/checkpoints.js";
 export * from "./extraction/step-contracts.js";
 export * from "./extraction/run-cost.js";
 
-export { openDatabase, migrate, MIGRATIONS_DIR } from "./db/database.js";
+export { openDatabase, migrate, MigrationOrderError, MIGRATIONS_DIR } from "./db/database.js";
 export { uuidv7, utcNow } from "./db/ids.js";
 export { MapStore, UncoveredSectionsError } from "./db/map-store.js";
 export { ExtractionCheckpoints } from "./db/extraction-checkpoints.js";

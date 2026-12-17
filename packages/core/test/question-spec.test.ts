@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   completeJson,
+  containsMarkingField,
   emptyStudentData,
   FakeLlm,
   MemoryStore,
@@ -172,5 +173,12 @@ describe("QuestionSpec", () => {
       format: "multiple-choice",
       prompt: written.prompt + "\n1. 3 m\n2. 6 m²\n3. 9 m²",
     });
+  });
+});
+
+describe("containsMarkingField", () => {
+  it("treats distractor misconceptions as hidden marking data (ADR-0042)", () => {
+    expect(containsMarkingField('{"misconceptions": ["Gave the side length", null]}')).toBe(true);
+    expect(containsMarkingField("Which misconceptions are common here?")).toBe(false);
   });
 });
