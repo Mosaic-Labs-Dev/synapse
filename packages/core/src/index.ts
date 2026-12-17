@@ -98,6 +98,7 @@ export * from "./db/attempt-store.js";
 export * from "./db/access-keys.js";
 export * from "./db/content-cache.js";
 export * from "./model/tested-share.js";
+export * from "./model/topic-layer.js";
 export {
   chanceCorrect,
   expectedChanceCorrect,
