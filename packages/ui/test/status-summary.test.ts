@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { statusSummary } from "@synapse/ui";
+import { statusSummary } from "@vanilla/ui";
 
 describe("status summary", () => {
   it("reports empty counts, including an empty queue", () => {

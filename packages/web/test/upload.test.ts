@@ -12,7 +12,7 @@ import {
   LlmOutputError,
   loadTunables,
   type LlmClient,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { geometryCourse } from "../../core/test/fixtures/geometry/course.js";
 import { createApp } from "../src/app.js";
 import { localUpload } from "../src/upload.js";
@@ -27,7 +27,7 @@ vi.mock("../src/pdf.js", () => ({
 
 const origin = "http://localhost";
 async function setup(llm: LlmClient | null, resumable = false) {
-  const dir = await mkdtemp(join(tmpdir(), "synapse-web-upload-"));
+  const dir = await mkdtemp(join(tmpdir(), "vanilla-web-upload-"));
   const store = new JsonFileStore(dir);
   const upload = {
     writer: initialCourse(dir, "dev"),
@@ -399,7 +399,7 @@ it("resumes a failed upload from its finished steps", async () => {
   failAfter = fixture.documents.length + 3;
   expect((await upload()).at(-1).error).toMatch(/Could not finish/);
   // Finished steps are in the store; no course was published.
-  expect(await readdir(dir)).toContain("synapse.db");
+  expect(await readdir(dir)).toContain("vanilla.db");
   expect(await readdir(dir)).not.toContain("dev.json");
   failAfter = Infinity;
   expect((await upload()).at(-1).done).toBe(true);
@@ -410,11 +410,11 @@ it("resumes a failed upload from its finished steps", async () => {
 });
 
 it("runs without checkpoints when the database can't be used, and tries again next time", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "synapse-web-upload-"));
+  const dir = await mkdtemp(join(tmpdir(), "vanilla-web-upload-"));
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   try {
     // A path in a missing folder can't be opened.
-    vi.stubEnv("SYNAPSE_DB_PATH", join(dir, "missing", "synapse.db"));
+    vi.stubEnv("VANILLA_DB_PATH", join(dir, "missing", "vanilla.db"));
     const checkpoints = localUpload(dir).checkpoints!;
     await expect(checkpoints.put("k", { done: true })).resolves.toBeUndefined();
     await expect(checkpoints.get("k")).resolves.toBeUndefined();
@@ -423,7 +423,7 @@ it("runs without checkpoints when the database can't be used, and tries again ne
     await expect(checkpoints.delete("k")).rejects.toThrow();
 
     // The failed open is not kept, so the next use opens the store.
-    vi.stubEnv("SYNAPSE_DB_PATH", join(dir, "synapse.db"));
+    vi.stubEnv("VANILLA_DB_PATH", join(dir, "vanilla.db"));
     await checkpoints.put("k", { done: true });
     expect(await checkpoints.get("k")).toEqual({ done: true });
   } finally {

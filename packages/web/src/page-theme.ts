@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { inlineTokenCss } from "@synapse/ui/inline";
+import { inlineTokenCss } from "@vanilla/ui/inline";
 
 /** Only the packaged stylesheet is inserted as raw text. */
 export function pageTheme() {

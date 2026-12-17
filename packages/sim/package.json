@@ -1,5 +1,5 @@
 {
-  "name": "@synapse/sim",
+  "name": "@vanilla/sim",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
@@ -10,6 +10,6 @@
     "sim": "tsx --conditions=development src/cli.ts"
   },
   "dependencies": {
-    "@synapse/core": "^0.0.0"
+    "@vanilla/core": "^0.0.0"
   }
 }

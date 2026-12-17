@@ -267,12 +267,12 @@ body:has([data-course]) {
 [data-course] #about label {
   white-space: pre-wrap;
 }
-[data-course] #examples .synapse-maths {
+[data-course] #examples .vanilla-maths {
   display: block;
   max-width: 100%;
   overflow-x: auto;
 }
-[data-course] #examples span.synapse-maths {
+[data-course] #examples span.vanilla-maths {
   display: inline-block;
   vertical-align: middle;
 }

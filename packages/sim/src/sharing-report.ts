@@ -1,6 +1,6 @@
 // Pilot, not parameter fitting. Grid definitions and limitations in
 // docs/research/306-ability-sharing.md and the variance budget from #350.
-import { loadTunables, settingsFromTunables, startingAbility } from "@synapse/core";
+import { loadTunables, settingsFromTunables, startingAbility } from "@vanilla/core";
 import { mean } from "./initial-uncertainty.js";
 import {
   arms,

@@ -1,4 +1,4 @@
-// Runs one install of the local Synapse MCP server into a Claude client.
+// Runs one install of the local Vanilla MCP server into a Claude client.
 //
 // Everything that touches the machine (platform, home folder, the `claude`
 // command, output) is passed in, so tests can run it against a temp folder.

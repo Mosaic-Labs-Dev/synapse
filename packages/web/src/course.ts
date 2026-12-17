@@ -7,8 +7,8 @@ import {
   courseExamples,
   emptyMap,
   type Store,
-} from "@synapse/core";
-import { courseParts } from "@synapse/ui/course";
+} from "@vanilla/core";
+import { courseParts } from "@vanilla/ui/course";
 import type { Hono } from "hono";
 
 /** The same local record as first upload. No course contents in navigable URLs,

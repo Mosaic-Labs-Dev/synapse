@@ -4,7 +4,7 @@ An open-source AI tutor that prepares a student for a specific exam. It aims for
 
 > **Status: early development.** The project skeleton is in place, but the core algorithms (building the map, choosing questions, tracking what the student knows) are still being built. It isn't ready for studying with yet.
 
-> The project was previously called Synapse. Package names (`@synapse/*`) and environment variables (`SYNAPSE_*`) keep the old name until they are renamed in code.
+> The project was previously called Synapse. Existing `SYNAPSE_DATA_DIR`, `SYNAPSE_DB_PATH`, `SYNAPSE_LLM_PROVIDER` and `SYNAPSE_MODEL` settings and an existing `synapse.db` still work when the `VANILLA_*` setting or `vanilla.db` is absent.
 
 ## How it works
 
@@ -60,7 +60,7 @@ npm run dev:web
 
 Open http://localhost:3000. It restarts when you change a file. Without an API key it still runs, without LLM features.
 
-The web app talks to OpenAI by default. Set `SYNAPSE_LLM_PROVIDER=anthropic` to use Anthropic instead, and `SYNAPSE_MODEL` to pick a model. To check your key and model work, run `npm run smoke:llm`. It sends one tiny request and prints the reply, never the key.
+The web app talks to OpenAI by default. Set `VANILLA_LLM_PROVIDER=anthropic` to use Anthropic instead, and `VANILLA_MODEL` to pick a model. To check your key and model work, run `npm run smoke:llm`. It sends one tiny request and prints the reply, never the key.
 
 ### Run the MCP server
 
@@ -75,7 +75,7 @@ npm run dev:mcp -- --stdio  # stdio, for a local desktop client
 
 Use one private key per student for HTTP. Send it as `Authorization: Bearer <key>` on each MCP request ([ADR-0126](docs/decisions/0126-self-hosted-access-keys.md)). Stdio needs no key. Keep pre-upgrade records local. `mcp:add-student` creates a new student; `mcp:add-key` gives an existing self-hosted student another key and refuses the local stdio student. `mcp:revoke-key` never takes the key as an argument, so it stays out of shell history. Revoking keeps the student and their records.
 
-**Keep the plain HTTP listener on loopback.** For remote access put an HTTPS reverse proxy or HTTPS tunnel in front of it. Protect the connection to the listener and never expose it directly to the network. Set `SYNAPSE_ALLOWED_HOSTS` to the hostnames the proxy forwards, comma-separated. The listener binds to `127.0.0.1` unless you set `SYNAPSE_BIND_HOST`. Browser origins must match a hostname in `SYNAPSE_ALLOWED_ORIGINS`, which defaults to the allowed hosts. A permitted browser can preflight a POST without a key. The POST itself requires one.
+**Keep the plain HTTP listener on loopback.** For remote access put an HTTPS reverse proxy or HTTPS tunnel in front of it. Protect the connection to the listener and never expose it directly to the network. Set `VANILLA_ALLOWED_HOSTS` to the hostnames the proxy forwards, comma-separated. The listener binds to `127.0.0.1` unless you set `VANILLA_BIND_HOST`. Browser origins must match a hostname in `VANILLA_ALLOWED_ORIGINS`, which defaults to the allowed hosts. A permitted browser can preflight a POST without a key. The POST itself requires one.
 
 Use a personal connector. **Never use an organization-wide static key for individual records.** On [Claude Team and Enterprise](https://claude.com/docs/connectors/building/authentication#static-credentials-in-request-headers), the owner's static credential is shared by every member, so everyone would access the same learner.
 
@@ -92,7 +92,7 @@ npm run mcp:install -- --client claude-desktop  # edits claude_desktop_config.js
 
 If `claude` isn't installed, the Claude Code option prints the `claude mcp add` command to run yourself. See [packages/mcp/README.md](packages/mcp/README.md) for the details. Add `--dry-run` to see the change without making it, `--data-dir <path>` to keep the data elsewhere, or `--config <path>` if your Claude Desktop settings file is not in the [usual place](https://modelcontextprotocol.io/docs/develop/connect-local-servers). The command keeps the first existing settings file as `claude_desktop_config.json.bak`. On Linux the default path is `~/.config/Claude/claude_desktop_config.json`. Reinstalling leaves the original backup intact.
 
-Both apps keep student data as JSON files in `.data/` inside the package folder (git-ignored). Set `SYNAPSE_DATA_DIR` to change it.
+Both apps keep student data as JSON files in `.data/` inside the package folder (git-ignored). Set `VANILLA_DATA_DIR` to change it.
 
 ## Scripts
 
@@ -110,7 +110,7 @@ Both apps keep student data as JSON files in `.data/` inside the package folder 
 Every value the design depends on is in [`packages/core/tunables.yaml`](packages/core/tunables.yaml), keyed by its ID in [docs/parameters.md](docs/parameters.md) ([ADR-0047](docs/decisions/0047-tunables-file-and-mcp-tool.md)). Read them through `Tunables`, never hard-code them:
 
 ```ts
-import { loadTunables } from "@synapse/core";
+import { loadTunables } from "@vanilla/core";
 
 const tunables = await loadTunables(); // No student overrides
 console.log(tunables.sourceOf("C13")); // "default"

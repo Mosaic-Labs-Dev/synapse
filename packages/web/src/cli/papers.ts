@@ -13,7 +13,7 @@ import {
   type ClassifiedFile,
   type LectureItemSet,
   type PaperResult,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { llmFromEnv } from "../llm-provider.js";
 import { readPdf } from "../pdf.js";
 

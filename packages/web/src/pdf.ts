@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { extractText, getDocumentProxy } from "unpdf";
-import type { UploadedDocument } from "@synapse/core";
+import type { UploadedDocument } from "@vanilla/core";
 
 export async function readPdf(path: string): Promise<UploadedDocument> {
   return pdfDocument(basename(path), new Uint8Array(await readFile(path)));

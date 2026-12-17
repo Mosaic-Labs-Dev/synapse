@@ -1,11 +1,11 @@
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer } from "@modelcontextprotocol/server";
-import { questionCss, stateHtml } from "@synapse/ui";
-import { inlineTokenCss } from "@synapse/ui/inline";
+import { questionCss, stateHtml } from "@vanilla/ui";
+import { inlineTokenCss } from "@vanilla/ui/inline";
 import { buildSync } from "esbuild";
 import { fileURLToPath } from "node:url";
 
-const uri = "ui://synapse/question.html";
+const uri = "ui://vanilla/question.html";
 let html: string | undefined;
 
 function questionDocument() {

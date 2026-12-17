@@ -26,7 +26,7 @@ function addLearner(db: DatabaseSync) {
 
 // Pin the starting version even after later migrations ship.
 function legacyDatabase(...additionalFiles: string[]) {
-  const dir = mkdtempSync(join(tmpdir(), "synapse-0001-"));
+  const dir = mkdtempSync(join(tmpdir(), "vanilla-0001-"));
   try {
     for (const file of ["0001_learners_questions_answers_notes.sql", ...additionalFiles]) {
       copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
@@ -87,7 +87,7 @@ describe("session and marking migration", () => {
 
   it("keeps the answer, rubric and marks when a migration rebuilds questions", () => {
     const db = legacyDatabase("0002_sessions_attempts_marks.sql");
-    const dir = mkdtempSync(join(tmpdir(), "synapse-rebuild-"));
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-rebuild-"));
     try {
       const { learner, store, input } = setup(db);
       store.addAttempt(learner, input);

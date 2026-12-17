@@ -8,7 +8,7 @@ import {
   settingsFromTunables,
   type CourseItem,
   type FsrsState,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { PowerLawMemory } from "../src/students.js";
 
 // As in memory-onset.test.ts, three-day spacing, fixed IRT and a three-week exam.

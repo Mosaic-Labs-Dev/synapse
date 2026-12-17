@@ -1,7 +1,7 @@
 # Will the same marker give the same part score twice?
 
 **Keep the [fixed rubric](../parameters.md#c5) and [one part per item](../decisions/0039-per-item-marking.md).**
-The rubric defines the criteria. Repeatability of the scores in Synapse is **unverified**
+The rubric defines the criteria. Repeatability of the scores in Vanilla is **unverified**
 ([#243](https://github.com/Mosaic-Labs-Dev/vanilla/issues/243)).
 An essay experiment found different scores on repeat runs. In a separate study of
 report quality, one configuration reproduced every criterion score while three

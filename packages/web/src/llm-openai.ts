@@ -2,10 +2,10 @@
 // Uses the Responses API. The student's own key pays (ADR-0016).
 
 import OpenAI from "openai";
-import type { LlmClient, LlmRequest, LlmResponse } from "@synapse/core";
+import type { LlmClient, LlmRequest, LlmResponse } from "@vanilla/core";
 
 /**
- * Used when SYNAPSE_MODEL is not set. OpenAI's mid-tier model, at $2 and $10 per million
+ * Used when VANILLA_MODEL is not set. OpenAI's mid-tier model, at $2 and $10 per million
  * input and output tokens (2026-12-15). The flagship, gpt-6.3-astra, cost too much for
  * extraction testing.
  */

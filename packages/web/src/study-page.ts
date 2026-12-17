@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { inlineTokenCss, studyAssets } from "@synapse/ui/inline";
+import { inlineTokenCss, studyAssets } from "@vanilla/ui/inline";
 
 /** Local self-check. Only the two packaged stylesheets enter the page as raw text. */
 export function studyPage() {

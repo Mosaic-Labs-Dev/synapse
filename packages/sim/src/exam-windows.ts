@@ -6,7 +6,7 @@ import {
   STARTING_ABILITY_MEAN,
   type FsrsState,
   type SelectorSettings,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { mixSeed, normal, seeded } from "./random.js";
 import { PowerLawMemory, ScaledFsrsMemory, type MemoryState } from "./students.js";
 
@@ -16,7 +16,8 @@ const at = (day: number) => new Date(start + day * dayMs);
 const horizons = [30, 90, 365] as const; // C44
 type Dates = { first: number; last: number };
 export type ExamWindow = (typeof horizons)[number] | Dates;
-type Model = "matched" | "fast" | "slow" | "power";
+const MODELS = ["matched", "fast", "slow", "power"] as const;
+type Model = (typeof MODELS)[number];
 type Config = { days: number; items: number; seed: number; model: Model };
 
 function checkDates({ first, last }: Dates) {
@@ -149,12 +150,17 @@ export function evaluateWindow(run: { marks: readonly number[] }, first: number,
 
 // #460 calendar fixture. From 9 January 2023 compare the whole calendar month
 // and the stated narrower interval. The precise scheduled day is a probe only.
-// Use run 002's cell size unless replaying a subset of learners.
+// Use run 002's cell size unless replaying a subset of learners. A subset of
+// forgetting models gives exactly those models' rows of the full comparison.
 export function compareExamWindows(
   settings: SelectorSettings,
   seeds: readonly number[] = Array.from({ length: 16 }, (_, i) => mixSeed(460, i)),
+  models: readonly Model[] = MODELS,
 ) {
   if (!seeds.length) throw new RangeError("Expected at least one simulated learner");
+  if (!models.length || models.some((m) => !MODELS.includes(m))) {
+    throw new RangeError(`Expected forgetting models from ${MODELS.join(", ")}`);
+  }
   const april = (day: number) => (Date.UTC(2023, 3, day) - start) / dayMs;
   const periods = {
     month: { first: april(1), last: april(30) },
@@ -163,7 +169,7 @@ export function compareExamWindows(
   const rows = [];
   const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
   // One item per opportunity in the shortest C44 horizon.
-  for (const model of ["matched", "fast", "slow", "power"] as const) {
+  for (const model of models) {
     const run = (policy: ExamWindow, days: number) =>
       seeds.map((seed) => studyWindow(settings, policy, { seed, days, items: horizons[0], model }));
     // Replay the same rolling histories for both calendar comparisons.

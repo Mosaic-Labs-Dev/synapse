@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { inlineTokenCss, studyAssets } from "@synapse/ui/inline";
+import { inlineTokenCss, studyAssets } from "@vanilla/ui/inline";
 
 const css = inlineTokenCss();
 const light = /:root\s*\{([^}]+)\}/.exec(css)![1]!;

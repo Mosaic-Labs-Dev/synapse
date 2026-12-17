@@ -5,7 +5,8 @@ import {
   settingsFromTunables,
   studyTimeFromTunables,
   type Tunables,
-} from "@synapse/core";
+} from "@vanilla/core";
+import type { Batching } from "./batching.js";
 import { courseItems, dirichletMarks, paperMarks, type Course } from "./course.js";
 import type { Policy } from "./policies.js";
 import { mixSeed, normal, seeded } from "./random.js";
@@ -32,6 +33,8 @@ export interface Cell {
   sweep?: Sweep;
   /** Model marking errors (#178); left out means marks are always right. */
   markingError?: MarkingError;
+  /** Batched selection (#469); left out means one question at a time. */
+  batching?: Batching;
 }
 
 export interface Row extends RunResult {
@@ -48,6 +51,8 @@ export interface Row extends RunResult {
   world: World;
   /** The marking error rates of the run, or null for none. */
   markingError: MarkingError | null;
+  /** The batching inputs of the run, or null for one question at a time. */
+  batching: Batching | null;
 }
 
 export interface ExperimentConfig {
@@ -129,6 +134,7 @@ export function runCells(
         seed: studentSeed,
         targets: config.targets,
         ...(cell.markingError ? { markingError: cell.markingError } : {}),
+        ...(cell.batching ? { batching: cell.batching } : {}),
       });
       const row: Row = {
         ...result,
@@ -147,6 +153,7 @@ export function runCells(
         heldOutPaper: heldOut.name,
         world,
         markingError: cell.markingError ?? null,
+        batching: cell.batching ?? null,
       };
       rows.push(row);
       onRow?.(row);

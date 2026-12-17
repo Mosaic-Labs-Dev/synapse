@@ -17,8 +17,21 @@ export interface LlmRequest {
   maxTokens?: number;
 }
 
+/** Tokens the provider reported for one reply. */
+export interface LlmUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
 export interface LlmResponse {
   text: string;
+  /**
+   * Tokens billed for this reply, when the provider reports them. The chat
+   * model in the MCP app may not (ADR-0067), so this stays optional.
+   */
+  usage?: LlmUsage;
+  /** The model that answered, when the client knows it. */
+  model?: string;
 }
 
 export interface LlmClient {

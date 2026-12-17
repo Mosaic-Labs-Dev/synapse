@@ -4,7 +4,7 @@ import {
   settingsFromTunables,
   startingAbility,
   type PickContext,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { expect, it } from "vitest";
 import {
   prerequisiteCell,

@@ -1,5 +1,5 @@
 import { PassThrough, Readable } from "node:stream";
-import { AccessKeys, openDatabase, TutorLog } from "@synapse/core";
+import { AccessKeys, openDatabase, TutorLog } from "@vanilla/core";
 import { describe, expect, it } from "vitest";
 import {
   addKeyCommand,

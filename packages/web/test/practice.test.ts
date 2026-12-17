@@ -14,7 +14,7 @@ import {
   openChatStudy,
   TutorLog,
   type LlmClient,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { geometryCourse } from "../../core/test/fixtures/geometry/course.js";
 import { createApp } from "../src/app.js";
 

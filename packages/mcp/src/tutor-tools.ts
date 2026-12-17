@@ -4,7 +4,7 @@
 // (#52). Everything is saved in the SQLite store (ADR-0069).
 
 import type { McpServer } from "@modelcontextprotocol/server";
-import { containsMarkingField, QuestionSpec, questionForChat, type TutorLog } from "@synapse/core";
+import { containsMarkingField, QuestionSpec, questionForChat, type TutorLog } from "@vanilla/core";
 import { z } from "zod";
 
 // A complete JSON object belongs on the structured path (ADR-0080).
@@ -46,7 +46,7 @@ const questionInput = z
 
 /** Sent to the chat model when it connects, so it uses these tools for quizzing. */
 export const TUTOR_INSTRUCTIONS =
-  "Synapse is the learner's tutor. Whenever the user asks to be quizzed, tested, revised or " +
+  "Vanilla is the learner's tutor. Whenever the user asks to be quizzed, tested, revised or " +
   "tutored on any subject, use these tools instead of searching memory or past chats. " +
   "Clients may show tool arguments. Use plain text with any choices to hide the answer key and rubric. " +
   "Loop: (1) in a new chat, call get_learner_record; (2) call ask_question with exactly ONE " +

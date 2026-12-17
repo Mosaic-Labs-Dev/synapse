@@ -6,7 +6,7 @@
 // Prints the key once. The store keeps only a digest of it. The local stdio
 // student never holds a key and is refused.
 
-import { openDatabase } from "@synapse/core";
+import { openDatabase } from "@vanilla/core";
 import { databasePath } from "./data-dir.js";
 import { addKeyCommand } from "./key-commands.js";
 

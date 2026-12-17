@@ -10,7 +10,7 @@ import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import { z } from "zod";
 import { utcNow } from "./ids.js";
 
-export const LEARNER_EXPORT_FORMAT = "synapse-learner-export";
+export const LEARNER_EXPORT_FORMAT = "vanilla-learner-export";
 
 const cell = z.union([z.string(), z.number(), z.null()]);
 const migration = z.object({ version: z.number().int(), name: z.string() }).strict();

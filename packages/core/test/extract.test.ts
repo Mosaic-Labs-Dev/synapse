@@ -17,7 +17,7 @@ import { geometryCourse } from "./fixtures/geometry/course.js";
 it("publishes a completed map with reversible merges and the actual tagged paper", async () => {
   const { llm, documents, replyCount } = geometryCourse();
   const steps: string[] = [];
-  const dir = await mkdtemp(join(tmpdir(), "synapse-upload-"));
+  const dir = await mkdtemp(join(tmpdir(), "vanilla-upload-"));
   const writer = initialCourse(dir, "dev");
   await writer.checkAvailable();
   const map = await extractMap(llm, documents, emptyMap(), {

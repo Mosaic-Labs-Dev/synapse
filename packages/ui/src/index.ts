@@ -1,5 +1,6 @@
 export { stateHtml, stateText, type FailureReason, type ScreenState } from "./states.js";
 export * from "./question.js";
+export * from "./lesson.js";
 
 export interface StatusCounts {
   items: number;

@@ -1,6 +1,6 @@
-# @synapse/mcp
+# @vanilla/mcp
 
-The Synapse MCP server and its MCP Apps widget. It is a thin adapter over [`@synapse/core`](../core) ([ADR-0064](../../docs/decisions/0064-share-everything-thin-platform-adapters.md)) and runs on your own machine or your own server only ([ADR-0068](../../docs/decisions/0068-local-and-self-hosted-only-for-now.md)).
+The Vanilla MCP server and its MCP Apps widget. It is a thin adapter over [`@vanilla/core`](../core) ([ADR-0064](../../docs/decisions/0064-share-everything-thin-platform-adapters.md)) and runs on your own machine or your own server only ([ADR-0068](../../docs/decisions/0068-local-and-self-hosted-only-for-now.md)).
 
 ## Install it in Claude Desktop or Claude Code
 
@@ -11,7 +11,7 @@ npm ci
 npm run mcp:install -- --client claude-desktop   # or --client claude-code
 ```
 
-`mcp:install` builds the packages, then adds a server called `synapse` that runs over stdio from this clone. Nothing is published, uploaded or hosted.
+`mcp:install` builds the packages, then adds a server called `vanilla` that runs over stdio from this clone. Nothing is published, uploaded or hosted.
 
 ### Claude Desktop
 
@@ -24,14 +24,14 @@ The command adds the server to Claude Desktop's settings file and keeps every ot
 
 Paths from [Connect to local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers). Claude Desktop is documented for macOS and Windows only; on Linux the command uses `~/.config/Claude/claude_desktop_config.json`, which is unverified. If your file is elsewhere, pass `--config <path>`.
 
-If a settings file already exists, the first one seen is kept next to it as `claude_desktop_config.json.bak`. Running the command again replaces the `synapse` entry and leaves that backup alone. If the file isn't valid JSON, the command stops and changes nothing.
+If a settings file already exists, the first one seen is kept next to it as `claude_desktop_config.json.bak`. Running the command again replaces the `vanilla` entry and leaves that backup alone. If the file isn't valid JSON, the command stops and changes nothing.
 
 ### Claude Code
 
-The command runs `claude mcp add-json --scope user synapse '<entry>'`, so the server is available in every project. Check it with `claude mcp list`. If the `claude` command isn't installed, it prints the equivalent command to run yourself, in the documented [`claude mcp add`](https://code.claude.com/docs/en/mcp) form:
+The command runs `claude mcp add-json --scope user vanilla '<entry>'`, so the server is available in every project. Check it with `claude mcp list`. If the `claude` command isn't installed, it prints the equivalent command to run yourself, in the documented [`claude mcp add`](https://code.claude.com/docs/en/mcp) form:
 
 ```bash
-claude mcp add --scope user --env SYNAPSE_DATA_DIR=<clone>/.data --transport stdio synapse -- <node> <clone>/packages/mcp/dist/main.js --stdio
+claude mcp add --scope user --env VANILLA_DATA_DIR=<clone>/.data --transport stdio vanilla -- <node> <clone>/packages/mcp/dist/main.js --stdio
 ```
 
 ### Options
@@ -39,7 +39,7 @@ claude mcp add --scope user --env SYNAPSE_DATA_DIR=<clone>/.data --transport std
 | Option | What it does |
 | --- | --- |
 | `--client claude-desktop\|claude-code` | Which client to add the server to (required) |
-| `--name <name>` | Server name in the client (default `synapse`) |
+| `--name <name>` | Server name in the client (default `vanilla`) |
 | `--data-dir <path>` | Where the server keeps the student's data (default `.data` at the root of the clone, the same as `npm run dev:mcp`) |
 | `--config <path>` | Claude Desktop settings file, if it isn't in the usual place |
 | `--dry-run` | Print the change and make none |

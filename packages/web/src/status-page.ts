@@ -1,5 +1,5 @@
 import { html } from "hono/html";
-import { statusSummary, type StatusCounts } from "@synapse/ui";
+import { statusSummary, type StatusCounts } from "@vanilla/ui";
 import { pageTheme } from "./page-theme.js";
 
 /** Diagnostics stay separate from the learner view. */

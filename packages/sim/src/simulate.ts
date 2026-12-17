@@ -22,9 +22,10 @@ import {
   type PracticeFormat,
   type SelectorSettings,
   type StudyTimeForecast,
-} from "@synapse/core";
-import { choose, optionsFor, type Policy } from "./policies.js";
-import { mixSeed, normal, seeded } from "./random.js";
+} from "@vanilla/core";
+import { emptyBatchStats, validateBatching, type BatchStats, type Batching } from "./batching.js";
+import { choose, chooseFrom, optionsFor, type Policy } from "./policies.js";
+import { mixSeed, normal, pick as pickFrom, seeded } from "./random.js";
 import { trueExpectedMarks, type TrueStudent } from "./students.js";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -114,6 +115,12 @@ export interface RunConfig {
    * on a win all follow it.
    */
   markingError?: MarkingError;
+  /**
+   * Batched selection (#469). Left out, the selector picks one question at a
+   * time with no delay, which is the same as batches of 1 written at the
+   * moment they are needed with no latency.
+   */
+  batching?: Batching;
 }
 
 export interface RunResult {
@@ -136,6 +143,8 @@ export interface RunResult {
   calibrationError: number;
   /** Answers whose mark disagreed with the true answer. */
   misMarked: number;
+  /** Waiting, refills and staleness; only for batched runs (#469). */
+  batchStats?: BatchStats;
 }
 
 /** Runs one student under one rule. The student object is copied, not changed. */
@@ -159,6 +168,15 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   const pickRandom = seeded(mixSeed(config.seed, 3));
   // Its own stream, so runs without marking errors are unchanged.
   const markRandom = seeded(mixSeed(config.seed, 4));
+  // Batching draws on its own streams, so it never changes the other draws.
+  const latencyRandom = seeded(mixSeed(config.seed, 5));
+  const staleRandom = seeded(mixSeed(config.seed, 6));
+  const batching = config.batching;
+  if (batching) validateBatching(batching);
+  const refillAt = batching?.refillAt ?? 0;
+  const batchSize = batching?.size ?? 1;
+  const showTime = batching?.mode === "show-time";
+  const batchStats = batching ? emptyBatchStats() : undefined;
 
   const result: RunResult = {
     examMarks: 0,
@@ -203,6 +221,10 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     let previous: string | undefined;
     let lastCorrect = false;
     let asked = 0;
+    // Prepared questions: shown in order (write time) or a pool to pick from
+    // (show time). Each session starts empty, so its first batch waits too.
+    let prepared: Candidate[] = [];
+    let pending: { readyAt: number; batch: Candidate[] } | undefined;
 
     while (used < available) {
       // Breaks (ADR-0060).
@@ -222,10 +244,50 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
         continue;
       }
 
+      // A refill starts once few enough prepared questions are left. Its
+      // clock keeps running through breaks.
+      if (!pending && prepared.length <= refillAt) {
+        const now = new Date(dayStart.getTime() + (9 * 60 + used) * MINUTE);
+        const after = showTime ? previous : (prepared.at(-1)?.itemId ?? previous);
+        const batch = writeBatch(now, after, believedFocus, prepared);
+        if (batch.length > 0) {
+          pending = { readyAt: used + latency(), batch };
+          if (batchStats) {
+            batchStats.refills++;
+            batchStats.prepared += batch.length;
+          }
+        }
+      }
+      let landed = false;
+      if (pending && prepared.length === 0 && pending.readyAt > used) {
+        // Nothing to answer: the student waits. Waiting is neither work nor
+        // rest for focus, and the student always waits (untested assumptions).
+        const wait = Math.min(pending.readyAt, available) - used;
+        used += wait;
+        if (batchStats) batchStats.waitingMinutes += wait;
+        if (used >= available) break;
+      }
+      if (pending && pending.readyAt <= used) {
+        prepared = [...prepared, ...pending.batch];
+        pending = undefined;
+        landed = true;
+      }
+      if (prepared.length === 0) break;
+
       const now = new Date(dayStart.getTime() + (9 * 60 + used) * MINUTE);
-      const ctx = context(now, previous, believedFocus);
-      const pick = choose(config.policy, ctx);
-      if (!pick) break;
+      const pick = showTime ? pickFromPool(now, previous, believedFocus, prepared) : prepared[0];
+      if (!pick) {
+        // No prepared item can be asked now: discard them and refill.
+        if (batchStats) batchStats.unshown += prepared.length;
+        prepared = [];
+        if (landed) break;
+        continue;
+      }
+      prepared = prepared.filter((c) => c.itemId !== pick.itemId);
+      if (batchStats) {
+        batchStats.shown++;
+        if (stalePick(now, previous, believedFocus, pick)) batchStats.stale++;
+      }
 
       if (stopSuggestion(pick.score, worth, 1, config.focus) === "below-worth-of-a-minute") {
         result.stopsSuggested++;
@@ -251,6 +313,9 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
       if (pick.lessonFormat) result.lessons++;
       if (beliefs.get(pick.itemId)!.memory && !pick.lessonFormat) result.reviews++;
     }
+
+    // Prepared questions left at the end of a session are discarded.
+    if (batchStats) batchStats.unshown += prepared.length + (pending?.batch.length ?? 0);
 
     if (config.endOnWin && asked > 0 && !lastCorrect) {
       const now = new Date(dayStart.getTime() + (9 * 60 + used) * MINUTE);
@@ -302,7 +367,76 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   );
   result.meanHops = hopCount > 0 ? hopTotal / hopCount : 0;
   result.calibrationError = result.questions > 0 ? calibrationTotal / result.questions : 0;
+  if (batchStats) result.batchStats = batchStats;
   return result;
+
+  /**
+   * The items of the next batch, from one scoring call: each pick is the
+   * rule's choice among items not already prepared, with no answers between
+   * picks. A batch of 1 is the one-at-a-time pick.
+   */
+  function writeBatch(
+    now: Date,
+    after: string | undefined,
+    focus: number,
+    queued: readonly Candidate[],
+  ) {
+    const ctx = context(now, after, focus);
+    const scored = scoreCandidates(ctx);
+    const taken = new Set(queued.map((c) => c.itemId));
+    const batch: Candidate[] = [];
+    while (batch.length < batchSize) {
+      const next = chooseFrom(
+        config.policy,
+        ctx,
+        taken.size > 0 ? scored.filter((c) => !taken.has(c.itemId)) : scored,
+      );
+      if (!next) break;
+      batch.push(next);
+      taken.add(next.itemId);
+    }
+    return batch;
+  }
+
+  /** Show time: the rule's pick among prepared items, with fresh scores. */
+  function pickFromPool(
+    now: Date,
+    after: string | undefined,
+    focus: number,
+    pool: readonly Candidate[],
+  ) {
+    const ctx = context(now, after, focus);
+    const ids = new Set(pool.map((c) => c.itemId));
+    return chooseFrom(
+      config.policy,
+      ctx,
+      scoreCandidates(ctx).filter((c) => ids.has(c.itemId)),
+    );
+  }
+
+  /**
+   * Whether the shown item differs from the rule's pick now on posterior
+   * means. Draws only from its own stream, so the run is unchanged.
+   */
+  function stalePick(
+    now: Date,
+    after: string | undefined,
+    focus: number,
+    shown: Candidate,
+  ): boolean {
+    const ctx: PickContext = {
+      ...context(now, after, focus),
+      options: { ...options, sampling: "mean" },
+      random: staleRandom,
+    };
+    const best = choose(config.policy, ctx);
+    return best !== undefined && best.itemId !== shown.itemId;
+  }
+
+  /** Minutes until a batch is ready; no draw when batching is off. */
+  function latency(): number {
+    return batching ? pickFrom(latencyRandom, batching.latencyMinutes) : 0;
+  }
 
   function context(now: Date, previous: string | undefined, focus: number): PickContext {
     const effects = focusEffects(focus, config.focus);

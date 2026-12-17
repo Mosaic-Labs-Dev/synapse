@@ -2,10 +2,10 @@
 import { readFileSync } from "node:fs";
 import { stdout } from "node:process";
 import { URL } from "node:url";
-import { renderMaths } from "@synapse/ui/maths";
+import { renderMaths } from "@vanilla/ui/maths";
 import { inlineTokenCss } from "../src/inline.ts";
 
-const css = readFileSync(new URL(import.meta.resolve("@synapse/ui/maths.css")), "utf8");
+const css = readFileSync(new URL(import.meta.resolve("@vanilla/ui/maths.css")), "utf8");
 const displays = [
   String.raw`\frac{1}{2}`,
   String.raw`\sum_{i=1}^n i`,
@@ -32,7 +32,7 @@ function checkLayout(sources) {
     }
   }
 
-  for (const block of document.querySelectorAll("section .synapse-maths")) {
+  for (const block of document.querySelectorAll("section .vanilla-maths")) {
     check(block.querySelector("math"), "Expected typeset display");
     check(block.scrollHeight === block.clientHeight, "Unexpected vertical scrolling");
   }

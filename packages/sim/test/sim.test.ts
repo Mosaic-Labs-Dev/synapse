@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Fsrs, loadTunables } from "@synapse/core";
+import { Fsrs, loadTunables } from "@vanilla/core";
 import {
   courseItems,
   dirichletMarks,
@@ -144,31 +144,35 @@ describe("runner", () => {
     }
   });
 
-  it("runs every rule and student model, reproducibly", async () => {
-    const tunables = await loadTunables();
-    const config = { course, tunables, students: 2, seed: 3, kappa: 1, targets: [5] };
-    const cells = STUDENT_MODELS.flatMap((model) =>
-      POLICIES.map((policy) => ({
+  // One test per student model, so each stays well inside the default timeout
+  // when checks run side by side (#208). A model's rows don't depend on which
+  // other models run.
+  it.each(STUDENT_MODELS)(
+    "runs every rule for the %s student model, reproducibly",
+    async (model) => {
+      const tunables = await loadTunables();
+      const config = { course, tunables, students: 2, seed: 3, kappa: 1, targets: [5] };
+      const cells = POLICIES.map((policy) => ({
         model,
         daysToExam: 4,
         policy,
         breaks: "fixed" as const,
         followStopRule: false,
         sweepName: "none",
-      })),
-    );
-    const rows = runCells(config, cells);
-    expect(rows).toHaveLength(2 * STUDENT_MODELS.length * POLICIES.length);
-    for (const row of rows) {
-      expect(row.examMarks).toBeGreaterThanOrEqual(0);
-      expect(row.examMarks).toBeLessThanOrEqual(100);
-    }
-    expect(runCells(config, cells.slice(0, 3))).toEqual(
-      rows.filter((r, i) => i % cells.length < 3),
-    );
-    expect(paired(rows, "full-v1", "random").size).toBe(STUDENT_MODELS.length);
-    expect(renderReport(rows, [5])).toContain("ADR-0051 beats random");
-  });
+      }));
+      const rows = runCells(config, cells);
+      expect(rows).toHaveLength(2 * POLICIES.length);
+      for (const row of rows) {
+        expect(row.examMarks).toBeGreaterThanOrEqual(0);
+        expect(row.examMarks).toBeLessThanOrEqual(100);
+      }
+      expect(runCells(config, cells.slice(0, 3))).toEqual(
+        rows.filter((r, i) => i % cells.length < 3),
+      );
+      expect(paired(rows, "full-v1", "random").size).toBe(1);
+      expect(renderReport(rows, [5])).toContain("ADR-0051 beats random");
+    },
+  );
 });
 
 describe("worlds and session rules", () => {

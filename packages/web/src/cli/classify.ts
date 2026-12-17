@@ -9,7 +9,7 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { classifyDocument, findGaps, loadTunables, type ClassifiedFile } from "@synapse/core";
+import { classifyDocument, findGaps, loadTunables, type ClassifiedFile } from "@vanilla/core";
 import { llmFromEnv } from "../llm-provider.js";
 import { readPdf } from "../pdf.js";
 

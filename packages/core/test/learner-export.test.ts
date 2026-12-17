@@ -83,7 +83,7 @@ function rowsFor(db: DatabaseSync, learner: string) {
 
 describe("learner export and import", () => {
   it("reads a single snapshot across commits from another connection", () => {
-    const dir = mkdtempSync(join(tmpdir(), "synapse-snapshot-"));
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-snapshot-"));
     const path = join(dir, "store.db");
     const db = openDatabase(path);
     const writer = openDatabase(path);
@@ -145,17 +145,17 @@ describe("learner export and import", () => {
         new TutorLog(source).addNote(id, "imported " + id);
         expect(importLearner(target, exportLearner(source, id))).toBe(id);
       }
-      expect(() => log.localLearner()).toThrow(/SYNAPSE_LOCAL_LEARNER_ID/);
+      expect(() => log.localLearner()).toThrow(/VANILLA_LOCAL_LEARNER_ID/);
       for (const id of [resident, ...imports]) {
-        vi.stubEnv("SYNAPSE_LOCAL_LEARNER_ID", id);
+        vi.stubEnv("VANILLA_LOCAL_LEARNER_ID", id);
         const selected = new TutorLog(target).localLearner();
         expect(selected).toBe(id);
         expect(log.notes(selected).map((row) => row.note)).toEqual([
           id === resident ? "resident" : "imported " + id,
         ]);
       }
-      vi.stubEnv("SYNAPSE_LOCAL_LEARNER_ID", uuidv7());
-      expect(() => log.localLearner()).toThrow(/SYNAPSE_LOCAL_LEARNER_ID/);
+      vi.stubEnv("VANILLA_LOCAL_LEARNER_ID", uuidv7());
+      expect(() => log.localLearner()).toThrow(/VANILLA_LOCAL_LEARNER_ID/);
     } finally {
       vi.unstubAllEnvs();
       target.close();
@@ -190,10 +190,10 @@ describe("learner export and import", () => {
       expect(log.localLearner()).toBe(local);
       const restored = new AccessKeys(target);
       expect(restored.learnerFor(remote.key)).toBe(remote.learnerId);
-      vi.stubEnv("SYNAPSE_LOCAL_LEARNER_ID", remote.learnerId);
-      expect(() => log.localLearner()).toThrow(/SYNAPSE_LOCAL_LEARNER_ID/);
+      vi.stubEnv("VANILLA_LOCAL_LEARNER_ID", remote.learnerId);
+      expect(() => log.localLearner()).toThrow(/VANILLA_LOCAL_LEARNER_ID/);
       expect(restored.revoke(remote.key)).toBe(true);
-      expect(() => log.localLearner()).toThrow(/SYNAPSE_LOCAL_LEARNER_ID/);
+      expect(() => log.localLearner()).toThrow(/VANILLA_LOCAL_LEARNER_ID/);
     } finally {
       vi.unstubAllEnvs();
       target.close();
@@ -261,7 +261,7 @@ describe("learner export and import", () => {
   });
 
   it("refuses an export from another schema", () => {
-    const dir = mkdtempSync(join(tmpdir(), "synapse-export-"));
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-export-"));
     let older: DatabaseSync;
     try {
       copyFileSync(
@@ -319,7 +319,7 @@ describe("learner export and import", () => {
     const source = openDatabase(":memory:");
     const learner = addLearner(source);
     await populate(source, learner, "mine");
-    const dir = mkdtempSync(join(tmpdir(), "synapse-export-"));
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-export-"));
     try {
       const path = join(dir, "export.json");
       exportLearnerFile(source, learner, path);

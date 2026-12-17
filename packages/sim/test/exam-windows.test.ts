@@ -1,4 +1,4 @@
-import { loadTunables, settingsFromTunables } from "@synapse/core";
+import { loadTunables, settingsFromTunables } from "@vanilla/core";
 import { describe, expect, it } from "vitest";
 import {
   compareExamWindows,
@@ -75,7 +75,8 @@ describe("exam windows", () => {
 
   it("pools April calendar probes and counts practice only through the scheduled probe", () => {
     // Replay learners 0 and 6. Only the first starts all 30 items before 28 April.
-    const rows = compareExamWindows(settings, [mixSeed(460, 0), mixSeed(460, 6)]);
+    // Only the matched rows are checked, so only the matched model is run (#208).
+    const rows = compareExamWindows(settings, [mixSeed(460, 0), mixSeed(460, 6)], ["matched"]);
     const row = rows.find(
       (r) => r.period === "month" && r.model === "matched" && r.policy === "calendar",
     );
@@ -96,6 +97,7 @@ describe("exam windows", () => {
       minutes: 109 * settings.questionMinutes.worded,
     });
     expect(() => compareExamWindows(settings, [])).toThrow(RangeError);
+    expect(() => compareExamWindows(settings, [mixSeed(460, 0)], [])).toThrow(RangeError);
   });
 
   it("counts the first opportunity at day zero and only completed gaps", () => {

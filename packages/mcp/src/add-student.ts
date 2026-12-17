@@ -6,7 +6,7 @@
 // digest of it, so it can't be shown again: give it to the student, who adds
 // it to their MCP client as `Authorization: Bearer <key>`.
 
-import { AccessKeys, openDatabase } from "@synapse/core";
+import { AccessKeys, openDatabase } from "@vanilla/core";
 import { databasePath } from "./data-dir.js";
 
 const db = openDatabase(databasePath);

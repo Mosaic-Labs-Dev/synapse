@@ -1,4 +1,4 @@
-// Starts the Synapse MCP server.
+// Starts the Vanilla MCP server.
 //
 //   npm run dev:mcp            HTTP on MCP_PORT (default 3001), path /mcp
 //   npm run dev:mcp -- --stdio  stdio, for running locally inside a desktop client
@@ -9,12 +9,19 @@
 
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { join } from "node:path";
-import { dataDir, databasePath } from "./data-dir.js";
+import { bothDatabases, dataDir, databasePath } from "./data-dir.js";
 import { httpAccessConfig, httpListener } from "./http-access.js";
-import { JsonFileStore, loadTunables, openDatabase, TutorLog } from "@synapse/core";
+import { JsonFileStore, loadTunables, openDatabase, TutorLog } from "@vanilla/core";
 import { createServer } from "./server.js";
 
 const db = openDatabase(databasePath);
+// Keep local paths off the protocol stream. Report only the file SQLite opened.
+console.error(`Vanilla MCP opened database ${JSON.stringify(db.location() ?? ":memory:")}`);
+if (bothDatabases) {
+  console.warn(
+    "Both default database files exist. Verify the selected file before studying. Set VANILLA_DB_PATH to choose explicitly.",
+  );
+}
 const stdio = process.argv.includes("--stdio");
 const deps = {
   store: new JsonFileStore(stdio ? dataDir : join(dataDir, "http")),
@@ -27,11 +34,11 @@ const deps = {
 if (stdio) {
   serveStdio(() => createServer(deps));
   // stdout carries the protocol, so log to stderr only.
-  console.error("Synapse MCP server running on stdio");
+  console.error("Vanilla MCP server running on stdio");
 } else {
   const port = Number(process.env.MCP_PORT ?? 3001);
   const config = httpAccessConfig();
   httpListener(deps, config).listen(port, config.bindHost, () => {
-    console.log(`Synapse MCP server on http://${config.bindHost}:${port}/mcp`);
+    console.log(`Vanilla MCP server on http://${config.bindHost}:${port}/mcp`);
   });
 }

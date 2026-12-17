@@ -13,7 +13,7 @@
 
 ## Decision
 
-For [#117](https://github.com/Mosaic-Labs-Dev/vanilla/issues/117), we will offer [`@synapse/ui/maths`](../../packages/ui/src/maths.ts) separately from the [text summary](0078-shared-status-summary.md). Accept one bare LaTeX string and an explicit inline or display mode. Use KaTeX to produce native MathML with a source annotation. Reject commands that require trust. Return escaped source on failure. Keep the original value for editing.
+For [#117](https://github.com/Mosaic-Labs-Dev/vanilla/issues/117), we will offer [`@vanilla/ui/maths`](../../packages/ui/src/maths.ts) separately from the [text summary](0078-shared-status-summary.md). Accept one bare LaTeX string and an explicit inline or display mode. Use KaTeX to produce native MathML with a source annotation. Reject commands that require trust. Return escaped source on failure. Keep the original value for editing.
 
 Use the [local stylesheet](../../packages/ui/assets/maths.css) for two-column alignment, display overflow and inherited [theme ink](0100-light-theme.md). Native maths layout provides the baseline, operator spacing and fractions. The renderer needs no font download, host API or change to the host’s content security policy.
 

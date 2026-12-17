@@ -1,5 +1,6 @@
 // Turns result rows into a markdown report with paired comparisons (ADR-0055).
 
+import type { Batching } from "./batching.js";
 import type { Row } from "./experiment.js";
 
 export interface Comparison {
@@ -41,7 +42,7 @@ export interface PairedStat {
 }
 
 // Older JSONL results lack these fields. Keep unknown settings separate from explicit ones.
-type LaterFields = "world" | "endOnWin" | "markingError" | "misMarked";
+type LaterFields = "world" | "endOnWin" | "markingError" | "misMarked" | "batching";
 export type ReportRow = Omit<Row, LaterFields> & Partial<Pick<Row, LaterFields>>;
 
 export function cellKey(row: ReportRow): string {
@@ -51,6 +52,17 @@ export function cellKey(row: ReportRow): string {
 
 // The cell without its marking errors: the error-free run it is compared with.
 function baseKey(row: ReportRow): string {
+  const key = conditionKey(row);
+  return row.batching ? `${key}, ${batchLabel(row.batching)}` : key;
+}
+
+/** How a batched run's inputs read in the report. */
+export function batchLabel(b: Batching): string {
+  return `batches of ${b.size} refilled at ${b.refillAt} left, ${b.mode}, latency minutes ${JSON.stringify(b.latencyMinutes)}`;
+}
+
+// The cell without its marking errors or batching.
+function conditionKey(row: ReportRow): string {
   return [
     row.model,
     `${row.daysToExam} days`,
@@ -198,6 +210,80 @@ export function markingErrorEffects(rows: readonly ReportRow[]): MarkingErrorSta
   );
 }
 
+/** One rule under batched selection against the same rule and students one question at a time. */
+export interface BatchingStat extends PairedStat {
+  cell: string;
+  policy: string;
+  batching: string;
+  runs: number;
+  /** Mean minutes studied, waits included. */
+  minutesStudied: number;
+  waitingMinutes: number;
+  /** Batches written per run (AI turns). */
+  refills: number;
+  /** Share of shown questions that were stale. */
+  staleShare: number;
+  /** Share of prepared questions never shown. */
+  unshownShare: number;
+}
+
+/**
+ * Paired difference in exam marks from batched selection (#469), per rule and
+ * cell. The day's study minutes are the same in both runs, so waits cost
+ * study time (ADR-0003, ADR-0055).
+ */
+export function batchingEffects(rows: readonly ReportRow[]): BatchingStat[] {
+  const unbatched = new Map<string, ReportRow>();
+  const pairKey = (row: ReportRow) =>
+    [conditionKey(row), JSON.stringify(row.markingError ?? null), row.policy, row.student].join(
+      "\n",
+    );
+  for (const row of rows) if (!row.batching) unbatched.set(pairKey(row), row);
+  const groups = new Map<string, { rows: ReportRow[]; diffs: number[] }>();
+  for (const row of rows.toSorted((a, b) => a.student - b.student)) {
+    if (!row.batching) continue;
+    const cell = row.markingError
+      ? `${conditionKey(row)}, marking error ${JSON.stringify(row.markingError)}`
+      : conditionKey(row);
+    const key = [cell, row.policy, batchLabel(row.batching)].join("\n");
+    if (!groups.has(key)) groups.set(key, { rows: [], diffs: [] });
+    const group = groups.get(key)!;
+    group.rows.push(row);
+    const base = unbatched.get(pairKey(row));
+    if (base && base.seed === row.seed && base.heldOutPaper === row.heldOutPaper)
+      group.diffs.push(row.examMarks - base.examMarks);
+  }
+  const stats: BatchingStat[] = [];
+  for (const [key, { rows: runs, diffs }] of groups) {
+    const [cell, policy, batching] = key.split("\n") as [string, string, string];
+    const n = diffs.length;
+    const m = n ? diffs.reduce((a, b) => a + b, 0) / n : NaN;
+    const sd = n > 1 ? Math.sqrt(diffs.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1)) : NaN;
+    const half = (1.96 * sd) / Math.sqrt(n);
+    const sum = (f: (r: ReportRow) => number) => runs.reduce((a, r) => a + f(r), 0);
+    const shown = sum((r) => r.batchStats?.shown ?? 0);
+    const prepared = sum((r) => r.batchStats?.prepared ?? 0);
+    stats.push({
+      cell,
+      policy,
+      batching,
+      runs: runs.length,
+      n,
+      meanDifference: m,
+      low: m - half,
+      high: m + half,
+      minutesStudied: sum((r) => r.minutesStudied) / runs.length,
+      waitingMinutes: sum((r) => r.batchStats?.waitingMinutes ?? 0) / runs.length,
+      refills: sum((r) => r.batchStats?.refills ?? 0) / runs.length,
+      staleShare: shown ? sum((r) => r.batchStats?.stale ?? 0) / shown : NaN,
+      unshownShare: prepared ? sum((r) => r.batchStats?.unshown ?? 0) / prepared : NaN,
+    });
+  }
+  return stats.sort((a, b) =>
+    [a.cell, a.policy, a.batching].join("\n") < [b.cell, b.policy, b.batching].join("\n") ? -1 : 1,
+  );
+}
+
 /** A markdown report: per-cell summaries and the ADR comparisons. */
 export function renderReport(rows: readonly ReportRow[], targets: readonly number[]): string {
   const lines: string[] = ["# Selector simulation results", ""];
@@ -259,6 +345,40 @@ export function renderReport(rows: readonly ReportRow[], targets: readonly numbe
           m.n,
           m.n < 2 ? "–" : fmt(m.meanDifference),
           m.n < 2 ? "–" : `${fmt(m.low)} to ${fmt(m.high)}`,
+          result,
+        ].join(" | ")} |`,
+      );
+    }
+    lines.push("");
+  }
+
+  const batched = batchingEffects(rows);
+  if (batched.length > 0) {
+    lines.push(
+      "## Batched selection (paired difference in exam marks against one question at a time, 95% interval)",
+      "",
+      "Both runs have the same study minutes each day; time spent waiting for a batch is part of them.",
+      "",
+      "| Cell | Rule | Batching | Runs | Minutes studied | Waiting minutes | Refills | Stale shown | Prepared never shown | Pairs | Difference | 95% interval | Result |",
+      "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    );
+    const share = (x: number) => (Number.isFinite(x) ? `${fmt(100 * x, 1)}%` : "–");
+    for (const b of batched) {
+      const result = b.n < 2 ? "insufficient pairs" : verdict(b);
+      lines.push(
+        `| ${[
+          tableCell(b.cell),
+          tableCell(b.policy),
+          tableCell(b.batching),
+          b.runs,
+          fmt(b.minutesStudied, 0),
+          fmt(b.waitingMinutes, 1),
+          fmt(b.refills, 1),
+          share(b.staleShare),
+          share(b.unshownShare),
+          b.n,
+          b.n < 2 ? "–" : fmt(b.meanDifference),
+          b.n < 2 ? "–" : `${fmt(b.low)} to ${fmt(b.high)}`,
           result,
         ].join(" | ")} |`,
       );

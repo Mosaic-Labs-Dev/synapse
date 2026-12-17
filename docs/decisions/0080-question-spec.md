@@ -21,9 +21,9 @@ We will validate authored questions with a strict `QuestionSpec` in [shared core
 | `free-text` | `expression` | `expectedLatex`, a nonblank string containing the answer key |
 | `multiple-choice` | `single-choice` | Distinct options and a valid zero-based answer index |
 
-For [#98](https://github.com/Mosaic-Labs-Dev/vanilla/issues/98), keep both worded answers under the same format and [learning gain](0066-prior-learning-gain-per-format.md). The [short-answer generator](../../packages/core/src/questions/short-answer.ts) and [text marker](../../packages/core/src/marking/free-text.ts) accept only `text`. `QuestionSpec` in `@synapse/core` preserves the author's LaTeX without checking syntax or equivalence.
+For [#98](https://github.com/Mosaic-Labs-Dev/vanilla/issues/98), keep both worded answers under the same format and [learning gain](0066-prior-learning-gain-per-format.md). The [short-answer generator](../../packages/core/src/questions/short-answer.ts) and [text marker](../../packages/core/src/marking/free-text.ts) accept only `text`. `QuestionSpec` in `@vanilla/core` preserves the author's LaTeX without checking syntax or equivalence.
 
-For a learner response, `parseExpressionAnswer(latex)` from `@synapse/core/expression` returns `{ latex, mathJson }` or throws if parsing fails. [ADR-0107](0107-expression-input.md) covers the learner's input under [#399](https://github.com/Mosaic-Labs-Dev/vanilla/issues/399). [#105](https://github.com/Mosaic-Labs-Dev/vanilla/issues/105) investigates expression marking.
+For a learner response, `parseExpressionAnswer(latex)` from `@vanilla/core/expression` returns `{ latex, mathJson }` or throws if parsing fails. [ADR-0107](0107-expression-input.md) covers the learner's input under [#399](https://github.com/Mosaic-Labs-Dev/vanilla/issues/399). [#105](https://github.com/Mosaic-Labs-Dev/vanilla/issues/105) investigates expression marking.
 
 The queue supplies storage metadata. Files from the [previous schema](https://github.com/Mosaic-Labs-Dev/vanilla/blob/34c84cd/packages/core/src/queue/types.ts) have neither `version` nor `answerType`. Keep those records intact, including extra keys, empty rubrics and absent choice fields. Even the old schema requires a nonempty list of item IDs.
 
