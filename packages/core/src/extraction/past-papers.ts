@@ -14,7 +14,7 @@ import { z } from "zod";
 import { completeJson } from "../llm/json.js";
 import type { LlmClient } from "../llm/llm.js";
 import type { Item } from "../map/types.js";
-import type { UploadedDocument } from "./document.js";
+import { imagesForPages, orderedImages, pageListing, type UploadedDocument } from "./document.js";
 
 export const PaperStructure = z.object({
   sections: z.array(
@@ -216,12 +216,25 @@ export async function readPastPaper(
   year: number | null,
   items: Item[],
 ): Promise<PaperResult> {
-  const text = paper.pages.map((page, i) => `--- page ${i + 1} ---\n${page}`).join("\n");
+  // A scanned page goes as an image when the app rendered one (#44). Its
+  // parts get no fullText: the wording is only ever cut from page text.
+  const images = imagesForPages(
+    llm,
+    paper,
+    paper.pages.map((_, i) => i),
+  );
+  const text = pageListing(paper.pages, images);
   const structure = await completeJson(
     llm,
     {
       system: PAPER_STRUCTURE_SYSTEM,
-      messages: [{ role: "user", content: text }],
+      messages: [
+        {
+          role: "user",
+          content: text,
+          ...(images.size > 0 ? { images: orderedImages(images) } : {}),
+        },
+      ],
       maxTokens: 16000,
     },
     PaperStructure,
