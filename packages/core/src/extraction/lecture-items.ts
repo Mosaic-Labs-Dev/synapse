@@ -149,16 +149,33 @@ export function checkLectureItems(
 /**
  * Check for a fragment on a cited page, allowing for PDF layout and ligatures.
  * A match alone cannot establish that the page supports a claim (ADR-0081).
+ *
+ * Case, spacing, line breaks, word hyphenation and most punctuation are
+ * ignored. Comparison signs, a sign or decimal point next to a digit, and the
+ * gap between two separate numbers are kept, and a number at either end of the
+ * quote must be whole on the page. Commas are ignored because "1,5" may be a
+ * decimal comma or a list, and "1,000" a thousands separator; a quote that
+ * differs from the page only there still matches.
  */
 export function quoteAppears(quote: string, pages: number[], lecture: UploadedDocument): boolean {
   const needle = normalise(quote);
   // Preserve the requirement for text or a digit, even when symbols survive.
   if (!/[\p{L}\p{N}]/u.test(needle) && !needle.includes(LIGATURE)) return false;
-  return pages.some((p) => normalise(lecture.pages[p - 1] ?? "").includes(needle));
+  // A number at either end of the quote must be whole on the page: "x < 1"
+  // is not supported by "x < 1.5" or "x < 10", nor "1 > x" by "-1 > x".
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const start = /^[\ue000]?[\ue001]?\p{N}/u.test(needle) ? `(?<![\\p{N}${MINUS}${POINT}])` : "";
+  const end = /\p{N}$/u.test(needle) ? `(?![\\p{N}${POINT}])` : "";
+  const pattern = new RegExp(start + escaped + end, "u");
+  return pages.some((p) => pattern.test(normalise(lecture.pages[p - 1] ?? "")));
 }
 
 // Stands in for a ligature (fi, fl, ff, ffi, ffl), however the PDF encoded it.
 const LIGATURE = "\u0001";
+// Private-use stand-ins for a sign and a decimal point next to a digit.
+const MINUS = "\ue000";
+const POINT = "\ue001";
+const GAP = "\ue002";
 
 function normalise(text: string): string {
   return (
@@ -185,10 +202,27 @@ function normalise(text: string): string {
       // eslint-disable-next-line no-control-regex -- matching control characters is the point
       .replace(/[\u0000-\u0008\u000e-\u001f]/g, LIGATURE)
       .replace(/ffi|ffl|ff|fi|fl/g, LIGATURE)
-      // Keep equality and ordering signs, including ≮, ≯ and ⩽. Continue
-      // ignoring unrelated symbols such as minus signs and PDF separators.
-      // eslint-disable-next-line no-control-regex -- keeps the ligature marker
-      .replace(/[^\p{L}\p{N}\u0001!<=>→\u2243-\u2281\u22d6-\u22e9\u2a66-\u2abc]+/gu, "")
+      // Numbers keep their sign and decimal point, so "-1" and "1.5" cannot
+      // match "1" and "15". Any dash (hyphen, minus, en dash) directly before
+      // a digit counts as a sign, so hyphenated words still match across a
+      // line wrap. A point counts only before a digit, so a full stop ending a
+      // quote is still ignored. Commas are dropped: "1,000" and "1,5" are
+      // ambiguous between a thousands separator and a decimal comma.
+      // Two numbers separated by white space stay two numbers: "2019 15" is
+      // not "201915".
+      .replace(/(?<=\p{N})[,.]?\s+(?=\p{N})/gu, GAP)
+      // A spaced dash can introduce a list. Treat it as a sign after a
+      // comparison, or when the source uses an explicit mathematical minus.
+      .replace(/(?<=[<=>≤≥]\s*)[-–]\s+(?=[.·]?\p{N})/gu, MINUS)
+      .replace(/(?:\u2212\s*|[-\u2010-\u2013\ufe63\uff0d])(?=[.·]?\p{N})/gu, MINUS)
+      .replace(/[.·](?=\p{N})/gu, POINT)
+      // Keep equality and ordering signs, including ≮, ≯ and ⩽, and the
+      // number markers above. Continue ignoring other symbols and PDF separators.
+      .replace(
+        // eslint-disable-next-line no-control-regex -- keeps the ligature marker
+        /[^\p{L}\p{N}\u0001\ue000-\ue002!<=>→\u2243-\u2281\u22d6-\u22e9\u2a66-\u2abc]+/gu,
+        "",
+      )
   );
 }
 
