@@ -164,7 +164,7 @@ export function quoteAppears(quote: string, pages: number[], lecture: UploadedDo
   // A number at either end of the quote must be whole on the page: "x < 1"
   // is not supported by "x < 1.5" or "x < 10", nor "1 > x" by "-1 > x".
   const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const start = /^\p{N}/u.test(needle) ? `(?<![\\p{N}${MINUS}${POINT}])` : "";
+  const start = /^[\ue000]?[\ue001]?\p{N}/u.test(needle) ? `(?<![\\p{N}${MINUS}${POINT}])` : "";
   const end = /\p{N}$/u.test(needle) ? `(?![\\p{N}${POINT}])` : "";
   const pattern = new RegExp(start + escaped + end, "u");
   return pages.some((p) => pattern.test(normalise(lecture.pages[p - 1] ?? "")));
@@ -210,9 +210,12 @@ function normalise(text: string): string {
       // ambiguous between a thousands separator and a decimal comma.
       // Two numbers separated by white space stay two numbers: "2019 15" is
       // not "201915".
-      .replace(/(?<=\p{N})\s+(?=\p{N})/gu, GAP)
-      .replace(/[-\u2010-\u2013\u2212\ufe63\uff0d]\s*(?=\p{N})/gu, MINUS)
-      .replace(/\.(?=\p{N})/gu, POINT)
+      .replace(/(?<=\p{N})[,.]?\s+(?=\p{N})/gu, GAP)
+      // A spaced dash can introduce a list. Treat it as a sign after a
+      // comparison, or when the source uses an explicit mathematical minus.
+      .replace(/(?<=[<=>≤≥]\s*)[-–]\s+(?=[.·]?\p{N})/gu, MINUS)
+      .replace(/(?:\u2212\s*|[-\u2010-\u2013\ufe63\uff0d])(?=[.·]?\p{N})/gu, MINUS)
+      .replace(/[.·](?=\p{N})/gu, POINT)
       // Keep equality and ordering signs, including ≮, ≯ and ⩽, and the
       // number markers above. Continue ignoring other symbols and PDF separators.
       .replace(

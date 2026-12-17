@@ -254,3 +254,18 @@ describe("extractLectureItems", () => {
     expect(sent).toContain("--- page 4 ---");
   });
 });
+
+it.each([
+  ["3 types of market", "- 3 types of market", true],
+  ["2 marks each", "Section B – 2 marks each", true],
+  ["in 2019", "in 2019, 15 students", true],
+  ["x = 1", "x = 1, 2 or 3", true],
+  ["x < 1", "x < 1. 5 students follow", true],
+  [".5 > x", "1.5 > x", false],
+  ["-.5 > x", "-1.5 > x", false],
+  [".5 > x", "-.5 > x", false],
+  ["x < 1", "x < - 1", false],
+  ["x = 15", "x = 1·5", false],
+] as const)("checks numeric boundaries for %s in %s", (quote, text, expected) => {
+  expect(quoteAppears(quote, [1], { name: "Numbers", pages: [text] })).toBe(expected);
+});
