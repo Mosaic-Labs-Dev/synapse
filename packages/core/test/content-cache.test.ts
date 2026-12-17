@@ -77,6 +77,25 @@ function addLearner(db: ReturnType<typeof openDatabase>) {
 }
 
 describe("ContentCache", () => {
+  it("keeps the expression key private and returns it to the marker after display", () => {
+    const { cache, learner } = setup();
+    const spec = {
+      ...check,
+      answerType: "expression",
+      expectedLatex: "4 \\times 2",
+    } satisfies QuestionSpec;
+    const expressionKey = { ...key, format: spec.format, itemIds: spec.itemIds };
+    const id = cache.put(learner, expressionKey, { kind: "question", spec, difficulty: null });
+    expect(cache.find(learner, expressionKey)?.display).not.toHaveProperty(
+      "question.expectedLatex",
+    );
+    expect(cache.show(learner, id).display).not.toHaveProperty("question.expectedLatex");
+    expect(cache.answerKey(learner, id)).toEqual({
+      rubric: spec.rubric,
+      expectedLatex: spec.expectedLatex,
+    });
+  });
+
   it("makes no model call on a hit", async () => {
     const { cache, learner } = setup();
     const generate = vi.fn(async () => ({
