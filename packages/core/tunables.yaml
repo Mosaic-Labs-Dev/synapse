@@ -438,6 +438,24 @@ C52:
   min: 0
   value: [25, 5]
 
+C50:
+  name: When an answer counts as disengaged
+  description: Absolute z of log response time against the student's own baseline, then local accuracy below which the answer counts as disengaged (Chen et al. 2021). Used by the session stop rule (ADR-0054, ADR-0060).
+  group: C
+  type: number-list
+  length: 2
+  min: 0
+  value: [3, 0.5]
+
+C51:
+  name: Window for accuracy and speed drift within a session
+  description: Number of latest answers the stop rule reads fatigue from (ADR-0060). Guess; tune in the simulator with a tiring student.
+  group: C
+  type: number
+  integer: true
+  min: 1
+  value: 5
+
 C60:
   name: Default study-time ramp before an exam
   description: Size a and time scale tau in days for 1 + a x exp(-days to exam / tau). Guess (ADR-0054).
