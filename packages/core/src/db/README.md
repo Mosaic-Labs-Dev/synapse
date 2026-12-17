@@ -28,6 +28,20 @@ Use `AttemptStore` from `@synapse/core` with the same `openDatabase` connection 
 
 On the answer, supply only observed `responseTimeMs`, `marks` (awarded points), `markingConfidence` and `guessing`. Missing fields read back as null. The store does not calculate totals, infer timings or apply a confidence weight. See [A11](../../../../docs/parameters.md#a11) for units and [ADR-0076](../../../../docs/decisions/0076-attempt-ownership.md) for migration and rollback.
 
+## Question reviews
+
+Use `new QuestionReviews(db, learnerId)` with the [checked question path](../questions/README.md).
+`list()` reads that learner's [private review records](../../migrations/0012_question_reviews.sql).
+Each contains a review ID, format, chosen item IDs, UTC creation time and
+[fixed reasons](../questions/question-review.ts). Empty reasons indicate a pass.
+No prompt, key, source, response or provider error is stored. Deleting the learner
+deletes their reviews. A review ID is separate from the question ID assigned
+[on display](generated-questions.md).
+
+Run the review outside a transaction. The store requires a single committed
+insert before releasing a question. It throws if a caller's transaction could
+roll back the review or SQLite ignores the insert.
+
 ## Concurrent file access
 
 Use `openDatabase(path)` for each process. It waits for short lock conflicts, enables WAL and foreign keys, and checks each pending migration again under a write lock. [C70](../../../../docs/parameters.md#c70) is the installation default in [tunables.yaml](../../tunables.yaml). It applies before a learner is known. Each wait blocks the calling thread, and sustained contention can still fail. If another process is holding a long transaction, let it finish before retrying startup. Keep the database, WAL and migration ledger together.
