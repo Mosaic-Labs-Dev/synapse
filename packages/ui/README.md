@@ -28,6 +28,23 @@ Use the HTML only in element content. It has classes (`synapse-state`, `synapse-
 `synapse-state-title`, `synapse-state-detail`) and no inline style, so it takes the host's tokens.
 Nothing animates, so the states look the same with reduced motion.
 
+## Answer area
+
+`mountAnswerInput(root, options)` in [study.mjs](assets/study.mjs) is the standalone
+app's answer area ([#180](https://github.com/Mosaic-Labs-Dev/vanilla/issues/180)).
+In the MCP app the student answers through the host's chat box (#129), so it is not
+used there. It takes typed text (Enter submits, Shift+Enter adds a line, Enter while
+composing is ignored) and an optional photo of working that the student can inspect,
+replace or remove. `onSubmit({ text, photo })` receives the trimmed text and the photo
+as a `File`, or `null`. The module never uploads, stores or sends the photo: where it
+goes is the host's decision. Pass `labelledBy` with the prompt's ID, and
+`photo: false` to hide the photo button.
+
+Dictation is not included. Browser speech recognition can send audio to an online
+service, which conflicts with running locally only
+([ADR-0068](../../docs/decisions/0068-local-and-self-hosted-only-for-now.md)), so
+how speech becomes text needs a decision first.
+
 ## Maths
 
 Import the renderer and its small [stylesheet](assets/maths.css) in the screen bundle.
