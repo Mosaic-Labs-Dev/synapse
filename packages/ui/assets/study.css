@@ -281,3 +281,46 @@
     animation: none;
   }
 }
+/* Answer area (#180). The photo button and icon match the send button (A31);
+   spacing uses the option gap (A30). */
+[data-study] .study-answer-input .study-photo {
+  min-width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  align-self: flex-end;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+}
+[data-study] .study-answer-input :focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+}
+[data-study] .study-answer-input svg {
+  display: block;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+[data-study] .study-photo-preview {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0 0;
+}
+[data-study] .study-photo-preview[hidden] {
+  display: none;
+}
+[data-study] .study-photo-preview img {
+  display: block;
+  max-inline-size: 100%;
+  height: auto;
+}
+[data-study] .study-photo-preview figcaption {
+  display: flex;
+  gap: 1rem;
+}
