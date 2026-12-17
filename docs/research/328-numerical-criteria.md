@@ -2,7 +2,7 @@
 
 **Use the rule for the individual rubric part.** A student who writes `12.3` gives the same value as `12.30` but misses a request for exactly two decimal places. Conversely, `12.31` has the requested form but can still be wrong. Credit for equivalent units can vary too.
 
-[Research question #328](https://github.com/Mosaic-Labs-Dev/vanilla/issues/328) informs [question generation #156](https://github.com/Mosaic-Labs-Dev/vanilla/issues/156) and [numerical marking #161](https://github.com/Mosaic-Labs-Dev/vanilla/issues/161). [C71](../parameters.md#c71) and [ADR-0099](../decisions/0099-numerical-criteria.md) are proposals under [review #344](https://github.com/Mosaic-Labs-Dev/vanilla/issues/344).
+[Research question #328](https://github.com/Mosaic-Labs-Dev/vanilla/issues/328) informs [question generation #156](https://github.com/Mosaic-Labs-Dev/vanilla/issues/156) and [numerical marking #161](https://github.com/Mosaic-Labs-Dev/vanilla/issues/161). [C71](../parameters.md#c71) and [ADR-0099](../decisions/0099-numerical-criteria.md) were accepted in [#344](https://github.com/Mosaic-Labs-Dev/vanilla/issues/344).
 
 ## What the schemes award
 

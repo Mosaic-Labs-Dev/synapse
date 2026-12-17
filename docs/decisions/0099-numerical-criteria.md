@@ -1,8 +1,8 @@
 # ADR-0099: Specify numerical credit, precision and units per rubric part
 
-- **Status:** Proposed (pending human review in [#344](https://github.com/Mosaic-Labs-Dev/vanilla/issues/344))
+- **Status:** Accepted ([#344](https://github.com/Mosaic-Labs-Dev/vanilla/issues/344#issuecomment-7824181224), 2026-12-17)
 - **Date:** 2026-12-16
-- **Deciders:** Pending review
+- **Deciders:** vishnu72-dev
 - **Supersedes:** None
 - **Superseded by:** None
 - **Parameters:** [C71](../parameters.md#c71)
@@ -17,11 +17,24 @@ We will require each automatically marked part to identify its source or derivat
 
 Use documented bounds as written. When rounding is the task, apply the stated rule to the unrounded reference. Use equality only for a justified exact target. A new practice task can specify its own checkable instruction.
 
-If missing or conflicting evidence could change the award, the proposed fallback under [#344](https://github.com/Mosaic-Labs-Dev/vanilla/issues/344) depends on when the gap appears.
+Code marks a numerical answer only when every rubric part has such a rule. Otherwise code does not mark it and the answer goes to the model marker ([#344](https://github.com/Mosaic-Labs-Dev/vanilla/issues/344)). If missing or conflicting evidence could still change the award, the fallback depends on when the gap appears.
 
 - **Before presenting a question**, regenerate it with supported criteria.
 - **After submission**, keep the original answer and the reason for deferral in the [learner’s own record](0006-per-student-data-only.md). Show the learner which rule is missing and let them continue. The learner can check the source and supply the applicable scheme. There is no external reviewer in the [local app](0068-local-and-self-hosted-only-for-now.md).
-- **While any part is unresolved**, withhold the [complete result](0074-marking-result.md). Assign no score, including zero, and make no ability or memory update for any item in that attempt, even if its award is clear. The [numerical marker](https://github.com/Mosaic-Labs-Dev/vanilla/issues/161) can reassess the original answer if the evidence resolves every part. Otherwise the attempt stays unmarked.
+- **While any part is unresolved**, code withholds the [complete result](0074-marking-result.md). It assigns no score, including zero, and makes no ability or memory update for any item in that attempt, even if its award is clear. The [numerical marker](https://github.com/Mosaic-Labs-Dev/vanilla/issues/161) can reassess the original answer if the evidence resolves every part. Otherwise code leaves the whole attempt to the model marker.
+
+### What the question spec records
+
+A numerical question is a `free-text` question with `answerType: "numerical"`, validated by `NumericalQuestionSpec` ([ADR-0080](0080-question-spec.md), [#156](https://github.com/Mosaic-Labs-Dev/vanilla/issues/156)). The chat tools and SQLite stores do not accept it yet ([#750](https://github.com/Mosaic-Labs-Dev/vanilla/issues/750)). Each rubric part may carry a `numerical` rule ([`NumericalRule`](../../packages/core/src/queue/numerical.ts)). Every field is stated by the author; none has a default.
+
+| Field | Records |
+| --- | --- |
+| `source` | The scheme, page and part, or the derivation for a new practice task |
+| `value` | `{ equals }` for a justified exact target, or `{ min, max, includeMin, includeMax }` with bounds as written, asymmetric if the source is. Values are decimal strings in the rule's unit, compared exactly |
+| `precision` | `null`, or decimal places or significant figures with `exact` or `minimum` form, checked on the written digits separately from the value |
+| `unit` | `none` for a bare number, or `required` or `optional` with the unit symbol, the other units accepted with an exact factor each, and whether SI prefixes on the symbol are accepted |
+
+There is no global tolerance field. A part without a rule is valid in the spec, but [`hasNumericalRules`](../../packages/core/src/queue/numerical.ts) then reports that code may not mark the question. A rule marks its part as a whole: a scheme that splits one part's credit (for example a cap just outside a range) needs separate items or the model marker.
 
 ## Alternatives considered
 
