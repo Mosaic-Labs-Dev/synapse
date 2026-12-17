@@ -146,3 +146,7 @@ no preference, pause the transition in browser developer tools. Enter must
 still follow the link. Switch to reduced motion during the effect and check
 that the final colours appear without an active animation. See
 [proposed ADR-0108](../../docs/decisions/0108-ink-transitions.md).
+
+## Learner screens
+
+See [the learner screen guide](STUDY.md) for the shared frame, corner controls, local web example and offline browser check.

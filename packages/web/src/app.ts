@@ -7,6 +7,8 @@ import { mountCourseReview } from "./course.js";
 import { mountUpload, type Upload } from "./upload.js";
 import { Hono } from "hono";
 import { loadOrCreate, type LlmClient, type Store, type Tunables } from "@synapse/core";
+import { studyAssets } from "@synapse/ui/inline";
+import { studyPage } from "./study-page.js";
 import { designPage } from "./design-page.js";
 import { statusPage } from "./status-page.js";
 
@@ -25,6 +27,10 @@ export function createApp({ store, tunables, llm, upload, practiceDb }: Deps): H
   const health = { ok: true, llmConfigured: llm !== null };
 
   app.get("/design", (c) => c.html(designPage()));
+  app.get("/design/study", (c) => c.html(studyPage()));
+  app.get("/design/study.mjs", (c) =>
+    c.body(studyAssets().module, { headers: { "Content-Type": "text/javascript; charset=utf-8" } }),
+  );
 
   async function studentStatus(id: string) {
     const data = await loadOrCreate(store, id);
