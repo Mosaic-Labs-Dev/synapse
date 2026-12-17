@@ -153,6 +153,7 @@ Read these in order to see how the design got to where it is.
 | [0101](0101-simulator-intervals.md) | Compare selector rules with paired intervals over complete paper rotations | Proposed (pending human review) |
 | [0103](0103-text-lesson.md) | Draft a text lesson and its worded check together | Proposed (pending human review) |
 | [0118](0118-lesson-prose.md) | Check decoded prose in generated text lessons | Proposed (pending human review) |
+| [0122](0122-section-gap-coverage.md) | Refuse courses with section gaps and name the gaps, without storing coverage state yet | Proposed (pending human review) |
 | [0125](0125-mcp-llm-seam.md) | Split LLM steps into prompt and parse so the MCP app never awaits the model | Proposed (pending human review) |
 
 ## Statuses

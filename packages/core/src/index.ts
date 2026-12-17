@@ -51,7 +51,7 @@ export * from "./extraction/step-contracts.js";
 
 export { openDatabase, migrate, MIGRATIONS_DIR } from "./db/database.js";
 export { uuidv7, utcNow } from "./db/ids.js";
-export { MapStore } from "./db/map-store.js";
+export { MapStore, UncoveredSectionsError } from "./db/map-store.js";
 export { ExtractionCheckpoints } from "./db/extraction-checkpoints.js";
 export type { MapData } from "./db/map-data.js";
 export { TutorLog, type LoggedAnswer, type LoggedNote } from "./db/tutor-log.js";
