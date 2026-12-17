@@ -1,0 +1,135 @@
+// Picks the next marked-practice item with the exam selector (ADR-0051),
+// replaying the learner's stored practice to rebuild what we believe about
+// each item. Proposed in ADR-0142.
+
+import type { Edge, Item, ItemId } from "../map/types.js";
+import { chanceCorrect, startingAbility, updateAbility, type IrtQuestion } from "../model/irt.js";
+import type { Tunables } from "../tunables/tunables.js";
+import {
+  DEFAULT_OPTIONS,
+  pickNext,
+  settingsFromTunables,
+  type Candidate,
+  type CourseItem,
+  type ItemBelief,
+  type SelectionLogEntry,
+} from "./score.js";
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** One completed practice turn, in the order it was presented. */
+export interface PracticeTurn {
+  itemId: ItemId;
+  /** Share of the marks awarded, 0 to 1. */
+  score: number;
+  question: IrtQuestion;
+  answeredAt: Date;
+}
+
+export interface PracticePickInput {
+  items: readonly Pick<Item, "id">[];
+  edges: readonly Pick<Edge, "from" | "to" | "anyOfGroup">[];
+  history: readonly PracticeTurn[];
+  tunables: Tunables;
+  now: Date;
+  /** The learner's exam date, if they gave one. */
+  examDate?: Date;
+  /** Uniform random numbers in [0, 1). Defaults to Math.random. */
+  random?: () => number;
+  log?: (entry: SelectionLogEntry) => void;
+}
+
+/**
+ * The selector's view of the course before any past paper is tagged: the
+ * even Dirichlet prior of ADR-0059 gives every item the same marks at stake,
+ * and every item starts at the reference difficulty of the cold-start prior
+ * (ADR-0057). Only the ratio of marks matters to the ranking.
+ */
+export function practiceCourse(
+  items: readonly Pick<Item, "id">[],
+  edges: readonly Pick<Edge, "from" | "to" | "anyOfGroup">[],
+): Map<ItemId, CourseItem> {
+  const course = new Map<ItemId, CourseItem>(
+    items.map(({ id }) => [
+      id,
+      { id, marks: 1 / items.length, difficulty: 0, prerequisites: [], dependents: [] },
+    ]),
+  );
+  for (const { from, to, anyOfGroup } of edges) {
+    const target = course.get(to);
+    const source = course.get(from);
+    if (!target || !source || from === to) continue;
+    target.prerequisites.push(
+      anyOfGroup === undefined ? { itemId: from } : { itemId: from, anyOfGroup },
+    );
+    source.dependents.push(to);
+  }
+  return course;
+}
+
+/**
+ * Replays stored turns into beliefs: the ability update from each mark
+ * (ADR-0071), the learning step for items not yet learned (ADR-0051, B9),
+ * and FSRS memory once an item is answered fully right (C43). Feedback with
+ * the source passage follows every answer, so an attempted item counts as
+ * taught (ADR-0065).
+ */
+export function practiceBeliefs(
+  course: ReadonlyMap<ItemId, CourseItem>,
+  history: readonly PracticeTurn[],
+  tunables: Tunables,
+): Map<ItemId, ItemBelief> {
+  const s = settingsFromTunables(tunables);
+  const retention = tunables.number("B7");
+  const initial = startingAbility(tunables);
+  const beliefs = new Map<ItemId, ItemBelief>(
+    [...course.keys()].map((id) => [id, { ability: initial, taught: false }]),
+  );
+  for (const turn of history) {
+    const belief = beliefs.get(turn.itemId);
+    if (!belief) throw new Error(`Practice history names an item not in the course`);
+    const correct = turn.score >= 1;
+    let ability = updateAbility(belief.ability, turn.question, turn.score, tunables);
+    let memory = belief.memory;
+    if (memory) {
+      memory = s.fsrs.review(memory, correct ? "good" : "again", turn.answeredAt, retention);
+    } else {
+      const chance = chanceCorrect(belief.ability.mean, {
+        difficulty: turn.question.difficulty ?? course.get(turn.itemId)!.difficulty,
+        discrimination: s.discrimination,
+        guessing: 0,
+      });
+      const gain =
+        s.delta * s.questionGainMultiplier.worded * (chance + (1 - chance) * s.wrongAnswerShare);
+      ability = { ...ability, mean: ability.mean + gain };
+      if (correct) memory = s.fsrs.review(undefined, "good", turn.answeredAt, retention);
+    }
+    beliefs.set(turn.itemId, { ability, taught: true, ...(memory ? { memory } : {}) });
+  }
+  return beliefs;
+}
+
+/**
+ * The best next item by expected exam marks per minute, or undefined when
+ * nothing can be asked. Without an exam date, the end of the C44 window
+ * stands in for one until the rolling-window objective of ADR-0046 is built.
+ */
+export function pickPracticeItem(input: PracticePickInput): Candidate | undefined {
+  const course = practiceCourse(input.items, input.edges);
+  if (course.size === 0) return undefined;
+  const beliefs = practiceBeliefs(course, input.history, input.tunables);
+  const examDate =
+    input.examDate ?? new Date(input.now.getTime() + input.tunables.number("C44") * MS_PER_DAY);
+  return pickNext({
+    now: input.now,
+    examDate,
+    items: course,
+    beliefs,
+    speedFactor: 1,
+    focus: { gain: 1, accuracy: 1 },
+    settings: settingsFromTunables(input.tunables),
+    options: DEFAULT_OPTIONS,
+    random: input.random ?? Math.random,
+    ...(input.log ? { log: input.log } : {}),
+  });
+}
