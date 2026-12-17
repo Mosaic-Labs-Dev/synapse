@@ -60,7 +60,11 @@ export function openDatabase(path: string, migrationsDir: string = MIGRATIONS_DI
   }
 }
 
-/** Applies every migration not yet recorded, in number order. Returns the numbers applied. */
+/**
+ * Applies every migration not yet recorded, in number order, and returns the
+ * numbers applied. Refuses a pending file numbered below the highest recorded
+ * version before running any SQL (ADR-0148).
+ */
 export function migrate(db: DatabaseSync, migrationsDir: string = MIGRATIONS_DIR): number[] {
   if (db.isTransaction) throw new Error("Cannot migrate inside a transaction");
   return migrateFiles(db, migrationsDir, migrationFiles(migrationsDir));
@@ -111,6 +115,15 @@ function applyMigrations(
     applied_at TEXT NOT NULL
   ) STRICT`);
   const recorded = db.prepare("SELECT version FROM schema_migrations WHERE version = ?");
+  const latest = db.prepare("SELECT MAX(version) AS highest FROM schema_migrations");
+  const highest = () => latest.get()?.highest as number | null;
+  // Pending files sort before any later ones, so checking the lowest pending
+  // file refuses the whole run before the first BEGIN (ADR-0148).
+  for (const [version, file] of files) {
+    if (recorded.get(version)) continue;
+    assertNotBelowRecorded(version, file, highest());
+    break;
+  }
   const applied: number[] = [];
   for (const [version, file] of files) {
     if (recorded.get(version)) continue;
@@ -121,6 +134,8 @@ function applyMigrations(
         db.exec("COMMIT");
         continue;
       }
+      // Or committed a higher version from a newer file set.
+      assertNotBelowRecorded(version, file, highest());
       db.exec(readFileSync(`${migrationsDir}/${file}`, "utf8"));
       db.prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)").run(
         version,
@@ -132,9 +147,40 @@ function applyMigrations(
       db.exec("COMMIT");
     } catch (error) {
       if (db.isTransaction) db.exec("ROLLBACK");
+      if (error instanceof MigrationOrderError) throw error;
       throw new Error(`Migration ${file} failed: ${(error as Error).message}`, { cause: error });
     }
     applied.push(version);
   }
   return applied;
+}
+
+/** A pending migration is numbered below a version this database already recorded. */
+export class MigrationOrderError extends Error {
+  readonly file: string;
+  readonly version: number;
+  readonly highestRecorded: number;
+
+  constructor(file: string, version: number, highestRecorded: number) {
+    super(
+      `Migration ${file} (version ${version}) is below version ${highestRecorded}, ` +
+        `the highest already applied to this database. The file was not run ` +
+        `and the recorded migrations are unchanged. ` +
+        `Keep the database file and return to the previous Vanilla version. ` +
+        `The migration must be renumbered above ${highestRecorded} before release ` +
+        `(see "Migration order" in packages/core/src/db/README.md).`,
+    );
+    this.name = "MigrationOrderError";
+    this.file = file;
+    this.version = version;
+    this.highestRecorded = highestRecorded;
+  }
+}
+
+// Running a late lower file after higher ones can give a different schema or
+// data from a fresh install with the same recorded versions (#505, ADR-0148).
+function assertNotBelowRecorded(version: number, file: string, highest: number | null) {
+  if (highest !== null && version < highest) {
+    throw new MigrationOrderError(file, version, highest);
+  }
 }

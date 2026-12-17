@@ -50,7 +50,7 @@ Plan
 - Shared core first; adapters stay thin ([ADR-0064](../decisions/0064-share-everything-thin-platform-adapters.md)).
 - Every value comes from `docs/parameters.md` or `tunables.yaml`. No unexplained literals in logic.
 - New decisions get an ADR in the same PR (copy `docs/decisions/0000-template.md`, take the next free number on `main`). New or changed values get a parameter row in the same PR.
-- Schema changes are new numbered migrations.
+- Schema changes are new numbered migrations, numbered above the highest one on `dev` (ADR-0148).
 - Push often. Messy commits are fine; the PR title is what lands.
 
 ## 6. Verify
