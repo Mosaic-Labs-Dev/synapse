@@ -106,8 +106,11 @@ it("replays the same extracted course after restart and keeps choosing course it
       const first = (await (await s.post()).json()) as { token: string };
       // A first turn on an item opens with its passage as a short lesson.
       expect(first).toEqual({
-        prompt: expect.stringMatching(/^New topic: .+ From L\d\.pdf, p\. \d+: .+\n\nFirst$/su),
+        prompt: "First",
         token: expect.any(String),
+        lesson: expect.stringMatching(
+          /^<article class="vanilla-lesson vanilla-lesson-text">\s*<h2>New topic: .+<\/h2>.*<p class="vanilla-lesson-source">L\d\.pdf · p\. \d+<\/p>\s*<\/article>$/su,
+        ),
       });
       s.reopen();
       expect(await (await s.post()).json()).toEqual(first);

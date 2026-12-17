@@ -18,10 +18,13 @@ it("serves the local self-check and shared menu without touching learner data or
   expect(body).toContain(css);
   expect(body).toContain("<main data-study>");
   expect(body).toContain('id="prompt"');
-  expect(body).toMatch(/<textarea\s+aria-labelledby="prompt"\s+inputmode="numeric"\s+rows="1"/);
+  expect(body).toContain('<div class="study-answer-slot"></div>');
+  expect(body).toContain('import { mountAnswerInput, mountStudyMenu } from "/design/study.mjs"');
+  expect(body).toMatch(
+    /mountAnswerInput\(entry, \{\s+labelledBy: "prompt",\s+inputMode: "numeric"/,
+  );
   expect(body).toContain('class="study-answer" tabindex="-1" hidden');
   expect(body).toContain('class="study-next">Next</button>');
-  expect(body).toContain('import { mountStudyMenu } from "/design/study.mjs"');
   expect(body).toContain("receipt.textContent");
   expect(body).not.toMatch(/\.innerHTML|fetch\(|localStorage|sessionStorage|\/api\//);
 

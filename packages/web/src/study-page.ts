@@ -33,14 +33,7 @@ export function studyPage() {
             <p class="study-prompt" id="prompt">
               How many distinct values can three bits represent?
             </p>
-            <div class="study-entry">
-              <textarea
-                aria-labelledby="prompt"
-                inputmode="numeric"
-                rows="1"
-                enterkeyhint="next"
-              ></textarea>
-            </div>
+            <div class="study-answer-slot"></div>
             <p class="study-answer" tabindex="-1" hidden>
               Each bit has two possible values. Three bits give 2 × 2 × 2 = 8 combinations.
             </p>
@@ -54,11 +47,10 @@ export function studyPage() {
 }
 
 const client = html`<script type="module">
-  import { mountStudyMenu } from "/design/study.mjs";
+  import { mountAnswerInput, mountStudyMenu } from "/design/study.mjs";
 
   const main = document.querySelector("[data-study]");
-  const entry = main.querySelector(".study-entry");
-  const input = entry.querySelector("textarea");
+  const entry = main.querySelector(".study-answer-slot");
   const solution = main.querySelector(".study-answer");
   const receipt = main.querySelector("#receipt");
 
@@ -83,17 +75,22 @@ const client = html`<script type="module">
     },
   });
 
+  // The shared answer area (#180). A photo stays in this page: nothing is sent.
+  const answer = mountAnswerInput(entry, {
+    labelledBy: "prompt",
+    inputMode: "numeric",
+    onSubmit({ photo }) {
+      receipt.textContent = photo ? "Photo kept on this page only." : "";
+      advance();
+    },
+  });
+
   function advance() {
     entry.hidden = !entry.hidden;
     solution.hidden = !entry.hidden;
-    if (solution.hidden) input.focus();
+    if (solution.hidden) answer.focus();
     else solution.focus();
   }
 
   main.querySelector(".study-next").addEventListener("click", advance);
-  input.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
-    event.preventDefault();
-    advance();
-  });
 </script>`;
