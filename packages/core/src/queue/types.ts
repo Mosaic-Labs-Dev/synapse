@@ -3,6 +3,7 @@
 
 import { z } from "zod";
 import { ItemId } from "../map/types.js";
+import { NumericalRule } from "./numerical.js";
 
 export const QuestionFormat = z.enum(["multiple-choice", "free-text"]);
 export type QuestionFormat = z.infer<typeof QuestionFormat>;
@@ -17,6 +18,12 @@ export const RubricPart = z.strictObject({
   criteria: text,
 });
 export type RubricPart = z.infer<typeof RubricPart>;
+
+/** A rubric part of a numerical question. Without a rule, code may not mark it (C71). */
+export const NumericalRubricPart = RubricPart.extend({
+  numerical: NumericalRule.optional().describe("The evidenced rule for this part (ADR-0099)"),
+});
+export type NumericalRubricPart = z.infer<typeof NumericalRubricPart>;
 
 const content = {
   prompt: text,
@@ -34,6 +41,12 @@ const freeText = z.strictObject({
 const expression = freeText.extend({
   answerType: z.literal("expression"),
   expectedLatex: text.describe("Answer key in LaTeX. Keep it out of the displayed prompt."),
+});
+const numerical = freeText.extend({
+  answerType: z.literal("numerical"),
+  rubric: z
+    .array(NumericalRubricPart)
+    .describe("One part per distinct chosen item ID, in any order"),
 });
 const multipleChoice = z.strictObject({
   ...content,
@@ -56,8 +69,9 @@ const multipleChoice = z.strictObject({
 // A stored question can predate versioning. Its format and rubric rules still apply.
 const fields = z.strictObject({
   ...content,
+  rubric: numerical.shape.rubric,
   version: version.optional(),
-  answerType: z.enum(["text", "expression", "single-choice"]).optional(),
+  answerType: z.enum(["text", "expression", "numerical", "single-choice"]).optional(),
   expectedLatex: expression.shape.expectedLatex.optional(),
   format: QuestionFormat,
   options: multipleChoice.shape.options.optional(),
@@ -84,7 +98,9 @@ function checkSpec(spec: z.infer<typeof fields>, ctx: z.RefinementCtx) {
       ? spec.answerType === undefined
       : spec.format === "multiple-choice"
         ? spec.answerType === "single-choice"
-        : spec.answerType === "text" || spec.answerType === "expression";
+        : spec.answerType === "text" ||
+          spec.answerType === "expression" ||
+          spec.answerType === "numerical";
   if (!validAnswerType) {
     ctx.addIssue({
       code: "custom",
@@ -99,6 +115,15 @@ function checkSpec(spec: z.infer<typeof fields>, ctx: z.RefinementCtx) {
       message: "Only expression questions require and allow a LaTeX key",
     });
   }
+  spec.rubric.forEach((part, i) => {
+    if (part.numerical !== undefined && spec.answerType !== "numerical") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["rubric", i, "numerical"],
+        message: "Only numerical questions allow a numerical rule",
+      });
+    }
+  });
   if (spec.format === "free-text") {
     if (
       spec.options !== undefined ||
@@ -151,8 +176,15 @@ export const QuestionSpec = z
   .superRefine(checkSpec);
 export type QuestionSpec = z.infer<typeof QuestionSpec>;
 
+/**
+ * A numerical answer question (ADR-0099). Kept apart from QuestionSpec until the
+ * chat tools and SQLite stores accept it; the queue already stores it.
+ */
+export const NumericalQuestionSpec = numerical.superRefine(checkSpec);
+export type NumericalQuestionSpec = z.infer<typeof NumericalQuestionSpec>;
+
 /** Project the prompt for the tool result and chat log. Hosts can also display arguments. */
-export function questionForChat(question: string | QuestionSpec): {
+export function questionForChat(question: string | QuestionSpec | NumericalQuestionSpec): {
   format?: QuestionFormat;
   prompt: string;
 } {

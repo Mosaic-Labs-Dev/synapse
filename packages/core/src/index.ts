@@ -3,6 +3,7 @@
 export * from "./map/types.js";
 export * from "./learner/types.js";
 export * from "./queue/types.js";
+export { NumericalRule, hasNumericalRules } from "./queue/numerical.js";
 export { markingResultSchema, type MarkingResult } from "./marking/result.js";
 export { markChoice } from "./marking/choice.js";
 
