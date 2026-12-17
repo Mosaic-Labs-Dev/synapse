@@ -11,7 +11,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { PromptRefs } from "../prompts/prompts.js";
 import { LessonSpec } from "../questions/text-lesson.js";
-import { Question, QuestionSpec, type RubricPart } from "../queue/types.js";
+import { Question, QuestionSpec, type NumericalRubricPart } from "../queue/types.js";
 import { AttemptStore } from "./attempt-store.js";
 import { storedPrompts } from "./stored-question.js";
 import { utcNow, uuidv7 } from "./ids.js";
@@ -66,8 +66,12 @@ export type DisplayLesson = {
 export type DisplayContent =
   { kind: "question"; question: DisplayQuestion } | { kind: "lesson"; lesson: DisplayLesson };
 
-/** Read only by the marker. */
-export type AnswerKey = { rubric: RubricPart[]; correctOption?: number; expectedLatex?: string };
+/** Read only by the marker. A numerical part keeps its rule (ADR-0099). */
+export type AnswerKey = {
+  rubric: NumericalRubricPart[];
+  correctOption?: number;
+  expectedLatex?: string;
+};
 
 /**
  * An unshown entry. `difficulty` is its stored C4 estimate (ADR-0093), so a

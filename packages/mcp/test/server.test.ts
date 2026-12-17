@@ -135,7 +135,7 @@ describe("MCP server", () => {
     for (const t of tools) expect(t._meta?.ui).toBeUndefined();
   });
 
-  it("offers plain text and both structured formats to either question tool", async () => {
+  it("offers plain text and every structured format to either question tool", async () => {
     const { handler } = await setup();
     const { tools } = await call(handler, "tools/list");
     for (const name of ["ask_question", "record_answer"]) {
@@ -158,6 +158,13 @@ describe("MCP server", () => {
                 version: { const: 1 },
                 answerType: { const: "expression" },
                 expectedLatex: { type: "string" },
+              },
+            },
+            {
+              properties: {
+                version: { const: 1 },
+                answerType: { const: "numerical" },
+                rubric: { items: { properties: { numerical: { properties: { source: {} } } } } },
               },
             },
             { properties: { version: { const: 1 }, answerType: { const: "single-choice" } } },
@@ -220,6 +227,41 @@ describe("MCP server", () => {
       { question: question.prompt, answer: "x" },
     ]);
     expect(JSON.stringify([result, record])).not.toMatch(/expectedLatex|x\^\{2\}|Square the side/);
+    expect(db.prepare("SELECT format, prompt FROM questions").all()).toEqual([
+      { format: "free-text", prompt: question.prompt },
+    ]);
+  });
+
+  it("accepts a numerical spec and omits its rules from the prompt, response and history", async () => {
+    const { db, tool } = await setup();
+    const question = {
+      ...written,
+      answerType: "numerical",
+      prompt: "A 2 ohm resistor carries 3 A. Find the voltage across it.",
+      itemIds: ["ohms-law"],
+      rubric: [
+        {
+          itemId: "ohms-law",
+          criteria: "Multiplies current by resistance",
+          marks: 1,
+          numerical: {
+            source: "Derived: 3 A × 2 ohm",
+            value: { equals: "6" },
+            precision: null,
+            unit: { kind: "required", symbol: "V", conversions: [], acceptSiPrefixes: true },
+          },
+        },
+      ],
+    };
+    const result = await tool("ask_question", { question });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toStrictEqual({ question: question.prompt });
+    await tool("record_answer", { question, answer: "6 V" });
+    const record = await tool("get_learner_record");
+    expect(JSON.parse(record.content[0].text).answers).toMatchObject([
+      { question: question.prompt, answer: "6 V" },
+    ]);
+    expect(JSON.stringify([result, record])).not.toMatch(/numerical"|Derived|Multiplies/);
     expect(db.prepare("SELECT format, prompt FROM questions").all()).toEqual([
       { format: "free-text", prompt: question.prompt },
     ]);

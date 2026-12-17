@@ -11,7 +11,8 @@ import {
 // chat retry policy. Here every submission is a distinct attempt.
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { RubricPart } from "../queue/types.js";
+import { NumericalRule } from "../queue/numerical.js";
+import { NumericalRubricPart } from "../queue/types.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
 export type StudySession = {
@@ -169,27 +170,44 @@ export class AttemptStore {
     return storedPrompts(row.prompts);
   }
 
-  addRubricPart(learnerId: string, questionId: string, part: RubricPart): string {
-    const { itemId, marks, criteria } = RubricPart.parse(part);
+  /** A numerical part keeps its marking rule (ADR-0099). */
+  addRubricPart(learnerId: string, questionId: string, part: NumericalRubricPart): string {
+    const { itemId, marks, criteria, numerical } = NumericalRubricPart.parse(part);
     const id = uuidv7();
     const now = utcNow();
+    // Name the rule column only for a part that has one, so a part without a rule
+    // writes the same row as before migration 0072.
+    const [column, value] =
+      numerical === undefined ? ["", []] : [", numerical", [JSON.stringify(numerical)]];
     this.db
       .prepare(
         `INSERT INTO rubric_parts
-           (id, learner_id, question_id, item_id, marks, criteria, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, learner_id, question_id, item_id, marks, criteria, created_at, updated_at${column})
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?${value.length ? ", ?" : ""})`,
       )
-      .run(id, learnerId, questionId, itemId, marks, criteria, now, now);
+      .run(id, learnerId, questionId, itemId, marks, criteria, now, now, ...value);
     return id;
   }
 
-  rubricParts(learnerId: string, questionId: string): (RubricPart & { id: string })[] {
-    return this.db
+  /** Each part of a stored question, with its numerical rule when it has one. */
+  rubricParts(learnerId: string, questionId: string): (NumericalRubricPart & { id: string })[] {
+    const rows = this.db
       .prepare(
-        `SELECT id, item_id AS itemId, marks, criteria FROM rubric_parts
+        `SELECT id, item_id AS itemId, marks, criteria, numerical FROM rubric_parts
          WHERE learner_id = ? AND question_id = ? ORDER BY item_id`,
       )
-      .all(learnerId, questionId) as (RubricPart & { id: string })[];
+      .all(learnerId, questionId) as {
+      id: string;
+      itemId: string;
+      marks: number;
+      criteria: string;
+      numerical: string | null;
+    }[];
+    return rows.map(({ numerical, ...part }) =>
+      numerical === null
+        ? part
+        : { ...part, numerical: NumericalRule.parse(JSON.parse(numerical)) },
+    );
   }
 
   /** Save the answer and all supplied parts together, also inside an outer transaction. */

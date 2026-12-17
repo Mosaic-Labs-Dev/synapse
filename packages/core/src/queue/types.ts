@@ -172,19 +172,16 @@ function checkSpec(spec: z.infer<typeof fields>, ctx: z.RefinementCtx) {
 
 /** What a question author supplies, before storage metadata is assigned (ADR-0080). */
 export const QuestionSpec = z
-  .discriminatedUnion("answerType", [freeText, expression, multipleChoice])
+  .discriminatedUnion("answerType", [freeText, expression, numerical, multipleChoice])
   .superRefine(checkSpec);
 export type QuestionSpec = z.infer<typeof QuestionSpec>;
 
-/**
- * A numerical answer question (ADR-0099). Kept apart from QuestionSpec until the
- * chat tools and SQLite stores accept it; the queue already stores it.
- */
+/** A numerical answer question on its own (ADR-0099), for the numerical marker. */
 export const NumericalQuestionSpec = numerical.superRefine(checkSpec);
 export type NumericalQuestionSpec = z.infer<typeof NumericalQuestionSpec>;
 
 /** Project the prompt for the tool result and chat log. Hosts can also display arguments. */
-export function questionForChat(question: string | QuestionSpec | NumericalQuestionSpec): {
+export function questionForChat(question: string | QuestionSpec): {
   format?: QuestionFormat;
   prompt: string;
 } {
