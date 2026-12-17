@@ -412,3 +412,23 @@ body:has([data-course]) {
     width: 100%;
   }
 }
+[data-course] .preferences {
+  max-height: calc(100dvh - var(--top) - 2 * var(--edge) - 4.5rem);
+  overflow: auto;
+}
+[data-course] #progress {
+  border-block: var(--rule);
+  padding-block: 0.75rem;
+  overflow-wrap: anywhere;
+}
+[data-course] #progress input {
+  max-width: 100%;
+  background: var(--surface);
+  border: var(--rule);
+}
+[data-course] #save-date {
+  text-decoration: underline;
+}
+[data-course] #progress-status {
+  margin-top: 0.75rem;
+}

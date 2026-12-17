@@ -1,4 +1,13 @@
-import { practiceSnapshot, courseExamples, emptyMap, type Store } from "@synapse/core";
+import type { DatabaseSync } from "node:sqlite";
+import {
+  openChatStudy,
+  PracticeConflict,
+  type Tunables,
+  practiceSnapshot,
+  courseExamples,
+  emptyMap,
+  type Store,
+} from "@synapse/core";
 import { courseParts } from "@synapse/ui/course";
 import type { Hono } from "hono";
 
@@ -49,6 +58,46 @@ export function mountCourseReview(app: Hono, store: Store) {
         return c.json({ ...result, parts });
       } catch {
         return c.text("Could not read the saved course.", 500);
+      }
+    });
+  }
+}
+
+// Shares the course middleware and the same local SQLite history as marked practice.
+export function mountProgress(
+  app: Hono,
+  store: Store,
+  tunables: Tunables,
+  database: () => DatabaseSync,
+) {
+  for (const action of ["progress", "exam-date"] as const) {
+    app.post("/api/course/" + action, async (c) => {
+      const input: unknown = await c.req.json().catch(() => null);
+      const invalid = () => c.text("Invalid study request.", 400);
+      if (!input || typeof input !== "object" || Array.isArray(input)) return invalid();
+      const date = "date" in input ? input.date : undefined;
+      if (action === "exam-date") {
+        if (
+          Object.keys(input).length !== 1 ||
+          typeof date !== "string" ||
+          !/^\d{4}-\d{2}-\d{2}$/u.test(date) ||
+          !Number.isFinite(Date.parse(date)) ||
+          new Date(date).toISOString().split("T")[0] !== date
+        )
+          return invalid();
+      } else if (Object.keys(input).length) return invalid();
+      const snapshot = c.req.header("X-Vanilla-Course");
+      if (!snapshot) return invalid();
+      try {
+        const data = await store.load("dev");
+        if (data?.learner.studentId !== "dev" || practiceSnapshot(data) !== snapshot)
+          return c.text("Course changed.", 409);
+        const study = await openChatStudy(database(), tunables, async () => data);
+        if (typeof date === "string") await study.setExamDate(date);
+        return c.json(await study.progress());
+      } catch (error) {
+        if (error instanceof PracticeConflict) return c.text("Course unavailable.", 409);
+        return c.text("Could not access study progress.", 503);
       }
     });
   }
