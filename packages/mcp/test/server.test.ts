@@ -690,6 +690,39 @@ describe("study_next", () => {
     expect(next.structuredContent).toMatchObject({ done: false, topic: "Area of a rectangle" });
   });
 
+  it("passes a suggestion to stop on in the tool text, and carries on when asked", async () => {
+    const study = await studySetup();
+    const answer = {
+      previous: {
+        question: "Area of a 3 by 4 rectangle?",
+        answer: "12",
+        score: 1,
+        markingConfidence: 0.9,
+        feedback: "Right.",
+      },
+    };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    // Past the placement check, so the selector picks the question.
+    await study({ endPlacement: true });
+    vi.setSystemTime(Date.now() + 30_000);
+    const quick = await study(answer);
+    expect(quick.content[0].text).not.toContain("Suggest stopping");
+    // An hour on the next answer: a break now gives more than carrying on.
+    vi.setSystemTime(Date.now() + 60 * 60_000);
+    const long = await study(answer);
+    expect(long.content[0].text).toMatch(/Suggest stopping: .*break/u);
+    expect(long.content[0].text).toContain("carryOn: true");
+    expect(long.structuredContent.stopSuggestion).toMatchObject({ reason: "break" });
+    // The learner keeps going: the same reason is not suggested again.
+    vi.setSystemTime(Date.now() + 60_000);
+    const kept = await study({ ...answer, carryOn: true });
+    expect(kept.content[0].text).not.toContain("Suggest stopping");
+    expect(kept.structuredContent).toMatchObject({ done: false, topic: "Area of a rectangle" });
+  });
+
   it("explains a mark sent with no question waiting", async () => {
     const study = await studySetup();
     const result = await study({ skipped: true });
