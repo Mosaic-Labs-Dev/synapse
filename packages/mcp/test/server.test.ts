@@ -267,6 +267,92 @@ describe("MCP server", () => {
     ]);
   });
 
+  it("marks a multiple-choice pick in code and records its misconception (#744)", async () => {
+    const { db, tool } = await setup();
+    const labelled = { ...choice, misconceptions: ["Names the unit of current", null] };
+    await tool("ask_question", { question: displayed });
+    const result = await tool("record_answer", {
+      question: labelled,
+      answer: "Ampere",
+      selectedOption: 0,
+    });
+    expect(result.content[0].text).toMatch(/marked in code/);
+    expect(result.content[0].text).toMatch(/Likely misconception: Names the unit of current/);
+    expect(result.structuredContent).toMatchObject({
+      marked: true,
+      parts: [{ itemId: "resistance-unit", score: 0, misconception: "Names the unit of current" }],
+    });
+    expect(
+      db
+        .prepare(
+          `SELECT q.format, a.response, a.marks, p.misconception FROM answer_part_marks p
+           JOIN answers a ON a.id = p.answer_id JOIN questions q ON q.id = a.question_id`,
+        )
+        .all(),
+    ).toEqual([
+      {
+        format: "multiple-choice",
+        response: "Ampere",
+        marks: 0,
+        misconception: "Names the unit of current",
+      },
+    ]);
+    const retry = await tool("record_answer", {
+      question: labelled,
+      answer: "Ampere",
+      selectedOption: 0,
+    });
+    expect(retry.content[0].text).toBe("Already saved.");
+  });
+
+  it("marks a numerical answer in code, or saves it for the model to mark", async () => {
+    const { db, tool } = await setup();
+    const question = {
+      ...written,
+      answerType: "numerical",
+      prompt: "A 2 ohm resistor carries 3 A. Find the voltage across it.",
+      itemIds: ["ohms-law"],
+      rubric: [{ itemId: "ohms-law", criteria: "Multiplies current by resistance", marks: 1 }],
+    };
+    const rule = {
+      source: "Derived: 3 A × 2 ohm",
+      value: { equals: "6" },
+      precision: null,
+      unit: { kind: "required", symbol: "V", conversions: [], acceptSiPrefixes: true },
+    };
+    await tool("ask_question", { question: question.prompt });
+    const unruled = await tool("record_answer", { question, answer: "6 V" });
+    expect(unruled.content[0].text).toMatch(/^Answer saved\. Code could not mark it .*yourself/);
+    expect(unruled.structuredContent).toBeUndefined();
+
+    await tool("ask_question", { question: question.prompt + " Give a unit." });
+    const ruled = {
+      ...question,
+      prompt: question.prompt + " Give a unit.",
+      rubric: [{ ...question.rubric[0]!, numerical: rule }],
+    };
+    const marked = await tool("record_answer", { question: ruled, answer: "6000 mV" });
+    expect(marked.structuredContent).toMatchObject({ marked: true, parts: [{ score: 1 }] });
+    expect(db.prepare("SELECT response, marks FROM answers ORDER BY id").all()).toEqual([
+      { response: "6 V", marks: null },
+      { response: "6000 mV", marks: 1 },
+    ]);
+  });
+
+  it("asks question writers for misconception labels and code marking", async () => {
+    const { handler } = await setup();
+    const init = await call(handler, "initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "test", version: "1" },
+    });
+    expect(init.instructions).toMatch(/misconceptions array with one entry per option/);
+    expect(init.instructions).toMatch(/record_answer with the question object/);
+    const { tools } = await call(handler, "tools/list");
+    const record = tools.find((t: { name: string }) => t.name === "record_answer");
+    expect(record.inputSchema.properties.selectedOption).toMatchObject({ type: "integer" });
+  });
+
   it("uses the same plain prompt when continuing from a free-text spec", async () => {
     const { deps, tool, learner } = await setup();
     const result = await tool("ask_question", { question: written });

@@ -54,6 +54,8 @@ Both [chat tools](../../packages/mcp/src/tutor-tools.ts) check the question befo
 
 The implementation still accepts a full spec in `ask_question`. Changing that is follow-up work, not part of this decision.
 
+Code marking in chat ([#744](https://github.com/Mosaic-Labs-Dev/vanilla/issues/744)) follows point 3. The chat model shows a multiple-choice or numerical question as plain text and keeps its spec, including the misconception label for each distractor ([ADR-0042](0042-misconception-distractors.md)) or each part's numerical rule ([ADR-0099](0099-numerical-criteria.md)). Once the learner has answered, it sends the spec to `record_answer` with the answer and, for a choice, the zero-based `selectedOption`. The server marks it with `markChoice` or `markNumerical` only when the spec's displayed text matches the last question shown, attaches the rubric to that question, and stores the part marks and any misconception with the attempt. A retry with the same answer is not saved twice, and a later rubric for the same question must match the saved one. When code cannot mark the answer, the answer is saved as before and the chat model marks it. This binds the key to the latest question only; full attempt binding stays with [#150](https://github.com/Mosaic-Labs-Dev/vanilla/issues/150) and [#250](https://github.com/Mosaic-Labs-Dev/vanilla/issues/250).
+
 Options considered for chat:
 
 | Approach | Benefit | Cost or unresolved risk |
