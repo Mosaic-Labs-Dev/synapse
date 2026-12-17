@@ -64,10 +64,12 @@ as a `File`, or `null`. The module never uploads, stores or sends the photo: whe
 goes is the host's decision. Pass `labelledBy` with the prompt's ID, and
 `photo: false` to hide the photo button.
 
-Dictation is not included. Browser speech recognition can send audio to an online
-service, which conflicts with running locally only
-([ADR-0068](../../docs/decisions/0068-local-and-self-hosted-only-for-now.md)), so
-how speech becomes text needs a decision first.
+Dictation uses the browser's built-in speech recognition where it exists
+([ADR-0150](../../docs/decisions/0150-browser-dictation.md)). The microphone button
+appears only where the browser has `SpeechRecognition`, and a line under the answer
+area says the browser's speech service may send audio to its maker. A tap starts
+listening; words go in at the caret for the student to correct. `addDictation(field)`
+adds the same button to any text field, and `dictation: false` turns it off.
 
 ## Maths
 

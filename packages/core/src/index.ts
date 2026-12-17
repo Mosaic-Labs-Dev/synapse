@@ -6,6 +6,7 @@ export * from "./queue/types.js";
 export { NumericalRule, hasNumericalRules } from "./queue/numerical.js";
 export { markingResultSchema, type MarkingResult } from "./marking/result.js";
 export { markChoice } from "./marking/choice.js";
+export { markNumerical, type NumericalMarkingOutcome } from "./marking/numerical.js";
 
 export { containsMarkingField } from "./queue/visible.js";
 export { courseExamples } from "./map/course-examples.js";

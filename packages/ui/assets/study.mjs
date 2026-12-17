@@ -171,6 +171,75 @@ export function mountStudyMenu(root, options = {}) {
  * The photo stays in the page as a File handed to `onSubmit`; this module
  * never uploads, stores or sends it anywhere. Only trusted static markup goes
  * in the template. */
+/** Shown wherever dictation is offered (ADR-0150): the browser's own speech
+ * service may send audio to the browser's maker. */
+export const DICTATION_NOTE =
+  "Dictation uses your browser's speech service, which may send audio to its maker.";
+
+/**
+ * Adds a microphone button to `field` that uses the browser's built-in speech
+ * recognition (ADR-0150, #180). Returns null where the browser has none: no
+ * button is shown. Listening starts only on a tap and stops on a second tap.
+ * Recognised words are inserted at the caret and an input event is fired, so
+ * the student can correct them before sending.
+ */
+export function addDictation(field, options = {}) {
+  const doc = field.ownerDocument;
+  const view = doc.defaultView;
+  const Speech = view?.SpeechRecognition ?? view?.webkitSpeechRecognition;
+  if (!Speech) return null;
+  const button = doc.createElement("button");
+  button.type = "button";
+  button.className = "study-mic";
+  button.setAttribute("aria-label", "Dictate your answer");
+  button.setAttribute("aria-pressed", "false");
+  button.innerHTML =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10.5a7 7 0 0 0 14 0M12 17.5V22M9 22h6"/></svg>';
+  let rec = null;
+  function stop() {
+    if (!rec) return;
+    const current = rec;
+    rec = null;
+    current.onresult = current.onend = current.onerror = null;
+    button.setAttribute("aria-pressed", "false");
+    try {
+      current.abort();
+    } catch {
+      /* The browser may already have stopped. */
+    }
+  }
+  function fail() {
+    stop();
+    options.onError?.("Dictation stopped. Type your answer instead.");
+    field.focus({ preventScroll: true });
+  }
+  button.onclick = () => {
+    if (rec) return stop();
+    if (field.readOnly || field.disabled) return;
+    try {
+      rec = new Speech();
+      rec.lang = doc.documentElement.lang || "en";
+      rec.interimResults = false;
+      rec.onresult = (event) => {
+        const words = event.results?.[0]?.[0]?.transcript ?? "";
+        if (words) {
+          field.setRangeText(words, field.selectionStart, field.selectionEnd, "end");
+          field.dispatchEvent(new view.Event("input", { bubbles: true }));
+        }
+        stop();
+        field.focus({ preventScroll: true });
+      };
+      rec.onerror = fail;
+      rec.onend = stop;
+      button.setAttribute("aria-pressed", "true");
+      rec.start();
+    } catch {
+      fail();
+    }
+  };
+  return { button, stop };
+}
+
 export function mountAnswerInput(root, options = {}) {
   const doc = root.ownerDocument;
   const view = doc.defaultView;
@@ -190,7 +259,8 @@ export function mountAnswerInput(root, options = {}) {
         <button type="button" class="study-photo-replace">Replace photo</button>
         <button type="button" class="study-photo-remove">Remove photo</button>
       </figcaption>
-    </figure>`;
+    </figure>
+    <p class="study-dictation-note" hidden></p>`;
   const field = area.querySelector("textarea");
   const photoButton = area.querySelector(".study-photo");
   const picker = area.querySelector('input[type="file"]');
@@ -200,6 +270,21 @@ export function mountAnswerInput(root, options = {}) {
   else field.setAttribute("aria-label", options.label || "Your answer");
   if (options.inputMode) field.setAttribute("inputmode", options.inputMode);
   photoButton.hidden = options.photo === false;
+  // Dictation only where the browser offers speech recognition (ADR-0150).
+  const note = area.querySelector(".study-dictation-note");
+  const dictation =
+    options.dictation === false
+      ? null
+      : addDictation(field, {
+          onError: (message) => {
+            note.textContent = message;
+          },
+        });
+  if (dictation) {
+    field.after(dictation.button);
+    note.textContent = DICTATION_NOTE;
+    note.hidden = false;
+  }
   root.append(area);
 
   let photo = null;
@@ -268,6 +353,7 @@ export function mountAnswerInput(root, options = {}) {
     area,
     field,
     photoButton,
+    micButton: dictation?.button ?? null,
     picker,
     preview,
     submit,
@@ -280,6 +366,7 @@ export function mountAnswerInput(root, options = {}) {
       field.focus({ preventScroll: true });
     },
     destroy() {
+      dictation?.stop();
       release();
       area.remove();
     },

@@ -283,7 +283,8 @@
 }
 /* Answer area (#180). The photo button and icon match the send button (A31);
    spacing uses the option gap (A30). */
-[data-study] .study-answer-input .study-photo {
+[data-study] .study-answer-input .study-photo,
+[data-study] .study-answer-input .study-mic {
   min-width: 2.25rem;
   height: 2.25rem;
   border-radius: 50%;
@@ -291,6 +292,18 @@
   padding: 0;
   background: transparent;
   color: var(--ink);
+}
+[data-study] .study-answer-input .study-mic[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+[data-study] .study-dictation-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.85em;
+  color: var(--ink-muted);
+}
+[data-study] .study-dictation-note[hidden] {
+  display: none;
 }
 [data-study] .study-answer-input :focus-visible {
   outline: 1px solid currentColor;
