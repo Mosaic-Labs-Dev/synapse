@@ -1,6 +1,7 @@
 // Questions, answers and notes from the chat tutor, in the SQLite store
 // (ADR-0069). Every row carries the learner's ID and UTC times.
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { askQuestion, type ChatResult, type ChatTurn } from "./chat-turn.js";
 import type { DatabaseSync } from "node:sqlite";
 import type { QuestionFormat } from "../queue/types.js";
@@ -17,23 +18,44 @@ export interface LoggedNote {
   at: string;
 }
 
+// The study loop opens its own TutorLog on the same connection. Bind its
+// identity to the request, including across awaits and concurrent requests.
+const request = new AsyncLocalStorage<{ db: DatabaseSync; learnerId: string }>();
+
 export class TutorLog {
   constructor(private readonly db: DatabaseSync) {}
 
+  /** Run one authenticated request with the identity resolved by the guard. */
+  withLearner<T>(learnerId: string, run: () => T): T {
+    return request.run({ db: this.db, learnerId }, run);
+  }
+
+  /** Students eligible for local practice, excluding even revoked keys. */
+  localLearners(): string[] {
+    return this.db
+      .prepare(
+        `SELECT id FROM learners
+       WHERE NOT EXISTS (SELECT 1 FROM access_keys WHERE learner_id = learners.id)
+       ORDER BY id`,
+      )
+      .all()
+      .map((row) => String(row.id));
+  }
+
   /**
-   * The learner for a local install: created on first use, then reused. A
+   * Use the authenticated learner inside an HTTP request. Outside a request,
+   * the learner for a local install is created on first use, then reused. A
    * learner who was ever issued an access key is a self-hosted student and is
    * never chosen, so stdio and HTTP students stay separate (ADR-0126).
    */
   localLearner(): string {
-    const row = this.db
-      .prepare(
-        `SELECT id FROM learners
-         WHERE NOT EXISTS (SELECT 1 FROM access_keys WHERE learner_id = learners.id)
-         ORDER BY id LIMIT 1`,
-      )
-      .get() as { id: string } | undefined;
-    if (row) return row.id;
+    const active = request.getStore();
+    if (active) {
+      if (active.db !== this.db) throw new Error("Learner belongs to another store");
+      return active.learnerId;
+    }
+    const [local] = this.localLearners();
+    if (local) return local;
     const id = uuidv7();
     const now = utcNow();
     this.db

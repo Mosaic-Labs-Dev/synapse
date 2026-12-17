@@ -6,13 +6,10 @@
 // digest of it, so it can't be shown again: give it to the student, who adds
 // it to their MCP client as `Authorization: Bearer <key>`.
 
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
 import { AccessKeys, openDatabase } from "@synapse/core";
+import { databasePath } from "./data-dir.js";
 
-const dataDir = process.env.SYNAPSE_DATA_DIR || ".data";
-mkdirSync(dataDir, { recursive: true });
-const db = openDatabase(process.env.SYNAPSE_DB_PATH || join(dataDir, "synapse.db"));
+const db = openDatabase(databasePath);
 const { learnerId, key } = new AccessKeys(db).issue();
 db.close();
 console.log(`Student ${learnerId}`);

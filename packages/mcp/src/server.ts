@@ -8,6 +8,7 @@ import { inlineTokenCss } from "@synapse/ui/inline";
 import { z } from "zod";
 import type { DatabaseSync } from "node:sqlite";
 import { StudyServer } from "./question-widget.js";
+import { DEFAULT_COURSE } from "./courses.js";
 import { COURSE_INSTRUCTIONS, registerCourseTool } from "./course-tool.js";
 import { registerStudyTool, STUDY_INSTRUCTIONS } from "./study-tool.js";
 import { registerTutorTools, TUTOR_INSTRUCTIONS } from "./tutor-tools.js";
@@ -27,21 +28,55 @@ export interface Deps {
 // The JSON store's key for the single student of a local install.
 const LOCAL_STUDENT_ID = "local";
 
-export function createServer({ store, tunables, tutorLog, db, dataDir }: Deps, learnerId?: string): McpServer {
+// HTTP exposes only the authenticated student's saved record. A caller
+// cannot use a course name to address another file or enumerate the folder.
+function httpCourse(store: Store, learnerId: string, log: TutorLog): Store {
+  const unavailable = async () => {
+    throw new Error("HTTP courses are read only");
+  };
+  return {
+    async load(course) {
+      if (course !== DEFAULT_COURSE || log.localLearner() !== learnerId) return null;
+      const data = await store.load(learnerId);
+      return data?.learner.studentId === learnerId ? data : null;
+    },
+    async paperShares(course) {
+      return course === DEFAULT_COURSE ? ((await store.paperShares?.(learnerId)) ?? []) : [];
+    },
+    async list() {
+      return (await this.load(DEFAULT_COURSE)) ? [DEFAULT_COURSE] : [];
+    },
+    save: unavailable,
+    delete: unavailable,
+  };
+}
+
+export function createServer(
+  { store, tunables, tutorLog, db, dataDir }: Deps,
+  learnerId?: string,
+): McpServer {
+  // Reading arbitrary folders on the host is a local-only operation.
+  const buildDir = learnerId === undefined ? dataDir : undefined;
   const server = new StudyServer(
     { name: "synapse", version: "0.0.0" },
     {
       instructions: [
         db ? STUDY_INSTRUCTIONS : "",
-        db && dataDir ? COURSE_INSTRUCTIONS : "",
+        db && buildDir ? COURSE_INSTRUCTIONS : "",
         TUTOR_INSTRUCTIONS,
       ]
         .filter(Boolean)
         .join(" "),
     },
   );
-  if (db) registerStudyTool(server, db, store, tunables);
-  if (db && dataDir) registerCourseTool(server, db, dataDir, tunables);
+  if (db)
+    registerStudyTool(
+      server,
+      db,
+      learnerId ? httpCourse(store, learnerId, tutorLog) : store,
+      tunables,
+    );
+  if (db && buildDir) registerCourseTool(server, db, buildDir, tunables);
 
   registerTutorTools(server, tutorLog, learnerId ?? tutorLog.localLearner());
 

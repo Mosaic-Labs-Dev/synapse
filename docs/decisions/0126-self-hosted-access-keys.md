@@ -15,7 +15,7 @@ For now the MCP server runs locally or self-hosted only ([ADR-0068](0068-local-a
 
 We will (proposed):
 
-- Over HTTP, require a private access key on every request, sent as `Authorization: Bearer <key>`. The local stdio server needs no key.
+- Over HTTP, require a private access key on every MCP request, sent as `Authorization: Bearer <key>`. The local stdio server needs no key.
 - Issue **one key per student**. `npm run mcp:add-student` creates a student and prints their key once. The store can also give a student who already holds a key another one (for example one per device) and revoke a single key, but no command does either yet (#615). A revoked key keeps its row, marked `revoked_at`, so the store still knows that learner was issued a key.
 - Keep the local stdio student apart from self-hosted students. The stdio student is the earliest learner who was never issued a key, and is created if there is none. They can never be given a key, so no access key reaches their record, even when stdio and HTTP share one database ([ADR-0006](0006-per-student-data-only.md)).
 - Store only a SHA-256 digest of each key in the SQLite store, in `access_keys` with the student's `learner_id` ([ADR-0069](0069-sqlite-store-portable-to-postgres.md)). The key is 32 random bytes ([A28](../parameters.md#a28)), so a fast unsalted digest is enough; a password hash is meant for low-entropy secrets. OWASP says the same of random token verifiers: "A fast hash is sufficient for these random verifiers; password hashing algorithms are unnecessary." (Session Management Cheat Sheet, "Server-Side Session Token Storage").
@@ -32,8 +32,10 @@ We will (proposed):
 
 - A self-hoster must hand each student their key safely; it can't be shown again. Until the commands exist (#615), replacing or revoking a key means calling `AccessKeys` from code.
 - Some clients may not accept a static bearer credential (noted for ChatGPT in ADR-0062 and ADR-0068). Those clients can't use a self-hosted server under this design.
-- The JSON status data keeps the key `local` for the stdio student and uses the learner ID over HTTP.
-- Rollback: withdraw the guard and the `add-student` script through a reviewed PR, and add a migration that drops `access_keys`. Merged migrations stay.
+- The JSON status data keeps the key `local` for stdio. HTTP reads one record per learner in a separate directory. Its course list and paper shares are restricted to that record. Only the local adapter reads host folders. Study tools use the learner from the authenticated request across asynchronous calls ([Node.js AsyncLocalStorage](https://nodejs.org/api/async_context.html#class-asynclocalstorage)).
+- An [allowed browser preflight](https://developer.mozilla.org/en-US/docs/Glossary/Preflight_request) can negotiate POST headers without authentication. It never reaches an MCP handler.
+- Require HTTPS beyond loopback ([RFC 6750 section 5.3](https://datatracker.ietf.org/doc/html/rfc6750#section-5.3)). Do not share a static connector across students. [Claude Team and Enterprise](https://claude.com/docs/connectors/building/authentication#static-credentials-in-request-headers) send the owner's credential for every member, giving all of them the same record.
+- To withdraw HTTP support, stop the listener and run `new AccessKeys(db).revokeAll()` on the server database. Keep the `access_keys` table, its revoked rows and the local learner filter together. Dropping them exposes private records to local tools. Keep the HTTP folder separate. Never open this database with a pre-key server or restart without the guard.
 
 ## Sources
 

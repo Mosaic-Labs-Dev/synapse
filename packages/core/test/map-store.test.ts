@@ -514,7 +514,7 @@ it("adds the map tables to a populated 0002 database without changing chat histo
     try {
       const log = new TutorLog(db);
       const learner = uuidv7();
-      // The learner an older install made, before access keys (0009) existed.
+      // The learner an older install made, before access keys (0020) existed.
       db.prepare("INSERT INTO learners (id, created_at, updated_at) VALUES (?, ?, ?)").run(
         learner,
         utcNow(),

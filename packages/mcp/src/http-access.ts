@@ -5,10 +5,15 @@
 // Host and Origin checks block DNS rebinding, as the MCP transport spec
 // requires. The stdio server is local and needs none of this.
 
-import type { IncomingMessage, ServerResponse } from "node:http";
-import { hostHeaderValidation, originValidation } from "@modelcontextprotocol/node";
-import type { McpServer } from "@modelcontextprotocol/server";
-import type { AccessKeys } from "@synapse/core";
+import {
+  createServer as createHttpServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
+import { toNodeHandler, hostHeaderValidation, originValidation } from "@modelcontextprotocol/node";
+import { createMcpHandler, type McpServer } from "@modelcontextprotocol/server";
+import type { DatabaseSync } from "node:sqlite";
+import { AccessKeys } from "@synapse/core";
 import { createServer, type Deps } from "./server.js";
 
 const LOCALHOST = ["localhost", "127.0.0.1", "[::1]"];
@@ -51,7 +56,7 @@ export function bearerKey(req: Pick<IncomingMessage, "headers">): string | undef
   return match?.[1];
 }
 
-type Guard = (req: IncomingMessage, res: ServerResponse) => boolean;
+type Guard = (req: IncomingMessage, res: ServerResponse) => string | false;
 
 /**
  * Returns a guard that checks Host, Origin and the access key, in that order.
@@ -63,6 +68,36 @@ export function httpAccessGuard(config: HttpAccessConfig, keys: AccessKeys): Gua
   const checkOrigin = originValidation(config.allowedOrigins);
   return (req, res) => {
     if (!checkHost(req, res) || !checkOrigin(req, res)) return false;
+    const origin = req.headers.origin;
+    res.setHeader("Vary", "Origin");
+    if (origin) res.setHeader("Access-Control-Allow-Origin", origin);
+    if (req.method === "OPTIONS") {
+      const headers = [
+        "authorization",
+        "content-type",
+        "mcp-protocol-version",
+        "mcp-session-id",
+        "last-event-id",
+        "accept",
+      ];
+      const requested =
+        req.headers["access-control-request-headers"]?.toString().toLowerCase().split(",") ?? [];
+      if (
+        !origin ||
+        req.headers["access-control-request-method"] !== "POST" ||
+        requested.some((name) => !headers.includes(name.trim()))
+      ) {
+        res.writeHead(403).end();
+        return false;
+      }
+      res
+        .writeHead(204, {
+          "Access-Control-Allow-Methods": "POST",
+          "Access-Control-Allow-Headers": headers.join(", "),
+        })
+        .end();
+      return false;
+    }
     const key = bearerKey(req);
     const learnerId = key ? keys.learnerFor(key) : undefined;
     if (!learnerId) {
@@ -76,7 +111,7 @@ export function httpAccessGuard(config: HttpAccessConfig, keys: AccessKeys): Gua
       clientId: learnerId,
       scopes: [],
     };
-    return true;
+    return learnerId;
   };
 }
 
@@ -95,4 +130,19 @@ export function httpServerFactory(
       throw new Error("No student for this HTTP request: the access guard must run first.");
     return createServer(deps, learnerId);
   };
+}
+
+/** Production HTTP listener, including authentication before MCP dispatch. */
+export function httpListener(deps: Deps & { db: DatabaseSync }, config: HttpAccessConfig) {
+  const allow = httpAccessGuard(config, new AccessKeys(deps.db));
+  const handle = toNodeHandler(createMcpHandler(httpServerFactory(deps)));
+  return createHttpServer((req, res) => {
+    if (req.url?.split("?")[0] !== "/mcp") {
+      res.writeHead(404).end("Not found. The MCP endpoint is /mcp.");
+      return;
+    }
+    const learnerId = allow(req, res);
+    if (!learnerId) return;
+    void deps.tutorLog.withLearner(learnerId, () => handle(req, res));
+  });
 }

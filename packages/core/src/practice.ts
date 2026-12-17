@@ -117,8 +117,9 @@ export async function openPractice(
     throw new PracticeConflict();
   const tunables = defaults.forStudent(data.learner.tunableOverrides);
   // The local adapter cannot choose between multiple database accounts.
-  if (db.prepare("SELECT id FROM learners").all().length > 1) throw new PracticeConflict();
-  const learner = new TutorLog(db).localLearner();
+  const log = new TutorLog(db);
+  if (log.localLearners().length > 1) throw new PracticeConflict();
+  const learner = log.localLearner();
   const store = new PracticeStore(db, learner, course);
   async function verify() {
     const current = await load();

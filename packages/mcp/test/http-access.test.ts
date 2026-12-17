@@ -1,13 +1,20 @@
-import { createServer as createHttpServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { toNodeHandler } from "@modelcontextprotocol/node";
-import { createMcpHandler } from "@modelcontextprotocol/server";
-import { AccessKeys, loadTunables, MemoryStore, openDatabase, TutorLog } from "@synapse/core";
+import {
+  AccessKeys,
+  emptyStudentData,
+  FakeLlm,
+  openPractice,
+  practiceSnapshot,
+  loadTunables,
+  MemoryStore,
+  openDatabase,
+  TutorLog,
+} from "@synapse/core";
 import {
   bearerKey,
   httpAccessConfig,
-  httpAccessGuard,
+  httpListener,
   httpServerFactory,
 } from "../src/http-access.js";
 
@@ -15,17 +22,13 @@ async function start(env: NodeJS.ProcessEnv = {}) {
   const db = openDatabase(":memory:");
   const keys = new AccessKeys(db);
   const tutorLog = new TutorLog(db);
-  const deps = { store: new MemoryStore(), tunables: await loadTunables(), tutorLog };
-  const allow = httpAccessGuard(httpAccessConfig(env), keys);
-  const handle = toNodeHandler(createMcpHandler(httpServerFactory(deps)));
-  const server: Server = createHttpServer((req, res) => {
-    if (!allow(req, res)) return;
-    void handle(req, res);
-  });
+  const store = new MemoryStore();
+  const deps = { store, tunables: await loadTunables(), tutorLog, db, dataDir: "." };
+  const server = httpListener(deps, httpAccessConfig(env));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())));
   const { port } = server.address() as AddressInfo;
-  return { db, keys, tutorLog, url: `http://127.0.0.1:${port}/mcp`, port };
+  return { db, store, keys, tutorLog, url: `http://127.0.0.1:${port}/mcp`, port };
 }
 
 function rpc(method: string, params: object = {}) {
@@ -106,6 +109,152 @@ describe("bearerKey", () => {
 });
 
 describe("HTTP access", () => {
+  it("answers only allowed browser preflights and still authenticates the actual request", async () => {
+    const { url, keys, db } = await start({ SYNAPSE_ALLOWED_ORIGINS: "app.example.org" });
+    const origin = "https://app.example.org";
+    const preflight = (origin: string, method = "POST") =>
+      fetch(url, {
+        method: "OPTIONS",
+        headers: {
+          origin,
+          "access-control-request-method": method,
+          "access-control-request-headers": "authorization, content-type, mcp-protocol-version",
+        },
+      });
+    expect((await preflight("https://evil.example")).status).toBe(403);
+    expect((await preflight(origin, "PUT")).ok).toBe(false);
+    const unexpected = await fetch(url, {
+      method: "OPTIONS",
+      headers: {
+        origin,
+        "access-control-request-method": "POST",
+        "access-control-request-headers": "x-unknown",
+      },
+    });
+    expect(unexpected.status).toBe(403);
+    const response = await preflight(origin);
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-origin")).toBe(origin);
+    expect(response.headers.get("access-control-allow-methods")).toContain("POST");
+    for (const name of ["authorization", "content-type", "mcp-protocol-version"])
+      expect(response.headers.get("access-control-allow-headers")?.toLowerCase()).toContain(name);
+    expect(db.prepare("SELECT id FROM learners").all()).toEqual([]);
+    expect((await post(url, saveNote("blocked"), { origin })).status).toBe(401);
+    const actual = await fetch(url, {
+      method: "POST",
+      headers: {
+        origin,
+        authorization: "Bearer " + keys.issue().key,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-06-18",
+      },
+      body: rpc("tools/list"),
+    });
+    expect(actual.status).toBe(200);
+    expect(actual.headers.get("access-control-allow-origin")).toBe(origin);
+    await actual.text();
+  });
+
+  it("never exposes the server's folder reader or its instructions over HTTP", async () => {
+    const { url, keys } = await start();
+    const headers = { authorization: "Bearer " + keys.issue().key };
+    const list = await post(url, rpc("tools/list"), headers);
+    expect(list.text).toContain("study_next");
+    expect(list.text).not.toContain("build_course");
+    const init = await post(
+      url,
+      rpc("initialize", {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "test", version: "1" },
+      }),
+      headers,
+    );
+    expect(init.text).toContain("study_next");
+    expect(init.text).not.toContain("build_course");
+  });
+
+  it("binds course material, marks, progress and exam dates to the key", async () => {
+    const { store, db, keys, tutorLog, url } = await start();
+    const a = keys.issue();
+    const b = keys.issue();
+    const local = tutorLog.localLearner();
+    for (const [id, label] of [
+      ["dev", "Local topic"],
+      [a.learnerId, "First topic"],
+      [b.learnerId, "Second topic"],
+    ] as const) {
+      const data = emptyStudentData(id);
+      data.map.items = [
+        {
+          id: "same",
+          label,
+          sourceQuote: "Private passage for " + label,
+          source: { fileName: "notes", pages: [1] },
+        },
+      ];
+      await store.save(data);
+    }
+    const call = async (key: string, name: string, args: object = {}) =>
+      (
+        await post(url, rpc("tools/call", { name, arguments: args }), {
+          authorization: "Bearer " + key,
+        })
+      ).text;
+    expect(await call(a.key, "list_courses")).not.toContain(b.learnerId);
+    expect(await call(a.key, "study_next", { course: b.learnerId })).not.toContain("Second topic");
+    const [first, second] = await Promise.all([
+      call(a.key, "study_next"),
+      call(b.key, "study_next"),
+    ]);
+    expect(first).toContain("First topic");
+    expect(first).not.toContain("Second topic");
+    expect(second).toContain("Second topic");
+    expect(second).not.toContain("First topic");
+    expect(await call(a.key, "set_exam_date", { date: "2027-06-01" })).toContain("2027-06-01");
+    await call(a.key, "study_next", {
+      previous: {
+        question: "Name?",
+        answer: "My answer",
+        score: 1,
+        markingConfidence: 1,
+        feedback: "Correct.",
+      },
+    });
+    const progress = await call(a.key, "study_progress");
+    expect(progress).toContain("2027-06-01");
+    expect(progress).toContain("Questions answered: 1");
+    const other = await call(b.key, "study_progress");
+    expect(other).toContain("Second topic");
+    expect(other).toContain("Questions answered: 0");
+    expect(other).not.toContain("2027-06-01");
+    expect(tutorLog.answers(a.learnerId).map((x) => x.answer)).toContain("My answer");
+    expect(tutorLog.answers(b.learnerId)).toEqual([]);
+    expect(tutorLog.answers(local)).toEqual([]);
+    expect(db.prepare("SELECT learner_id FROM exam_dates").all()).toEqual([
+      { learner_id: a.learnerId },
+    ]);
+    expect(await call(keys.issue().key, "study_next")).toContain("No course");
+  });
+
+  it("allows local practice alongside active and revoked HTTP learners", async () => {
+    const { db, keys, tutorLog } = await start();
+    const local = tutorLog.localLearner();
+    keys.issue();
+    keys.revoke(keys.issue().key);
+    const data = emptyStudentData("dev");
+    const practice = await openPractice(
+      db,
+      new FakeLlm([]),
+      await loadTunables(),
+      async () => data,
+      practiceSnapshot(data),
+    );
+    expect(await practice.next()).toEqual({ done: true });
+    expect(tutorLog.localLearner()).toBe(local);
+  });
+
   it("rejects requests without a valid key", async () => {
     const { url, keys } = await start();
     keys.issue();
@@ -166,6 +315,26 @@ describe("HTTP access", () => {
 });
 
 describe("AccessKeys", () => {
+  it("retires HTTP access without making the students local or losing their records", () => {
+    const db = openDatabase(":memory:");
+    const keys = new AccessKeys(db);
+    const first = keys.issue();
+    const second = keys.issue();
+    const log = new TutorLog(db);
+    log.addNote(first.learnerId, "Private note");
+    keys.revokeAll();
+    expect(keys.learnerFor(first.key)).toBeUndefined();
+    expect(keys.learnerFor(second.key)).toBeUndefined();
+    const local = new TutorLog(db).localLearner();
+    expect([first.learnerId, second.learnerId]).not.toContain(local);
+    expect(log.notes(local)).toEqual([]);
+    expect(log.notes(first.learnerId).map((n) => n.note)).toEqual(["Private note"]);
+    expect(
+      db.prepare("SELECT count(*) AS n FROM access_keys WHERE revoked_at IS NOT NULL").get(),
+    ).toEqual({ n: 2 });
+    db.close();
+  });
+
   it("stores only a digest of the key", () => {
     const db = openDatabase(":memory:");
     const { key, learnerId } = new AccessKeys(db).issue();

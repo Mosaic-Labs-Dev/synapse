@@ -77,6 +77,14 @@ export class AccessKeys {
     );
   }
 
+  /** Retire HTTP access without losing the record of who was issued a key. */
+  revokeAll(): void {
+    const now = utcNow();
+    this.db
+      .prepare("UPDATE access_keys SET revoked_at = ?, updated_at = ? WHERE revoked_at IS NULL")
+      .run(now, now);
+  }
+
   /** Whether the learner was ever issued a key, revoked or not. */
   private hasKeys(learnerId: string): boolean {
     return (

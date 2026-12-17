@@ -70,9 +70,13 @@ npm run dev:mcp             # HTTP at http://localhost:3001/mcp
 npm run dev:mcp -- --stdio  # stdio, for a local desktop client
 ```
 
-Over HTTP every request needs an access key, sent as `Authorization: Bearer <key>`; the key identifies the student ([ADR-0126](docs/decisions/0126-self-hosted-access-keys.md)). Stdio needs no key. The HTTP server listens on `127.0.0.1` and answers only to `localhost` by default. To self-host it, set `SYNAPSE_BIND_HOST` (for example `0.0.0.0`) and `SYNAPSE_ALLOWED_HOSTS` to your hostnames, comma-separated. Browser `Origin` headers are checked against `SYNAPSE_ALLOWED_ORIGINS`, which defaults to the allowed hosts.
+Use one private key per student for HTTP. Send it as `Authorization: Bearer <key>` on each MCP request ([ADR-0126](docs/decisions/0126-self-hosted-access-keys.md)). Stdio needs no key. Keep pre-upgrade records local. Issuing a key creates a new student.
 
-To try it in a chat client, expose the HTTP server through a tunnel, add the tunnel's hostname to `SYNAPSE_ALLOWED_HOSTS`, and add it as a custom connector with the key. For a quick look without a client, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector): `npx @modelcontextprotocol/inspector`, connect to `http://localhost:3001/mcp` and add the key as a bearer token.
+**Keep the plain HTTP listener on loopback.** For remote access put an HTTPS reverse proxy or HTTPS tunnel in front of it. Protect the connection to the listener and never expose it directly to the network. Set `SYNAPSE_ALLOWED_HOSTS` to the hostnames the proxy forwards, comma-separated. The listener binds to `127.0.0.1` unless you set `SYNAPSE_BIND_HOST`. Browser origins must match a hostname in `SYNAPSE_ALLOWED_ORIGINS`, which defaults to the allowed hosts. A permitted browser can preflight a POST without a key. The POST itself requires one.
+
+Use a personal connector. **Never use an organization-wide static key for individual records.** On [Claude Team and Enterprise](https://claude.com/docs/connectors/building/authentication#static-credentials-in-request-headers), the owner's static credential is shared by every member, so everyone would access the same learner.
+
+The folder reader stays local. The HTTP study tools read only the student's own record at `http/<learner-id>.json` inside the data directory. Its student ID must match the ID printed by the key issuer. This single course appears as `dev`. The server never falls back to a local course. To test locally, connect the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) to `http://localhost:3001/mcp` with the key as a bearer token.
 
 ### Add it to Claude Code or Claude Desktop
 
