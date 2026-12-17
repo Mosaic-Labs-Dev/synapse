@@ -104,7 +104,7 @@ export function clusterItems(
     }));
 }
 
-const Naming = z.object({
+export const SyllabusNaming = z.object({
   courseTitle: z.string(),
   topics: z.array(
     z.object({
@@ -115,7 +115,7 @@ const Naming = z.object({
   ),
 });
 
-const SYSTEM = `You name the topics of a course whose syllabus is missing. Each numbered lecture
+export const INFER_SYLLABUS_SYSTEM = `You name the topics of a course whose syllabus is missing. Each numbered lecture
 is one topic; its sections and subtopics are listed. Give each lecture a short topic title in the
 course's own terms and a one-sentence summary. If two NEIGHBOURING lectures teach one topic, give
 them exactly the same title and they will be joined; the number of prerequisite links between
@@ -154,8 +154,9 @@ export async function inferSyllabus(
     from: lectures[k]!.fileName,
     to: lecture.fileName,
     count: edges.filter((e) => {
-      const pair = [lectureIndex.get(e.from), lectureIndex.get(e.to)].sort();
-      return pair[0] === k && pair[1] === k + 1;
+      const from = lectureIndex.get(e.from);
+      const to = lectureIndex.get(e.to);
+      return (from === k && to === k + 1) || (from === k + 1 && to === k);
     }).length,
   }));
 
@@ -171,8 +172,8 @@ export async function inferSyllabus(
     .join("\n\n");
   const naming = await completeJson(
     llm,
-    { system: SYSTEM, messages: [{ role: "user", content }], maxTokens: 16000 },
-    Naming,
+    { system: INFER_SYLLABUS_SYSTEM, messages: [{ role: "user", content }], maxTokens: 16000 },
+    SyllabusNaming,
   );
 
   // Neighbouring lectures with the same title become one topic.

@@ -11,6 +11,8 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./study.css": "./assets/study.css",
+    "./study.mjs": "./assets/study.mjs",
     "./tokens.css": "./assets/tokens.css",
     "./inline": {
       "development": "./src/inline.ts",
@@ -21,7 +23,18 @@
       "development": "./src/expression.ts",
       "types": "./dist/expression.d.ts",
       "default": "./dist/expression.js"
-    }
+    },
+    "./maths": {
+      "development": "./src/maths.ts",
+      "types": "./dist/maths.d.ts",
+      "default": "./dist/maths.js"
+    },
+    "./course": {
+      "development": "./src/course.ts",
+      "types": "./dist/course.d.ts",
+      "default": "./dist/course.js"
+    },
+    "./maths.css": "./assets/maths.css"
   },
   "files": [
     "dist",
@@ -32,6 +45,7 @@
   },
   "dependencies": {
     "@synapse/core": "0.0.0",
+    "katex": "0.19.1",
     "mathlive": "0.111.4"
   }
 }

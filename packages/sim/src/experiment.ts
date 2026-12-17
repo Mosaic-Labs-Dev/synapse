@@ -9,7 +9,7 @@ import {
 import { courseItems, dirichletMarks, paperMarks, type Course } from "./course.js";
 import type { Policy } from "./policies.js";
 import { mixSeed, normal, seeded } from "./random.js";
-import { runStudent, type BreakRule, type RunResult } from "./simulate.js";
+import { runStudent, type BreakRule, type MarkingError, type RunResult } from "./simulate.js";
 import {
   EVIDENCE,
   makeStudent,
@@ -30,6 +30,8 @@ export interface Cell {
   endOnWin?: boolean;
   sweepName: string;
   sweep?: Sweep;
+  /** Model marking errors (#178); left out means marks are always right. */
+  markingError?: MarkingError;
 }
 
 export interface Row extends RunResult {
@@ -41,8 +43,11 @@ export interface Row extends RunResult {
   endOnWin: boolean;
   sweepName: string;
   student: number;
+  seed?: number;
   heldOutPaper: string;
   world: World;
+  /** The marking error rates of the run, or null for none. */
+  markingError: MarkingError | null;
 }
 
 export interface ExperimentConfig {
@@ -50,6 +55,8 @@ export interface ExperimentConfig {
   tunables: Tunables;
   students: number;
   seed: number;
+  /** C37 sensitivity study. Only full-v1 uses this value for hypothetical reviews. */
+  v1Retention?: number;
   /** Prior weight of the even syllabus prior, in papers (B11). */
   kappa: number;
   targets: readonly number[];
@@ -107,6 +114,7 @@ export function runCells(
       });
       const result = runStudent(student, {
         policy: cell.policy,
+        v1Retention: config.v1Retention,
         breaks: cell.breaks,
         followStopRule: cell.followStopRule,
         endOnWin: cell.endOnWin ?? false,
@@ -120,6 +128,7 @@ export function runCells(
         startingUncertainty: tunables.number("B1"),
         seed: studentSeed,
         targets: config.targets,
+        ...(cell.markingError ? { markingError: cell.markingError } : {}),
       });
       const row: Row = {
         ...result,
@@ -129,10 +138,15 @@ export function runCells(
         breaks: cell.breaks,
         followStopRule: cell.followStopRule,
         endOnWin: cell.endOnWin ?? false,
-        sweepName: cell.sweepName,
+        sweepName:
+          config.v1Retention === undefined
+            ? cell.sweepName
+            : JSON.stringify([cell.sweepName, "v1Retention", config.v1Retention]),
         student: k,
+        seed: config.seed,
         heldOutPaper: heldOut.name,
         world,
+        markingError: cell.markingError ?? null,
       };
       rows.push(row);
       onRow?.(row);

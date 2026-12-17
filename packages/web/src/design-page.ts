@@ -1,7 +1,7 @@
-import { html, raw } from "hono/html";
-import { inlineTokenCss } from "@synapse/ui/inline";
+import { html } from "hono/html";
+import { pageTheme } from "./page-theme.js";
 
-/** Static development specimen. Only the packaged stylesheet is inserted as raw text. */
+/** Static development specimen. */
 export function designPage() {
   return html`<!doctype html>
     <html lang="en">
@@ -9,18 +9,18 @@ export function designPage() {
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>Design tokens · Synapse</title>
+        ${pageTheme()}
         <style>
-          ${raw(inlineTokenCss())}
-        </style>
-        <style>
-          body {
-            margin: 2rem auto;
-            padding: 0 1rem;
-            max-width: 40rem;
-            background: var(--paper) var(--grain);
-            color: var(--ink);
-            font-family: var(--font-interface);
-            overflow-wrap: anywhere;
+          .dark {
+            display: none;
+          }
+          @media (prefers-color-scheme: dark) {
+            .light {
+              display: none;
+            }
+            .dark {
+              display: inline;
+            }
           }
           header,
           dl > div {
@@ -33,11 +33,16 @@ export function designPage() {
             border-bottom: thin solid;
             padding-bottom: 1rem;
           }
-          a {
-            color: inherit;
+          header a {
+            color: var(--ink-muted);
+            border-bottom: thin solid var(--ink-muted);
+            text-decoration: none;
           }
-          h1,
-          h2,
+          header a:hover,
+          header a:focus-visible {
+            color: var(--ink);
+            border-color: var(--ink);
+          }
           .heading {
             font-family: var(--font-heading);
             font-weight: normal;
@@ -87,7 +92,12 @@ export function designPage() {
         </style>
       </head>
       <body>
-        <header><a href="/">Synapse</a><span>Design tokens · Light</span></header>
+        <header>
+          <a href="/" class="synapse-motion-ink synapse-motion-rule">Synapse</a>
+          <span
+            >Design tokens · <span class="light">Light</span><span class="dark">Dark</span></span
+          >
+        </header>
         <main>
           <h1>Ink on <em>paper.</em></h1>
           <h2>Paper</h2>
@@ -119,11 +129,11 @@ export function designPage() {
           <h2>Type</h2>
           <dl class="type">
             <div>
-              <dt class="heading">Bodoni Moda <em>Italic</em></dt>
+              <dt class="heading">Latin Modern Roman <em>Italic</em></dt>
               <dd><code>--font-heading</code></dd>
             </div>
             <div>
-              <dt>DM Sans</dt>
+              <dt>Latin Modern Roman <strong>Bold</strong></dt>
               <dd><code>--font-interface</code></dd>
             </div>
           </dl>

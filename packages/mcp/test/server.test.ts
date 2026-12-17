@@ -1,6 +1,13 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { loadTunables, MemoryStore, openDatabase, TutorLog } from "@synapse/core";
+import {
+  emptyStudentData,
+  loadTunables,
+  MemoryStore,
+  openDatabase,
+  type StudentData,
+  TutorLog,
+} from "@synapse/core";
 import { statusSummary } from "@synapse/ui";
 import { inlineTokenCss } from "@synapse/ui/inline";
 import { createServer } from "../src/server.js";
@@ -31,6 +38,30 @@ async function call(
         .find((l) => l.startsWith("data:"))!
         .slice(5);
   return JSON.parse(json).result;
+}
+
+/** A synthetic student with distinct counts: 3 items, 2 links, 1 queued question. */
+function seededStudent(studentId: string): StudentData {
+  const data = emptyStudentData(studentId);
+  data.map.items = ["a", "b", "c"].map((id) => ({ id, label: `Item ${id}` }));
+  data.map.edges = [
+    { from: "a", to: "b", confidence: 1, source: "stated" },
+    { from: "b", to: "c", confidence: 1, source: "inferred" },
+  ];
+  data.queue = [
+    {
+      id: "q1",
+      version: 1,
+      format: "free-text",
+      answerType: "text",
+      prompt: "Explain b.",
+      itemIds: ["b"],
+      rubric: [{ itemId: "b", marks: 1, criteria: "Explains b." }],
+      difficulty: null,
+      createdAt: "2026-12-16T00:00:00.000Z",
+    },
+  ];
+  return data;
 }
 
 async function setup() {
@@ -458,6 +489,26 @@ describe("MCP server", () => {
       { type: "text", text: statusSummary(result.structuredContent) },
     ]);
   });
+
+  it("reports distinct item, link and queue counts in the right places", async () => {
+    const { deps, tool } = await setup();
+    // The chat server keeps one local student in the JSON store.
+    await deps.store.save(seededStudent("local"));
+    const result = await tool("synapse_status");
+    const status = { items: 3, edges: 2, queuedQuestions: 1, tunables: deps.tunables.ids().length };
+    expect(result.structuredContent).toEqual(status);
+    expect(JSON.parse(result.content[0].text)).toEqual(status);
+    const summary = result.content[1].text;
+    expect(summary).toContain("The map has 3 items and 2 links.");
+    expect(summary).toContain("The queue holds 1 question.");
+    for (const swapped of [
+      { ...status, items: status.edges, edges: status.items },
+      { ...status, items: status.queuedQuestions, queuedQuestions: status.items },
+      { ...status, edges: status.queuedQuestions, queuedQuestions: status.edges },
+    ]) {
+      expect(summary).not.toBe(statusSummary(swapped));
+    }
+  });
 });
 
 describe("ask_question request identity", () => {
@@ -574,5 +625,98 @@ describe("ask_question request identity", () => {
       /private-id|private-note|Names the ohm/,
     );
     db.close();
+  });
+});
+
+describe("study_next", () => {
+  it("lists a self-contained MCP Apps resource linked from study_next", async () => {
+    const { db, deps } = await setup();
+    onTestFinished(() => db.close());
+    const handler = createMcpHandler(() => createServer({ ...deps, db }));
+    const uri = "ui://synapse/question.html";
+    const mimeType = "text/html;profile=mcp-app";
+    const { resources } = await call(handler, "resources/list");
+    expect(resources).toContainEqual(expect.objectContaining({ uri, mimeType }));
+    const { tools } = await call(handler, "tools/list");
+    expect(tools).toContainEqual(
+      expect.objectContaining({
+        name: "study_next",
+        _meta: expect.objectContaining({ ui: { resourceUri: uri } }),
+      }),
+    );
+    const { contents } = await call(handler, "resources/read", { uri });
+    expect(contents[0]).toMatchObject({ uri, mimeType });
+    expect(contents[0].text).toContain(inlineTokenCss());
+    expect(contents[0].text).toContain("study_progress");
+    expect(contents[0].text).not.toContain("<input");
+  });
+
+  async function studySetup() {
+    const db = openDatabase(":memory:");
+    const store = new MemoryStore();
+    const data = emptyStudentData("dev");
+    data.map.items = [
+      {
+        id: "area",
+        label: "Area of a rectangle",
+        sourceQuote: "The area of a rectangle is its length times its width.",
+        source: { fileName: "L1.pdf", pages: [2] },
+      },
+    ];
+    await store.save(data);
+    const deps = { store, tunables: await loadTunables(), tutorLog: new TutorLog(db), db };
+    const handler = createMcpHandler(() => createServer(deps));
+    return (args: object = {}) =>
+      call(handler, "tools/call", { name: "study_next", arguments: args });
+  }
+
+  it("returns a brief from the saved course and saves the chat model's mark", async () => {
+    const study = await studySetup();
+    const brief = await study();
+    expect(brief.structuredContent).toMatchObject({ done: false, topic: "Area of a rectangle" });
+    const next = await study({
+      previous: {
+        question: "Area of a 3 by 4 rectangle?",
+        answer: "12",
+        score: 1,
+        markingConfidence: 0.9,
+        feedback: "Right.",
+      },
+    });
+    expect(next.structuredContent).toMatchObject({ done: false, topic: "Area of a rectangle" });
+  });
+
+  it("explains a mark sent with no question waiting", async () => {
+    const study = await studySetup();
+    const result = await study({ skipped: true });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("No question is waiting");
+  });
+});
+
+describe("set_exam_date and study_progress", () => {
+  it("saves the date and reports it with each topic", async () => {
+    const db = openDatabase(":memory:");
+    const store = new MemoryStore();
+    const data = emptyStudentData("dev");
+    data.map.items = [
+      {
+        id: "area",
+        label: "Area of a rectangle",
+        sourceQuote: "The area of a rectangle is its length times its width.",
+        source: { fileName: "L1.pdf", pages: [2] },
+      },
+    ];
+    await store.save(data);
+    const deps = { store, tunables: await loadTunables(), tutorLog: new TutorLog(db), db };
+    const handler = createMcpHandler(() => createServer(deps));
+    const tool = (name: string, args: object = {}) =>
+      call(handler, "tools/call", { name, arguments: args });
+    expect((await tool("set_exam_date", { date: "2027-06-01" })).content[0].text).toContain(
+      "2027-06-01",
+    );
+    const progress = await tool("study_progress");
+    expect(progress.content[0].text).toContain("Exam date: 2027-06-01");
+    expect(progress.content[0].text).toContain("Area of a rectangle");
   });
 });

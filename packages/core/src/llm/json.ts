@@ -4,21 +4,63 @@
 import type { z } from "zod";
 import type { LlmClient, LlmRequest } from "./llm.js";
 
+type ReplyCheck = "json" | "schema";
+
+/** Customize only this call's final validation error. Client failures pass through. */
+export type InvalidReply = (check: ReplyCheck) => Error;
+
 /** Thrown when the model's reply still isn't valid after the retry. */
 export class LlmOutputError extends Error {
   constructor(
     message: string,
     readonly reply: string,
+    readonly failure?: ReplyCheck,
   ) {
     super(message);
     this.name = "LlmOutputError";
   }
 }
 
+const fence = "```";
+
+// A raw JSON value can itself contain a fenced example. Once a leading
+// label like [Result] or "Answer" ends, any remaining prefix is prose.
+function startsInsideValue(text: string, opening: number): boolean {
+  let depth = 0;
+  let inString = false;
+  for (let i = 0; i < opening; i++) {
+    const c = text[i];
+    if (inString && c === "\\") i++;
+    else if (c === '"') inString = !inString;
+    else if (!inString && (c === "{" || c === "[")) depth++;
+    else if (!inString && (c === "}" || c === "]")) depth--;
+    if (!inString && depth === 0) return false;
+  }
+  return inString || depth > 0;
+}
+
+// Only track quote state within the block. Prose can contain inch marks.
+function closingFence(text: string, start: number): number {
+  let inString = false;
+  for (let i = start; i < text.length; i++) {
+    if (inString && text[i] === "\\") i++;
+    else if (text[i] === '"') inString = !inString;
+    else if (!inString && text.startsWith(fence, i)) return i;
+  }
+  return -1;
+}
+
 /** Pulls the JSON out of a reply, allowing for a ```json fence around it. */
 export function extractJson(reply: string): unknown {
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(reply);
-  return parseUniqueJson((fenced ? fenced[1]! : reply).trim());
+  const text = reply.trim();
+  const opening = text.indexOf(fence);
+  if (opening < 0 || startsInsideValue(text, opening)) return parseUniqueJson(text);
+
+  // Only the first block is the answer, even if a later example parses.
+  const start = opening + fence.length;
+  const end = closingFence(text, start);
+  if (end < 0) throw new SyntaxError("Unclosed JSON code fence");
+  return parseUniqueJson(text.slice(start, end).replace(/^json/, "").trim());
 }
 
 /**
@@ -30,11 +72,12 @@ export async function completeJson<T>(
   llm: LlmClient,
   request: LlmRequest,
   schema: z.ZodType<T>,
-  options: { wholeReply?: boolean } = {},
+  options: { wholeReply?: boolean; invalidReply?: InvalidReply } = {},
 ): Promise<T> {
   let messages = request.messages;
   let lastReply = "";
   let lastProblem = "";
+  let failure: LlmOutputError["failure"];
   for (let attempt = 0; attempt < 2; attempt++) {
     const { text } = await llm.complete({ ...request, messages });
     lastReply = text;
@@ -42,16 +85,23 @@ export async function completeJson<T>(
     try {
       parsed = extractJson(options.wholeReply ? unwrapWholeReply(text) : text);
     } catch {
+      failure = "json";
       lastProblem = "The reply was not valid JSON.";
       messages = retryMessages(request, text, lastProblem);
       continue;
     }
     const result = schema.safeParse(parsed);
     if (result.success) return result.data;
+    failure = "schema";
     lastProblem = `The JSON did not match the required shape: ${result.error.message}`;
     messages = retryMessages(request, text, lastProblem);
   }
-  throw new LlmOutputError(lastProblem, lastReply);
+  if (failure && options.invalidReply) throw options.invalidReply(failure);
+  throw new LlmOutputError(lastProblem, lastReply, failure);
+}
+
+export function extractWholeJson(reply: string): unknown {
+  return extractJson(unwrapWholeReply(reply));
 }
 
 function unwrapWholeReply(reply: string): string {

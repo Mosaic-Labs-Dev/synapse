@@ -1,8 +1,12 @@
 import type { DatabaseSync } from "node:sqlite";
+import type { ExtractedCourse } from "../extraction/extract.js";
 import { itemSharesFrom, type PaperResult, type PartTags } from "../extraction/past-papers.js";
 import { CourseMap } from "../map/types.js";
 import { checkedMapData, type MapData } from "./map-data.js";
 import { writeMap } from "./write-map.js";
+
+// Earlier stage-by-stage callers supplied MapData without a coverage check.
+type MapPublication = MapData & Partial<Pick<ExtractedCourse, "uncoveredSections">>;
 
 /** Each operation reads a single learner's course under one snapshot.
  * The unique initial_course index also arbitrates concurrent uploads. */
@@ -13,8 +17,16 @@ export class MapStore {
   ) {}
 
   /** Pass this directly as extraction's save callback. No legacy imports. */
-  readonly save = async (course: MapData): Promise<void> => {
+  readonly save = async (course: MapPublication): Promise<void> => {
+    // Migration 0004 cannot retain A5 gaps. Check before MapData strips this field.
+    if ("uncoveredSections" in course) {
+      const gaps = course.uncoveredSections;
+      if (!Array.isArray(gaps) || gaps.length !== 0) {
+        throw new Error("Expected an empty uncoveredSections array when supplied.");
+      }
+    }
     const data = checkedMapData(course);
+    checkPublication(data.map, "uncoveredSections" in course);
     this.transaction(() => writeMap(this.db, this.learnerId, data));
   };
 
@@ -172,4 +184,36 @@ export class MapStore {
 /** A missing optional field stays absent. Preserve zero confidence and false flags. */
 function present(fields: object) {
   return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null));
+}
+
+/** Check new publications only. Older rows can lack evidence or contain cycles. */
+function checkPublication(map: CourseMap, requireEvidence: boolean): void {
+  type Vertex = { incoming: number; next: Vertex[] };
+  const vertices = new Map<string, Vertex>();
+  for (const item of map.items) {
+    // SourcePointer already checks page numbers. Only extraction has the original text.
+    if (requireEvidence && (!item.source || !item.sourceQuote?.trim())) {
+      throw new Error("Each extracted item needs a source pointer and a nonblank quote.");
+    }
+    vertices.set(item.id, { incoming: 0, next: [] });
+  }
+  // A2 applies to directed prerequisites only. Leave unknown endpoints to the foreign keys.
+  for (const edge of map.edges) {
+    const from = vertices.get(edge.from);
+    const to = vertices.get(edge.to);
+    if (!from || !to) continue;
+    from.next.push(to);
+    to.incoming++;
+  }
+  // Kahn's algorithm avoids recursion even for a long prerequisite chain.
+  const ready = [...vertices.values()].filter((vertex) => vertex.incoming === 0);
+  let remaining = vertices.size;
+  while (ready.length) {
+    remaining--;
+    for (const next of ready.pop()!.next) {
+      next.incoming--;
+      if (next.incoming === 0) ready.push(next);
+    }
+  }
+  if (remaining) throw new Error("Cannot publish a map with a prerequisite cycle.");
 }
