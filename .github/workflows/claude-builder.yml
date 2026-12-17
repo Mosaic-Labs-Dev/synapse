@@ -1,0 +1,57 @@
+# Runs a Claude builder when a maintainer creates a branch named build/<issue>-<name>
+# (Sonnet 5.5) or build/opus/<issue>-<name> (Opus 5.5, for harder issues).
+# The builder reads the issue, follows AGENTS.md, commits to that branch and pushes;
+# a maintainer opens and merges the pull request. Uses the ANTHROPIC_API_KEY secret.
+# Push-triggered (not issue_comment) so it runs from dev without being on main.
+name: Claude builder
+on:
+  push:
+    branches: ["build/**"]
+permissions:
+  contents: write
+  issues: read
+  pull-requests: read
+  id-token: write
+concurrency:
+  group: claude-builder-${{ github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  build:
+    # Only when the branch is first created, so the builder's own pushes don't re-run it.
+    if: github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - id: issue
+        run: |
+          ref='${{ github.ref_name }}'
+          echo "number=$(echo "$ref" | sed -E 's#^build/(opus/)?([0-9]+).*#\2#')" >> "$GITHUB_OUTPUT"
+          case "$ref" in build/opus/*) echo "model=claude-opus-5-5" ;; *) echo "model=claude-sonnet-5-5" ;; esac >> "$GITHUB_OUTPUT"
+      - uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            Build issue #${{ steps.issue.outputs.number }} of ${{ github.repository }}.
+            Read it with `gh issue view ${{ steps.issue.outputs.number }} --comments`, then read AGENTS.md,
+            docs/agents/issue-loop.md and every ADR and docs/parameters.md row the issue touches.
+            You are on branch ${{ github.ref_name }}, cut from dev. Build the issue with tests,
+            run `npm run check` until it passes, commit with Conventional Commits and
+            `git push origin HEAD:${{ github.ref_name }}`. Do not open or merge pull requests.
+            Never invent values: read them from tunables.yaml with a docs/parameters.md row marked TBD.
+            New migrations take the next number above the highest in packages/core/migrations/.
+            If the issue can't be built, push what you have and explain why in your final message.
+            End with a short report: what changed, checks result, open questions.
+          claude_args: |
+            --model ${{ steps.issue.outputs.model }}
+            --max-turns 250
+            --allowedTools "Bash(npm run check),Bash(npm test:*),Bash(npm run lint),Bash(npm run typecheck),Bash(npm run build),Bash(npm run format),Bash(npx vitest:*),Bash(npx tsc:*),Bash(gh issue view:*),Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git fetch:*),Bash(git merge origin/dev)"
