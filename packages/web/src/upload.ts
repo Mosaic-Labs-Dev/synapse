@@ -189,6 +189,7 @@ export function mountUpload(
           confirmFiles: (choices, gaps) => review({ choices, gaps }),
           confirmInferred: async (syllabus) =>
             (await review({ topics: syllabus.topics.map((t) => t.title) })) === true,
+          confirmGuesses: (guesses, items) => review({ guesses, items }),
           async save(course) {
             await send({ step: "save" });
             await writer.save(course);

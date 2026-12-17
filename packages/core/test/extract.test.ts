@@ -8,6 +8,7 @@ import {
   FakeLlm,
   initialCourse,
   JsonFileStore,
+  PAPER_GUESS_SYSTEM,
   undoMerge,
   type ExtractedCourse,
   type LlmClient,
@@ -135,6 +136,8 @@ it("keeps unknown tags out of shares and records the part for re-extraction", as
   const { llm, documents } = geometryCourse();
   const client: LlmClient = {
     async complete(request) {
+      if (request.system === PAPER_GUESS_SYSTEM)
+        return { text: JSON.stringify({ parts: [{ partId: "Q1(a)", itemId: "unknown-guess" }] }) };
       const reply = await llm.complete(request);
       const data = JSON.parse(reply.text);
       if (data.parts) data.parts[0].primary = ["unknown"];
@@ -146,9 +149,83 @@ it("keeps unknown tags out of shares and records the part for re-extraction", as
   expect(save).toHaveBeenCalledOnce();
   const paper = save.mock.calls[0]![0].papers[0]!;
   expect(paper.unmapped).toEqual(["Q1(a)"]);
-  expect(paper.rejectedTags).toEqual([{ partId: "Q1(a)", itemId: "unknown" }]);
+  expect(paper.rejectedTags).toEqual([
+    { partId: "Q1(a)", itemId: "unknown" },
+    { partId: "Q1(a)", itemId: "unknown-guess" },
+  ]);
   expect(paper.tags[0]).toEqual({ partId: "Q1(a)", primary: [], secondary: [] });
   expect(paper.itemShares).toEqual({ "l2-volume": 2 / 3 });
+});
+
+/** The geometry course with Q1(a) left untagged, so the model guesses `guess`. */
+function guessingCourse(guess: string) {
+  const { llm, documents } = geometryCourse();
+  const client: LlmClient = {
+    async complete(request) {
+      if (request.system === PAPER_GUESS_SYSTEM)
+        return { text: JSON.stringify({ parts: [{ partId: "Q1(a)", itemId: guess }] }) };
+      const reply = await llm.complete(request);
+      const data = JSON.parse(reply.text);
+      if (data.parts) data.parts[0].primary = [];
+      return { text: JSON.stringify(data) };
+    },
+  };
+  return { client, documents };
+}
+
+it("saves a guessed tag marked as a guess when nobody reviews it (#539)", async () => {
+  const { client, documents } = guessingCourse("l1-area");
+  const save = vi.fn<(result: ExtractedCourse) => Promise<void>>();
+  await extractMap(client, documents, emptyMap(), { save });
+  const paper = save.mock.calls[0]![0].papers[0]!;
+  expect(paper.tags[0]).toEqual({
+    partId: "Q1(a)",
+    primary: ["l1-area"],
+    secondary: [],
+    guessed: true,
+  });
+  expect(paper.unmapped).toEqual([]);
+  expect(paper.itemShares["l1-area"]).toBeCloseTo(1 / 3);
+});
+
+it.each([
+  ["keeps", "l1-area", ["l1-area"], { "l1-area": 1 / 3, "l2-volume": 2 / 3 }],
+  ["replaces", "l2-volume", ["l2-volume"], { "l2-volume": 1 }],
+  ["removes", null, [], { "l2-volume": 2 / 3 }],
+] as const)("%s a guessed tag the student reviewed (#539)", async (_, answer, primary, shares) => {
+  const { client, documents } = guessingCourse("l1-area");
+  const save = vi.fn<(result: ExtractedCourse) => Promise<void>>();
+  const confirmGuesses = vi.fn(async () => [answer]);
+  await extractMap(client, documents, emptyMap(), { save, confirmGuesses });
+  expect(confirmGuesses).toHaveBeenCalledWith(
+    [
+      {
+        fileName: "Exam.pdf",
+        partId: "Q1(a)",
+        text: "Find the area of its base.",
+        itemId: "l1-area",
+      },
+    ],
+    expect.arrayContaining([{ id: "l1-area", label: expect.any(String) }]),
+  );
+  const paper = save.mock.calls[0]![0].papers[0]!;
+  expect(paper.tags[0]).toEqual({ partId: "Q1(a)", primary, secondary: [] });
+  expect(paper.unmapped).toEqual(primary.length ? [] : ["Q1(a)"]);
+  for (const [id, share] of Object.entries(shares)) expect(paper.itemShares[id]).toBeCloseTo(share);
+  expect(Object.keys(paper.itemShares)).toHaveLength(Object.keys(shares).length);
+});
+
+it.each([
+  ["a made-up item", ["nope"]],
+  ["too few answers", []],
+  ["not a list", "l1-area"],
+])("refuses a guess review with %s and saves nothing", async (_, answer) => {
+  const { client, documents } = guessingCourse("l1-area");
+  const save = vi.fn<(result: ExtractedCourse) => Promise<void>>();
+  await expect(
+    extractMap(client, documents, emptyMap(), { save, confirmGuesses: async () => answer }),
+  ).rejects.toThrow(/Choose a course item/);
+  expect(save).not.toHaveBeenCalled();
 });
 
 it.each([true, false])(

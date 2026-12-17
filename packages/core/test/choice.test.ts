@@ -81,3 +81,47 @@ describe("markChoice", () => {
     expect(() => markChoice(multiple, 2)).toThrow(/exactly one tested item/);
   });
 });
+
+describe("markChoice misconceptions (ADR-0042)", () => {
+  const labelled = {
+    ...choice,
+    misconceptions: ["Gave the side length", "Doubled the side", null],
+  } satisfies QuestionSpec;
+
+  it("records the misconception of a labelled distractor", () => {
+    expect(markChoice(labelled, 1).parts).toStrictEqual([
+      {
+        itemId: "area",
+        score: 0,
+        markingConfidence: 1,
+        feedback: "Incorrect.",
+        misconception: "Doubled the side",
+      },
+    ]);
+  });
+
+  it("records none for the correct option or an unlabelled distractor", () => {
+    expect(markChoice(labelled, 2).parts[0]).not.toHaveProperty("misconception");
+    const partial = { ...labelled, misconceptions: ["Gave the side length", null, null] };
+    expect(markChoice(partial, 1).parts[0]).not.toHaveProperty("misconception");
+    expect(markChoice(choice, 0).parts[0]).not.toHaveProperty("misconception");
+  });
+
+  it.each([
+    { misconceptions: ["Gave the side length", "Doubled the side", "Squared the side"] },
+    { misconceptions: ["Gave the side length", null] },
+    { misconceptions: ["Gave the side length", "  ", null] },
+  ])("rejects invalid labels %o", (change) => {
+    expect(QuestionSpec.safeParse({ ...labelled, ...change }).success).toBe(false);
+  });
+
+  it("rejects misconceptions on a free-text question", () => {
+    const { options: _o, correctOption: _c, ...rest } = labelled;
+    const written = { ...rest, format: "free-text", answerType: "text" };
+    expect(QuestionSpec.safeParse(written).success).toBe(false);
+  });
+
+  it("keeps an unlabelled question valid", () => {
+    expect(QuestionSpec.parse(choice)).toStrictEqual(choice);
+  });
+});

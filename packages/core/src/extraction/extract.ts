@@ -12,7 +12,7 @@ import { inferSyllabus } from "./emergent-syllabus.js";
 import { extractLectureItems } from "./lecture-items.js";
 import { checkLinks, proposeLinks } from "./links.js";
 import { mergeLectureItems, type Embedder, type MergeRecord } from "./merge.js";
-import { readPastPaper, type PaperResult } from "./past-papers.js";
+import { itemSharesFrom, readPastPaper, type PaperResult } from "./past-papers.js";
 import { STEP_CONTRACTS, type CheckpointedStep } from "./step-contracts.js";
 import { readSyllabus, type Syllabus } from "./syllabus.js";
 
@@ -43,6 +43,15 @@ export interface ExtractedCourse {
   sourcePages: SourceFilePages[];
 }
 
+/** A primary item the model guessed for a past-paper part, for the student to review (#539). */
+export interface GuessedTag {
+  fileName: string;
+  partId: string;
+  /** The part's short ask. */
+  text: string;
+  itemId: string;
+}
+
 export type ExtractionStep =
   "classify" | "syllabus" | "items" | "merge" | "links" | "validate" | "papers";
 
@@ -54,6 +63,15 @@ export interface ExtractionOptions {
   /** The web adapter returns edits in upload order. Never accept new file names. */
   confirmFiles?: (choices: FileChoice[], gaps: Gap[]) => Promise<unknown>;
   confirmInferred?: (syllabus: Syllabus) => Promise<boolean>;
+  /**
+   * Shows guessed paper tags for review (#539). The host returns one answer per
+   * guess, in order: an item ID to keep or replace the guess, or null for no
+   * item. Without this option, guesses are saved still marked as guesses.
+   */
+  confirmGuesses?: (
+    guesses: GuessedTag[],
+    items: { id: string; label: string }[],
+  ) => Promise<unknown>;
   save?: (course: ExtractedCourse) => Promise<void>;
   /**
    * Where finished steps are kept so a rerun with the same files resumes
@@ -270,8 +288,9 @@ export async function extractMap(
       }
       return result;
     });
-    papers.push(paper);
+    papers.push(structuredClone(paper));
   }
+  await reviewGuesses(papers, items, options);
   // Any final validation of the whole course before save (#513) belongs in
   // this check too, so a rejected course is not rebuilt from the same replies.
   const map = await checked(() => CourseMap.parse({ items, edges, learnTogether }));
@@ -286,4 +305,46 @@ export async function extractMap(
     sourcePages: documents.map((d) => ({ fileName: d.name, pages: d.pages })),
   });
   return map;
+}
+
+/** Applies the student's answers to guessed paper tags (#539). */
+async function reviewGuesses(
+  papers: PaperResult[],
+  items: { id: string; label: string }[],
+  options: ExtractionOptions,
+) {
+  const guesses: GuessedTag[] = papers.flatMap((paper) =>
+    paper.tags
+      .filter((t) => t.guessed)
+      .map((t) => ({
+        fileName: paper.fileName,
+        partId: t.partId,
+        text: paper.parts.find((p) => p.id === t.partId)!.text,
+        itemId: t.primary[0]!,
+      })),
+  );
+  if (!options.confirmGuesses || guesses.length === 0) return;
+  const known = new Set(items.map((i) => i.id));
+  const answers = z
+    .array(z.string().nullable())
+    .length(guesses.length)
+    .safeParse(
+      await options.confirmGuesses(
+        structuredClone(guesses),
+        items.map(({ id, label }) => ({ id, label })),
+      ),
+    );
+  if (!answers.success || answers.data.some((id) => id !== null && !known.has(id)))
+    throw new CourseInputError("Choose a course item or no item for each guessed part.");
+  answers.data.forEach((id, i) => {
+    const { fileName, partId } = guesses[i]!;
+    const tag = papers.find((p) => p.fileName === fileName)!.tags.find((t) => t.partId === partId)!;
+    delete tag.guessed;
+    tag.primary = id === null ? [] : [id];
+    tag.secondary = tag.secondary.filter((s) => s !== id);
+  });
+  for (const paper of papers) {
+    paper.unmapped = paper.tags.filter((t) => t.primary.length === 0).map((t) => t.partId);
+    paper.itemShares = itemSharesFrom(paper.parts, paper.tags);
+  }
 }

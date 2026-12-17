@@ -12,6 +12,8 @@ import { MERGE_SYSTEM, MergeJudgement } from "./merge.js";
 import {
   PAPER_STRUCTURE_SYSTEM,
   PAPER_TAG_SYSTEM,
+  PAPER_GUESS_SYSTEM,
+  PaperGuesses,
   PaperStructure,
   PaperTagging,
 } from "./past-papers.js";
@@ -38,5 +40,8 @@ export const STEP_CONTRACTS: Record<CheckpointedStep, StepContract> = {
   merge: contract([MERGE_SYSTEM], [MergeJudgement]),
   links: contract([LINKS_SYSTEM], [LinkReply]),
   "inferred-syllabus": contract([INFER_SYLLABUS_SYSTEM], [SyllabusNaming]),
-  paper: contract([PAPER_STRUCTURE_SYSTEM, PAPER_TAG_SYSTEM], [PaperStructure, PaperTagging]),
+  paper: contract(
+    [PAPER_STRUCTURE_SYSTEM, PAPER_TAG_SYSTEM, PAPER_GUESS_SYSTEM],
+    [PaperStructure, PaperTagging, PaperGuesses],
+  ),
 };

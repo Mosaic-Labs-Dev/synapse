@@ -57,7 +57,7 @@ describe("deleting a learner leaves none of their text in the file (#252)", () =
     expect(occurrences(path, "KEPT-MARKER")).toBeGreaterThan(0);
   });
 
-  it("on a file upgraded from the first schema, whose migration dropped a table", () => {
+  it("on a file upgraded from the first schema by this version, whose migration dropped a table", () => {
     const dir = tempDir("vanilla-upgrade-");
     // Start at migration 0001 only, as an older install would have.
     const legacy = tempDir("vanilla-0001-");
@@ -70,8 +70,7 @@ describe("deleting a learner leaves none of their text in the file (#252)", () =
     let log = new TutorLog(db);
     const learner = log.localLearner();
     fill(log, learner, "OLD-MARKER");
-    // Reproduce an upgrade performed before secure deletion was enabled.
-    db.exec("PRAGMA secure_delete = OFF");
+    // The upgrade runs with secure deletion on, as every opener sets it (ADR-0149).
     migrate(db);
     db.close();
 
@@ -116,29 +115,22 @@ it("reports a blocked checkpoint and clears the log on retry", () => {
   }
 });
 
-it("reports a failed clean-up after the rows are deleted, and cleans up on retry (#601)", () => {
-  const path = join(tempDir("vanilla-delete-"), "store.db");
+it("overwrites rows in place without rebuilding the file (ADR-0149)", () => {
+  const path = join(tempDir("synapse-delete-"), "store.db");
   const db = openDatabase(path);
   try {
     const log = new TutorLog(db);
     const id = log.localLearner();
-    log.addNote(id, "VACUUM-MARKER");
-    // A statement still in progress on the same connection makes VACUUM fail.
-    const pending = db.prepare("SELECT 1 UNION ALL SELECT 2").iterate();
-    pending.next();
-    const error = (() => {
-      try {
-        log.deleteLearner(id);
-      } catch (e) {
-        return e as Error;
-      }
-    })();
-    expect(error?.message).toMatch(/deleted but the file was not cleaned/);
-    expect(error?.cause).toBeInstanceOf(Error);
-    pending.return?.();
-    expect(log.notes(id)).toHaveLength(0);
+    fill(log, id, "INPLACE-MARKER");
+    db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+    const pages = (db.prepare("PRAGMA page_count").get() as { page_count: number }).page_count;
     log.deleteLearner(id);
-    expect(occurrences(path, "VACUUM-MARKER")).toBe(0);
+    // A rebuilt file would have shrunk and left no free pages.
+    expect(db.prepare("PRAGMA page_count").get()).toEqual({ page_count: pages });
+    expect(
+      (db.prepare("PRAGMA freelist_count").get() as { freelist_count: number }).freelist_count,
+    ).toBeGreaterThan(0);
+    expect(occurrences(path, "INPLACE-MARKER")).toBe(0);
   } finally {
     db.close();
   }

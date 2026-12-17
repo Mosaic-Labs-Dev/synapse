@@ -23,6 +23,8 @@ export function markChoice(question: QuestionSpec, selectedOption: number): Mark
   }
 
   const correct = selectedOption === spec.correctOption;
+  // A labelled distractor records the misconception it stands for (ADR-0042).
+  const misconception = correct ? undefined : (spec.misconceptions?.[selectedOption] ?? undefined);
   return markingResultSchema(spec).parse({
     parts: [
       {
@@ -30,6 +32,7 @@ export function markChoice(question: QuestionSpec, selectedOption: number): Mark
         score: correct ? 1 : 0,
         markingConfidence: 1, // Certainty in the key comparison only (A14).
         feedback: correct ? "Correct." : "Incorrect.",
+        ...(misconception === undefined ? {} : { misconception }),
       },
     ],
   });

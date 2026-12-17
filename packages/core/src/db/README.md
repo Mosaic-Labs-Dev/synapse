@@ -127,3 +127,9 @@ Pass `new ExtractionCheckpoints(db, learnerId)` as the `checkpoints` option of `
 - `force: true` reruns every step and replaces the stored rows. It does not allow replacing a saved course.
 - Rows are kept after a successful upload. No retention period is set.
 - A crash between a model reply and its row being written repeats that one call on resume.
+
+## Deleting a learner
+
+`TutorLog.deleteLearner(id)` deletes every row that belongs to the learner. Every connection runs with `secure_delete = ON`, so SQLite overwrites the deleted content as it removes it, and the write-ahead log is then checkpointed and truncated. The file is not rebuilt ([ADR-0149](../../../../docs/decisions/0149-learner-deletion-overwrites-in-place.md)).
+
+This does not reach backups, exports or uploaded originals made before the delete, or free pages left by a version from before secure deletion was turned on. If another connection holds a read open, the rows are deleted but the call throws because the log can't be emptied yet; call it again with the same ID once readers have finished.

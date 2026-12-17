@@ -5,7 +5,9 @@
 //    any marks printed on its parts. Code validates the structure.
 // 2. The LLM tags each part with the items it needs, marking the primary ones
 //    (the items the part mainly tests). There is no cap on tags (C9). Unknown
-//    item IDs are rejected; parts with no item are flagged as gaps (A6).
+//    item IDs are rejected. A part left with no primary item gets one guessed
+//    item, marked as a guess for the student to review (#539). Only a part
+//    whose guess also fails stays a gap (A6). Gaps never block the upload.
 // 3. Code gives each part's share of the paper to its primary items, split
 //    equally (C36, #27). Other tagged items get nothing directly: they earn
 //    value as prerequisites.
@@ -80,6 +82,8 @@ export interface PartTags {
   partId: string;
   primary: string[];
   secondary: string[];
+  /** The primary item is the model's guess for a part it first left untagged (#539). */
+  guessed?: boolean;
 }
 
 export interface PaperResult {
@@ -88,7 +92,7 @@ export interface PaperResult {
   sections: PaperSection[];
   parts: PaperPart[];
   tags: PartTags[];
-  /** Parts with no primary item (A6): a gap in the map, or a topic not yet extracted. */
+  /** Parts with no primary item, even after a guess (A6): a gap in the map. */
   unmapped: string[];
   /** Tags naming items that don't exist; dropped. */
   rejectedTags: { partId: string; itemId: string }[];
@@ -125,6 +129,16 @@ For each part, list the item IDs it mainly tests as "primary", and other items a
 as "secondary". Use only the item IDs given. If no item fits a part, give empty lists: do not stretch.
 Reply with only a JSON object:
 {"parts": [{"partId": string, "primary": [item ids], "secondary": [item ids]}]}`;
+
+export const PaperGuesses = z.object({
+  parts: z.array(z.object({ partId: z.string(), itemId: z.string() })),
+});
+
+export const PAPER_GUESS_SYSTEM = `These exam question parts were left without a course item.
+For each part, pick the one item it most likely tests, even if the fit is loose: the student will
+check your guess. Use only the item IDs given.
+Reply with only a JSON object:
+{"parts": [{"partId": string, "itemId": string}]}`;
 
 /** Splits a paper into parts with shares of the paper. Exported for testing. */
 export function partsFrom(structure: Structure): PaperPart[] {
@@ -272,6 +286,36 @@ export async function readPastPaper(
     const secondary = keep(part.id, t?.secondary ?? []).filter((id) => !primary.includes(id));
     return { partId: part.id, primary, secondary };
   });
+
+  // A part with no primary item gets one guess, flagged for review (#539).
+  const untagged = parts.filter((p) => tags.find((t) => t.partId === p.id)!.primary.length === 0);
+  if (untagged.length > 0 && items.length > 0) {
+    const guesses = await completeJson(
+      llm,
+      {
+        system: PAPER_GUESS_SYSTEM,
+        messages: [
+          {
+            role: "user",
+            content: `Items:\n${itemList}\n\nParts:\n${untagged.map((p) => `${p.id}: ${p.text}`).join("\n")}`,
+          },
+        ],
+        // The tagging call's budget, which already covers every part.
+        maxTokens: 32000,
+      },
+      PaperGuesses,
+    );
+    for (const part of untagged) {
+      const guess = guesses.parts.find((g) => g.partId === part.id);
+      if (!guess) continue;
+      const [id] = keep(part.id, [guess.itemId]);
+      if (!id) continue;
+      const tag = tags.find((t) => t.partId === part.id)!;
+      tag.primary = [id];
+      tag.secondary = tag.secondary.filter((s) => s !== id);
+      tag.guessed = true;
+    }
+  }
 
   return {
     fileName: paper.name,

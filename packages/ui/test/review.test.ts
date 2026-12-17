@@ -95,3 +95,36 @@ describe("file review", () => {
     expect(syllabus.review.read()).toBe(true);
   });
 });
+
+describe("guessed tag review (#539)", () => {
+  const event = {
+    guesses: [
+      { fileName: "2024.pdf", partId: "Q1(a)", text: "Find the <b>area</b>.", itemId: "area" },
+      { fileName: "2024.pdf", partId: "Q2", text: "Find the volume.", itemId: "area" },
+    ],
+    items: [
+      { id: "area", label: "Area of a rectangle" },
+      { id: "volume", label: "Volume of a cuboid" },
+    ],
+  };
+
+  it("starts each part on the guessed topic and returns the student's answers in order", () => {
+    const { review, boxes, change } = setup(event);
+    expect(review.title).toBe("Check the guessed exam topics");
+    const selects = boxes().map((box) => box.querySelector("select"));
+    expect(selects.map((s) => s.value)).toEqual(["area", "area"]);
+    expect(review.read()).toEqual(["area", "area"]);
+    change(selects[0], "");
+    change(selects[1], "volume");
+    expect(review.read()).toEqual([null, "volume"]);
+  });
+
+  it("labels each part as guessed and sets untrusted text as text only", () => {
+    const { rows, boxes } = setup(event);
+    expect(boxes()[0].querySelector("legend").textContent).toBe("2024.pdf Q1(a)");
+    expect(boxes()[0].textContent).toContain("Topic (guessed)");
+    expect(boxes()[0].textContent).toContain("No item fits");
+    expect(rows.querySelector("b")).toBeNull();
+    expect(boxes()[0].querySelector("p").textContent).toBe("Find the <b>area</b>.");
+  });
+});
