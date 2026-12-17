@@ -133,6 +133,8 @@ export function questionForChat(question: string | QuestionSpec): {
   return { format, prompt: [prompt, ...choices].join("\n") };
 }
 
+export { containsMarkingField } from "./visible.js";
+
 /** Queue records carry storage metadata in addition to the author's fields. */
 export const Question = fields
   .extend({
