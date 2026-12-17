@@ -7,6 +7,7 @@ How the app is intended to look and behave. These are working drafts, not accept
 | [Onboarding](onboarding.md) | First-run screens and the walkthrough shown while course material is processed |
 | [Study screens](study-screens.md) | Question screens and telling the tutor what to change |
 | [Testing and teaching formats](formats.md) | The kinds of question and lesson the app should offer |
+| [Accessibility](accessibility.md) | The WCAG 2.2 AA target, what CI checks and the manual checklist |
 
 The mockups use the new name, **Vanilla**. Code, package names and the other docs still say "Synapse" until the rename lands.
 
