@@ -19,6 +19,8 @@ export function openDatabase(path: string, migrationsDir: string = MIGRATIONS_DI
   try {
     if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
     db.exec("PRAGMA foreign_keys = ON");
+    // Clear deleted content, including tables dropped during migration (#252).
+    db.exec("PRAGMA secure_delete = ON");
     migrateFiles(db, migrationsDir, files);
     return db;
   } catch (error) {
