@@ -20,7 +20,10 @@ export const STUDY_INSTRUCTIONS =
   "feedback, then call study_next with `previous` holding the question, their answer, your score and " +
   "feedback. If they skip or ask for a different question, call study_next with `skipped: true`. " +
   "Explaining, chatting and teach-me requests are fine between questions; the brief waits. " +
-  "If the learner mentions their exam date, save it with set_exam_date. Use study_progress when they ask how they are doing.";
+  "If the learner mentions their exam date, save it with set_exam_date. Use study_progress when they ask how they are doing. " +
+  "If the learner shares old marked work (supervision or past-paper answers), import it: call list_topics, " +
+  "match each question part to the one topic it tests, mark it against that topic's passage (keep the " +
+  "marker's score when one is written on the work), and call record_past_attempt once per part.";
 
 export function registerStudyTool(
   server: McpServer,
@@ -162,6 +165,74 @@ export function registerStudyTool(
           },
         ],
         structuredContent: progress,
+      };
+    },
+  );
+
+  server.registerTool(
+    "list_topics",
+    {
+      title: "Course topics",
+      description:
+        "List the topics of the learner's course with their ids, to match old marked work to topics before " +
+        "recording it with record_past_attempt.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID), shares);
+      const topics = await study.topics();
+      if (!topics)
+        return { content: [{ type: "text" as const, text: "No course is loaded yet." }] };
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text: topics
+              .map((t) => `- ${t.id}: ${t.label}${t.subtopic ? ` (${t.subtopic})` : ""}`)
+              .join("\n"),
+          },
+        ],
+        structuredContent: { topics },
+      };
+    },
+  );
+
+  server.registerTool(
+    "record_past_attempt",
+    {
+      title: "Import an old marked answer",
+      description:
+        "Record one part of the learner's old marked work (answered before, outside Vanilla) against one " +
+        "course topic, so what they already know counts. Call once per question part.",
+      inputSchema: z.object({
+        itemId: z.string().regex(/\S/).describe("The topic id from list_topics"),
+        question: z.string().regex(/\S/).describe("The question part as it was set"),
+        answer: z.string().regex(/\S/).describe("The learner's answer to that part"),
+        score: fraction.describe("Share of the marks earned, 0 to 1"),
+        markingConfidence: fraction.describe("How sure the mark is, 0 to 1"),
+        feedback: z.string().describe("The marker's or your feedback, in a sentence; may be empty"),
+        answeredOn: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/u)
+          .describe("The day it was answered, YYYY-MM-DD"),
+      }),
+    },
+    async (past) => {
+      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID), shares);
+      let saved;
+      try {
+        saved = await study.recordPast(past);
+      } catch (error) {
+        if (!(error instanceof PracticeConflict)) throw error;
+        return { isError: true, content: [{ type: "text" as const, text: error.message }] };
+      }
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text: saved ? "Recorded." : "No course is loaded yet.",
+          },
+        ],
       };
     },
   );
