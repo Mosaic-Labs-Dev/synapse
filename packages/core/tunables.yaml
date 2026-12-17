@@ -105,7 +105,7 @@ C2:
 
 C6:
   name: Placement test length
-  description: Number of questions in the placement test.
+  description: Number of questions in the placement test. The placement test stops at the lower end (decision review #714).
   group: C
   type: range
   integer: true
