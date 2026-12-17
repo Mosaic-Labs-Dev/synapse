@@ -102,3 +102,40 @@ it("builds a course from a folder in chat, then studies it", async () => {
   expect(await progress("paper-2")).toMatchObject({ examDate: "2027-06-01", answered: 0 });
   expect(await progress("dev")).toMatchObject({ examDate: null, answered: 0 });
 });
+
+it("continues a build in a new chat from the saved replies", async () => {
+  const fixture = geometryCourse();
+  const folder = mkdtempSync(join(tmpdir(), "vanilla-course-"));
+  for (const doc of fixture.documents) writeFileSync(join(folder, doc.name), doc.pages.join("\f"));
+  const dataDir = mkdtempSync(join(tmpdir(), "vanilla-data-"));
+  const db = openDatabase(":memory:");
+  const deps = {
+    store: new JsonFileStore(dataDir),
+    tunables: await loadTunables(),
+    tutorLog: new TutorLog(db),
+    db,
+    dataDir,
+  };
+  // Each chat is a new server session over the same data folder and database.
+  const chat = () => createMcpHandler(() => createServer(deps));
+  const answer = async (result: {
+    structuredContent: { pending: { id: string; request: never }[] };
+  }) =>
+    Promise.all(
+      result.structuredContent.pending.map(async ({ id, request }) => ({
+        id,
+        text: (await fixture.llm.complete(request)).text,
+      })),
+    );
+  const first = chat();
+  const opened = await call(first, "build_course", { folder });
+  await call(first, "build_course", { folder, replies: await answer(opened) });
+
+  const second = chat();
+  let result = await call(second, "build_course", { folder });
+  expect(result.structuredContent.answered).toBeGreaterThan(0);
+  expect(result.content[0].text).toContain("can continue in a new chat");
+  for (let round = 0; round < 100 && result.structuredContent; round++)
+    result = await call(second, "build_course", { folder, replies: await answer(result) });
+  expect(result.content[0].text).toContain("is built");
+});

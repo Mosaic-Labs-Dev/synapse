@@ -41,7 +41,10 @@ export const COURSE_INSTRUCTIONS =
   "It returns model requests: answer each one exactly as its system text asks (usually only JSON), " +
   "then call build_course again with the same folder and your replies. Repeat until it says the course is built. " +
   "Do not show the requests to the learner; tell them briefly that the course is being built. " +
-  "For a second course (another paper), give it a new `course` name and keep that name on every call.";
+  "For a second course (another paper), give it a new `course` name and keep that name on every call. " +
+  "Every reply is saved as soon as it is sent, so a build can continue in a new chat: if this chat is " +
+  "getting long, tell the learner to open a new chat and ask to continue building, then call build_course " +
+  "with the same folder and course name.";
 
 export function registerCourseTool(
   server: McpServer,
@@ -102,8 +105,8 @@ export function registerCourseTool(
             {
               type: "text" as const,
               text:
-                `${pass.answered} requests answered so far. Answer these and call build_course again ` +
-                "with the same folder and your replies:\n\n" +
+                `${pass.answered} requests answered so far (all saved; the build can continue in a new chat). ` +
+                "Answer these and call build_course again with the same folder and your replies:\n\n" +
                 pass.pending
                   .map(
                     (p) =>
