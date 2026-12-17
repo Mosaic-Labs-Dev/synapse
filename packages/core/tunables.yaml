@@ -412,3 +412,13 @@ C60:
   length: 2
   min: 0
   value: [1, 7]
+
+C70:
+  name: SQLite busy wait in milliseconds
+  description: Installation default for a file connection before a learner is known (ADR-0083). Based on better-sqlite3, unverified here.
+  group: C
+  type: number
+  integer: true
+  min: 0
+  max: 2147483647
+  value: 5000
