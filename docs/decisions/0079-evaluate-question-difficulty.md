@@ -15,7 +15,7 @@
 
 Test whether difficulty estimates improve forecasts across later questions for [one learner](0006-per-student-data-only.md). Compare unmodified C4 with a format-specific offset and a slope plus offset fitted on earlier attempts. Include a constant difficulty without a question rating and a simple success-rate baseline. Use the same later unaided answers and [the same pre-answer IRT state](../../packages/core/src/model/irt.ts) for each difficulty comparison.
 
-Follow the [evaluation protocol](../research/155-question-difficulty.md#proposed-comparison). Keep the exam reference and production C4 unchanged. The logit mapping is unverified. Discard failed, unbounded and non-unique fits. Treat results as exploratory until [#246](https://github.com/Mosaic-Labs-Dev/vanilla/issues/246) establishes a decision rule and sample-size basis.
+Follow the [evaluation protocol](../research/155-question-difficulty.md#proposed-comparison). Keep the exam reference and production C4 unchanged. The logit mapping is unverified. Discard failed, unbounded and non-unique fits. Treat results as exploratory. In [the simulated history study](../research/246-difficulty-history.md), the same earlier successes could arise from a stable offset or from changing ability. These gave opposite results in later sessions. Check uncertainty across question families and planned analyses. The minimum useful improvement and sufficient independent history remain open under [#223](https://github.com/Mosaic-Labs-Dev/vanilla/issues/223).
 
 ## Alternatives considered
 

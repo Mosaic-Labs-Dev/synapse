@@ -8,7 +8,7 @@
 // Problems are flagged for re-extraction and hand-checking, never silently kept.
 
 import { z } from "zod";
-import { completeJson } from "../llm/json.js";
+import { completeJson, type InvalidReply } from "../llm/json.js";
 import type { LlmClient } from "../llm/llm.js";
 import type { Item } from "../map/types.js";
 import type { UploadedDocument } from "./document.js";
@@ -85,6 +85,7 @@ export async function extractLectureItems(
   llm: LlmClient,
   lecture: UploadedDocument,
   topics: SyllabusTopic[],
+  invalidReply?: InvalidReply,
 ): Promise<LectureItems> {
   const topicList = topics.map((t) => `- ${t.id}: ${t.title}`).join("\n");
   const text = lecture.pages.map((page, i) => `--- page ${i + 1} ---\n${page}`).join("\n");
@@ -101,6 +102,7 @@ export async function extractLectureItems(
       maxTokens: 64000,
     },
     LectureExtraction,
+    { invalidReply },
   );
   return checkLectureItems(lecture, extraction, new Set(topics.map((t) => t.id)));
 }
