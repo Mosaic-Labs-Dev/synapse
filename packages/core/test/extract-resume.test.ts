@@ -361,6 +361,10 @@ it("recomputes only the paper when the confirmed exam year changes", async () =>
   expect(result.saved.papers[0]!.year).toBe(year);
 });
 
+function pagesOf(documents: UploadedDocument[]) {
+  return documents.map((d) => ({ fileName: d.name, pages: d.pages }));
+}
+
 it("recomputes classify and items when a lecture's text changes, and nothing after them", async () => {
   const full = await baseline();
   const { store } = editableCheckpoints();
@@ -373,7 +377,8 @@ it("recomputes classify and items when a lecture's text changes, and nothing aft
   // Both lecture replies are unchanged, so merge, links and the paper are reused.
   expect(stepsAsked(again.requests)).toEqual(new Set(["classify", "items"]));
   expect(again.requests.some((r) => r.includes("Revised."))).toBe(true);
-  expect(result.saved).toEqual(full.saved);
+  // Only the stored page text follows the edit (#707).
+  expect(result.saved).toEqual({ ...full.saved, sourcePages: pagesOf(changed) });
 });
 
 it("recomputes the syllabus and paper steps when their files' text changes", async () => {
@@ -389,7 +394,7 @@ it("recomputes the syllabus and paper steps when their files' text changes", asy
   const result = await run(again.llm, changed, { checkpoints: store });
   // The syllabus reply is unchanged, so the lecture steps are reused.
   expect(stepsAsked(again.requests)).toEqual(new Set(["classify", "syllabus", "paper"]));
-  expect(result.saved).toEqual(full.saved);
+  expect(result.saved).toEqual({ ...full.saved, sourcePages: pagesOf(changed) });
 });
 
 it("recomputes the lecture items when the syllabus they read changes", async () => {

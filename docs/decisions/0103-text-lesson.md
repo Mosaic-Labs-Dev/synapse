@@ -59,10 +59,13 @@ reviewer also checks the lesson against them. Only pages the item cites are
 accepted. Without pages, the review checks the quote alone, as above. No
 size limit is set on the page text sent: any limit would be a new value, and
 reviewer accuracy is still open
-([#596](https://github.com/Mosaic-Labs-Dev/vanilla/issues/596)). The store
-keeps no page text yet; keeping it is
-[#707](https://github.com/Mosaic-Labs-Dev/vanilla/issues/707), and the choice
-is up for review in [#708](https://github.com/Mosaic-Labs-Dev/vanilla/issues/708).
+([#596](https://github.com/Mosaic-Labs-Dev/vanilla/issues/596)). Since
+[#707](https://github.com/Mosaic-Labs-Dev/vanilla/issues/707), the text of
+each uploaded page is stored when a course is built, in the learner's own
+local SQLite store only (`source_page_texts`, migration 0040; ADR-0006), and
+`generateCheckedTextLesson` can read the item's cited pages from it. The
+choice is up for review in
+[#708](https://github.com/Mosaic-Labs-Dev/vanilla/issues/708).
 To roll back, stop passing `pages`.
 
 ## Alternatives considered

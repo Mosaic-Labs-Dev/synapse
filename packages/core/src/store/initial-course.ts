@@ -20,7 +20,8 @@ export function initialCourse(dir: string, studentId: string) {
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       }
     },
-    async save({ map, ...extraction }: ExtractedCourse) {
+    // Page text is kept only in the SQLite store (#707), not in this file.
+    async save({ map, sourcePages: _pages, ...extraction }: ExtractedCourse) {
       const data = StudentData.parse({ ...emptyStudentData(studentId), map });
       const temp = join(dir, randomUUID() + ".tmp");
       await mkdir(dir, { recursive: true });
