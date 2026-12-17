@@ -25,6 +25,8 @@ The course file includes extracted quotations, paper parts and local evidence un
 
 This is a local playtest for small trusted courses. Files are buffered in memory. There is no spend limit, upload quota, resumable job or guarantee of model accuracy. Use one upload at a time. The web route checks browser origin, with no authentication for other local programs. Keep the server on a trusted device. The [shared confirmation screen](https://github.com/Mosaic-Labs-Dev/vanilla/issues/121) will cover reserving papers. This action does not present paper questions for practice.
 
+The Anthropic adapter accepts nonblank text only after a normal [end of turn](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons). A stream can end at a token limit even when the text looks like valid JSON. The adapter rejects that reply before extraction or marking can use it. If this happens while marking, retry the same pending question.
+
 ## Offline checks
 
 Run `npm test -- packages/core/test/extract.test.ts packages/web/test/upload.test.ts packages/web/test/main.test.ts packages/web/test/llm-anthropic.test.ts` from the repository root. The [synthetic course](../core/test/fixtures/geometry/README.md) supplies model replies and page text. The HTTP tests replace PDF decoding. The Anthropic adapter uses [streaming for long requests](https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/typescript#long-requests). Its tests run the installed SDK against a simulated event stream. These checks need no key, model download or real study material. See [proposed ADR-0085](../../docs/decisions/0085-initial-upload.md) and [#271](https://github.com/Mosaic-Labs-Dev/vanilla/issues/271) for the scope and reversal plan.
