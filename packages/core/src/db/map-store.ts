@@ -3,8 +3,33 @@ import type { ExtractedCourse } from "../extraction/extract.js";
 import { itemSharesFrom, type PaperResult, type PartTags } from "../extraction/past-papers.js";
 import { CourseMap } from "../map/types.js";
 import { checkedMapData, type MapData } from "./map-data.js";
+import { utcNow } from "./ids.js";
 import { SourcePages } from "./source-pages.js";
 import { writeMap } from "./write-map.js";
+
+/** The student's choice for a past paper (ADR-0044). */
+export type PaperReservation = "timed" | "practice";
+
+export type StoredPaperPart = {
+  id: string;
+  question: string;
+  label: string;
+  /** The short ask written at extraction. */
+  text: string;
+  share: number;
+  /** Marks printed on the part, or null. */
+  marks: number | null;
+  /** The part's own wording from the paper, or null when it wasn't found exactly. */
+  fullText: string | null;
+};
+
+export type StoredPaper = {
+  fileName: string;
+  year: number | null;
+  /** Null until the student chooses; such a paper is withheld like a saved one. */
+  reservation: PaperReservation | null;
+  parts: StoredPaperPart[];
+};
 
 // Earlier stage-by-stage callers supplied MapData without a coverage check.
 type MapPublication = MapData & Partial<Pick<ExtractedCourse, "uncoveredSections" | "sourcePages">>;
@@ -83,9 +108,14 @@ export class MapStore {
       const course = this.course();
       if (!course) return null;
       const rows = this.reader(course.id);
-      const files = rows<MapData["files"][number]>(
-        "file_name AS fileName, kind, number, year",
+      const files = rows<MapData["files"][number] & { reserved?: number | null }>(
+        "file_name AS fileName, kind, number, year, timed_reserved AS reserved",
         "source_files",
+      ).map(({ reserved, ...file }) =>
+        // A choice not made yet stays absent, as it was supplied.
+        reserved === null || reserved === undefined
+          ? file
+          : { ...file, reservation: reserved ? ("timed" as const) : ("practice" as const) },
       );
       const topics = rows<{ lectures: string }>(
         "topic_key AS id, title, summary, lectures",
@@ -105,6 +135,80 @@ export class MapStore {
         papers: this.papers(course.id, files),
       });
     });
+  }
+
+  /**
+   * Record the student's choice for one past paper (ADR-0044): "timed" saves it
+   * for timed conditions, "practice" allows direct practice, null clears the
+   * choice. Only the student makes this choice; nothing else calls it.
+   */
+  setPaperReservation(fileName: string, choice: PaperReservation | null): void {
+    if (choice !== null && choice !== "timed" && choice !== "practice") {
+      throw new Error("Expected timed, practice or null");
+    }
+    this.transaction(() => {
+      const course = this.course();
+      if (!course) throw new Error("No course for this learner");
+      const result = this.db
+        .prepare(
+          `UPDATE source_files SET timed_reserved = ?, updated_at = ?
+           WHERE learner_id = ? AND course_id = ? AND file_name = ? AND kind = 'past-paper'`,
+        )
+        .run(
+          choice === null ? null : Number(choice === "timed"),
+          utcNow(),
+          this.learnerId,
+          course.id,
+          fileName,
+        );
+      if (result.changes !== 1) throw new Error("No past paper with this file name");
+    });
+  }
+
+  /** Every past paper's parts, with its full wording, printed marks and the student's choice. */
+  paperParts(): StoredPaper[] {
+    return this.transaction(() => {
+      const course = this.course();
+      if (!course) return [];
+      const files = this.reader(course.id)<{
+        fileName: string;
+        year: number | null;
+        reserved: number | null;
+      }>("file_name AS fileName, year, timed_reserved AS reserved", "source_files");
+      const choices = new Map(files.map((f) => [f.fileName, f.reserved]));
+      const parts = this.reader(course.id)<StoredPaperPart & { fileName: string }>(
+        `file_name AS fileName, part_key AS id, question, label, body AS text, share,
+         printed_marks AS marks, full_text AS fullText`,
+        "paper_parts",
+        "file_name, position",
+      );
+      const papers = this.reader(course.id)<{ fileName: string }>(
+        "file_name AS fileName",
+        "papers",
+      );
+      return papers.map(({ fileName }) => {
+        const reserved = choices.get(fileName) ?? null;
+        return {
+          fileName,
+          year: files.find((f) => f.fileName === fileName)?.year ?? null,
+          reservation: reserved === null ? null : reserved ? "timed" : "practice",
+          parts: parts
+            .filter((p) => p.fileName === fileName)
+            .map(({ fileName: _, ...part }) => part),
+        };
+      });
+    });
+  }
+
+  /**
+   * Parts that must not be shown or used as style examples: those of papers
+   * saved for timed conditions and of papers with no choice yet (ADR-0044
+   * withholds unresolved papers). Only "practice" papers are left out.
+   */
+  reservedPaperParts(): (StoredPaperPart & { fileName: string })[] {
+    return this.paperParts()
+      .filter((paper) => paper.reservation !== "practice")
+      .flatMap((paper) => paper.parts.map((part) => ({ fileName: paper.fileName, ...part })));
   }
 
   private transaction<T>(work: () => T): T {
@@ -193,12 +297,14 @@ export class MapStore {
       tags.set(fileName, new Map());
     }
     for (const { fileName, ...part } of rows<PaperResult["parts"][number] & { fileName: string }>(
-      "file_name AS fileName, part_key AS id, question, label, body AS text, share",
+      `file_name AS fileName, part_key AS id, question, label, body AS text, share,
+       printed_marks AS marks, full_text AS fullText`,
       "paper_parts",
       "file_name, position",
     )) {
       const paper = papers.get(fileName)!;
-      paper.parts.push(part);
+      // Rows from before migration 0070 have neither field.
+      paper.parts.push(present(part) as PaperResult["parts"][number]);
       const tag = { partId: part.id, primary: [], secondary: [] };
       paper.tags.push(tag);
       tags.get(fileName)!.set(part.id, tag);

@@ -16,9 +16,57 @@ export { initialCourse } from "./store/initial-course.js";
 export * from "./tunables/spec.js";
 export * from "./tunables/tunables.js";
 
-export type { LlmClient, LlmMessage, LlmRequest, LlmResponse, LlmUsage } from "./llm/llm.js";
+export type {
+  LlmClient,
+  LlmImage,
+  LlmImageMediaType,
+  LlmMessage,
+  LlmRequest,
+  LlmResponse,
+  LlmUsage,
+} from "./llm/llm.js";
+export { LLM_IMAGE_MEDIA_TYPES, UnsupportedInputError } from "./llm/llm.js";
 export { FakeLlm } from "./llm/fake-llm.js";
-export { generateShortAnswer, SHORT_ANSWER_PROMPTS } from "./questions/short-answer.js";
+export {
+  generateShortAnswer,
+  SHORT_ANSWER_PROMPTS,
+  type ShortAnswerOptions,
+} from "./questions/short-answer.js";
+export {
+  fadeWorkedExample,
+  generateWorkedExample,
+  prepareWorkedExample,
+  visibleFadedExample,
+  WORKED_EXAMPLE_PROMPTS,
+  WorkedExample,
+  WorkedStep,
+  type FadedStep,
+  type FadedWorkedExample,
+} from "./questions/worked-example.js";
+export {
+  checkIsomorph,
+  generateIsomorph,
+  isomorphSource,
+  ISOMORPH_PROMPTS,
+  mayShowOriginal,
+  prepareIsomorph,
+  type IsomorphCheck,
+  type IsomorphChecks,
+  type IsomorphDraft,
+  type IsomorphSource,
+  type IsomorphVerdict,
+  type IsomorphWithheldReason,
+} from "./questions/isomorph.js";
+export {
+  mayUseAsStyleExamples,
+  pickStyleExamples,
+  styleExampleCount,
+  stylePapersFromStore,
+  type PaperChoice,
+  type StyleExample,
+  type StylePaper,
+  type StylePart,
+} from "./questions/style-examples.js";
 export { PromptRef, PromptRefs, type Prompt } from "./prompts/prompts.js";
 export {
   QuestionDropReason,
@@ -45,8 +93,10 @@ export {
   type LessonReviewOptions,
 } from "./questions/lesson-review.js";
 export { LessonReviews, type StoredLessonReview } from "./db/lesson-reviews.js";
+export { ContestedMarks, type ContestedMark } from "./db/contested-marks.js";
 export { completeJson, extractJson, LlmOutputError } from "./llm/json.js";
 export { markFreeText } from "./marking/free-text.js";
+export { markPhoto, type PhotoMarkingOutcome } from "./marking/photo.js";
 
 export { NotImplementedError } from "./not-implemented.js";
 export type { UploadedDocument } from "./extraction/document.js";
@@ -74,6 +124,7 @@ export * from "./db/attempt-store.js";
 export * from "./db/access-keys.js";
 export * from "./db/content-cache.js";
 export * from "./model/tested-share.js";
+export * from "./model/topic-layer.js";
 export {
   chanceCorrect,
   expectedChanceCorrect,
@@ -85,14 +136,18 @@ export {
   updateAbilityWith,
   type QuestionParams,
 } from "./model/irt.js";
+export * from "./model/placement.js";
 export { Fsrs, InvalidFsrsWeightsError, recallOn, reviewFsrs, type Grade } from "./model/fsrs.js";
 export { selectNext, type Framing, type Selection } from "./selector/select.js";
 export * from "./selector/score.js";
 export { storedCourseItems } from "./selector/stored-items.js";
 export * from "./selector/practice-pick.js";
 export * from "./selector/pacing.js";
+export * from "./selector/stop-rule.js";
+export * from "./selector/planner.js";
+export * from "./selector/exams.js";
 
-export { openPractice, practiceSnapshot } from "./practice.js";
+export { openPractice, PHOTO_RESPONSE, practiceSnapshot } from "./practice.js";
 export { PracticeConflict } from "./db/practice-store.js";
 export {
   openChatStudy,

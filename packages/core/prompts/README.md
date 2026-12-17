@@ -8,6 +8,9 @@ The text of each question-generation prompt, one file per version, named
 |---|---|
 | `short-answer.v1.txt` | `generateShortAnswer`, and the worded check in a text lesson |
 | `text-lesson.v1.txt` | `generateTextLesson`, `prepareTextLesson` |
+| `worked-example.v1.txt` | `generateWorkedExample`, `prepareWorkedExample` (#99) |
+| `isomorph.v1.txt` | `generateIsomorph`, `prepareIsomorph` (#100) |
+| `style-examples.v1.txt` | Added after `short-answer.v1.txt` when `generateShortAnswer` gets past-paper style examples (#158) |
 
 To change a prompt, add the next version's file and point the caller at it.
 Keep the old file, so a stored question can be traced to the text that produced

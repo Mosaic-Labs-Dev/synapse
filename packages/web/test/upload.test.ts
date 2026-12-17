@@ -66,6 +66,11 @@ it("streams the whole upload and pauses for one confirmation before creating a r
   expect(page).toMatch(/input::file-selector-button\s*\{[^}]*background: var\(--ink\)/);
   expect(page).toMatch(/button:disabled,[^}]*background: var\(--ink-muted\)/);
   expect(page).toContain("does not search online for a syllabus");
+  // Each past paper gets its own timed-revision choice, with neither option preselected.
+  expect(page).toContain("Save for timed conditions");
+  expect(page).toContain("Allow direct practice");
+  expect(page).toContain("kept out of practice until you choose");
+  expect(page).not.toMatch(/radio\.checked = true/);
   expect(page).toContain('role="status"');
   const response = await submit(uploadData());
   expect(response.status).toBe(200);
@@ -85,6 +90,8 @@ it("streams the whole upload and pauses for one confirmation before creating a r
       expect(event.gaps).toEqual([]);
       expect((await review("wrong", event.choices)).status).toBe(409);
       event.choices[1].year = 2024;
+      expect(event.choices.every((c: object) => !("reservation" in c))).toBe(true);
+      event.choices[1].reservation = "timed";
       expect((await review(event.review, event.choices)).status).toBe(204);
       expect((await review(event.review, event.choices)).status).toBe(409);
     }
@@ -114,6 +121,10 @@ it("streams the whole upload and pauses for one confirmation before creating a r
   const path = join(dir, "dev.json");
   const saved = await readFile(path, "utf8");
   expect(JSON.parse(saved).extraction.papers[0].year).toBe(2024);
+  expect(JSON.parse(saved).extraction.files[1]).toMatchObject({
+    kind: "past-paper",
+    reservation: "timed",
+  });
 
   // Reopen the published file without the upload writer or a configured model.
   const reopened = createApp({

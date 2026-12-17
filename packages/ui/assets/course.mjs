@@ -228,6 +228,61 @@ export function mountCourse(root, host) {
     if (!sound.contains(event.target) && !event.target.closest(".mic")) play(false);
   });
 
+  // A photo of working for marked practice (#705), when the host can mark one.
+  // The photo is read only to send it with this answer; nothing keeps it.
+  const photoTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+  const photoButton = doc.createElement("button");
+  photoButton.type = "button";
+  photoButton.className = "mic photo";
+  photoButton.innerHTML =
+    '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg>';
+  photoButton.setAttribute("aria-label", "Answer with a photo of your working");
+  const photoPicker = doc.createElement("input");
+  photoPicker.type = "file";
+  photoPicker.accept = photoTypes.join(",");
+  photoPicker.hidden = true;
+  photoPicker.tabIndex = -1;
+  const photoStatus = doc.createElement("p");
+  photoStatus.className = "quiet photo-status";
+  photoStatus.hidden = true;
+  const photoName = doc.createElement("span");
+  const photoRemove = doc.createElement("button");
+  photoRemove.type = "button";
+  photoRemove.textContent = "Remove photo";
+  photoStatus.append(photoName, " ", photoRemove);
+  get("response").append(photoButton, photoPicker);
+  get("response").after(photoStatus);
+  function setPhoto(file) {
+    marked.photo = file ?? undefined;
+    photoPicker.value = "";
+    render();
+  }
+  listen(photoButton, "click", () => {
+    if (!answer.readOnly || marked.photo) photoPicker.click();
+  });
+  listen(photoPicker, "change", () => {
+    const file = photoPicker.files?.[0];
+    if (!file) return;
+    if (!photoTypes.includes(file.type)) {
+      message.textContent = "Choose a JPEG, PNG, GIF or WebP photo.";
+      return;
+    }
+    answer.value = "";
+    current.draft = "";
+    setPhoto(file);
+  });
+  listen(photoRemove, "click", () => {
+    setPhoto(undefined);
+    focus(photoButton);
+  });
+  async function photoData(file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return { mediaType: file.type, data: win.btoa(binary) };
+  }
+
   function startUpload() {
     get("intro").value = "";
     show("upload");
@@ -260,7 +315,9 @@ export function mountCourse(root, host) {
     }
     get("quote").closest("figure").hidden = current === marked && result?.score === 1;
     if (!result) return;
-    get("attempt").textContent = current.draft;
+    get("attempt").textContent = current.answeredWithPhoto
+      ? "Photo of your working"
+      : current.draft;
     if (current === marked) {
       const correct = result.score === 1;
       verdict.classList.toggle("correct", correct);
@@ -300,7 +357,13 @@ export function mountCourse(root, host) {
     else question.removeAttribute("aria-describedby");
     get("response").hidden = !writing;
     answer.value = draft ?? "";
-    answer.readOnly = !!busy || !!changed;
+    // Marking uses the photo alone, so typing waits until it is removed.
+    const withPhoto = current === marked && !!marked.photo;
+    answer.readOnly = !!busy || !!changed || withPhoto;
+    photoButton.hidden = !(current === marked && writing && host.markPhoto);
+    photoStatus.hidden = !(withPhoto && writing);
+    photoName.textContent = withPhoto ? "Photo attached: " + marked.photo.name + "." : "";
+    photoRemove.disabled = !!busy;
     showComparison(result);
     message.textContent = status ?? "";
     get("restart").hidden = !changed;
@@ -349,7 +412,8 @@ export function mountCourse(root, host) {
     if (session.busy || session.changed || session.mode === "end") return;
     stopListening();
     const submitting = session.mode === "write";
-    if (submitting && !answer.value.trim()) {
+    const photo = session === marked && submitting ? session.photo : undefined;
+    if (submitting && !photo && !answer.value.trim()) {
       message.textContent = "Try an answer first.";
       focus(answer);
       return;
@@ -372,10 +436,13 @@ export function mountCourse(root, host) {
       let result;
       if (grading && submitting) {
         // Repeating the same submission after a lost reply preserves its original timing.
-        if (session.submitted?.answer !== draft) {
-          session.submitted = { answer: draft, elapsed: session.elapsed };
+        const sent = photo ? photo : draft;
+        if (session.submitted?.answer !== sent) {
+          session.submitted = { answer: sent, elapsed: session.elapsed };
         }
-        result = await host.mark(token, draft, session.submitted.elapsed);
+        result = photo
+          ? await host.markPhoto(token, await photoData(photo), session.submitted.elapsed)
+          : await host.mark(token, draft, session.submitted.elapsed);
       } else if (grading) {
         result = await host.practice();
       } else {
@@ -388,8 +455,15 @@ export function mountCourse(root, host) {
         session.status = submitting
           ? "Course changed. Copy your answer before reopening."
           : "Course changed. Reopen to continue.";
+      } else if (submitting && result.unsupported) {
+        // Nothing was marked or saved: keep the question open for a typed answer.
+        session.photo = undefined;
+        session.submitted = undefined;
+        session.status = result.unsupported;
       } else if (submitting) {
         session.result = result;
+        session.answeredWithPhoto = !!photo;
+        session.photo = undefined;
         session.mode = "read";
       } else if (result.done) {
         session.mode = !grading && token ? "review" : "end";
@@ -402,6 +476,8 @@ export function mountCourse(root, host) {
           session.lesson =
           session.token =
           session.draft =
+          session.photo =
+          session.answeredWithPhoto =
           session.result =
           session.submitted =
             undefined;
@@ -412,6 +488,8 @@ export function mountCourse(root, host) {
         session.lesson = typeof result.lesson === "string" ? result.lesson : undefined;
         session.token = result.token;
         session.draft = "";
+        session.photo = undefined;
+        session.answeredWithPhoto = false;
         session.result = undefined;
         session.submitted = undefined;
         session.elapsed = 0;

@@ -40,6 +40,10 @@ export const PaperStructure = z.object({
               text: z.string().min(1),
               /** Marks printed on the part, or null if none are printed. */
               marks: z.number().nonnegative().nullable(),
+              /** The part's first and last words exactly as printed, to find its full
+               * wording in the page text (#402). Older replies have neither. */
+              starts: z.string().nullable().optional(),
+              ends: z.string().nullable().optional(),
             }),
           )
           .min(1),
@@ -57,6 +61,13 @@ export interface PaperPart {
   text: string;
   /** Share of the whole paper this part is worth, when its question is answered. */
   share: number;
+  /** Marks printed on the part, or null when none are printed (#402). */
+  marks?: number | null;
+  /**
+   * The part's full wording, cut from the paper's own page text, or null when it
+   * could not be found there exactly. Never a model's rewording (#402).
+   */
+  fullText?: string | null;
 }
 
 export interface PaperSection {
@@ -91,11 +102,13 @@ then every question with its parts. For each question give "share": the fraction
 it is worth when answered, from the rubric (for example "answer 4 questions, equally weighted" gives
 0.25 each; "answer all, equal marks" over 4 questions also gives 0.25). For each part, give its label,
 a short version of what it asks, and the marks printed on it, or null if none are printed.
+Also give "starts" and "ends": the first few words and the last few words of the part, copied
+exactly as printed (same spelling, symbols and punctuation), or null if you cannot copy them exactly.
 List only the lowest level of parts: if part (c) has sub-parts (i), (ii), list "c(i)" and "c(ii)",
 not "c" as well. Give labels without brackets, such as "a" or "c(ii)".
 Reply with only a JSON object:
 {"sections": [{"name": string, "choose": number or null, "questionNumbers": [string]}],
- "questions": [{"number": string, "share": number, "parts": [{"label": string, "text": string, "marks": number or null}]}]}`;
+ "questions": [{"number": string, "share": number, "parts": [{"label": string, "text": string, "marks": number or null, "starts": string or null, "ends": string or null}]}]}`;
 
 export const PaperTagging = z.object({
   parts: z.array(
@@ -131,9 +144,57 @@ export function partsFrom(structure: Structure): PaperPart[] {
       question: q.number,
       label: clean(p.label),
       text: p.text,
+      marks: p.marks,
       // Printed marks split the question's share; with none printed, parts share it equally.
       share: allPrinted && total > 0 ? (q.share * p.marks!) / total : q.share / q.parts.length,
     }));
+  });
+}
+
+/** Whitespace-collapsed text, with each character's index in the original. */
+function collapsed(text: string) {
+  let out = "";
+  const at: number[] = [];
+  let space = false;
+  for (let i = 0; i < text.length; i++) {
+    if (/\s/u.test(text[i]!)) {
+      space = out.length > 0;
+      continue;
+    }
+    if (space) {
+      out += " ";
+      at.push(i);
+      space = false;
+    }
+    out += text[i];
+    at.push(i);
+  }
+  return { out, at };
+}
+
+/**
+ * Cuts each part's full wording from the page text, between its printed first
+ * and last words (#402). Parts are found in order, each after the one before.
+ * A part whose words aren't found exactly gets null: the text is never guessed
+ * or taken from the model. Exported for testing.
+ */
+export function fullTexts(
+  pageText: string,
+  spans: { starts?: string | null; ends?: string | null }[],
+): (string | null)[] {
+  const page = collapsed(pageText);
+  let cursor = 0;
+  return spans.map(({ starts, ends }) => {
+    const first = collapsed(starts ?? "").out;
+    const last = collapsed(ends ?? "").out;
+    if (!first || !last) return null;
+    const start = page.out.indexOf(first, cursor);
+    if (start < 0) return null;
+    const end = page.out.indexOf(last, start);
+    if (end < 0) return null;
+    const stop = end + last.length;
+    cursor = stop;
+    return pageText.slice(page.at[start]!, page.at[stop - 1]! + 1);
   });
 }
 
@@ -165,7 +226,12 @@ export async function readPastPaper(
     },
     PaperStructure,
   );
-  const parts = partsFrom(structure);
+  // Keep the source wording next to the short ask, cut from the pages themselves.
+  const wording = fullTexts(
+    paper.pages.join("\n"),
+    structure.questions.flatMap((q) => q.parts),
+  );
+  const parts = partsFrom(structure).map((part, i) => ({ ...part, fullText: wording[i] ?? null }));
 
   const itemList = items.map((i) => `${i.id} | ${i.label} | ${i.subtopic ?? ""}`).join("\n");
   const partList = parts.map((p) => `${p.id}: ${p.text}`).join("\n");

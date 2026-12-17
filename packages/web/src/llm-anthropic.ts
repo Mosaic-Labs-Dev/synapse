@@ -2,13 +2,24 @@
 // The student's own key pays (ADR-0016).
 
 import Anthropic from "@anthropic-ai/sdk";
-import type { LlmClient, LlmRequest, LlmResponse } from "@vanilla/core";
+import {
+  UnsupportedInputError,
+  type LlmClient,
+  type LlmRequest,
+  type LlmResponse,
+} from "@vanilla/core";
 
 /** Used when VANILLA_MODEL is not set. */
 export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
 
 export class AnthropicLlm implements LlmClient {
   private readonly client: Anthropic;
+  /**
+   * Images are sent as base64 blocks (#721). Which models accept them isn't
+   * listed here: a model that refuses an image surfaces as UnsupportedInputError,
+   * and photo marking then awards no mark.
+   */
+  readonly supportsImages = true;
 
   constructor(
     apiKey: string,
@@ -19,13 +30,41 @@ export class AnthropicLlm implements LlmClient {
 
   async complete(request: LlmRequest): Promise<LlmResponse> {
     // The SDK requires streaming for the existing lecture and paper budgets.
+    const hasImages = request.messages.some((m) => m.images?.length);
     const stream = this.client.messages.stream({
       model: this.model,
       max_tokens: request.maxTokens ?? 16000,
       ...(request.system ? { system: request.system } : {}),
-      messages: request.messages,
+      // Messages without images are sent exactly as before.
+      messages: request.messages.map(({ role, content, images }) =>
+        images?.length
+          ? {
+              role,
+              content: [
+                ...images.map((image) => ({
+                  type: "image" as const,
+                  source: {
+                    type: "base64" as const,
+                    media_type: image.mediaType,
+                    data: image.data,
+                  },
+                })),
+                { type: "text" as const, text: content },
+              ],
+            }
+          : { role, content },
+      ),
     });
-    const response = await stream.finalMessage();
+    let response;
+    try {
+      response = await stream.finalMessage();
+    } catch (error) {
+      // A rejected request that carried an image: report it without the provider's text.
+      if (hasImages && error instanceof Anthropic.BadRequestError) {
+        throw new UnsupportedInputError("The model did not accept the image.");
+      }
+      throw error;
+    }
     if (response.stop_reason === "refusal") {
       throw new Error("The model declined this request.");
     }

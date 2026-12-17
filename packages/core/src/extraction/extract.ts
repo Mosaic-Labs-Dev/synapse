@@ -21,6 +21,12 @@ const FileChoice = z.strictObject({
   kind: DocumentKind,
   number: z.number().int().nullable(),
   year: z.number().int().nullable(),
+  /**
+   * The student's choice for a past paper (ADR-0044): saved for timed conditions,
+   * or direct practice allowed. Absent or null means not chosen yet, and the
+   * paper is withheld from practice. Never preselected (C30).
+   */
+  reservation: z.enum(["timed", "practice"]).nullable().optional(),
 });
 export type FileChoice = z.infer<typeof FileChoice>;
 
@@ -130,7 +136,7 @@ export async function extractMap(
     number,
     year,
   }));
-  const files = options.confirmFiles
+  const files: FileChoice[] = options.confirmFiles
     ? FileChoice.array()
         .length(documents.length)
         .parse(await options.confirmFiles(choices, findGaps(classified)))
@@ -146,6 +152,9 @@ export async function extractMap(
   });
   if (!lectures.length) throw new CourseInputError("Include at least one lecture.");
   if (selected("syllabus").length > 1) throw new CourseInputError("Select only one syllabus.");
+  if (files.some((file) => file.kind !== "past-paper" && file.reservation)) {
+    throw new CourseInputError("Only a past paper can be saved for timed conditions.");
+  }
   if (selected("past-paper").some((paper) => paper.year === null)) {
     throw new CourseInputError("Supply an exam year for each past paper.");
   }

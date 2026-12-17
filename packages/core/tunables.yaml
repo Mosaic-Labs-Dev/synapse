@@ -29,7 +29,7 @@ B1:
 
 B2:
   name: Topic layer pull
-  description: How strongly the topic layer pulls item abilities in the same topic together.
+  description: How strongly the topic layer pulls item abilities in the same topic together. The starting uncertainty of a topic's level, in logits at C13 = 1; each item's ability is that level plus an item effect with SD B1. Unset or 0 means no topic layer (packages/core/src/model/topic-layer.ts).
   group: B
   type: number
   min: 0
@@ -105,7 +105,7 @@ C2:
 
 C6:
   name: Placement test length
-  description: Number of questions in the placement test.
+  description: Number of questions in the placement test. The placement test stops at the lower end (decision review #714).
   group: C
   type: range
   integer: true
@@ -226,6 +226,15 @@ C88:
   min: 1
   value: 20
 
+C107:
+  name: Past-paper style examples per generated question
+  description: How many past-paper parts the generator gets as style examples (#158, ADR-0044). Only parts of papers the student allowed for direct practice, with reuse permitted and links resolved, are eligible. No source sets the count; TBD.
+  group: C
+  type: number
+  integer: true
+  min: 0
+  value: null
+
 C67:
   name: Topic clustering resolution
   description: Louvain resolution when building a syllabus from the items (ADR-0050 step 1, no syllabus uploaded). Higher gives more, smaller topics; lower gives fewer, larger ones. 1 is the standard modularity setting.
@@ -304,6 +313,14 @@ C44:
   type: number
   min: 1
   value: 90
+
+C45:
+  name: Default importance of each exam
+  description: v_e, how much an exam counts when the student has several (ADR-0056). Every exam starts at this value and the student can change it, for example to each exam's share of the final grade. A value choice for the student, not something data can learn.
+  group: C
+  type: number
+  min: 0
+  value: 1
 
 B22:
   name: Learning-gain multiplier on delta per question format
@@ -420,6 +437,24 @@ C52:
   length: 2
   min: 0
   value: [25, 5]
+
+C50:
+  name: When an answer counts as disengaged
+  description: Absolute z of log response time against the student's own baseline, then local accuracy below which the answer counts as disengaged (Chen et al. 2021). Used by the session stop rule (ADR-0054, ADR-0060).
+  group: C
+  type: number-list
+  length: 2
+  min: 0
+  value: [3, 0.5]
+
+C51:
+  name: Window for accuracy and speed drift within a session
+  description: Number of latest answers the stop rule reads fatigue from (ADR-0060). Guess; tune in the simulator with a tiring student.
+  group: C
+  type: number
+  integer: true
+  min: 1
+  value: 5
 
 C60:
   name: Default study-time ramp before an exam

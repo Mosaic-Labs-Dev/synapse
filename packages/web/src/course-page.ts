@@ -97,6 +97,9 @@ export function coursePage(
                   practice: () => post("practice", { consent: true }),
                   mark: (token, answer, responseTimeMs) =>
                     post("mark", { consent: true, token, answer, responseTimeMs }),
+                  // The photo goes to the student's own model for marking only (#705).
+                  markPhoto: (token, photo, responseTimeMs) =>
+                    post("mark", { consent: true, token, answer: "", responseTimeMs, photo }),
                 }
               : {}),
             compare: (token, answer) => post("compare", { token, answer }),

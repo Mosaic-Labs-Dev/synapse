@@ -153,7 +153,8 @@ export function updateAbilityWith(prior: Ability, q: QuestionParams, score: numb
  * marks earned, from 0 to 1. For a question on several items, call this once
  * per rubric part with that part's score.
  *
- * The topic layer (B2) is not here yet: #59.
+ * This is the item's direct estimate. Sharing between items through the
+ * topic layer (B2) and prerequisites (C1) is `sharedAbilities` (#59).
  */
 export function updateAbility(
   prior: Ability,
