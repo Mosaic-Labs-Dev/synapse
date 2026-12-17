@@ -33,6 +33,17 @@ export {
   type ShortAnswerOptions,
 } from "./questions/short-answer.js";
 export {
+  fadeWorkedExample,
+  generateWorkedExample,
+  prepareWorkedExample,
+  visibleFadedExample,
+  WORKED_EXAMPLE_PROMPTS,
+  WorkedExample,
+  WorkedStep,
+  type FadedStep,
+  type FadedWorkedExample,
+} from "./questions/worked-example.js";
+export {
   checkIsomorph,
   generateIsomorph,
   isomorphSource,
