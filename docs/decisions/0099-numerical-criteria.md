@@ -5,7 +5,7 @@
 - **Deciders:** vishnu72-dev
 - **Supersedes:** None
 - **Superseded by:** None
-- **Parameters:** [C71](../parameters.md#c71)
+- **Parameters:** [C71](../parameters.md#c71), [A34](../parameters.md#a34), [A35](../parameters.md#a35)
 
 ## Context
 
@@ -35,6 +35,10 @@ A numerical question is a `free-text` question with `answerType: "numerical"`, v
 | `unit` | `none` for a bare number, or `required` or `optional` with the unit symbol, the other units accepted with an exact factor each, and whether SI prefixes on the symbol are accepted |
 
 There is no global tolerance field. A part without a rule is valid in the spec, but [`hasNumericalRules`](../../packages/core/src/queue/numerical.ts) then reports that code may not mark the question. A rule marks its part as a whole: a scheme that splits one part's credit (for example a cap just outside a range) needs separate items or the model marker.
+
+### How code marks it
+
+[`markNumerical`](../../packages/core/src/marking/numerical.ts) ([#161](https://github.com/Mosaic-Labs-Dev/vanilla/issues/161)) reads the learner's number and unit, converts by the rule's declared factors or, when the rule allows them, exact SI prefixes ([A34](../parameters.md#a34)), and compares exactly with the value or interval. Precision is read in the rule's unit; only a power-of-ten conversion keeps it readable. Each part scores 1 or 0 with marking confidence 1 ([A35](../parameters.md#a35)). It returns `not-auto-markable`, with no score, when any part has no rule, the number or unit cannot be read against the rule, or the written significant figures are ambiguous (such as `1200`). The caller then uses the model marker. `acceptSiPrefixes` suits SI unit symbols only: a symbol such as `min` could be read as a prefix on another unit.
 
 ## Alternatives considered
 

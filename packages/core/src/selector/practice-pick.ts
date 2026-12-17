@@ -8,6 +8,7 @@ import { sharedAbilities } from "../model/topic-layer.js";
 import type { Tunables } from "../tunables/tunables.js";
 import {
   DEFAULT_OPTIONS,
+  MARKED_PRACTICE_FORMATS,
   scoreCandidates,
   settingsFromTunables,
   type Candidate,
@@ -201,6 +202,9 @@ export function pickPracticeItem(input: PracticePickInput): Candidate | undefine
     focus: { gain: 1, accuracy: 1 },
     settings: settingsFromTunables(input.tunables),
     options: DEFAULT_OPTIONS,
+    // Rank only what practice can show, so an item is not raised by a video
+    // or drawing format it never gets (#171).
+    formats: MARKED_PRACTICE_FORMATS,
     random: input.random ?? Math.random,
   };
   const candidates = scoreCandidates(ctx);

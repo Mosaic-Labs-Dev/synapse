@@ -150,3 +150,25 @@ it("shifts an untested item's estimate from a tested prerequisite once C1 is set
   };
   expect(chance(tunables)).toBeGreaterThan(chance(defaults));
 });
+
+it("ranks items only over the formats marked practice can show", async () => {
+  const tunables = await loadTunables();
+  const entries: SelectionLogEntry[] = [];
+  const pick = pickPracticeItem({
+    items,
+    edges: [],
+    history: [turn("area", 0.5)],
+    tunables,
+    now,
+    random: atMean,
+    log: (entry) => entries.push(entry),
+  });
+  const candidates = entries[0]!.candidates;
+  // One candidate per item: no video, drawing or worked-example pairs.
+  expect(candidates).toHaveLength(items.length);
+  for (const c of candidates) {
+    expect(c.questionFormat).toBe("worded");
+    expect(c.lessonFormat === undefined || c.lessonFormat === "text").toBe(true);
+  }
+  expect(pick).toEqual(candidates[0]);
+});
