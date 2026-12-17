@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { FakeLlm, itemSharesFrom, partsFrom, readPastPaper, type Item } from "../src/index.js";
+import {
+  FakeLlm,
+  itemSharesFrom,
+  PAPER_GUESS_SYSTEM,
+  partsFrom,
+  readPastPaper,
+  type Item,
+} from "../src/index.js";
 
 // Synthetic text only.
 const question = (
@@ -105,6 +112,59 @@ describe("readPastPaper", () => {
     { id: "rms", label: "RMS" },
   ];
 
+  const twoParts = () =>
+    JSON.stringify({
+      sections: [{ name: "A", choose: null, questionNumbers: ["1"] }],
+      questions: [
+        question("1", 1, [
+          { label: "a", marks: 10 },
+          { label: "b", marks: 10 },
+        ]),
+      ],
+    });
+
+  it("guesses one item for an untagged part and marks it as a guess (#539)", async () => {
+    const llm = new FakeLlm([
+      twoParts(),
+      JSON.stringify({
+        parts: [
+          { partId: "Q1(a)", primary: ["rms"], secondary: [] },
+          { partId: "Q1(b)", primary: ["nope"], secondary: ["diode"] },
+        ],
+      }),
+      JSON.stringify({ parts: [{ partId: "Q1(b)", itemId: "diode" }] }),
+    ]);
+    const result = await readPastPaper(llm, { name: "2024.pdf", pages: ["Q1"] }, 2024, items);
+    expect(llm.requests[2]!.system).toBe(PAPER_GUESS_SYSTEM);
+    // Only the untagged part is sent for a guess.
+    expect(llm.requests[2]!.messages[0]!.content).toMatch(/Q1\(b\)/);
+    expect(llm.requests[2]!.messages[0]!.content).not.toMatch(/Q1\(a\)/);
+    expect(result.tags[1]).toEqual({
+      partId: "Q1(b)",
+      primary: ["diode"],
+      secondary: [],
+      guessed: true,
+    });
+    expect(result.unmapped).toEqual([]);
+    expect(result.rejectedTags).toEqual([{ partId: "Q1(b)", itemId: "nope" }]);
+    expect(result.itemShares).toEqual({ rms: 0.5, diode: 0.5 });
+  });
+
+  it("asks for no guess when every part is tagged", async () => {
+    const llm = new FakeLlm([
+      twoParts(),
+      JSON.stringify({
+        parts: [
+          { partId: "Q1(a)", primary: ["rms"], secondary: [] },
+          { partId: "Q1(b)", primary: ["diode"], secondary: [] },
+        ],
+      }),
+    ]);
+    const result = await readPastPaper(llm, { name: "2024.pdf", pages: ["Q1"] }, 2024, items);
+    expect(llm.requests).toHaveLength(2);
+    expect(result.tags.some((t) => t.guessed)).toBe(false);
+  });
+
   it("reads the structure, tags parts, drops unknown items and flags unmapped parts", async () => {
     const llm = new FakeLlm([
       JSON.stringify({
@@ -122,10 +182,15 @@ describe("readPastPaper", () => {
           { partId: "Q1(b)", primary: [], secondary: [] },
         ],
       }),
+      // A guess naming an unknown item is dropped: the part stays a gap.
+      JSON.stringify({ parts: [{ partId: "Q1(b)", itemId: "made-up" }] }),
     ]);
     const result = await readPastPaper(llm, { name: "2024.pdf", pages: ["Q1"] }, 2024, items);
     expect(result.tags[0]).toEqual({ partId: "Q1(a)", primary: ["rms"], secondary: ["diode"] });
-    expect(result.rejectedTags).toEqual([{ partId: "Q1(a)", itemId: "nope" }]);
+    expect(result.rejectedTags).toEqual([
+      { partId: "Q1(a)", itemId: "nope" },
+      { partId: "Q1(b)", itemId: "made-up" },
+    ]);
     expect(result.unmapped).toEqual(["Q1(b)"]);
     expect(result.itemShares).toEqual({ rms: 0.5 });
   });

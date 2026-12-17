@@ -63,13 +63,15 @@ const paper = z.object({
   tags: z.array(
     z.object({
       partId: z.string(),
-      primary: z.array(ItemId).nonempty(),
+      primary: z.array(ItemId),
       secondary: z.array(ItemId),
+      guessed: z.boolean().optional(),
     }),
   ),
-  // Only publish complete papers (A6). Keep the existing PaperResult shape.
-  unmapped: z.array(z.string()).length(0),
-  rejectedTags: z.array(z.object({ partId: z.string(), itemId: ItemId })).length(0),
+  // Incomplete tags never block the upload (#539): a part with no primary item
+  // is saved as a gap, and dropped tags are reported, not stored.
+  unmapped: z.array(z.string()),
+  rejectedTags: z.array(z.object({ partId: z.string(), itemId: z.string() })),
   itemShares: PaperShares,
 });
 
@@ -116,6 +118,11 @@ export function checkedMapData(input: unknown): MapData {
     ) {
       throw new Error("Expected one tag list per part in extraction order");
     }
+    if (p.tags.some((t) => t.guessed && t.primary.length !== 1))
+      throw new Error("A guessed tag names exactly one primary item");
+    const gaps = p.tags.filter((t) => t.primary.length === 0).map((t) => t.partId);
+    if (gaps.length !== p.unmapped.length || gaps.some((id, i) => p.unmapped[i] !== id))
+      throw new Error("Expected the parts without a primary item as unmapped");
     // A calculator and its saved output can both omit the same key (#293).
     // Derive the required IDs independently from the primary tags.
     const primary = new Set(p.tags.flatMap((t) => t.primary));

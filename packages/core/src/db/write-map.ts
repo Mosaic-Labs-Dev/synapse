@@ -97,7 +97,7 @@ export function writeMap(db: DatabaseSync, learner: string, data: MapData): void
   const paper = writer("papers", "position, file_name, sections");
   const part = writer(
     "paper_parts",
-    "file_name, part_key, position, question, label, body, share, printed_marks, full_text",
+    "file_name, part_key, position, question, label, body, share, printed_marks, full_text, primary_guessed",
   );
   const tag = writer("paper_part_items", "file_name, part_key, item_key, is_primary, position");
   data.papers.forEach((p, i) => {
@@ -113,6 +113,7 @@ export function writeMap(db: DatabaseSync, learner: string, data: MapData): void
         v.share,
         v.marks ?? null,
         v.fullText ?? null,
+        p.tags[j]!.guessed ? 1 : 0,
       ),
     );
     for (const t of p.tags) {

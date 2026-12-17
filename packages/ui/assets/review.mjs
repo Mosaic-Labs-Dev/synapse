@@ -21,9 +21,11 @@ const reservations = {
 
 /**
  * @param rows the element that holds the review's fields; its children are replaced
- * @param event `{ choices, gaps }` to confirm how files were sorted, or `{ topics }`
- *   to confirm an inferred syllabus
- * @returns `{ title, read }`: `read()` gives the corrected choices, or `true`
+ * @param event `{ choices, gaps }` to confirm how files were sorted, `{ topics }`
+ *   to confirm an inferred syllabus, or `{ guesses, items }` to check the items
+ *   the model guessed for past-paper parts it could not tag (#539)
+ * @returns `{ title, read }`: `read()` gives the corrected choices, one item ID
+ *   (or null for no item) per guess, or `true`
  */
 export function renderReview(rows, event) {
   const doc = rows.ownerDocument;
@@ -98,6 +100,37 @@ export function renderReview(rows, event) {
     });
   }
 
+  // #539: each guess starts on the model's item. The student keeps it, picks
+  // another item, or picks no item, which leaves the part out of the marks.
+  function guessRow(guess) {
+    const box = doc.createElement("fieldset");
+    rows.append(box);
+    addText(box, "legend", guess.fileName + " " + guess.partId);
+    addText(box, "p", guess.text);
+    const item = doc.createElement("select");
+    for (const { id, label } of [{ id: "", label: "No item fits" }, ...event.items]) {
+      const option = doc.createElement("option");
+      option.value = id;
+      option.textContent = label;
+      item.append(option);
+    }
+    item.value = guess.itemId;
+    addText(box, "label", "Topic (guessed) ").append(item);
+    return () => item.value || null;
+  }
+
+  if (event.guesses) {
+    addText(
+      rows,
+      "p",
+      "These exam parts matched no topic, so a topic was guessed for each. Check them.",
+    );
+    const answers = event.guesses.map(guessRow);
+    return {
+      title: "Check the guessed exam topics",
+      read: () => answers.map((read) => read()),
+    };
+  }
   const edits = event.choices?.map(fileRow);
   if (event.topics)
     addText(rows, "p", "These topics come from your lectures. No online syllabus search was run.");
