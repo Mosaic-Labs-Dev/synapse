@@ -77,7 +77,34 @@ const client = html`<script type="module">
     parent.append(el);
     return el;
   }
+  // ADR-0044: ask about each past paper, with neither choice preselected (C30).
+  // A paper left unanswered is kept out of practice until the student chooses.
+  const reservations = {
+    timed: "Save for timed conditions",
+    practice: "Allow direct practice",
+  };
+  let rowCount = 0;
+  function reservationChoice(box, current) {
+    const group = document.createElement("fieldset");
+    group.className = "reservation";
+    addText(group, "legend", "Timed revision");
+    const name = "reservation-" + rowCount;
+    const radios = Object.entries(reservations).map(([value, label]) => {
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = name;
+      radio.value = value;
+      radio.checked = current === value;
+      addText(group, "label", "").append(radio, " " + label);
+      return radio;
+    });
+    addText(group, "p", "Not chosen yet: kept out of practice until you choose.").className =
+      "quiet";
+    box.append(group);
+    return { group, value: () => radios.find((r) => r.checked)?.value ?? null };
+  }
   function fileRow(file) {
+    rowCount += 1;
     const box = document.createElement("fieldset");
     get("rows").append(box);
     addText(box, "legend", file.fileName);
@@ -88,10 +115,12 @@ const client = html`<script type="module">
     const detail = addText(box, "label", "");
     const input = document.createElement("input");
     input.type = "number";
+    const reservation = reservationChoice(box, file.reservation ?? null);
     function update() {
       const paper = kind.value === "past-paper";
       const lecture = kind.value === "lecture";
       detail.hidden = !paper && !lecture;
+      reservation.group.hidden = !paper;
       detail.textContent = paper ? "Exam year " : "Lecture number ";
       detail.append(input);
       input.required = paper;
@@ -109,6 +138,7 @@ const client = html`<script type="module">
       kind: kind.value,
       year: kind.value === "past-paper" ? input.valueAsNumber : null,
       number: kind.value === "lecture" && input.value ? input.valueAsNumber : null,
+      reservation: kind.value === "past-paper" ? reservation.value() : null,
     });
   }
 

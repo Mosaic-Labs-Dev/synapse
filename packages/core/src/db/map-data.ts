@@ -8,6 +8,8 @@ import { CourseMap, Item, ItemId } from "../map/types.js";
 const fileName = z.string().min(1);
 const sourceFile = Classification.pick({ kind: true, number: true, year: true }).extend({
   fileName,
+  /** Past papers only (ADR-0044). Absent or null: not chosen yet. */
+  reservation: z.enum(["timed", "practice"]).nullable().optional(),
 });
 const syllabus = SyllabusContent.extend({
   source: z.enum(["uploaded", "inferred", "found-online"]),
@@ -100,6 +102,8 @@ export function checkedMapData(input: unknown): MapData {
       throw new Error("Expected the original merged item and a distinct survivor");
     }
   }
+  if (files.some((f) => f.kind !== "past-paper" && f.reservation))
+    throw new Error("Only a past paper can be saved for timed conditions");
   if (files.filter((f) => f.kind === "past-paper").length !== papers.length)
     throw new Error("Expected the selected past papers");
   for (const p of papers) {

@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   checkLinks,
   classifyDocument,
+  emptyMap,
+  extractMap,
   extractLectureItems,
   fullTexts,
   loadTunables,
@@ -152,5 +154,41 @@ describe("timed-conditions choice", () => {
     expect(() => other.setPaperReservation("Exam.pdf", "practice")).toThrow(/No course/);
     expect(other.paperParts()).toEqual([]);
     expect(store.paperParts()[0]!.reservation).toBeNull();
+  });
+});
+
+describe("choice made at upload", () => {
+  it("stores a choice confirmed with the files and reads it back", async () => {
+    const db = openDatabase(":memory:");
+    const store = new MapStore(db, new TutorLog(db).localLearner());
+    const data = await course();
+    const paper = data.files.findIndex((f) => f.kind === "past-paper");
+    data.files[paper] = { ...data.files[paper]!, reservation: "practice" };
+    await store.save(data);
+    expect(store.paperParts()[0]!.reservation).toBe("practice");
+    expect(store.reservedPaperParts()).toEqual([]);
+    expect(store.read()!.files[paper]!.reservation).toBe("practice");
+    expect(store.read()!.files.filter((f) => "reservation" in f)).toHaveLength(1);
+  });
+
+  it("refuses a choice on a file that isn't a past paper", async () => {
+    const db = openDatabase(":memory:");
+    const store = new MapStore(db, new TutorLog(db).localLearner());
+    const data = await course();
+    const lecture = data.files.findIndex((f) => f.kind === "lecture");
+    data.files[lecture] = { ...data.files[lecture]!, reservation: "timed" };
+    await expect(store.save(data)).rejects.toThrow(/Only a past paper/);
+  });
+
+  it("is refused by extraction on a file that isn't a past paper", async () => {
+    const { documents, llm } = geometryCourse();
+    await expect(
+      extractMap(llm, documents, emptyMap(), {
+        tunables: await loadTunables(),
+        confirmFiles: async (choices) =>
+          choices.map((c) => (c.kind === "lecture" ? { ...c, reservation: "timed" } : c)),
+        save: async () => {},
+      }),
+    ).rejects.toThrow(/Only a past paper/);
   });
 });
