@@ -15,6 +15,7 @@
     "@modelcontextprotocol/server": "^2.5.0",
     "@synapse/core": "^0.0.0",
     "@synapse/ui": "^0.0.0",
+    "unpdf": "^3.1.0",
     "zod": "^4.6.7"
   }
 }

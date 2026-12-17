@@ -76,3 +76,10 @@ export {
   type ChatOutcome,
   type TopicProgress,
 } from "./chat-study.js";
+export {
+  buildCoursePass,
+  CourseBuildReplies,
+  requestId,
+  type BuildPass,
+  type PendingRequest,
+} from "./extraction/chat-build.js";
