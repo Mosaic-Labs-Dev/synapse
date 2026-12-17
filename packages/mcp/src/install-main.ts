@@ -6,12 +6,12 @@
 // Options:
 //   --name <name>       server name in the client (default "synapse")
 //   --data-dir <path>   where the server keeps the student's data
-//                       (default packages/mcp/.data, the same as `npm run dev:mcp`)
+//                       (default .data, the same as `npm run dev:mcp`)
 //   --config <path>     Claude Desktop settings file, if not in the usual place
 //   --dry-run           print what would change and change nothing
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { statSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
@@ -54,8 +54,8 @@ if (client === "claude-code") {
   } else {
     try {
       execFileSync("claude", args, { stdio: "inherit" });
-    } catch {
-      console.error("Couldn't run `claude`. Is Claude Code installed and on your PATH?");
+    } catch (error) {
+      console.error((error as Error).message);
       process.exit(1);
     }
     console.log(
@@ -76,12 +76,18 @@ if (client === "claude-code") {
   if (dryRun) {
     console.log(`Would write ${path}:\n${text}`);
   } else {
-    if (existing !== undefined) writeFileSync(`${path}.bak`, existing);
+    if (existing !== undefined) {
+      try {
+        writeFileSync(path + ".bak", existing, { flag: "wx", mode: statSync(path).mode & 0o777 });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+    }
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, text);
     console.log(
       `${replaced ? "Replaced" : "Added"} "${values.name}" in ${path}` +
-        (existing !== undefined ? ` (previous file kept as ${path}.bak)` : "") +
+        (existing !== undefined ? ` (original backup at ${path}.bak)` : "") +
         ". Quit and reopen Claude Desktop to load it.",
     );
   }

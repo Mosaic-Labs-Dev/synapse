@@ -1,5 +1,5 @@
-import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { spawn, execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -19,7 +19,7 @@ describe("serverEntry", () => {
       type: "stdio",
       command: "/usr/bin/node",
       args: [join("/repo/packages/mcp", "dist", "main.js"), "--stdio"],
-      env: { SYNAPSE_DATA_DIR: join("/repo/packages/mcp", ".data") },
+      env: { SYNAPSE_DATA_DIR: join("/repo", ".data") },
     });
   });
 
@@ -40,7 +40,7 @@ describe("desktopConfigPath", () => {
   });
 
   it("refuses platforms Claude Desktop doesn't run on", () => {
-    expect(() => desktopConfigPath("linux", "/home/s", undefined)).toThrow(/macOS and Windows/);
+    expect(() => desktopConfigPath("freebsd", "/home/s", undefined)).toThrow(/--config/);
     expect(() => desktopConfigPath("win32", "C:/Users/s", undefined)).toThrow(/APPDATA/);
   });
 });
@@ -140,4 +140,32 @@ describe("the installed command", () => {
     );
     expect(tools).toContain("synapse_status");
   }, 30_000);
+});
+
+it("locates the Linux desktop settings", () => {
+  expect(desktopConfigPath("linux", "/home/s", undefined)).toBe(
+    join("/home/s", ".config", "Claude", "claude_desktop_config.json"),
+  );
+});
+
+it("keeps the original desktop settings and permissions across installs", () => {
+  const dir = mkdtempSync(join(tmpdir(), "synapse-settings-"));
+  const path = join(dir, "settings.json");
+  const original = '{"theme":"dark"}';
+  writeFileSync(path, original, { mode: 0o600 });
+  const install = () =>
+    execFileSync(process.execPath, [
+      "--import",
+      "tsx",
+      join(PACKAGE_DIR, "src", "install-main.ts"),
+      "--client",
+      "claude-desktop",
+      "--config",
+      path,
+    ]);
+  install();
+  install();
+  expect(readFileSync(path + ".bak", "utf8")).toBe(original);
+  expect(statSync(path + ".bak").mode).toBe(statSync(path).mode);
+  expect(JSON.parse(readFileSync(path, "utf8")).mcpServers.synapse).toBeDefined();
 });

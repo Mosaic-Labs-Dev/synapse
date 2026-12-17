@@ -29,7 +29,7 @@ export const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), ".."
 export function serverEntry({
   node = process.execPath,
   packageDir = PACKAGE_DIR,
-  dataDir = join(packageDir, ".data"),
+  dataDir = resolve(packageDir, "..", "..", ".data"),
 }: { node?: string; packageDir?: string; dataDir?: string } = {}): ServerEntry {
   return {
     type: "stdio",
@@ -42,13 +42,13 @@ export function serverEntry({
 /**
  * Where Claude Desktop keeps its MCP settings. Paths from
  * https://modelcontextprotocol.io/docs/develop/connect-local-servers
- * (Claude Desktop runs on macOS and Windows only).
  */
 export function desktopConfigPath(
   platform: NodeJS.Platform,
   home: string,
   appData: string | undefined,
 ): string {
+  if (platform === "linux") return join(home, ".config", "Claude", "claude_desktop_config.json");
   if (platform === "darwin") {
     return join(home, "Library", "Application Support", "Claude", "claude_desktop_config.json");
   }
@@ -58,7 +58,7 @@ export function desktopConfigPath(
     return join(appData, "Claude", "claude_desktop_config.json");
   }
   throw new Error(
-    "Claude Desktop runs on macOS and Windows only. Use --client claude-code, or pass --config <path>.",
+    "Unknown desktop settings location. Use --client claude-code, or pass --config <path>.",
   );
 }
 
