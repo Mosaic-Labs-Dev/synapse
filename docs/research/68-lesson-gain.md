@@ -52,7 +52,7 @@ All read on 2026-12-16.
   - An observation is "often a step in a problem solution", so the figure is step-level.
   - Two datasets with initial success above 80% were excluded.
   - The authors say the data come from favourable deliberate-practice settings.
-- **Fit for Synapse and rating:**
+- **Fit for Vanilla and rating:**
   - **Strong** for the level after instruction on tutor steps: a large, multi-subject classroom sample, and the replications below agree.
   - **Weak** for whole multi-step exam questions, which the data do not cover (see source 6).
 
@@ -67,7 +67,7 @@ All read on 2026-12-16.
 - **Limitations:**
   - The authors write that "all is not well with the iAFM applied to the MATHia data" and that the intercepts were poorly estimated.
   - It covers one maths topic area.
-- **Fit for Synapse and rating:** **moderate** for the student spread. It agrees with source 1 on the size of the spread. It is weak for the level, because its intercepts are so uncertain.
+- **Fit for Vanilla and rating:** **moderate** for the student spread. It agrees with source 1 on the size of the spread. It is weak for the level, because its intercepts are so uncertain.
 
 ### 3. Lee et al. (2026): re-analysis of the regularity
 
@@ -77,7 +77,7 @@ All read on 2026-12-16.
   - The spread of student *learning rates* rises a lot depending on which attempts are included.
   - The spread of student *intercepts* is stable: a median change of −1.5% with truncation, and about 0% with the split.
 - **Limitations:** a preprint; it does not test the reasons it suggests.
-- **Fit for Synapse and rating:** **moderate** support that the 0.65-logit spread between students in the post-instruction level does not depend on how the data were cut.
+- **Fit for Vanilla and rating:** **moderate** support that the 0.65-logit spread between students in the post-instruction level does not depend on how the data were cut.
 
 ### 4. Kulgemeyer & Wittwer (2022): one explainer video, pre- and post-test
 
@@ -92,7 +92,7 @@ All read on 2026-12-16.
   - The post-test followed the video, but the paper does not state the interval.
   - Conceptual physics, not exam problems.
   - The lesson was a video, not text.
-- **Fit for Synapse and rating:** **weak**. It is one of few measured "one short lesson, same skill, before and after" results found, but the pretest score's chance level is unknown (it would be near chance only if students picked exactly two options) and the setting is different.
+- **Fit for Vanilla and rating:** **weak**. It is one of few measured "one short lesson, same skill, before and after" results found, but the pretest score's chance level is unknown (it would be near chance only if students picked exactly two options) and the setting is different.
 
 ### 5. DeCaro & Rittle-Johnson (2012): one tutoring session, pre- and post-test
 
@@ -107,7 +107,7 @@ All read on 2026-12-16.
   - The participants were children.
   - The session included practice, not instruction alone.
   - Children at 80% or above on the pretest were excluded.
-- **Fit for Synapse and rating:** **weak**. The session is not one lesson, and the population is far from exam students.
+- **Fit for Vanilla and rating:** **weak**. The session is not one lesson, and the population is far from exam students.
 
 ### 6. Heffernan & Koedinger (1997): steps versus whole problems
 
@@ -117,7 +117,7 @@ All read on 2026-12-16.
   - Problems that composed two steps were answered correctly about 22 percentage points less often than the same two steps asked separately.
   - The paper cites Singley, Anderson & Gevins (1991) for the observation that some students solve both parts and still fail the composed version. This test does not measure that itself.
 - **Limitations:** one old classroom test on algebra symbolization, with the venue unconfirmed; the gap is for two-step composition only.
-- **Fit for Synapse and rating:** **weak** but direct on the point. A whole exam question is likely to be answered right less often than one tutor step, so 65% is likely an upper estimate for our questions. The size of the drop for our questions is **unverified**.
+- **Fit for Vanilla and rating:** **weak** but direct on the point. A whole exam question is likely to be answered right less often than one tutor step, so 65% is likely an upper estimate for our questions. The size of the drop for our questions is **unverified**.
 
 ### 7. Rohrer & Taylor (2007): high accuracy right after instruction that does not last
 
@@ -130,14 +130,14 @@ All read on 2026-12-16.
   - In Experiment 2, blocked practice gave 89% during practice but 20% a week later, against 63% for mixed practice. Most errors at the test were picking the wrong formula.
   - The experiment designs, the 16 problems and the 25-student survey are taken from the red-team reviews; the full text could not be fetched again for this note, so they are **not re-verified**.
 - **Limitations:** small lab samples of undergraduates on narrow procedures (Experiment 1: permutations; Experiment 2: four volume formulas); accuracy is averaged over practice, not a separate test.
-- **Fit for Synapse and rating:** **moderate** as evidence *against* reading much into accuracy right after a lesson. Accuracy straight after instruction on one narrow procedure can be far higher than accuracy on a mixed exam, where the student must first recognise which skill is needed. Synapse models forgetting separately, but not this "which skill?" cost.
+- **Fit for Vanilla and rating:** **moderate** as evidence *against* reading much into accuracy right after a lesson. Accuracy straight after instruction on one narrow procedure can be far higher than accuracy on a mixed exam, where the student must first recognise which skill is needed. Vanilla models forgetting separately, but not this "which skill?" cost.
 
 ### 8. Worked-example effect sizes (checked, not usable for B20)
 
 - **Citation:** Barbieri, C. A., Miller-Cotto, D., Clerjuste, S. N., & Chawla, K. (2023). A meta-analysis of the worked examples effect on mathematics performance. *Educational Psychology Review*, 35, 11. [doi:10.1007/s10648-023-09745-1](https://doi.org/10.1007/s10648-023-09745-1).
 - **Type and quality:** peer-reviewed meta-analysis of experiments in mathematics, using robust variance estimation. Only the abstract was read; the full text, study count and samples are **not verified**.
 - **What it found:** g = 0.48 for worked examples against problem-solving controls.
-- **Fit for Synapse and rating:** **none** for B20; it informs B23.
+- **Fit for Vanilla and rating:** **none** for B20; it informs B23.
 - **Why it doesn't set B20:** it is a difference between two forms of instruction, not a gain against no instruction. It already informs the worked-example multiplier in [B23](../parameters.md#b23). The search found no meta-analysis of instruction against no instruction, or of gains within one session.
 
 ### Also seen, not relied on
@@ -150,7 +150,7 @@ All read on 2026-12-16.
 
 ## Measuring instead of reading
 
-There is no Synapse student data yet. Public DataShop datasets with pretests could give a measured jump, but most need an account and data agreements, so that was not attempted in this note. The fit that matters is the per-student one in the B20 row, but first attempts after lessons do not give the value directly. They measure the level after the lesson. A gain is that level minus the level before, and for a never-taught item the level before is not observed: the selector assumes 50% (A9, #227). So a gain fitted from first attempts alone is a measured level minus an assumed baseline. A measured gain needs attempts both before and after a lesson on the same item, such as a short check before teaching; the order in which the code applies the gain is in #228.
+There is no Vanilla student data yet. Public DataShop datasets with pretests could give a measured jump, but most need an account and data agreements, so that was not attempted in this note. The fit that matters is the per-student one in the B20 row, but first attempts after lessons do not give the value directly. They measure the level after the lesson. A gain is that level minus the level before, and for a never-taught item the level before is not observed: the selector assumes 50% (A9, #227). So a gain fitted from first attempts alone is a measured level minus an assumed baseline. A measured gain needs attempts both before and after a lesson on the same item, such as a short check before teaching; the order in which the code applies the gain is in #228.
 
 ## Converting to B20
 

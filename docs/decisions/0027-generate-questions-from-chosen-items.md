@@ -9,7 +9,7 @@
 
 ## Context
 
-The Q-matrix ([ADR-0009](0009-map-prerequisite-web.md)) says which items each question needs. Tagging a question after it is written is error-prone. Synapse writes most of its own questions, so it can decide the items first.
+The Q-matrix ([ADR-0009](0009-map-prerequisite-web.md)) says which items each question needs. Tagging a question after it is written is error-prone. Vanilla writes most of its own questions, so it can decide the items first.
 
 ## Decision
 

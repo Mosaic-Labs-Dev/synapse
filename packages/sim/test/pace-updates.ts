@@ -7,7 +7,7 @@ import {
   settingsFromTunables,
   type CourseItem,
   type SelectorSettings,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { mixSeed, normal, seeded } from "../src/random.js";
 import { EVIDENCE } from "../src/students.js";
 

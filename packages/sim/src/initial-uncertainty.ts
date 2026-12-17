@@ -10,7 +10,7 @@ import {
   type CourseItem,
   type ItemBelief,
   type SelectorSettings,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { answerLoss, placementLength } from "./placement.js";
 import { mixSeed, normal, seeded } from "./random.js";
 

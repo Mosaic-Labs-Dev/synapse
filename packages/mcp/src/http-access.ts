@@ -13,7 +13,7 @@ import {
 import { toNodeHandler, hostHeaderValidation, originValidation } from "@modelcontextprotocol/node";
 import { createMcpHandler, type McpServer } from "@modelcontextprotocol/server";
 import type { DatabaseSync } from "node:sqlite";
-import { AccessKeys } from "@synapse/core";
+import { AccessKeys } from "@vanilla/core";
 import { createServer, type Deps } from "./server.js";
 
 const LOCALHOST = ["localhost", "127.0.0.1", "[::1]"];
@@ -37,15 +37,15 @@ function list(value: string | undefined): string[] | undefined {
 }
 
 /**
- * Reads SYNAPSE_ALLOWED_HOSTS, SYNAPSE_ALLOWED_ORIGINS (both comma-separated
- * hostnames) and SYNAPSE_BIND_HOST. Defaults keep the server on localhost.
+ * Reads VANILLA_ALLOWED_HOSTS, VANILLA_ALLOWED_ORIGINS (both comma-separated
+ * hostnames) and VANILLA_BIND_HOST. Defaults keep the server on localhost.
  */
 export function httpAccessConfig(env: NodeJS.ProcessEnv = process.env): HttpAccessConfig {
-  const allowedHosts = list(env.SYNAPSE_ALLOWED_HOSTS) ?? LOCALHOST;
+  const allowedHosts = list(env.VANILLA_ALLOWED_HOSTS) ?? LOCALHOST;
   return {
     allowedHosts,
-    allowedOrigins: list(env.SYNAPSE_ALLOWED_ORIGINS) ?? allowedHosts,
-    bindHost: env.SYNAPSE_BIND_HOST?.trim() || "127.0.0.1",
+    allowedOrigins: list(env.VANILLA_ALLOWED_ORIGINS) ?? allowedHosts,
+    bindHost: env.VANILLA_BIND_HOST?.trim() || "127.0.0.1",
   };
 }
 

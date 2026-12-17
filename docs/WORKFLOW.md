@@ -1,6 +1,6 @@
 # Workflow
 
-Practical habits for working on Synapse. The rules themselves are in [CONTRIBUTING.md](../CONTRIBUTING.md).
+Practical habits for working on Vanilla. The rules themselves are in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Keep pull requests small
 

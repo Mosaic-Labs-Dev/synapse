@@ -6,8 +6,8 @@ import { mountCourseReview, mountProgress } from "./course.js";
 
 import { mountUpload, type Upload } from "./upload.js";
 import { Hono } from "hono";
-import { loadOrCreate, type LlmClient, type Store, type Tunables } from "@synapse/core";
-import { studyAssets } from "@synapse/ui/inline";
+import { loadOrCreate, type LlmClient, type Store, type Tunables } from "@vanilla/core";
+import { studyAssets } from "@vanilla/ui/inline";
 import { studyPage } from "./study-page.js";
 import { designPage } from "./design-page.js";
 import { statusPage } from "./status-page.js";

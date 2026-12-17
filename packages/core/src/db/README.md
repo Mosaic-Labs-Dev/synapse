@@ -18,7 +18,7 @@ Before committing each pending file, [the runner](database.ts) runs [`PRAGMA for
 
 ## Recording a study attempt
 
-Use `AttemptStore` from `@synapse/core` with the same `openDatabase` connection as `TutorLog`. Pass the current learner ID to every call.
+Use `AttemptStore` from `@vanilla/core` with the same `openDatabase` connection as `TutorLog`. Pass the current learner ID to every call.
 
 1. Call `startSession(learnerId)` to get the session ID. `sessions(learnerId)` shows a null end time while the session is open.
 2. For an existing question, register each [rubric part](../queue/types.ts) once with `addRubricPart(learnerId, questionId, part)`. Use `rubricParts(learnerId, questionId)` to look up each item's part ID. Two questions can test the same item with different criteria.
@@ -51,15 +51,15 @@ import commits or rolls back together. The object forms are `exportLearner`
 and `importLearner`. Every data table except `learners` must have a
 `learner_id` column.
 
-With several local learners in one database, set `SYNAPSE_LOCAL_LEARNER_ID`
+With several local learners in one database, set `VANILLA_LOCAL_LEARNER_ID`
 to the ID returned by import or the original learner's ID and restart the
 local app. With the variable unset, `new TutorLog(db).localLearners()` lists
 the eligible IDs. The app refuses ambiguous selection. Active and revoked
 HTTP key holders are ineligible. A sole local learner works as before.
 
 The development JSON course files are separate from SQLite and excluded
-from the export. Use the selected learner's own `SYNAPSE_DATA_DIR` and point
-`SYNAPSE_DB_PATH` at the destination SQLite file. Keep each local learner's
+from the export. Use the selected learner's own `VANILLA_DATA_DIR` and point
+`VANILLA_DB_PATH` at the destination SQLite file. Keep each local learner's
 course folder private.
 
 ## Question reviews

@@ -51,7 +51,7 @@ In [the simulator](../../packages/sim/src/simulate.ts), `answer` multiplies an [
 
 ## What deferral costs
 
-**Measured coverage is unknown in every format.** No Synapse learner records were used. The studies above and the stored fields cannot supply eligible review counts with item-level evidence. The [selector](../../packages/core/src/selector/score.ts) has five practice formats. The question spec distinguishes multiple choice from free text. A historical free-text row alone cannot identify which of the other four practice formats was used.
+**Measured coverage is unknown in every format.** No Vanilla learner records were used. The studies above and the stored fields cannot supply eligible review counts with item-level evidence. The [selector](../../packages/core/src/selector/score.ts) has five practice formats. The question spec distinguishes multiple choice from free text. A historical free-text row alone cannot identify which of the other four practice formats was used.
 
 **Modelled coverage** uses the [synthetic cases from #345 at 67df8aa](https://github.com/Mosaic-Labs-Dev/vanilla/blob/67df8aa0212e99fb79f9688253d736c469533f5b/packages/sim/src/deferral.ts#L22-L55). Each case is a separate attempt on one directly tested item with an existing memory. Count each once, including deferrals. In each format, give Good for one unaided recall and Again for each of three demonstrated failures (unaided, despite help, before an assisted success). Defer one assisted success without an earlier verdict, two flagged guesses of opposite signs and one unknown verdict. In multiple choice, any clear verdict comes from independent evidence. Add one right and one wrong option alone, each valid, unassisted and unflagged, with no independent verdict.
 

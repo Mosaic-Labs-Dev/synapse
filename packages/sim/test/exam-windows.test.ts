@@ -1,4 +1,4 @@
-import { loadTunables, settingsFromTunables } from "@synapse/core";
+import { loadTunables, settingsFromTunables } from "@vanilla/core";
 import { describe, expect, it } from "vitest";
 import {
   compareExamWindows,

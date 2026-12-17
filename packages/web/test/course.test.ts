@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { emptyStudentData, FakeLlm, loadTunables, MemoryStore } from "@synapse/core";
+import { emptyStudentData, FakeLlm, loadTunables, MemoryStore } from "@vanilla/core";
 import { createApp } from "../src/app.js";
 
 const origin = "http://localhost";

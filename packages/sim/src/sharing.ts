@@ -9,7 +9,7 @@ import {
   type CourseItem,
   type ItemBelief,
   type SelectorSettings,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { answerLoss } from "./placement.js";
 import { mixSeed, normal, seeded } from "./random.js";
 import { sharingAbilities, sharingBasis } from "./sharing-truth.js";

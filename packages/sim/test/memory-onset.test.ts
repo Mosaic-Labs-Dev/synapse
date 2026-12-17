@@ -8,7 +8,7 @@ import {
   settingsFromTunables,
   type FsrsState,
   type ItemBelief,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { PowerLawMemory } from "../src/students.js";
 
 // Use the fading/fresh fixture in core/test/score.test.ts and the three-day

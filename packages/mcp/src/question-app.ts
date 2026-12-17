@@ -1,5 +1,5 @@
 import { App } from "@modelcontextprotocol/ext-apps/app-with-deps";
-import { questionHtml, questionProgress, stateHtml } from "@synapse/ui";
+import { questionHtml, questionProgress, stateHtml } from "@vanilla/ui";
 
 // Keep browser globals local so DOM fetch types do not replace Node’s in server tests.
 declare const document: {
@@ -13,7 +13,7 @@ declare const document: {
   };
 };
 
-const app = new App({ name: "Synapse", version: "0.0.0" });
+const app = new App({ name: "Vanilla", version: "0.0.0" });
 const root = document.querySelector("main");
 const failure = stateHtml({ kind: "error", reason: "connection" });
 let markedQuestion: string | undefined;

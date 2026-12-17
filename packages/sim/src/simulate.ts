@@ -22,7 +22,7 @@ import {
   type PracticeFormat,
   type SelectorSettings,
   type StudyTimeForecast,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { emptyBatchStats, validateBatching, type BatchStats, type Batching } from "./batching.js";
 import { choose, chooseFrom, optionsFor, type Policy } from "./policies.js";
 import { mixSeed, normal, pick as pickFrom, seeded } from "./random.js";

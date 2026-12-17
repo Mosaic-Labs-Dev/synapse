@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { renderMaths } from "@synapse/ui/maths";
+import { renderMaths } from "@vanilla/ui/maths";
 
 describe("shared maths", () => {
   const fraction = String.raw`\frac{1}{2}`;
@@ -26,7 +26,7 @@ describe("shared maths", () => {
     expect(display).toContain('columnalign="right left"');
     expect(display.match(/<mtr>/g)).toHaveLength(2);
     expect(display.match(/<mo>=<\/mo>/g)).toHaveLength(2);
-    const css = readFileSync(new URL(import.meta.resolve("@synapse/ui/maths.css")), "utf8");
+    const css = readFileSync(new URL(import.meta.resolve("@vanilla/ui/maths.css")), "utf8");
     expect(css).toContain('mtable[columnalign="right left"]');
     expect(css).not.toMatch(/@import|url\(/);
   });

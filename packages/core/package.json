@@ -1,15 +1,20 @@
 {
-  "name": "@synapse/core",
+  "name": "@vanilla/core",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
-  "description": "Synapse core: the map, learner record, question queue, tunables and LLM interface. Knows nothing about any front end.",
+  "description": "Vanilla core: the map, learner record, question queue, tunables and LLM interface. Knows nothing about any front end.",
   "type": "module",
   "exports": {
     ".": {
       "development": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./compatibility": {
+      "development": "./src/compatibility.ts",
+      "types": "./dist/compatibility.d.ts",
+      "default": "./dist/compatibility.js"
     },
     "./tunables.yaml": "./tunables.yaml",
     "./model-prices.yaml": "./model-prices.yaml",

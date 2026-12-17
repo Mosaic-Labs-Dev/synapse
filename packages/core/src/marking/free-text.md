@@ -1,6 +1,6 @@
 # Marking a free-text answer
 
-Call `markFreeText(llm, question, answer)` from `@synapse/core` with the student's
+Call `markFreeText(llm, question, answer)` from `@vanilla/core` with the student's
 [model client](../../../../docs/decisions/0016-extraction-on-students-own-model.md),
 a free-text [QuestionSpec](../queue/types.ts) and the original answer. Pass the
 authored question without queue metadata. The caller keeps the question and

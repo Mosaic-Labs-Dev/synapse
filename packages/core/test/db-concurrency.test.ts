@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MIGRATIONS_DIR, migrate, openDatabase, Tunables, TutorLog } from "../src/index.js";
 
 function fixture() {
-  const dir = mkdtempSync(join(tmpdir(), "synapse-contention-"));
+  const dir = mkdtempSync(join(tmpdir(), "vanilla-contention-"));
   return {
     dir,
     path: join(dir, "test.db"),

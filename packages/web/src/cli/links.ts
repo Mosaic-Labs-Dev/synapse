@@ -6,7 +6,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { checkLinks, proposeLinks, type Edge, type Item, type LectureItems } from "@synapse/core";
+import { checkLinks, proposeLinks, type Edge, type Item, type LectureItems } from "@vanilla/core";
 import { llmFromEnv } from "../llm-provider.js";
 
 const { positionals, values } = parseArgs({

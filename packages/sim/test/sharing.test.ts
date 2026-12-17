@@ -1,4 +1,4 @@
-import { loadTunables, settingsFromTunables, startingAbility } from "@synapse/core";
+import { loadTunables, settingsFromTunables, startingAbility } from "@vanilla/core";
 import { expect, it } from "vitest";
 import {
   arms,

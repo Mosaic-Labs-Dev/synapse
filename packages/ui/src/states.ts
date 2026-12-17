@@ -68,11 +68,11 @@ export function stateHtml(state: ScreenState): string {
   const role =
     state.kind === "error" ? ' role="alert"' : state.kind === "working" ? ' role="status"' : "";
   const body = [
-    `<p class="synapse-state-title">${escape(title)}${state.kind === "working" ? "…" : ""}</p>`,
-    detail ? `<p class="synapse-state-detail">${escape(detail)}</p>` : "",
+    `<p class="vanilla-state-title">${escape(title)}${state.kind === "working" ? "…" : ""}</p>`,
+    detail ? `<p class="vanilla-state-detail">${escape(detail)}</p>` : "",
     state.kind === "error" && state.retry
       ? `<button type="button" data-action="retry">${escape(state.retry)}</button>`
       : "",
   ].join("");
-  return `<div class="synapse-state synapse-state-${state.kind}"${role}>${body}</div>`;
+  return `<div class="vanilla-state vanilla-state-${state.kind}"${role}>${body}</div>`;
 }

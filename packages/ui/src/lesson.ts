@@ -20,11 +20,11 @@ export type LessonView =
   | { kind: "worked-example"; topic: string; problem: string; steps: WorkedStep[] };
 
 export const lessonCss = `
-  .synapse-lesson { font-family: var(--font-interface); color: var(--ink); overflow-wrap: anywhere }
-  .synapse-lesson h2 { font-family: var(--font-heading) }
-  .synapse-lesson-text p, .synapse-lesson-problem, .synapse-step-text { white-space: pre-wrap }
-  .synapse-step-faded textarea { inline-size: 100%; font: inherit }
-  .synapse-step-hint { color: var(--ink-muted) }
+  .vanilla-lesson { font-family: var(--font-interface); color: var(--ink); overflow-wrap: anywhere }
+  .vanilla-lesson h2 { font-family: var(--font-heading) }
+  .vanilla-lesson-text p, .vanilla-lesson-problem, .vanilla-step-text { white-space: pre-wrap }
+  .vanilla-step-faded textarea { inline-size: 100%; font: inherit }
+  .vanilla-step-hint { color: var(--ink-muted) }
 `;
 
 /** Blank lines separate paragraphs; single line breaks stay inside one. */
@@ -41,14 +41,14 @@ function paragraphs(text: string): string {
 function stepHtml(step: WorkedStep, index: number): string {
   const n = index + 1;
   if (step.kind === "shown") {
-    return `<li class="synapse-step synapse-step-shown"><p class="synapse-step-text">${escape(step.text)}</p></li>`;
+    return `<li class="vanilla-step vanilla-step-shown"><p class="vanilla-step-text">${escape(step.text)}</p></li>`;
   }
-  const id = `synapse-step-${n}`;
+  const id = `vanilla-step-${n}`;
   const hint = step.hint?.trim()
-    ? `<p class="synapse-step-hint" id="${id}-hint">${escape(step.hint.trim())}</p>`
+    ? `<p class="vanilla-step-hint" id="${id}-hint">${escape(step.hint.trim())}</p>`
     : "";
   const describedBy = hint ? ` aria-describedby="${id}-hint"` : "";
-  return `<li class="synapse-step synapse-step-faded">
+  return `<li class="vanilla-step vanilla-step-faded">
       <label for="${id}">Your step ${n}</label>${hint}
       <textarea id="${id}" name="step-${n}" rows="2" data-step="${n}"${describedBy}></textarea>
       <button type="button" data-action="reveal-step" data-step="${n}">Show step ${n}</button>
@@ -58,16 +58,16 @@ function stepHtml(step: WorkedStep, index: number): string {
 /** An HTML fragment for element content. Only learner-facing fields belong here. */
 export function lessonHtml(view: LessonView): string {
   if (view.kind === "text") {
-    return `<article class="synapse-lesson synapse-lesson-text">
+    return `<article class="vanilla-lesson vanilla-lesson-text">
     <h2>${escape(view.topic)}</h2>
     ${paragraphs(view.text)}
   </article>`;
   }
   if (view.steps.length === 0) throw new Error("A worked example needs at least one step");
-  return `<article class="synapse-lesson synapse-lesson-worked">
+  return `<article class="vanilla-lesson vanilla-lesson-worked">
     <h2>${escape(view.topic)}</h2>
-    <p class="synapse-lesson-problem">${escape(view.problem)}</p>
-    <ol class="synapse-steps">${view.steps.map(stepHtml).join("")}</ol>
+    <p class="vanilla-lesson-problem">${escape(view.problem)}</p>
+    <ol class="vanilla-steps">${view.steps.map(stepHtml).join("")}</ol>
   </article>`;
 }
 

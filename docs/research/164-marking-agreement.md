@@ -4,7 +4,7 @@
 
 ## What the public scores show
 
-We recalculated exact matches using [Abdul-Fattah, Khoriba and Al-Atabany's released test outputs][release]. The test split holds out 17 undergraduate auditing questions with 30 responses each. For each of the 510 responses, the reference scores cover clarity, terminology and coverage from 0 to 2, and accuracy from 0 to 4. The total is their sum, with the final grade divided by two. The four criteria describe qualities of an answer. Synapse tracks a different [item of knowledge per part](../decisions/0039-per-item-marking.md), which limits transfer.
+We recalculated exact matches using [Abdul-Fattah, Khoriba and Al-Atabany's released test outputs][release]. The test split holds out 17 undergraduate auditing questions with 30 responses each. For each of the 510 responses, the reference scores cover clarity, terminology and coverage from 0 to 2, and accuracy from 0 to 4. The total is their sum, with the final grade divided by two. The four criteria describe qualities of an answer. Vanilla tracks a different [item of knowledge per part](../decisions/0039-per-item-marking.md), which limits transfer.
 
 The [Zenodo dataset description][zenodo] identifies six original examiners and some constructed off-topic answers, according to the metadata check described below. These details could not be independently checked from the score files. Treat the reference as the original grade for each response. The files do not establish that a single examiner graded the entire set or that all 510 rows are natural student answers.
 
@@ -50,7 +50,7 @@ As one example, take GPT-4o as the first marker and Claude Opus 4.6 as a second 
 
 The difference narrows on intermediate responses. The subsets use the reference labels, so a live marker cannot apply those filters. The comparison is exploratory. It tests agreement between two different models, leaving [repeatability within one model](https://github.com/Mosaic-Labs-Dev/vanilla/issues/243) unresolved. Parts of one response and responses to one question are related. Treat the counts as descriptive and avoid independent-trial claims. We did not run inference, access restricted answers or check the original grades against the text.
 
-## How to test confidence in Synapse
+## How to test confidence in Vanilla
 
 [ADR-0043](../decisions/0043-scale-updates-by-marking-confidence.md) proposes this evaluation for [review](https://github.com/Mosaic-Labs-Dev/vanilla/issues/242). [#255](https://github.com/Mosaic-Labs-Dev/vanilla/issues/255) tracks the missing measurements. The published comparisons below give mixed results on stated confidence versus consistency across runs. A signal can approximate the average agreement rate while doing little to distinguish reliable cases from difficult ones.
 

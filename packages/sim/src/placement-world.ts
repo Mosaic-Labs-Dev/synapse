@@ -4,7 +4,7 @@ import {
   settingsFromTunables,
   type CourseItem,
   type Tunables,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { courseItems, type ParsedItem, type ParsedLink } from "./course.js";
 import { mixSeed, normal, seeded } from "./random.js";
 import { makeStudent, type TrueStudent } from "./students.js";

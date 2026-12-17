@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import axe from "axe-core";
 import { JSDOM } from "jsdom";
-import { lessonHtml, lessonText, type LessonView } from "@synapse/ui";
+import { lessonHtml, lessonText, type LessonView } from "@vanilla/ui";
 
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -56,10 +56,10 @@ describe("worked example", () => {
   it("shows shown steps in order and a labelled field for each faded step", () => {
     const html = lessonHtml(worked);
     expect(html).toContain("A square has four equal sides.");
-    expect(html).toContain('<label for="synapse-step-2">Your step 2</label>');
-    expect(html).toContain('aria-describedby="synapse-step-2-hint"');
+    expect(html).toContain('<label for="vanilla-step-2">Your step 2</label>');
+    expect(html).toContain('aria-describedby="vanilla-step-2-hint"');
     expect(html).toContain('<button type="button" data-action="reveal-step" data-step="3">');
-    expect(html.indexOf("synapse-step-1")).toBe(-1);
+    expect(html.indexOf("vanilla-step-1")).toBe(-1);
     expect((html.match(/<li /g) ?? []).length).toBe(3);
   });
 

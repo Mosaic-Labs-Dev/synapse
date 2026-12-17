@@ -8,7 +8,7 @@ export function designPage() {
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Design tokens · Synapse</title>
+        <title>Design tokens · Vanilla</title>
         ${pageTheme()}
         <style>
           .dark {
@@ -93,7 +93,7 @@ export function designPage() {
       </head>
       <body>
         <header>
-          <a href="/" class="synapse-motion-ink synapse-motion-rule">Synapse</a>
+          <a href="/" class="vanilla-motion-ink vanilla-motion-rule">Vanilla</a>
           <span
             >Design tokens · <span class="light">Light</span><span class="dark">Dark</span></span
           >

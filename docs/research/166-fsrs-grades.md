@@ -93,7 +93,7 @@ for (const projection of ["v0", "v1"]) {
 
 ## Evidence and limits
 
-All sources accessed 2026-12-16. Ratings apply to the stated use. None supplies paired Synapse rubric marks, timings and later recall.
+All sources accessed 2026-12-16. Ratings apply to the stated use. None supplies paired Vanilla rubric marks, timings and later recall.
 
 ### Rating semantics
 

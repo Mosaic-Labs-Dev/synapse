@@ -1,4 +1,4 @@
-# @synapse/ui
+# @vanilla/ui
 
 Shared presentation for Vanilla, following [ADR-0064](../../docs/decisions/0064-share-everything-thin-platform-adapters.md).
 The default entry point stays host-independent. Its `statusSummary` takes counts for
@@ -24,8 +24,8 @@ browser blocks audio. This follows the [W3C switch pattern](https://github.com/w
   provider and storage errors can echo request details such as the student's key. A retry button
   carries `data-action="retry"` for the host to handle.
 
-Use the HTML only in element content. It has classes (`synapse-state`, `synapse-state-<kind>`,
-`synapse-state-title`, `synapse-state-detail`) and no inline style, so it takes the host's tokens.
+Use the HTML only in element content. It has classes (`vanilla-state`, `vanilla-state-<kind>`,
+`vanilla-state-title`, `vanilla-state-detail`) and no inline style, so it takes the host's tokens.
 Nothing animates, so the states look the same with reduced motion.
 
 ## Lessons and worked examples
@@ -64,8 +64,8 @@ LaTeX (`mathField.value` for [#98](https://github.com/Mosaic-Labs-Dev/vanilla/is
 MathJSON belongs to marking. Keep the source for editing and text-only clients.
 
 ```ts
-import { renderMaths } from "@synapse/ui/maths";
-import "@synapse/ui/maths.css";
+import { renderMaths } from "@vanilla/ui/maths";
+import "@vanilla/ui/maths.css";
 
 const fraction = String.raw`\frac{1}{2}`;
 const sentence = `Take ${renderMaths(fraction, "inline")} of the remaining distance.`;
@@ -109,8 +109,8 @@ uses the same property names and responds to the system preference.
 
 Run `npm run dev:web` and visit [the token preview](http://localhost:3000/design).
 The [stylesheet](assets/tokens.css) defines seven custom properties. Import
-`@synapse/ui/tokens.css` in a CSS build that packages relative assets. Use
-`inlineTokenCss()` from `@synapse/ui/inline` in Node to get the same stylesheet
+`@vanilla/ui/tokens.css` in a CSS build that packages relative assets. Use
+`inlineTokenCss()` from `@vanilla/ui/inline` in Node to get the same stylesheet
 with font notices, local OpenType faces and paper grain embedded. This helper reads
 only the package assets on first use. Restart the dev server after editing them.
 
@@ -137,7 +137,7 @@ opacity for secondary text. If images or fonts are blocked, the paper colour and
 system font stacks remain. The [sampling and licence notes](assets/README.md)
 cover the assets.
 
-MCP clients can request `synapse://ui/tokens.css` through `resources/read`.
+MCP clients can request `vanilla://ui/tokens.css` through `resources/read`.
 This static resource has no student data and no tool references. Rendering in
 a [widget](https://github.com/Mosaic-Labs-Dev/vanilla/issues/129) and a
 [desktop shell](https://github.com/Mosaic-Labs-Dev/vanilla/issues/87) remains open.
@@ -145,12 +145,12 @@ See [proposed ADR-0100](../../docs/decisions/0100-light-theme.md).
 
 ## Standalone expression input
 
-Load `@synapse/ui/expression` only on the browser screen that needs it.
+Load `@vanilla/ui/expression` only on the browser screen that needs it.
 Serve the files in MathLive's `fonts/` at the same origin's `/fonts/`.
 The field uses that directory and disables sounds for all MathLive instances on the page.
 
 ```ts
-import { createExpressionInput } from "@synapse/ui/expression";
+import { createExpressionInput } from "@vanilla/ui/expression";
 
 const { field, read } = createExpressionInput("Your answer");
 form.append(field);
@@ -158,7 +158,7 @@ form.append(field);
 ```
 
 A successful read returns the field's current LaTeX and raw MathJSON.
-Use `parseExpressionAnswer` from `@synapse/core/expression` for literal chat LaTeX.
+Use `parseExpressionAnswer` from `@vanilla/core/expression` for literal chat LaTeX.
 Write percentages as `50\%` and decimals as `1.5`. The parser rejects unescaped
 `%` and common braced decimal commas such as `1{,}5` and `1\relax{,}5`.
 These checks do not cover arbitrary TeX macros.
@@ -184,7 +184,7 @@ for inspection. In an app, convert on submission.
 
 ## Build and test
 
-Run `npm ci` at the repository root to link the workspace. Run `npm run build -w @synapse/ui`
+Run `npm ci` at the repository root to link the workspace. Run `npm run build -w @vanilla/ui`
 to compile the package and `npm test -- packages/ui/test` to test it.
 
 ## Dark theme
@@ -206,8 +206,8 @@ faces. Display inside third-party hosts remains unverified.
 
 ## Optional ink transitions
 
-Use `.synapse-motion-ink` on a control whose text changes colour and
-`.synapse-motion-rule` for a border. Style the final hover and keyboard states
+Use `.vanilla-motion-ink` on a control whose text changes colour and
+`.vanilla-motion-rule` for a border. Style the final hover and keyboard states
 independently of motion. Keep the focus outline visible. Never wait for
 `transitionend` before showing content, enabling an action or recording an answer.
 
@@ -215,7 +215,7 @@ Both helpers come with the theme, including the inline MCP stylesheet. Only an
 explicit match for `prefers-reduced-motion: no-preference` enables transitions.
 Other user preferences and unsupported media queries give the final state immediately.
 
-On [the development preview](http://localhost:3000/design), tab to the Synapse
+On [the development preview](http://localhost:3000/design), tab to the Vanilla
 link. With reduced motion, the ink and rule should change immediately. With
 no preference, pause the transition in browser developer tools. Enter must
 still follow the link. Switch to reduced motion during the effect and check

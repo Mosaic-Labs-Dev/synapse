@@ -11,9 +11,9 @@ import {
   openDatabase,
   type StudentData,
   TutorLog,
-} from "@synapse/core";
-import { statusSummary } from "@synapse/ui";
-import { inlineTokenCss } from "@synapse/ui/inline";
+} from "@vanilla/core";
+import { statusSummary } from "@vanilla/ui";
+import { inlineTokenCss } from "@vanilla/ui/inline";
 import { createServer } from "../src/server.js";
 
 /** Sends one JSON-RPC request to the handler and returns its result. */
@@ -130,7 +130,7 @@ describe("MCP server", () => {
       "get_learner_record",
       "record_answer",
       "save_learner_note",
-      "synapse_status",
+      "vanilla_status",
     ]);
     for (const t of tools) expect(t._meta?.ui).toBeUndefined();
   });
@@ -469,7 +469,7 @@ describe("MCP server", () => {
 
   it("lists the stylesheet and sends its assets only on an explicit resource read", async () => {
     const { handler } = await setup();
-    const uri = "synapse://ui/tokens.css";
+    const uri = "vanilla://ui/tokens.css";
     const listing = await call(handler, "resources/list");
     expect(listing.resources).toContainEqual(
       expect.objectContaining({ uri, mimeType: "text/css" }),
@@ -481,7 +481,7 @@ describe("MCP server", () => {
 
   it("reports status from core", async () => {
     const { deps, tool } = await setup();
-    const result = await tool("synapse_status");
+    const result = await tool("vanilla_status");
     expect(result.structuredContent).toMatchObject({
       items: 0,
       edges: 0,
@@ -498,7 +498,7 @@ describe("MCP server", () => {
     const { deps, tool } = await setup();
     // The chat server keeps one local student in the JSON store.
     await deps.store.save(seededStudent("local"));
-    const result = await tool("synapse_status");
+    const result = await tool("vanilla_status");
     const status = { items: 3, edges: 2, queuedQuestions: 1, tunables: deps.tunables.ids().length };
     expect(result.structuredContent).toEqual(status);
     expect(JSON.parse(result.content[0].text)).toEqual(status);
@@ -637,7 +637,7 @@ describe("study_next", () => {
     const { db, deps } = await setup();
     onTestFinished(() => db.close());
     const handler = createMcpHandler(() => createServer({ ...deps, db }));
-    const uri = "ui://synapse/question.html";
+    const uri = "ui://vanilla/question.html";
     const mimeType = "text/html;profile=mcp-app";
     const { resources } = await call(handler, "resources/list");
     expect(resources).toContainEqual(expect.objectContaining({ uri, mimeType }));
@@ -775,12 +775,12 @@ it("serves the selected learner after importing an older record into a used stor
   new TutorLog(source).addNote(older, "imported note");
   deps.tutorLog.addNote(learner, "resident note");
   importLearner(db, exportLearner(source, older));
-  expect(() => createServer(deps)).toThrow(/SYNAPSE_LOCAL_LEARNER_ID/);
-  vi.stubEnv("SYNAPSE_LOCAL_LEARNER_ID", learner);
+  expect(() => createServer(deps)).toThrow(/VANILLA_LOCAL_LEARNER_ID/);
+  vi.stubEnv("VANILLA_LOCAL_LEARNER_ID", learner);
   const resident = (await tool("get_learner_record")).content[0].text;
   expect(resident).toContain("resident note");
   expect(resident).not.toContain("imported note");
-  vi.stubEnv("SYNAPSE_LOCAL_LEARNER_ID", older);
+  vi.stubEnv("VANILLA_LOCAL_LEARNER_ID", older);
   const imported = (await tool("get_learner_record")).content[0].text;
   expect(imported).toContain("imported note");
   expect(imported).not.toContain("resident note");

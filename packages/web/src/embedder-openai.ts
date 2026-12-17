@@ -2,7 +2,7 @@
 // (embedder-local.ts, #57); kept so extract:embedder-compare can compare them.
 
 import OpenAI from "openai";
-import type { Embedder } from "@synapse/core";
+import type { Embedder } from "@vanilla/core";
 
 export const DEFAULT_EMBEDDING_MODEL = "text-embedding-3-small";
 

@@ -5,7 +5,7 @@ import {
   settingsFromTunables,
   studyTimeFromTunables,
   type Tunables,
-} from "@synapse/core";
+} from "@vanilla/core";
 import type { Batching } from "./batching.js";
 import { courseItems, dirichletMarks, paperMarks, type Course } from "./course.js";
 import type { Policy } from "./policies.js";

@@ -4,7 +4,7 @@
 
 ## Evidence
 
-**Reporter and experiment code.** Mosaic Labs, Synapse simulator, [report.ts](https://github.com/Mosaic-Labs-Dev/vanilla/blob/816acca/packages/sim/src/report.ts#L43-L77) and [experiment.ts](https://github.com/Mosaic-Labs-Dev/vanilla/blob/816acca/packages/sim/src/experiment.ts#L48-L113), commit `816acca`, inspected 2026-12-16. The experiment reuses a student number across policies and sweeps. The reporter indexed marks by model, days, policy and student. A later sweep overwrote earlier marks. It also paired different held-out papers if the student numbers matched.
+**Reporter and experiment code.** Mosaic Labs, simulator source, [report.ts](https://github.com/Mosaic-Labs-Dev/vanilla/blob/816acca/packages/sim/src/report.ts#L43-L77) and [experiment.ts](https://github.com/Mosaic-Labs-Dev/vanilla/blob/816acca/packages/sim/src/experiment.ts#L48-L113), commit `816acca`, inspected 2026-12-16. The experiment reuses a student number across policies and sweeps. The reporter indexed marks by model, days, policy and student. A later sweep overwrote earlier marks. It also paired different held-out papers if the student numbers matched.
 
 Reproduction with eight synthetic rows, two students with one paper each, the matched model, 21 days, fixed breaks and the stop rule off:
 
@@ -17,7 +17,7 @@ The old reporter returned only −2 in this order and only +2 in reverse. Each s
 
 ## Archived sweeps
 
-The [follow-up audit](https://github.com/Mosaic-Labs-Dev/vanilla/issues/239) found the same discrepancy in both reports. Mosaic Labs published these internal Synapse simulations on 2026-12-15. We checked the archived tables on 2026-12-16.
+The [follow-up audit](https://github.com/Mosaic-Labs-Dev/vanilla/issues/239) found the same discrepancy in both reports. Mosaic Labs published these internal simulations on 2026-12-15. We checked the archived tables on 2026-12-16.
 
 | Sweep report | Runs | Policies | Settings per policy | Simulated students per setting and policy | Cells shown per paired verdict |
 | --- | ---: | ---: | ---: | ---: | ---: |

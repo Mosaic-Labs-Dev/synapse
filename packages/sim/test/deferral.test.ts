@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PRACTICE_FORMATS, loadTunables, settingsFromTunables } from "@synapse/core";
+import { PRACTICE_FORMATS, loadTunables, settingsFromTunables } from "@vanilla/core";
 import { actions, cases, comparison, memories, nextPicks, probes } from "../src/deferral.js";
 import { ScaledFsrsMemory, PowerLawMemory } from "../src/students.js";
 

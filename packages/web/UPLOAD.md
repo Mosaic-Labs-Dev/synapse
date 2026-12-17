@@ -1,6 +1,8 @@
 # Build a course from a folder
 
-For the local development app, use a fresh private data directory. Set `SYNAPSE_DATA_DIR` to that directory and follow [the web setup](../../README.md#run-the-web-app). The server listens on the IPv4 loopback interface. Open [the local page](http://127.0.0.1:3000) in a modern browser.
+For the local development app, use a fresh private data directory. Set `VANILLA_DATA_DIR` to that directory and follow [the web setup](../../README.md#run-the-web-app). The server listens on the IPv4 loopback interface. Open [the local page](http://127.0.0.1:3000) in a modern browser.
+
+If `VANILLA_DATA_DIR` is unset, the web app still honours the previous directory setting and reads existing course files in place. The app and extraction commands also honour the previous provider and model settings when `VANILLA_LLM_PROVIDER` or `VANILLA_MODEL` is unset, respectively.
 
 1. Leave the optional introduction blank or type and choose **Next**. Drop files or choose a folder or individual files. Use distinct names, readable text PDFs or UTF-8 text files. Include lectures, optionally a syllabus and past papers. The local app lists and skips other file types, including `.DS_Store`. Scans and diagrams require separate work in [#44](https://github.com/Mosaic-Labs-Dev/vanilla/issues/44).
 2. Review the staged filenames and choose **Next** to sort files. This sends filenames and excerpts from every `.pdf` and `.txt` file in the selection to your configured provider, including files in subfolders. Remove sensitive files before choosing the folder. Full page text for confirmed materials goes to that provider during extraction. Model calls may cost money, even for a cancelled run.

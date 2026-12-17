@@ -17,7 +17,7 @@ import {
   type Question,
   type QuestionFormat,
   type SelectorOptions,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { mixSeed, normal, seeded } from "../src/random.js";
 import { EVIDENCE } from "../src/students.js";
 

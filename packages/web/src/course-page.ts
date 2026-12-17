@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Hono } from "hono";
 import { html, raw } from "hono/html";
-import { courseView } from "@synapse/ui/course";
+import { courseView } from "@vanilla/ui/course";
 import { uploadPanel } from "./upload-panel.js";
 import { pageTheme } from "./page-theme.js";
 

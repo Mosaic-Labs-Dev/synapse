@@ -1,10 +1,10 @@
-// Builds the Synapse MCP server: its tools, on top of core.
+// Builds the Vanilla MCP server: its tools, on top of core.
 // Transports (HTTP and stdio) are wired up in main.ts.
 
 import { McpServer } from "@modelcontextprotocol/server";
-import { loadOrCreate, type Store, type Tunables, type TutorLog } from "@synapse/core";
-import { statusSummary } from "@synapse/ui";
-import { inlineTokenCss } from "@synapse/ui/inline";
+import { loadOrCreate, type Store, type Tunables, type TutorLog } from "@vanilla/core";
+import { statusSummary } from "@vanilla/ui";
+import { inlineTokenCss } from "@vanilla/ui/inline";
 import { z } from "zod";
 import type { DatabaseSync } from "node:sqlite";
 import { StudyServer } from "./question-widget.js";
@@ -58,7 +58,7 @@ export function createServer(
   // Reading arbitrary folders on the host is a local-only operation.
   const buildDir = learnerId === undefined ? dataDir : undefined;
   const server = new StudyServer(
-    { name: "synapse", version: "0.0.0" },
+    { name: "vanilla", version: "0.0.0" },
     {
       instructions: [
         db ? STUDY_INSTRUCTIONS : "",
@@ -82,16 +82,16 @@ export function createServer(
 
   server.registerResource(
     "design-tokens",
-    "synapse://ui/tokens.css",
-    { mimeType: "text/css", description: "Shared Synapse styles with embedded fonts and grain." },
+    "vanilla://ui/tokens.css",
+    { mimeType: "text/css", description: "Shared Vanilla styles with embedded fonts and grain." },
     (uri) => ({ contents: [{ uri: uri.href, mimeType: "text/css", text: inlineTokenCss() }] }),
   );
 
   // Reports what the server holds, to check the path from the chat to core and back.
   server.registerTool(
-    "synapse_status",
+    "vanilla_status",
     {
-      title: "Synapse status",
+      title: "Vanilla status",
       description:
         "Reports how many map items, queued questions and tunables the server holds for the student.",
       inputSchema: z.object({}),

@@ -10,7 +10,7 @@ import {
   extractMap,
   loadTunables,
   MemoryStore,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { geometryCourse } from "../../core/test/fixtures/geometry/course.ts";
 import { createApp } from "../src/app.ts";
 

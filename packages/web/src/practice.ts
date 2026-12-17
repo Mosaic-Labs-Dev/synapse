@@ -5,8 +5,8 @@ import {
   type LlmClient,
   type Store,
   type Tunables,
-} from "@synapse/core";
-import { courseParts } from "@synapse/ui/course";
+} from "@vanilla/core";
+import { courseParts } from "@vanilla/ui/course";
 import type { Hono } from "hono";
 
 // Mounted after the shared course origin, JSON and no-cache checks. This

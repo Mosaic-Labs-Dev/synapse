@@ -5,9 +5,9 @@ import {
   loadTunables,
   MemoryStore,
   type StudentData,
-} from "@synapse/core";
-import { statusSummary, type StatusCounts } from "@synapse/ui";
-import { inlineTokenCss } from "@synapse/ui/inline";
+} from "@vanilla/core";
+import { statusSummary, type StatusCounts } from "@vanilla/ui";
+import { inlineTokenCss } from "@vanilla/ui/inline";
 import { createApp } from "../src/app.js";
 
 /** A synthetic student with distinct counts: 3 items, 2 links, 1 queued question. */
@@ -101,7 +101,7 @@ describe("web app", () => {
     const page = await app.request("/design");
     const preview = (await page.text()).replace(inlineTokenCss(), "").replace(/\s+/g, " ");
     expect(preview).toContain(
-      '<a href="/" class="synapse-motion-ink synapse-motion-rule">Synapse</a>',
+      '<a href="/" class="vanilla-motion-ink vanilla-motion-rule">Vanilla</a>',
     );
     expect(preview).toContain(
       "header a { color: var(--ink-muted); border-bottom: thin solid var(--ink-muted);",

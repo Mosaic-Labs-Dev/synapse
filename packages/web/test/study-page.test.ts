@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { FakeLlm, loadTunables, MemoryStore } from "@synapse/core";
-import { inlineTokenCss, studyAssets } from "@synapse/ui/inline";
+import { FakeLlm, loadTunables, MemoryStore } from "@vanilla/core";
+import { inlineTokenCss, studyAssets } from "@vanilla/ui/inline";
 import { createApp } from "../src/app.js";
 
 it("serves the local self-check and shared menu without touching learner data or a model", async () => {

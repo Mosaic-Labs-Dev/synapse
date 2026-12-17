@@ -9,7 +9,7 @@
 
 ## Context
 
-Synapse ships as an MCP server plus a widget that runs inside AI chat clients. Students study on several devices, and a spaced schedule only works if the student's record follows them. Some students, or their institutions, will want data kept on their own machine.
+Vanilla ships as an MCP server plus a widget that runs inside AI chat clients. Students study on several devices, and a spaced schedule only works if the student's record follows them. Some students, or their institutions, will want data kept on their own machine.
 
 ## Decision
 

@@ -10,7 +10,7 @@ import {
   MemoryStore,
   openDatabase,
   TutorLog,
-} from "@synapse/core";
+} from "@vanilla/core";
 import {
   bearerKey,
   httpAccessConfig,
@@ -69,15 +69,15 @@ describe("httpAccessConfig", () => {
   it("reads the self-hoster's hosts, origins and bind address", () => {
     expect(
       httpAccessConfig({
-        SYNAPSE_ALLOWED_HOSTS: " Tutor.Example.org, localhost ,",
-        SYNAPSE_BIND_HOST: "0.0.0.0",
+        VANILLA_ALLOWED_HOSTS: " Tutor.Example.org, localhost ,",
+        VANILLA_BIND_HOST: "0.0.0.0",
       }),
     ).toEqual({
       allowedHosts: ["tutor.example.org", "localhost"],
       allowedOrigins: ["tutor.example.org", "localhost"],
       bindHost: "0.0.0.0",
     });
-    expect(httpAccessConfig({ SYNAPSE_ALLOWED_ORIGINS: "app.example.org" }).allowedOrigins).toEqual(
+    expect(httpAccessConfig({ VANILLA_ALLOWED_ORIGINS: "app.example.org" }).allowedOrigins).toEqual(
       ["app.example.org"],
     );
   });
@@ -110,7 +110,7 @@ describe("bearerKey", () => {
 
 describe("HTTP access", () => {
   it("answers only allowed browser preflights and still authenticates the actual request", async () => {
-    const { url, keys, db } = await start({ SYNAPSE_ALLOWED_ORIGINS: "app.example.org" });
+    const { url, keys, db } = await start({ VANILLA_ALLOWED_ORIGINS: "app.example.org" });
     const origin = "https://app.example.org";
     const preflight = (origin: string, method = "POST") =>
       fetch(url, {
@@ -292,7 +292,7 @@ describe("HTTP access", () => {
   });
 
   it("checks the Host header against the allowed hosts", async () => {
-    const { port, keys } = await start({ SYNAPSE_ALLOWED_HOSTS: "tutor.example.org" });
+    const { port, keys } = await start({ VANILLA_ALLOWED_HOSTS: "tutor.example.org" });
     const { key } = keys.issue();
     // fetch fixes Host to the URL, so the default 127.0.0.1 is not allowed here.
     const response = await post(`http://127.0.0.1:${port}/mcp`, rpc("tools/list"), {

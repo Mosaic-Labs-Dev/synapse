@@ -9,7 +9,7 @@
 
 ## Context
 
-If Synapse only returns LLM text, a student could get the same by chatting with their AI directly. The chat model can also write code, which opens up richer ways to teach.
+If Vanilla only returns LLM text, a student could get the same by chatting with their AI directly. The chat model can also write code, which opens up richer ways to teach.
 
 ## Decision
 

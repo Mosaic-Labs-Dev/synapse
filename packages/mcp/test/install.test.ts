@@ -20,13 +20,13 @@ describe("serverEntry", () => {
       type: "stdio",
       command: "/usr/bin/node",
       args: [join("/repo/packages/mcp", "dist", "main.js"), "--stdio"],
-      env: { SYNAPSE_DATA_DIR: join("/repo", ".data") },
+      env: { VANILLA_DATA_DIR: join("/repo", ".data") },
     });
   });
 
   it("resolves a relative data folder", () => {
     const e = serverEntry({ packageDir: "/p", dataDir: "data" });
-    expect(e.env.SYNAPSE_DATA_DIR).toBe(join(process.cwd(), "data"));
+    expect(e.env.VANILLA_DATA_DIR).toBe(join(process.cwd(), "data"));
   });
 });
 
@@ -48,11 +48,11 @@ describe("desktopConfigPath", () => {
 
 describe("mergeDesktopConfig", () => {
   it("creates the file when there is none", () => {
-    const { text, replaced } = mergeDesktopConfig(undefined, "synapse", entry);
+    const { text, replaced } = mergeDesktopConfig(undefined, "vanilla", entry);
     expect(replaced).toBe(false);
     expect(JSON.parse(text)).toEqual({
       mcpServers: {
-        synapse: { command: entry.command, args: entry.args, env: entry.env },
+        vanilla: { command: entry.command, args: entry.args, env: entry.env },
       },
     });
   });
@@ -60,35 +60,35 @@ describe("mergeDesktopConfig", () => {
   it("keeps other settings and servers, and replaces its own entry", () => {
     const existing = JSON.stringify({
       globalShortcut: "Ctrl+Space",
-      mcpServers: { other: { command: "x" }, synapse: { command: "old" } },
+      mcpServers: { other: { command: "x" }, vanilla: { command: "old" } },
     });
-    const { text, replaced } = mergeDesktopConfig(existing, "synapse", entry);
+    const { text, replaced } = mergeDesktopConfig(existing, "vanilla", entry);
     const config = JSON.parse(text);
     expect(replaced).toBe(true);
     expect(config.globalShortcut).toBe("Ctrl+Space");
     expect(config.mcpServers.other).toEqual({ command: "x" });
-    expect(config.mcpServers.synapse.command).toBe(entry.command);
+    expect(config.mcpServers.vanilla.command).toBe(entry.command);
   });
 
   it("refuses a file it can't read safely", () => {
-    expect(() => mergeDesktopConfig("{ not json", "synapse", entry)).toThrow();
-    expect(() => mergeDesktopConfig("[]", "synapse", entry)).toThrow(/JSON object/);
-    expect(() => mergeDesktopConfig('{"mcpServers":[]}', "synapse", entry)).toThrow(/mcpServers/);
+    expect(() => mergeDesktopConfig("{ not json", "vanilla", entry)).toThrow();
+    expect(() => mergeDesktopConfig("[]", "vanilla", entry)).toThrow(/JSON object/);
+    expect(() => mergeDesktopConfig('{"mcpServers":[]}', "vanilla", entry)).toThrow(/mcpServers/);
   });
 });
 
 describe("claudeCodeArgs", () => {
   it("adds the server for this user in every project", () => {
-    const args = claudeCodeArgs("synapse", entry);
-    expect(args.slice(0, 5)).toEqual(["mcp", "add-json", "--scope", "user", "synapse"]);
+    const args = claudeCodeArgs("vanilla", entry);
+    expect(args.slice(0, 5)).toEqual(["mcp", "add-json", "--scope", "user", "vanilla"]);
     expect(JSON.parse(args[5]!)).toEqual(entry);
   });
 });
 
 describe("the installed command", () => {
-  it("serves the Synapse tools over stdio from an empty data folder", async () => {
+  it("serves the Vanilla tools over stdio from an empty data folder", async () => {
     // Same arguments as the installed entry, run from source so the test needs no build.
-    const dataDir = mkdtempSync(join(tmpdir(), "synapse-install-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "vanilla-install-"));
     const tools = await listToolsOverStdio(
       process.execPath,
       [
@@ -98,9 +98,9 @@ describe("the installed command", () => {
         join(PACKAGE_DIR, "src", "main.ts"),
         "--stdio",
       ],
-      { ...process.env, SYNAPSE_DATA_DIR: dataDir },
+      { ...process.env, VANILLA_DATA_DIR: dataDir },
     );
-    expect(tools).toContain("synapse_status");
+    expect(tools).toContain("vanilla_status");
   }, 30_000);
 });
 
@@ -111,7 +111,7 @@ it("locates the Linux desktop settings", () => {
 });
 
 it("keeps the original desktop settings and permissions across installs", () => {
-  const dir = mkdtempSync(join(tmpdir(), "synapse-settings-"));
+  const dir = mkdtempSync(join(tmpdir(), "vanilla-settings-"));
   const path = join(dir, "settings.json");
   const original = '{"theme":"dark"}';
   writeFileSync(path, original, { mode: 0o600 });
@@ -129,5 +129,5 @@ it("keeps the original desktop settings and permissions across installs", () => 
   install();
   expect(readFileSync(path + ".bak", "utf8")).toBe(original);
   expect(statSync(path + ".bak").mode).toBe(statSync(path).mode);
-  expect(JSON.parse(readFileSync(path, "utf8")).mcpServers.synapse).toBeDefined();
+  expect(JSON.parse(readFileSync(path, "utf8")).mcpServers.vanilla).toBeDefined();
 });

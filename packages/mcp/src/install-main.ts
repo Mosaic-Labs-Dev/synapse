@@ -1,10 +1,10 @@
-// Adds the local Synapse MCP server to a Claude client.
+// Adds the local Vanilla MCP server to a Claude client.
 //
 //   npm run mcp:install -- --client claude-code
 //   npm run mcp:install -- --client claude-desktop
 //
 // Options:
-//   --name <name>       server name in the client (default "synapse")
+//   --name <name>       server name in the client (default "vanilla")
 //   --data-dir <path>   where the server keeps the student's data
 //                       (default .data, the same as `npm run dev:mcp`)
 //   --config <path>     Claude Desktop settings file, if not in the usual place
@@ -21,7 +21,7 @@ import { runInstall } from "./install-run.js";
 const { values } = parseArgs({
   options: {
     client: { type: "string" },
-    name: { type: "string", default: "synapse" },
+    name: { type: "string", default: "vanilla" },
     "data-dir": { type: "string" },
     config: { type: "string" },
     "dry-run": { type: "boolean", default: false },

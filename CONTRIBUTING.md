@@ -1,6 +1,6 @@
-# Contributing to Synapse
+# Contributing to Vanilla
 
-Thanks for your interest in Synapse. This guide covers how to report problems, propose changes and get a pull request merged.
+Thanks for your interest in Vanilla. This guide covers how to report problems, propose changes and get a pull request merged.
 
 By taking part, you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem, see [SECURITY.md](SECURITY.md) instead of opening an issue.
 

@@ -1,4 +1,4 @@
-// Public API of @synapse/core. Front ends import from here only.
+// Public API of @vanilla/core. Front ends import from here only.
 
 export * from "./map/types.js";
 export * from "./learner/types.js";
