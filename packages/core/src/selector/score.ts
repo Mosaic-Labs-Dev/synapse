@@ -231,7 +231,10 @@ class PickView {
     if (!belief.taught) {
       for (const lesson of LESSON_FORMATS) {
         const gain = this.lessonGain(lesson, abilityChance);
-        out.push(this.candidate(item, PRACTICE_AFTER_LESSON, lesson, gain, chanceRight));
+        // The question is asked after the lesson, so its chance uses the taught ability (#228).
+        const rightAfterLesson =
+          chanceCorrect(theta + gain, examQuestion) * recallNow * ctx.focus.accuracy;
+        out.push(this.candidate(item, PRACTICE_AFTER_LESSON, lesson, gain, rightAfterLesson));
       }
     } else {
       for (const format of PRACTICE_FORMATS) {

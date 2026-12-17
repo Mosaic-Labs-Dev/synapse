@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_OPTIONS,
+  chanceCorrect,
   hopsFrom,
   loadTunables,
   pickNext,
@@ -177,5 +178,21 @@ describe("selector score (ADR-0051)", () => {
       await ctx(items, beliefs, {}, { focus: { gain: 0.5, accuracy: 1 } }),
     )[0]!;
     expect(tired.marksGained).toBeLessThan(fresh.marksGained);
+  });
+});
+
+describe("first answer after a lesson (#228)", () => {
+  it("uses the taught ability for the chance of a right answer", async () => {
+    const c = await ctx([item("new")], {
+      new: { ability: { mean: 0, uncertainty: 1.5 }, taught: false },
+    });
+    const before = chanceCorrect(0, {
+      difficulty: 0,
+      discrimination: c.settings.discrimination,
+      guessing: 0,
+    });
+    const lessons = scoreCandidates(c).filter((s) => s.lessonFormat);
+    expect(lessons.length).toBeGreaterThan(0);
+    for (const lesson of lessons) expect(lesson.chanceRightNow).toBeGreaterThan(before);
   });
 });

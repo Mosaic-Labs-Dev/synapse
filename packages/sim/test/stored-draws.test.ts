@@ -83,8 +83,8 @@ const vectors = seeds.flatMap((a) =>
 );
 
 it.each([
-  { answer: 0, freshRoots: 141, selectedRoots: 130 },
-  { answer: 1, freshRoots: 205, selectedRoots: 143 },
+  { answer: 0, freshRoots: 139, selectedRoots: 127 },
+  { answer: 1, freshRoots: 203, selectedRoots: 140 },
 ])(
   "matches fresh Thompson actions after root scores $answer",
   ({ answer, freshRoots, selectedRoots }) => {
@@ -112,7 +112,7 @@ it.each([
     expect([fresh.length, roots(fresh), selected.length, roots(selected)]).toEqual([
       256,
       freshRoots,
-      165,
+      163,
       selectedRoots,
     ]);
     // Under independent fresh redraws each selected history has the full

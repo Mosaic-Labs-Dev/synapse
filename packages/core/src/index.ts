@@ -16,7 +16,7 @@ export { initialCourse } from "./store/initial-course.js";
 export * from "./tunables/spec.js";
 export * from "./tunables/tunables.js";
 
-export type { LlmClient, LlmMessage, LlmRequest, LlmResponse } from "./llm/llm.js";
+export type { LlmClient, LlmMessage, LlmRequest, LlmResponse, LlmUsage } from "./llm/llm.js";
 export { FakeLlm } from "./llm/fake-llm.js";
 export { generateShortAnswer, SHORT_ANSWER_PROMPTS } from "./questions/short-answer.js";
 export { PromptRef, PromptRefs, type Prompt } from "./prompts/prompts.js";
@@ -58,6 +58,7 @@ export * from "./extraction/past-papers.js";
 export * from "./extraction/extract.js";
 export * from "./extraction/checkpoints.js";
 export * from "./extraction/step-contracts.js";
+export * from "./extraction/run-cost.js";
 
 export { openDatabase, migrate, MIGRATIONS_DIR } from "./db/database.js";
 export { uuidv7, utcNow } from "./db/ids.js";
