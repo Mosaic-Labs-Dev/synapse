@@ -285,6 +285,16 @@ export function mountCourse(root, host) {
     win.scrollTo(0, 0);
     practice.textContent = current === marked ? "Ungraded self-check" : "Marked practice";
     display(question, prompt ?? "", parts);
+    // The lesson is server-rendered by the shared lessonHtml, which escapes all
+    // prose: only its own markup and renderMaths output reach this slot.
+    const lesson = get("lesson");
+    const lessonMarkup = writing || mode === "read" ? current.lesson : undefined;
+    lesson.hidden = !lessonMarkup;
+    if (lessonMarkup) {
+      const fragment = doc.createElement("template");
+      fragment.innerHTML = lessonMarkup;
+      lesson.replaceChildren(fragment.content);
+    } else lesson.replaceChildren();
     get("practice-consent").hidden = mode !== "consent";
     if (mode === "consent") question.setAttribute("aria-describedby", "practice-consent");
     else question.removeAttribute("aria-describedby");
@@ -302,7 +312,9 @@ export function mountCourse(root, host) {
       if (current === marked && !answer.readOnly) startedAt = win.performance.now();
     }
     if (settings.open) return;
-    if (writing && !changed) focus(answer);
+    // Read a new lesson first; the answer follows it in the tab order.
+    if (writing && !changed && lessonMarkup && !answer.value) focus(lesson);
+    else if (writing && !changed) focus(answer);
     else if (result && !changed) get(current === marked ? "mark-result" : "quote").focus();
     else focus(question);
   }
@@ -387,6 +399,7 @@ export function mountCourse(root, host) {
             ? "That’s the last example."
             : "No examples with a source passage yet.";
         session.parts =
+          session.lesson =
           session.token =
           session.draft =
           session.result =
@@ -396,6 +409,7 @@ export function mountCourse(root, host) {
         session.mode = "write";
         session.prompt = result.prompt;
         session.parts = result.parts;
+        session.lesson = typeof result.lesson === "string" ? result.lesson : undefined;
         session.token = result.token;
         session.draft = "";
         session.result = undefined;

@@ -41,6 +41,26 @@ describe("text lesson", () => {
     expect(html).not.toContain("<i>");
   });
 
+  it("renders delimited maths only, and cites its source", () => {
+    const html = lessonHtml({
+      kind: "text",
+      topic: "Area",
+      text: "Area is \\(l \\times w\\), not $x$ or <b>bold</b>.",
+      source: { fileName: "L1.pdf", pages: [2, 3] },
+    });
+    expect(html).toContain('<span class="vanilla-maths">');
+    expect(html).toContain("not $x$ or &#60;b&#62;bold&#60;/b&#62;.");
+    expect(html).toContain('<p class="vanilla-lesson-source">L1.pdf · pp. 2, 3</p>');
+    expect(
+      lessonText({
+        kind: "text",
+        topic: "Area",
+        text: "A",
+        source: { fileName: "L1.pdf", pages: [2] },
+      }),
+    ).toBe("Area\n\nA\n\nL1.pdf, p. 2");
+  });
+
   it("has a plain-text form", () => {
     expect(lessonText({ kind: "text", topic: "Sets", text: "  A set.\n" })).toBe("Sets\n\nA set.");
   });

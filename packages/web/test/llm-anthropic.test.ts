@@ -11,9 +11,20 @@ import { AnthropicLlm } from "../src/llm-anthropic.js";
 
 // Let the pinned SDK handle the event stream. Replace the transport before
 // constructing the client so neither credentials nor a provider are needed.
-function fakeStream(stopReason: string | null | undefined, chunks = ['{"parts":', "[]}"]) {
+function fakeStream(
+  stopReason: string | null | undefined,
+  chunks = ['{"parts":', "[]}"],
+  usage: { input_tokens?: number; output_tokens?: number } = {},
+) {
   const events = [
-    { type: "message_start", message: { role: "assistant", content: [], usage: {} } },
+    {
+      type: "message_start",
+      message: {
+        role: "assistant",
+        content: [],
+        usage: usage.input_tokens === undefined ? {} : { input_tokens: usage.input_tokens },
+      },
+    },
     { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
     ...chunks.map((text) => ({
       type: "content_block_delta",
@@ -21,7 +32,11 @@ function fakeStream(stopReason: string | null | undefined, chunks = ['{"parts":'
       delta: { type: "text_delta", text },
     })),
     { type: "content_block_stop", index: 0 },
-    { type: "message_delta", delta: { stop_reason: stopReason }, usage: {} },
+    {
+      type: "message_delta",
+      delta: { stop_reason: stopReason },
+      usage: usage.output_tokens === undefined ? {} : { output_tokens: usage.output_tokens },
+    },
     { type: "message_stop" },
   ];
   const body = events
@@ -44,6 +59,7 @@ it.each([32000, 64000])("streams the requested output budget of %i tokens", asyn
   const messages = [{ role: "user" as const, content: "Synthetic course" }];
   await expect(llm.complete({ messages, system: "Tag parts", maxTokens })).resolves.toEqual({
     text: '{"parts":[]}',
+    model: "claude-opus-5-5",
   });
   expect(fetch).toHaveBeenCalledOnce();
   expect(JSON.parse(String(fetch.mock.calls[0]![1].body))).toMatchObject({
@@ -51,6 +67,16 @@ it.each([32000, 64000])("streams the requested output budget of %i tokens", asyn
     max_tokens: maxTokens,
     system: "Tag parts",
     messages,
+  });
+});
+
+it("reports the tokens the provider counted", async () => {
+  fakeStream("end_turn", ["ok"], { input_tokens: 12, output_tokens: 3 });
+  const llm = new AnthropicLlm("test-key", "some-model");
+  await expect(llm.complete({ messages: [] })).resolves.toEqual({
+    text: "ok",
+    model: "some-model",
+    usage: { inputTokens: 12, outputTokens: 3 },
   });
 });
 

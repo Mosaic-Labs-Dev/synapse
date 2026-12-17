@@ -42,3 +42,25 @@ export function renderMaths(latex: string, mode: "inline" | "display"): string {
   }
   return `<${tag} class="vanilla-maths">${content}</${tag}>`;
 }
+
+/** Prose with maths: only explicit LaTeX delimiters, \\( \\) inline and \\[ \\] display,
+ * opt in. Every other character stays text, including HTML in an uploaded passage.
+ * Returns undefined when the text has no complete delimited expression. */
+export function mathsParts(text: string): (string | { maths: string })[] | undefined {
+  const parts: (string | { maths: string })[] = [];
+  const opening = /\\[([]/g;
+  let start = 0;
+  let match;
+  while ((match = opening.exec(text))) {
+    const inline = match[0] === "\\(";
+    const end = text.indexOf(inline ? "\\)" : "\\]", opening.lastIndex);
+    if (end < 0) break;
+    parts.push(text.slice(start, match.index), {
+      maths: renderMaths(text.slice(opening.lastIndex, end), inline ? "inline" : "display"),
+    });
+    start = opening.lastIndex = end + 2;
+  }
+  if (!parts.length) return undefined;
+  parts.push(text.slice(start));
+  return parts;
+}

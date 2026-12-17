@@ -6,6 +6,7 @@
 // written into the page: the student fills it in, and the host reveals the step
 // when asked (`data-action="reveal-step"`).
 
+import { mathsParts } from "./maths.js";
 import { escape } from "./states.js";
 
 /** One step of a worked example, as the screen receives it. */
@@ -16,7 +17,14 @@ export type WorkedStep =
   | { kind: "faded"; hint?: string };
 
 export type LessonView =
-  | { kind: "text"; topic: string; text: string }
+  | {
+      kind: "text";
+      topic: string;
+      /** Plain prose. Maths opts in only with \\( \\) or \\[ \\] delimiters. */
+      text: string;
+      /** Where the text comes from, shown as a citation. */
+      source?: { fileName: string; pages: number[] };
+    }
   | { kind: "worked-example"; topic: string; problem: string; steps: WorkedStep[] };
 
 export const lessonCss = `
@@ -24,8 +32,20 @@ export const lessonCss = `
   .vanilla-lesson h2 { font-family: var(--font-heading) }
   .vanilla-lesson-text p, .vanilla-lesson-problem, .vanilla-step-text { white-space: pre-wrap }
   .vanilla-step-faded textarea { inline-size: 100%; font: inherit }
-  .vanilla-step-hint { color: var(--ink-muted) }
+  .vanilla-step-hint, .vanilla-lesson-source { color: var(--ink-muted) }
 `;
+
+/** Escape prose; only renderMaths output is inserted as markup. */
+function prose(text: string): string {
+  const parts = mathsParts(text);
+  if (!parts) return escape(text);
+  return parts.map((part) => (typeof part === "string" ? escape(part) : part.maths)).join("");
+}
+
+function citation({ fileName, pages }: { fileName: string; pages: number[] }): string {
+  const where = pages.length ? ` · ${pages.length === 1 ? "p." : "pp."} ${pages.join(", ")}` : "";
+  return `<p class="vanilla-lesson-source">${escape(fileName + where)}</p>`;
+}
 
 /** Blank lines separate paragraphs; single line breaks stay inside one. */
 function paragraphs(text: string): string {
@@ -34,7 +54,7 @@ function paragraphs(text: string): string {
     .split(/\n[ \t]*\n/)
     .map((p) => p.trim())
     .filter((p) => p !== "")
-    .map((p) => `<p>${escape(p)}</p>`)
+    .map((p) => `<p>${prose(p)}</p>`)
     .join("");
 }
 
@@ -60,7 +80,7 @@ export function lessonHtml(view: LessonView): string {
   if (view.kind === "text") {
     return `<article class="vanilla-lesson vanilla-lesson-text">
     <h2>${escape(view.topic)}</h2>
-    ${paragraphs(view.text)}
+    ${paragraphs(view.text)}${view.source ? citation(view.source) : ""}
   </article>`;
   }
   if (view.steps.length === 0) throw new Error("A worked example needs at least one step");
@@ -73,7 +93,13 @@ export function lessonHtml(view: LessonView): string {
 
 /** Plain text, for text-only chat clients. Faded steps show as blanks to fill in. */
 export function lessonText(view: LessonView): string {
-  if (view.kind === "text") return `${view.topic}\n\n${view.text.trim()}`;
+  if (view.kind === "text") {
+    const { fileName, pages } = view.source ?? {};
+    const cite = fileName
+      ? `\n\n${fileName}${pages?.length ? `, p. ${pages.join(", ")}` : ""}`
+      : "";
+    return `${view.topic}\n\n${view.text.trim()}${cite}`;
+  }
   const steps = view.steps.map((step, i) =>
     step.kind === "shown"
       ? `${i + 1}. ${step.text}`

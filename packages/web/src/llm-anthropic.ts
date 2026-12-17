@@ -38,6 +38,11 @@ export class AnthropicLlm implements LlmClient {
       .map((block) => (block.type === "text" ? block.text : ""))
       .join("");
     if (!text.trim()) throw new Error("The model returned no text. Try again.");
-    return { text };
+    const { input_tokens: inputTokens, output_tokens: outputTokens } = response.usage ?? {};
+    const usage =
+      typeof inputTokens === "number" && typeof outputTokens === "number"
+        ? { inputTokens, outputTokens }
+        : undefined;
+    return { text, model: response.model || this.model, ...(usage && { usage }) };
   }
 }

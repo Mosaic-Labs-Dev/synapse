@@ -53,7 +53,9 @@ export {
   prepareLessonReview,
   reviewTextLesson,
   generateCheckedTextLesson,
+  CitedPages,
   type CheckedLesson,
+  type LessonReviewOptions,
 } from "./questions/lesson-review.js";
 export { LessonReviews, type StoredLessonReview } from "./db/lesson-reviews.js";
 export { completeJson, extractJson, LlmOutputError } from "./llm/json.js";

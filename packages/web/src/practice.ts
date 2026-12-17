@@ -7,6 +7,7 @@ import {
   type Tunables,
 } from "@vanilla/core";
 import { courseParts } from "@vanilla/ui/course";
+import { lessonHtml } from "@vanilla/ui";
 import type { Hono } from "hono";
 
 // Mounted after the shared course origin, JSON and no-cache checks. This
@@ -41,10 +42,16 @@ export function mountPractice(
           const practice = await openPractice(database(), llm, tunables, load, snapshot, shares);
           const q = await practice.next();
           if ("done" in q) return c.json(q);
-          const prompt = q.lesson
-            ? `New topic: ${q.lesson.topic}. From ${q.lesson.fileName}, p. ${q.lesson.pages.join(", ")}: “${q.lesson.quote}”\n\n${q.prompt}`
-            : q.prompt;
-          return c.json({ token: q.token, prompt, parts: courseParts(prompt) });
+          // A first turn shows its passage on the shared lesson screen, above the question.
+          const lesson = q.lesson
+            ? lessonHtml({
+                kind: "text",
+                topic: `New topic: ${q.lesson.topic}`,
+                text: q.lesson.quote,
+                source: { fileName: q.lesson.fileName, pages: q.lesson.pages },
+              })
+            : undefined;
+          return c.json({ token: q.token, prompt: q.prompt, parts: courseParts(q.prompt), lesson });
         }
         if (
           typeof token !== "string" ||

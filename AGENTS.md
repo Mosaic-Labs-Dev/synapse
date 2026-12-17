@@ -25,6 +25,7 @@ Use **Vanilla** for the product, `@vanilla/*` for private workspace packages and
 
 - `packages/core/`: the shared core: map, extraction, student model, selector, learner record, store (SQLite), LLM interface, tunables. Knows nothing about any front end.
 - `packages/mcp/`: MCP server and MCP Apps widget (a thin adapter).
+- `packages/ui/`: shared presentation, such as the status summary both apps show.
 - `packages/web/`: web app for development and playtesting, and the extraction CLI.
 - `packages/sim/`: the simulator that tests selection rules on simulated students ([ADR-0055](docs/decisions/0055-simulate-before-shipping-selection-rules.md)).
 - `docs/decisions/`: one ADR per decision; `docs/parameters.md`: every value; `docs/agents/`: guides for agents.
