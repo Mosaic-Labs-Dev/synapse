@@ -2,8 +2,9 @@ import { copyFileSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  AccessKeys,
   AttemptStore,
   exportLearner,
   exportLearnerFile,
@@ -81,6 +82,125 @@ function rowsFor(db: DatabaseSync, learner: string) {
 }
 
 describe("learner export and import", () => {
+  it("reads a single snapshot across commits from another connection", () => {
+    const dir = mkdtempSync(join(tmpdir(), "synapse-snapshot-"));
+    const path = join(dir, "store.db");
+    const db = openDatabase(path);
+    const writer = openDatabase(path);
+    try {
+      const learner = addLearner(db);
+      new TutorLog(db).addNote(learner, "before");
+      const prepare = db.prepare.bind(db);
+      let wrote = false;
+      vi.spyOn(db, "prepare").mockImplementation((sql) => {
+        // Commit an answer and note together between the two table reads.
+        if (!wrote && /SELECT \* FROM "notes"/.test(sql)) {
+          writer.exec("BEGIN");
+          const log = new TutorLog(writer);
+          log.addAnswer(learner, "Question", "after");
+          log.addNote(learner, "after");
+          writer.exec("COMMIT");
+          wrote = true;
+        }
+        return prepare(sql);
+      });
+      const { tables } = exportLearner(db, learner);
+      expect(wrote).toBe(true);
+      expect(tables.answers).toHaveLength(0);
+      expect(tables.notes?.map((row) => row.body)).toEqual(["before"]);
+      expect(new TutorLog(db).notes(learner)).toHaveLength(2);
+      expect(db.isTransaction).toBe(false);
+      expect(() => exportLearner(db, uuidv7())).toThrow(/No learner/);
+      expect(db.isTransaction).toBe(false);
+    } finally {
+      vi.restoreAllMocks();
+      writer.close();
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects an omitted table before writing any learner rows", () => {
+    const source = openDatabase(":memory:");
+    const target = openDatabase(":memory:");
+    const id = addLearner(source);
+    const file = exportLearner(source, id);
+    delete file.tables.notes;
+    expect(() => importLearner(target, file)).toThrow(/missing.*notes/i);
+    expect(target.prepare("SELECT * FROM learners").all()).toEqual([]);
+    expect(target.isTransaction).toBe(false);
+    source.close();
+    target.close();
+  });
+
+  it("lets the local app select either imported learner without relying on ID order", () => {
+    const source = openDatabase(":memory:");
+    const target = openDatabase(":memory:");
+    try {
+      const log = new TutorLog(target);
+      const resident = log.localLearner();
+      log.addNote(resident, "resident");
+      const imports = [addLearner(source), addLearner(source)].sort();
+      for (const id of imports.toReversed()) {
+        new TutorLog(source).addNote(id, "imported " + id);
+        expect(importLearner(target, exportLearner(source, id))).toBe(id);
+      }
+      expect(() => log.localLearner()).toThrow(/SYNAPSE_LOCAL_LEARNER_ID/);
+      for (const id of [resident, ...imports]) {
+        vi.stubEnv("SYNAPSE_LOCAL_LEARNER_ID", id);
+        const selected = new TutorLog(target).localLearner();
+        expect(selected).toBe(id);
+        expect(log.notes(selected).map((row) => row.note)).toEqual([
+          id === resident ? "resident" : "imported " + id,
+        ]);
+      }
+      vi.stubEnv("SYNAPSE_LOCAL_LEARNER_ID", uuidv7());
+      expect(() => log.localLearner()).toThrow(/SYNAPSE_LOCAL_LEARNER_ID/);
+    } finally {
+      vi.unstubAllEnvs();
+      target.close();
+      source.close();
+    }
+  });
+
+  it("rejects a damaged key row instead of restoring a revoked credential", () => {
+    const source = openDatabase(":memory:");
+    const target = openDatabase(":memory:");
+    const keys = new AccessKeys(source);
+    const remote = keys.issue();
+    keys.revoke(remote.key);
+    const file = exportLearner(source, remote.learnerId);
+    delete file.tables.access_keys![0]!.revoked_at;
+    expect(() => importLearner(target, file)).toThrow(/Missing columns in access_keys/);
+    expect(new AccessKeys(target).learnerFor(remote.key)).toBeUndefined();
+    expect(target.prepare("SELECT * FROM learners").all()).toEqual([]);
+    source.close();
+    target.close();
+  });
+
+  it("keeps an imported key holder out of local selection, even after revocation", () => {
+    const source = openDatabase(":memory:");
+    const target = openDatabase(":memory:");
+    try {
+      const keys = new AccessKeys(source);
+      const remote = keys.issue();
+      const log = new TutorLog(target);
+      const local = log.localLearner();
+      importLearner(target, exportLearner(source, remote.learnerId));
+      expect(log.localLearner()).toBe(local);
+      const restored = new AccessKeys(target);
+      expect(restored.learnerFor(remote.key)).toBe(remote.learnerId);
+      vi.stubEnv("SYNAPSE_LOCAL_LEARNER_ID", remote.learnerId);
+      expect(() => log.localLearner()).toThrow(/SYNAPSE_LOCAL_LEARNER_ID/);
+      expect(restored.revoke(remote.key)).toBe(true);
+      expect(() => log.localLearner()).toThrow(/SYNAPSE_LOCAL_LEARNER_ID/);
+    } finally {
+      vi.unstubAllEnvs();
+      target.close();
+      source.close();
+    }
+  });
+
   it("round-trips every table and leaves other learners out", async () => {
     const source = openDatabase(":memory:");
     const learner = addLearner(source);

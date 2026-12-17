@@ -2,6 +2,10 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import {
   emptyStudentData,
+  exportLearner,
+  importLearner,
+  utcNow,
+  uuidv7,
   loadTunables,
   MemoryStore,
   openDatabase,
@@ -754,4 +758,33 @@ describe("list_topics and record_past_attempt", () => {
     expect(unknown.isError).toBe(true);
     expect((await tool("study_progress")).content[0].text).toContain("1 attempt, learned");
   });
+});
+
+it("serves the selected learner after importing an older record into a used store", async () => {
+  const { db, deps, learner, tool } = await setup();
+  const source = openDatabase(":memory:");
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+    source.close();
+    db.close();
+  });
+  const older = uuidv7(0);
+  source
+    .prepare("INSERT INTO learners (id,created_at,updated_at) VALUES (?,?,?)")
+    .run(older, utcNow(), utcNow());
+  new TutorLog(source).addNote(older, "imported note");
+  deps.tutorLog.addNote(learner, "resident note");
+  importLearner(db, exportLearner(source, older));
+  expect(() => createServer(deps)).toThrow(/SYNAPSE_LOCAL_LEARNER_ID/);
+  vi.stubEnv("SYNAPSE_LOCAL_LEARNER_ID", learner);
+  const resident = (await tool("get_learner_record")).content[0].text;
+  expect(resident).toContain("resident note");
+  expect(resident).not.toContain("imported note");
+  vi.stubEnv("SYNAPSE_LOCAL_LEARNER_ID", older);
+  const imported = (await tool("get_learner_record")).content[0].text;
+  expect(imported).toContain("imported note");
+  expect(imported).not.toContain("resident note");
+  await tool("save_learner_note", { note: "after import" });
+  expect(deps.tutorLog.notes(older)).toHaveLength(2);
+  expect(deps.tutorLog.notes(learner)).toHaveLength(1);
 });

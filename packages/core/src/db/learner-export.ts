@@ -44,6 +44,20 @@ export class SchemaMismatchError extends Error {
 
 /** Every row the store holds for the learner, table by table, ordered by ID. */
 export function exportLearner(db: DatabaseSync, learnerId: string): LearnerExport {
+  // Pin one SQLite snapshot for the schema, migration ledger and all rows.
+  // A savepoint also preserves a caller's transaction.
+  db.exec("SAVEPOINT export_learner");
+  try {
+    const file = readLearner(db, learnerId);
+    db.exec("RELEASE export_learner");
+    return file;
+  } catch (error) {
+    db.exec("ROLLBACK TO export_learner; RELEASE export_learner");
+    throw error;
+  }
+}
+
+function readLearner(db: DatabaseSync, learnerId: string): LearnerExport {
   const tables: LearnerExport["tables"] = {};
   for (const table of learnerTables(db)) {
     const key = table === "learners" ? "id" : "learner_id";
@@ -66,32 +80,19 @@ export function exportLearner(db: DatabaseSync, learnerId: string): LearnerExpor
 /**
  * Adds an exported learner to this store, all or nothing. Refuses a file from
  * another schema, a learner who is already here, and rows for anyone else.
+ * Returns the ID to select on the destination machine.
  */
-export function importLearner(db: DatabaseSync, data: unknown): void {
+export function importLearner(db: DatabaseSync, data: unknown): string {
   const file = LearnerExport.parse(data);
-  const label = (m: { version: number; name: string }) => `${m.version} ${m.name}`;
-  const expected = migrations(db).map(label);
-  const found = file.migrations.map(label);
-  if (expected.join("\n") !== found.join("\n")) throw new SchemaMismatchError(expected, found);
-
-  const tables = learnerTables(db);
-  const extra = Object.keys(file.tables).filter((t) => !tables.includes(t));
-  if (extra.length > 0) throw new Error(`Unknown tables in the export: ${extra.join(", ")}`);
-  if (file.tables.learners?.length !== 1 || file.tables.learners[0]!.id !== file.learnerId) {
-    throw new Error("The export must hold exactly its own learner row");
-  }
-  if (db.prepare("SELECT 1 FROM learners WHERE id = ?").get(file.learnerId)) {
-    throw new Error(`Learner ${file.learnerId} is already in this store`);
-  }
-
   if (db.isTransaction) throw new Error("Cannot import inside a transaction");
-  db.exec("BEGIN");
+  db.exec("BEGIN IMMEDIATE");
   try {
+    const tables = validateImport(db, file);
     // Rows can arrive in any table order; foreign keys are checked at COMMIT.
     db.exec("PRAGMA defer_foreign_keys = ON");
     for (const table of tables) {
       const columns = columnsOf(db, table);
-      for (const row of file.tables[table] ?? []) {
+      for (const row of file.tables[table]!) {
         if (table !== "learners" && row.learner_id !== file.learnerId) {
           throw new Error(`A row in ${table} belongs to another learner`);
         }
@@ -99,6 +100,7 @@ export function importLearner(db: DatabaseSync, data: unknown): void {
         const unknown = names.filter((name) => !columns.includes(name));
         if (unknown.length > 0)
           throw new Error(`Unknown columns in ${table}: ${unknown.join(", ")}`);
+        if (names.length !== columns.length) throw new Error(`Missing columns in ${table}`);
         const list = names.map((name) => `"${name}"`).join(", ");
         const params = names.map(() => "?").join(", ");
         db.prepare(`INSERT INTO "${table}" (${list}) VALUES (${params})`).run(
@@ -107,10 +109,31 @@ export function importLearner(db: DatabaseSync, data: unknown): void {
       }
     }
     db.exec("COMMIT");
+    return file.learnerId;
   } catch (error) {
     if (db.isTransaction) db.exec("ROLLBACK");
     throw error;
   }
+}
+
+function validateImport(db: DatabaseSync, file: LearnerExport): string[] {
+  const label = (m: { version: number; name: string }) => `${m.version} ${m.name}`;
+  const expected = migrations(db).map(label);
+  const found = file.migrations.map(label);
+  if (expected.join("\n") !== found.join("\n")) throw new SchemaMismatchError(expected, found);
+
+  const tables = learnerTables(db);
+  const extra = Object.keys(file.tables).filter((t) => !tables.includes(t));
+  if (extra.length > 0) throw new Error(`Unknown tables in the export: ${extra.join(", ")}`);
+  const missing = tables.filter((table) => !Object.hasOwn(file.tables, table));
+  if (missing.length > 0) throw new Error(`Missing tables in the export: ${missing.join(", ")}`);
+  if (file.tables.learners?.length !== 1 || file.tables.learners[0]!.id !== file.learnerId) {
+    throw new Error("The export must hold exactly its own learner row");
+  }
+  if (db.prepare("SELECT 1 FROM learners WHERE id = ?").get(file.learnerId)) {
+    throw new Error(`Learner ${file.learnerId} is already in this store`);
+  }
+  return tables;
 }
 
 /** Writes the learner's export as JSON, readable only by the file's owner where the OS allows. */
@@ -122,8 +145,8 @@ export function exportLearnerFile(db: DatabaseSync, learnerId: string, path: str
 }
 
 /** Reads an export file written by `exportLearnerFile` and imports it. */
-export function importLearnerFile(db: DatabaseSync, path: string): void {
-  importLearner(db, JSON.parse(readFileSync(path, "utf8")));
+export function importLearnerFile(db: DatabaseSync, path: string): string {
+  return importLearner(db, JSON.parse(readFileSync(path, "utf8")));
 }
 
 // Every table except the migration ledger, which must key its rows by learner.

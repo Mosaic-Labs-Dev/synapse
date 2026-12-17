@@ -30,15 +30,37 @@ On the answer, supply only observed `responseTimeMs`, `marks` (awarded points), 
 
 ## Moving a learner to another machine
 
-`exportLearnerFile(db, learnerId, path)` writes one JSON file with every row the store holds for that learner: the learner row, and every row in every other table whose `learner_id` is theirs. Other learners' rows are never read ([ADR-0006](../../../../docs/decisions/0006-per-student-data-only.md)). The file also lists the migrations the store had. It holds the learner's answers, notes, marks and course map, so keep it on the learner's own machines ([ADR-0068](../../../../docs/decisions/0068-local-and-self-hosted-only-for-now.md)). It is created readable only by its owner where the OS supports that, and never overwrites an existing file.
+Use `exportLearnerFile(db, learnerId, path)` to write one JSON file from a
+single SQLite snapshot. It contains the learner row, all rows with that
+`learner_id` and the list of migrations. Other students' rows stay out
+([ADR-0006](../../../../docs/decisions/0006-per-student-data-only.md)).
+The file contains private data including answers, notes, marks and the SQLite
+map. Keep it on the learner's own machines. The writer uses owner-only
+permissions where supported and refuses to overwrite a file.
 
-`importLearnerFile(db, path)` adds that learner to another store in one transaction. It refuses, and writes nothing, when:
+Import only trusted files. For a self-hosted student the file includes key
+digests and revocations as of export. Keys active then will also work at the
+destination. Revoke unwanted keys before exporting. Never restore a stale
+copy to a live server.
 
-- the file's migrations differ from the store's (`SchemaMismatchError`): import with the same version of the app that exported it;
-- the learner is already in the store;
-- any row belongs to another learner, names a table or column the store doesn't have, or breaks a foreign key.
+`importLearnerFile(db, path)` adds one learner alongside existing learners
+and returns their ID. Both machines must use the same migrations. A mismatch
+raises `SchemaMismatchError`. Import rejects duplicate learners, missing or
+unknown tables or columns, foreign rows and broken references. The entire
+import commits or rolls back together. The object forms are `exportLearner`
+and `importLearner`. Every data table except `learners` must have a
+`learner_id` column.
 
-`exportLearner` and `importLearner` do the same with an object instead of a file. Every table except `schema_migrations` must have a `learner_id` column, so a new table is exported without changing this code; export throws if one doesn't. Data in `JsonFileStore` (the development store) is not part of the export.
+With several local learners in one database, set `SYNAPSE_LOCAL_LEARNER_ID`
+to the ID returned by import or the original learner's ID and restart the
+local app. With the variable unset, `new TutorLog(db).localLearners()` lists
+the eligible IDs. The app refuses ambiguous selection. Active and revoked
+HTTP key holders are ineligible. A sole local learner works as before.
+
+The development JSON course files are separate from SQLite and excluded
+from the export. Use the selected learner's own `SYNAPSE_DATA_DIR` and point
+`SYNAPSE_DB_PATH` at the destination SQLite file. Keep each local learner's
+course folder private.
 
 ## Question reviews
 
