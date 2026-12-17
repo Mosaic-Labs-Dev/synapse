@@ -16,7 +16,7 @@ import type { LlmClient } from "../llm/llm.js";
 import type { Item } from "../map/types.js";
 import type { UploadedDocument } from "./document.js";
 
-const Structure = z.object({
+export const PaperStructure = z.object({
   sections: z.array(
     z.object({
       name: z.string(),
@@ -47,7 +47,7 @@ const Structure = z.object({
     )
     .min(1),
 });
-type Structure = z.infer<typeof Structure>;
+type Structure = z.infer<typeof PaperStructure>;
 
 export interface PaperPart {
   /** Such as "Q3(b)". */
@@ -85,7 +85,7 @@ export interface PaperResult {
   itemShares: Record<string, number>;
 }
 
-const STRUCTURE_SYSTEM = `You read a past exam paper and describe its structure.
+export const PAPER_STRUCTURE_SYSTEM = `You read a past exam paper and describe its structure.
 List its sections (with how many questions the student must answer from each, or null for all),
 then every question with its parts. For each question give "share": the fraction of the whole paper
 it is worth when answered, from the rubric (for example "answer 4 questions, equally weighted" gives
@@ -97,7 +97,7 @@ Reply with only a JSON object:
 {"sections": [{"name": string, "choose": number or null, "questionNumbers": [string]}],
  "questions": [{"number": string, "share": number, "parts": [{"label": string, "text": string, "marks": number or null}]}]}`;
 
-const Tagging = z.object({
+export const PaperTagging = z.object({
   parts: z.array(
     z.object({
       partId: z.string(),
@@ -107,7 +107,7 @@ const Tagging = z.object({
   ),
 });
 
-const TAG_SYSTEM = `You tag exam question parts with the course items they need.
+export const PAPER_TAG_SYSTEM = `You tag exam question parts with the course items they need.
 For each part, list the item IDs it mainly tests as "primary", and other items a student also needs
 as "secondary". Use only the item IDs given. If no item fits a part, give empty lists: do not stretch.
 Reply with only a JSON object:
@@ -139,7 +139,8 @@ export function partsFrom(structure: Structure): PaperPart[] {
 
 /** Gives each part's share to its primary items, split equally (C36). Exported for testing. */
 export function itemSharesFrom(parts: PaperPart[], tags: PartTags[]): Record<string, number> {
-  const shares: Record<string, number> = {};
+  // An item ID can be any nonempty string, including "constructor" and "__proto__".
+  const shares: Record<string, number> = Object.create(null);
   for (const part of parts) {
     const primary = tags.find((t) => t.partId === part.id)?.primary ?? [];
     for (const id of primary) shares[id] = (shares[id] ?? 0) + part.share / primary.length;
@@ -157,8 +158,12 @@ export async function readPastPaper(
   const text = paper.pages.map((page, i) => `--- page ${i + 1} ---\n${page}`).join("\n");
   const structure = await completeJson(
     llm,
-    { system: STRUCTURE_SYSTEM, messages: [{ role: "user", content: text }], maxTokens: 16000 },
-    Structure,
+    {
+      system: PAPER_STRUCTURE_SYSTEM,
+      messages: [{ role: "user", content: text }],
+      maxTokens: 16000,
+    },
+    PaperStructure,
   );
   const parts = partsFrom(structure);
 
@@ -167,11 +172,11 @@ export async function readPastPaper(
   const tagging = await completeJson(
     llm,
     {
-      system: TAG_SYSTEM,
+      system: PAPER_TAG_SYSTEM,
       messages: [{ role: "user", content: `Items:\n${itemList}\n\nParts:\n${partList}` }],
       maxTokens: 32000,
     },
-    Tagging,
+    PaperTagging,
   );
 
   const known = new Set(items.map((i) => i.id));

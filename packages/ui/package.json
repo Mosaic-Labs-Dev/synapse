@@ -10,12 +10,35 @@
       "development": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./study.css": "./assets/study.css",
+    "./study.mjs": "./assets/study.mjs",
+    "./tokens.css": "./assets/tokens.css",
+    "./inline": {
+      "development": "./src/inline.ts",
+      "types": "./dist/inline.d.ts",
+      "default": "./dist/inline.js"
+    },
+    "./maths": {
+      "development": "./src/maths.ts",
+      "types": "./dist/maths.d.ts",
+      "default": "./dist/maths.js"
+    },
+    "./course": {
+      "development": "./src/course.ts",
+      "types": "./dist/course.d.ts",
+      "default": "./dist/course.js"
+    },
+    "./maths.css": "./assets/maths.css"
   },
   "files": [
-    "dist"
+    "dist",
+    "assets"
   ],
   "scripts": {
     "build": "tsc -b"
+  },
+  "dependencies": {
+    "katex": "0.19.1"
   }
 }

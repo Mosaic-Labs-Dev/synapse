@@ -4,10 +4,10 @@
 // (#52). Everything is saved in the SQLite store (ADR-0069).
 
 import type { McpServer } from "@modelcontextprotocol/server";
-import { QuestionSpec, questionForChat, type TutorLog } from "@synapse/core";
+import { containsMarkingField, QuestionSpec, questionForChat, type TutorLog } from "@synapse/core";
 import { z } from "zod";
 
-// A serialized spec must never bypass the safe display projection as plain text.
+// A complete JSON object belongs on the structured path (ADR-0080).
 const plainQuestion = z
   .string()
   .regex(/\S/)
@@ -34,8 +34,14 @@ const questionInput = z
         : "Expected a plain question or question object";
     },
   })
+  .refine(
+    (question) => !containsMarkingField(questionForChat(question).prompt),
+    "Remove marking fields from the text. Send a structured question as a JSON object.",
+  )
   .describe(
-    "MCP clients may show tool arguments. Use plain text including any choices to hide the answer key and rubric. Send a structured spec as an object.",
+    "MCP clients may show tool arguments. Use plain text including any choices to hide the answer key and rubric. " +
+      "Send a structured spec as an object. Text containing rubric or correctOption properties can be rejected, even in code. " +
+      "Keep solutions out of the prompt and choices. Other text is shown verbatim.",
   );
 
 /** Sent to the chat model when it connects, so it uses these tools for quizzing. */
@@ -47,7 +53,7 @@ export const TUTOR_INSTRUCTIONS =
   "question and show the learner that question; they answer in the chat box (typing, voice or " +
   "a photo); (3) when the learner replies, give at most two sentences of feedback, then call " +
   "ask_question with the next question AND their answer as previousAnswer (and a one-line " +
-  "note as note), which saves it.";
+  "note as note), which saves it. If a replay is stale, stop the loop and follow the recovery instructions.";
 
 export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: string): void {
   server.registerTool(
@@ -59,9 +65,18 @@ export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: 
         "user says quiz me, test me, ask me a question, revise or tutor me. The learner answers in " +
         "the normal chat box (typed, by voice, or a photo of their working). Pass their answer to " +
         "the previous question as previousAnswer: that is how it gets saved. In a new chat, call " +
-        "get_learner_record first.",
+        "get_learner_record first. Do not show a stale replay or collect an answer to it.",
       inputSchema: z.object({
         question: questionInput,
+        requestId: z
+          .string()
+          .regex(/\S/)
+          .optional()
+          .describe(
+            "Use a fresh opaque ID per turn, unique across chats for this learner. IDs do not expire. " +
+              "Reuse an ID only for an identical retry. " +
+              "Never include private data. Without an ID, a retry can save the turn twice.",
+          ),
         previousAnswer: z
           .string()
           .optional()
@@ -75,24 +90,33 @@ export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: 
           .describe("One short sentence on what the learner has mastered or is missing"),
       }),
     },
-    async ({ question, previousAnswer, note }) => {
-      // Saving rides on the next question, so it doesn't depend on the model
-      // remembering a separate record_answer call (ChatGPT skipped it in testing).
-      const { prompt, format } = questionForChat(question);
-      const previous = log.lastQuestion(learnerId);
-      if (previousAnswer && previous) log.addAnswer(learnerId, previous.prompt, previousAnswer);
-      if (note) log.addNote(learnerId, note);
-      log.addQuestion(learnerId, prompt, format);
+    async (turn) => {
+      const result = log.askQuestion(learnerId, turn);
+      if (typeof result !== "string") {
+        return {
+          content: [
+            {
+              type: "text",
+              text:
+                "This replay is no longer the latest question. Do not show it or submit an answer to it. " +
+                "If there is an unsaved answer, pause and confirm the intended question with the learner. " +
+                "Otherwise call ask_question for a new question with a fresh requestId without previousAnswer or note. " +
+                `The earlier question is for reference only.\n${result.prompt}`,
+            },
+          ],
+          structuredContent: { question: result.prompt, stale: result.stale },
+        };
+      }
       return {
         content: [
           {
             type: "text",
             text:
-              `Question to show the learner: "${prompt}". When they answer, give brief feedback, ` +
+              `Question to show the learner: "${result}". When they answer, give brief feedback, ` +
               "then call ask_question again with their answer as previousAnswer.",
           },
         ],
-        structuredContent: { question: prompt },
+        structuredContent: { question: result },
       };
     },
   );
@@ -103,7 +127,8 @@ export function registerTutorTools(server: McpServer, log: TutorLog, learnerId: 
       title: "Save the learner's answer",
       description:
         "Save the learner's answer to a question. Use this for the last answer of a session; " +
-        "otherwise pass the answer to ask_question as previousAnswer.",
+        "otherwise pass the answer to ask_question as previousAnswer. " +
+        "For a plain question, repeat the full text including any choices.",
       inputSchema: z.object({ question: questionInput, answer: z.string() }),
     },
     async ({ question, answer }) => {

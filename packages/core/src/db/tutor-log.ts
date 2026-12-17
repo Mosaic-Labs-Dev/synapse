@@ -1,6 +1,7 @@
 // Questions, answers and notes from the chat tutor, in the SQLite store
 // (ADR-0069). Every row carries the learner's ID and UTC times.
 
+import { askQuestion, type ChatResult, type ChatTurn } from "./chat-turn.js";
 import type { DatabaseSync } from "node:sqlite";
 import type { QuestionFormat } from "../queue/types.js";
 import { utcNow, uuidv7 } from "./ids.js";
@@ -107,6 +108,11 @@ export class TutorLog {
       .run(uuidv7(), learnerId, itemId, body, now, now);
   }
 
+  /** Show a new question, or recover a previously completed request (A17). */
+  askQuestion(learnerId: string, turn: ChatTurn): ChatResult {
+    return askQuestion(this.db, this, learnerId, turn);
+  }
+
   answers(learnerId: string): LoggedAnswer[] {
     return this.db
       .prepare(
@@ -123,8 +129,21 @@ export class TutorLog {
       .all(learnerId) as unknown as LoggedNote[];
   }
 
-  /** Deletes everything held about the learner (ADR-0006, ADR-0069). */
+  /**
+   * Deletes everything held about the learner (ADR-0006, ADR-0069). The file is
+   * then rebuilt and the write-ahead log emptied, so no deleted text remains in
+   * free pages left by older versions or in the log (#252). Can't run inside a
+   * transaction. Deletion commits before cleanup. If VACUUM or the log
+   * checkpoint fails, release active readers and retry with the same ID.
+   */
   deleteLearner(learnerId: string): void {
+    if (this.db.isTransaction) throw new Error("Cannot delete a learner inside a transaction");
     this.db.prepare("DELETE FROM learners WHERE id = ?").run(learnerId);
+    this.db.exec("VACUUM");
+    const checkpoint = this.db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
+    if (checkpoint?.busy !== 0)
+      throw new Error(
+        "Learner deleted but log checkpoint blocked. Close readers and retry deletion.",
+      );
   }
 }

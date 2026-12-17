@@ -16,6 +16,8 @@ npm run sim -- report results.jsonl > report.md
 
 Options: `--world evidence|run-001` (true-world values: `evidence`, the default, sets them from published data with sources in `src/students.ts`; `run-001` reproduces the first run's guesses), `--end-on-win` (end each session on a likely-right question, ADR-0005), `--models`, `--policies` (comma-separated, default all), `--breaks fixed|focus-model|none`, `--stop-rule` (student follows stop suggestions), `--sweep '{"lessonGain": 1}'` with `--sweep-name` to change a true value for a guess sweep, `--seed`.
 
+`--marking-error '{"worded":{"falsePositive":0.1,"falseNegative":0.05}}'` adds model marking errors per practice format (#178): a wrong answer is marked right with chance `falsePositive`, a right one wrong with chance `falseNegative`, and formats left out are marked without error. Before memory onset, the expected gain from wrong answers scales with the chance of corrective feedback (1 minus the false-positive rate, C62). The app (selector update, reteaching, ending on a win) sees only the mark. There are no built-in rates while marking accuracy is researched (#164, #243), so sweep them. Run the same cells with the same seed once without the flag: the report then adds a "Marking errors" section with each rule's paired change in exam marks against error-free marking.
+
 What the simulator can't test, because every simulated student shares it, is listed in the scope document linked from issue #66.
 
 Past runs and what they found are in [docs/evidence](../../docs/evidence/README.md), starting with [run 001](../../docs/evidence/simulator-run-001.md). Compare a new run against them.
@@ -25,7 +27,9 @@ Past runs and what they found are in [docs/evidence](../../docs/evidence/README.
 Run `npm run sim -- report first.jsonl second.jsonl` with compatible inputs. Each scenario groups one student model, exam horizon, break rule, stop setting, world, end-on-win setting and sweep name. Legacy rows with an unrecorded world or end-on-win setting stay separate from rows with explicit values.
 
 - **Pairs** counts students with both policy results on the same held-out paper. Different students may have different papers. The summary table counts individual runs.
-- **Incomplete** means at least one scenario has fewer than two pairs for that comparison. It has no paired interval, even if another scenario favours the rule.
+- **Coverage** includes every scenario that contains either policy in a comparison. For example, adding a sweep of full v1 alone to a complete grid adds scenarios with no random results. They have insufficient pairs, so the comparison cannot pass. A sweep containing neither policy has no effect on that comparison. The reporter skips a comparison if either policy is absent from the entire input.
+- **Insufficient pairs** means a scenario has fewer than two matches. It counts toward the total but has no paired interval.
+- **Verdict** applies the requirement to beat the baseline under every student model ([ADR-0055](../../docs/decisions/0055-simulate-before-shipping-selection-rules.md)) to every scenario in the report. A measured tie or loss gives **does not pass** even when other scenarios have insufficient pairs. The heading also counts those gaps. With no ties or losses, the result is **incomplete** if any scenario lacks enough pairs and **PASSES** otherwise.
 - The reporter rejects a second observation for the same student, policy and scenario. The simulator appends to its output, so use a fresh path for each run. Keep course, seed and tunables consistent and give each sweep a distinct name. The rows omit seeds and raw override values.
 
 Earlier combined sweep verdicts could depend on file order. See [the reproduction and recovery steps](../../docs/research/203-simulator-pairs.md) before citing them.

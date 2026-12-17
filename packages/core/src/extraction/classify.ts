@@ -59,7 +59,7 @@ export interface Gap {
   message: string;
 }
 
-const SYSTEM = `You sort a student's course files for one exam paper.
+export const CLASSIFY_SYSTEM = `You sort a student's course files for one exam paper.
 For each file, decide what kind it is:
 - "lecture": lecture slides or notes
 - "supervision": a supervision, tutorial, class or problem sheet
@@ -91,7 +91,7 @@ export async function classifyDocument(
   const classification = await completeJson(
     llm,
     {
-      system: SYSTEM,
+      system: CLASSIFY_SYSTEM,
       messages: [
         {
           role: "user",
@@ -124,29 +124,35 @@ export function findGaps(files: ClassifiedFile[]): Gap[] {
   }
 
   for (const kind of ["lecture", "supervision"] as const) {
-    // Every number each file covers: a double lecture "3-4" covers 3 and 4.
-    const covered = ofKind(kind).flatMap((f) =>
-      f.number === null ? [] : range(f.number, Math.max(f.number, f.numberEnd ?? f.number)),
-    );
-    const seen = new Set<number>();
-    for (const n of covered) {
-      if (seen.has(n)) {
-        gaps.push({ kind: "duplicate-number", message: `More than one ${kind} is numbered ${n}.` });
+    // A model can return an arbitrarily wide interval. Report ranges without
+    // allocating one entry for every possible number between uploaded files.
+    const spans = ofKind(kind)
+      .flatMap(({ number, numberEnd }) =>
+        number === null ? [] : [{ start: number, end: Math.max(number, numberEnd ?? number) }],
+      )
+      .sort((a, b) => a.start - b.start);
+    let highest: number | undefined;
+    for (const { start, end } of spans) {
+      if (highest !== undefined && start <= highest) {
+        const last = Math.min(end, highest);
+        const overlap = last === start ? start : start + "–" + last;
+        gaps.push({
+          kind: "duplicate-number",
+          message: `More than one ${kind} is numbered ${overlap}.`,
+        });
       }
-      seen.add(n);
-    }
-    const highest = Math.max(0, ...covered);
-    for (let n = 1; n < highest; n++) {
-      if (!seen.has(n)) {
-        gaps.push({ kind: "missing-number", message: `${capitalise(kind)} ${n} is missing.` });
+      const firstMissing = Math.max(0, highest ?? 0) + 1;
+      if (start > firstMissing) {
+        const message =
+          start - 1 === firstMissing
+            ? `${capitalise(kind)} ${firstMissing} is missing.`
+            : `${capitalise(kind)}s ${firstMissing}–${start - 1} are missing.`;
+        gaps.push({ kind: "missing-number", message });
       }
+      highest = Math.max(highest ?? end, end);
     }
   }
   return gaps;
-}
-
-function range(from: number, to: number): number[] {
-  return Array.from({ length: to - from + 1 }, (_, i) => from + i);
 }
 
 function capitalise(text: string): string {

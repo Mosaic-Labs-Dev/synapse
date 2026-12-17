@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { migrate, openDatabase, TutorLog, uuidv7 } from "../src/index.js";
 import { DatabaseSync } from "node:sqlite";
 
@@ -15,6 +15,180 @@ describe("uuidv7", () => {
 });
 
 describe("migrations", () => {
+  const cache = "0008_content_cache.sql";
+  const checkpoints = "0008_extraction_checkpoints.sql";
+
+  it.each([false, true])(
+    "refuses duplicates before creating a file or switching to WAL (existing database %s)",
+    (existing) => {
+      const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+      try {
+        const path = join(dir, "store.db");
+        if (existing) {
+          const db = new DatabaseSync(path);
+          try {
+            db.exec("PRAGMA journal_mode = DELETE; CREATE TABLE saved (id TEXT) STRICT;");
+          } finally {
+            db.close();
+          }
+        }
+        writeFileSync(join(dir, cache), "SELECT 1;");
+        writeFileSync(join(dir, checkpoints), "SELECT 2;");
+        const entries = readdirSync(dir).sort();
+        const before = existing ? readFileSync(path) : undefined;
+        expect(() => openDatabase(path, dir)).toThrow(/Duplicate migration version 8/);
+        expect(readdirSync(dir).sort()).toEqual(entries);
+        if (before) expect(readFileSync(path).equals(before)).toBe(true);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  for (const enableForeignKeyConstraints of [true, false]) {
+    it.each(["fresh", cache, checkpoints])(
+      `rejects duplicate versions before any write on %s (foreign keys ${enableForeignKeyConstraints})`,
+      (history) => {
+        const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+        const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints });
+        try {
+          const files = new Map([
+            [
+              cache,
+              "CREATE TABLE cache (id TEXT PRIMARY KEY) STRICT; INSERT INTO cache VALUES ('a');",
+            ],
+            [
+              checkpoints,
+              "CREATE TABLE checkpoints (id TEXT PRIMARY KEY) STRICT; INSERT INTO checkpoints VALUES ('b');",
+            ],
+          ]);
+          if (history !== "fresh") {
+            writeFileSync(join(dir, history), files.get(history)!);
+            expect(migrate(db, dir)).toEqual([8]);
+          }
+          for (const [file, sql] of files) {
+            if (file !== history) writeFileSync(join(dir, file), sql);
+          }
+          writeFileSync(join(dir, "0001_earlier.sql"), "CREATE TABLE earlier (id TEXT) STRICT;");
+
+          const snapshot = () => ({
+            schema: db.prepare("SELECT name, sql FROM sqlite_schema ORDER BY name").all(),
+            ledger: history === "fresh" ? [] : db.prepare("SELECT * FROM schema_migrations").all(),
+            data:
+              history === "fresh"
+                ? []
+                : db
+                    .prepare(
+                      history === cache ? "SELECT * FROM cache" : "SELECT * FROM checkpoints",
+                    )
+                    .all(),
+            changes: db.prepare("SELECT total_changes() AS n").get(),
+            foreignKeys: db.prepare("PRAGMA foreign_keys").get(),
+          });
+          const before = snapshot();
+          for (let attempt = 0; attempt < 2; attempt++) {
+            expect(() => migrate(db, dir)).toThrow(
+              `Duplicate migration version 8: ${cache} and ${checkpoints}`,
+            );
+            expect(snapshot()).toEqual(before);
+            expect(db.isTransaction).toBe(false);
+          }
+          db.exec("BEGIN");
+          expect(() => migrate(db, dir)).toThrow(/inside a transaction/);
+          expect(db.isTransaction).toBe(true);
+          db.exec("ROLLBACK");
+        } finally {
+          db.close();
+          rmSync(dir, { recursive: true, force: true });
+        }
+      },
+    );
+  }
+
+  it("orders unique sparse versions and ignores files outside the migration pattern", () => {
+    const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+    const db = new DatabaseSync(":memory:");
+    try {
+      writeFileSync(join(dir, "0010_insert.sql"), "INSERT INTO cache VALUES ('a');");
+      writeFileSync(join(dir, cache), "CREATE TABLE cache (id TEXT PRIMARY KEY) STRICT;");
+      for (const name of ["008_short.sql", "00008_long.sql", "0008_.sql", "0008_copy.sql.bak"]) {
+        writeFileSync(join(dir, name), "invalid SQL");
+      }
+      expect(migrate(db, dir)).toEqual([8, 10]);
+      expect(migrate(db, dir)).toEqual([]);
+      expect(db.prepare("SELECT * FROM cache").all()).toEqual([{ id: "a" }]);
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("closes a failed startup and reopens the same file with only the pending migration", () => {
+    const dir = mkdtempSync(join(tmpdir(), "failed-migration-"));
+    const path = join(dir, "store.db");
+    const pending = join(dir, "0002_next.sql");
+    const close = vi.spyOn(DatabaseSync.prototype, "close");
+    try {
+      writeFileSync(
+        join(dir, "0001_saved.sql"),
+        "CREATE TABLE saved (id TEXT PRIMARY KEY) STRICT; INSERT INTO saved VALUES ('a');",
+      );
+      writeFileSync(pending, "INSERT INTO saved VALUES ('b'), ('a');");
+      expect(() => openDatabase(path, dir)).toThrow(/0002_next.*UNIQUE/);
+      // SQLite can allow a second handle even when the first one leaked.
+      expect(close).toHaveBeenCalledOnce();
+      expect(close.mock.contexts[0]).toHaveProperty("isOpen", false);
+
+      writeFileSync(pending, "INSERT INTO saved VALUES ('b');");
+      const db = openDatabase(path, dir);
+      try {
+        expect(db.prepare("SELECT id FROM saved ORDER BY id").all()).toEqual([
+          { id: "a" },
+          { id: "b" },
+        ]);
+        expect(db.prepare("SELECT version FROM schema_migrations ORDER BY version").all()).toEqual([
+          { version: 1 },
+          { version: 2 },
+        ]);
+        expect(migrate(db, dir)).toEqual([]);
+        expect(db.isOpen).toBe(true);
+      } finally {
+        db.close();
+      }
+    } finally {
+      close.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves the original setup error even if closing also fails", () => {
+    const failure = new Error("pragma failed");
+    const exec = vi.spyOn(DatabaseSync.prototype, "exec").mockImplementationOnce(() => {
+      throw failure;
+    });
+    const realClose = DatabaseSync.prototype.close;
+    const close = vi.spyOn(DatabaseSync.prototype, "close").mockImplementationOnce(function (
+      this: DatabaseSync,
+    ) {
+      realClose.call(this);
+      throw new Error("close failed");
+    });
+    try {
+      let caught: unknown;
+      try {
+        openDatabase(":memory:");
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBe(failure);
+      expect(close).toHaveBeenCalledOnce();
+      expect(close.mock.contexts[0]).toHaveProperty("isOpen", false);
+    } finally {
+      exec.mockRestore();
+      close.mockRestore();
+    }
+  });
+
   it("applies numbered files once, in order", () => {
     const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
     try {
@@ -24,6 +198,66 @@ describe("migrations", () => {
       expect(migrate(db, dir)).toEqual([1, 2]);
       expect(migrate(db, dir)).toEqual([]);
     } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("checks each file even if the caller started with foreign keys off", () => {
+    const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+    const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints: false });
+    try {
+      writeFileSync(
+        join(dir, "0001_parent.sql"),
+        "CREATE TABLE parent (id TEXT PRIMARY KEY) STRICT;",
+      );
+      writeFileSync(
+        join(dir, "0002_orphan.sql"),
+        "CREATE TABLE child (p TEXT REFERENCES parent(id)) STRICT; INSERT INTO child VALUES ('a');",
+      );
+      writeFileSync(join(dir, "0003_later.sql"), "INSERT INTO parent VALUES ('a');");
+
+      expect(() => migrate(db, dir)).toThrow(/0002_orphan.*FOREIGN KEY/);
+      expect(db.prepare("SELECT version FROM schema_migrations").all()).toEqual([{ version: 1 }]);
+      expect(db.prepare("SELECT name FROM sqlite_schema WHERE name = 'child'").all()).toEqual([]);
+      expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 0 });
+      expect(db.isTransaction).toBe(false);
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejects an existing transaction before touching the ledger or caller's work", () => {
+    const db = new DatabaseSync(":memory:");
+    try {
+      db.exec("BEGIN; CREATE TABLE pending (id TEXT PRIMARY KEY) STRICT;");
+      expect(() => migrate(db)).toThrow(/transaction/);
+      expect(db.isTransaction).toBe(true);
+      expect(db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all()).toEqual([
+        { name: "pending" },
+      ]);
+      db.exec("ROLLBACK");
+      expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+    } finally {
+      db.close();
+    }
+  });
+
+  it("restores enforcement and reports the failed file when SQLite rolls it back", () => {
+    const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+    const db = new DatabaseSync(":memory:");
+    try {
+      writeFileSync(
+        join(dir, "0001_duplicate.sql"),
+        `CREATE TABLE parent (id TEXT PRIMARY KEY) STRICT;
+         INSERT OR ROLLBACK INTO parent VALUES ('a'), ('a');`,
+      );
+      expect(() => migrate(db, dir)).toThrow(/0001_duplicate.*UNIQUE/);
+      expect(db.prepare("SELECT version FROM schema_migrations").all()).toEqual([]);
+      expect(db.isTransaction).toBe(false);
+      expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+    } finally {
+      db.close();
       rmSync(dir, { recursive: true, force: true });
     }
   });

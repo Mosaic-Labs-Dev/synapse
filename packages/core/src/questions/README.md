@@ -1,0 +1,83 @@
+# Short-answer questions
+
+Call `generateShortAnswer(llm, items)` from `@synapse/core` with the student's model
+and the map items chosen for this question. The result is a free-text
+[`QuestionSpec`](../queue/types.ts) draft. Its `prompt` is for the learner.
+Keep the rubric with the marker. The full draft and any rejected model reply can
+contain the answer.
+
+The request includes each item's ID, label and any available subtopic, source quote
+and example question. Empty selections, blank IDs or labels and repeated IDs fail
+before a model call. A reply must use exactly those IDs, each with one positive-mark
+rubric part. Match parts by `itemId` even when the model changes their order.
+[`completeJson`](../llm/json.ts) asks for a correction after a malformed or mismatched
+reply and throws `LlmOutputError` if the correction also fails.
+
+A structurally valid draft can still ask about the wrong concept, reveal an answer
+or contain a bad marking criterion. [Content review](https://github.com/Mosaic-Labs-Dev/vanilla/issues/154)
+and the subsequent map check in [ADR-0027](../../../../docs/decisions/0027-generate-questions-from-chosen-items.md)
+remain separate. Generation alone neither publishes a question nor updates the learner.
+
+See [ADR-0039](../../../../docs/decisions/0039-per-item-marking.md) for per-item marking
+and [proposed ADR-0080](../../../../docs/decisions/0080-question-spec.md) for the authoring fields.
+
+## Text lessons
+
+After selecting a text lesson, call `generateTextLesson(llm, map, itemId)`.
+The item must have a source quote, file name and pages. The lesson request
+includes that evidence and the IDs and labels of direct prerequisites and
+learn-together partners. A separate short-answer request tests only the
+selected item. Both calls use the existing JSON correction path. A failure
+throws without returning an incomplete lesson.
+
+For clients that deliver replies later, `prepareTextLesson(map, itemId)` builds
+the same two requests without calling a model. Send its `lesson` and `check`
+requests separately. Call `parse(lessonReply, checkReply)` on that prepared
+object with the two reply strings. Parsing validates both against the original
+selection. It throws on the first invalid reply and makes no requests.
+
+`LessonSpec` validates the private draft's structure. Use
+`lessonSpecSchema(map, itemId).parse(draft)` to check its links against the
+current map as well. Members of each `prerequisites.anyOf` group are
+alternatives. Every `prerequisites.required` item is assumed known. The
+`learnTogether` list contains partners introduced alongside the target.
+
+Use spaces for indentation and double literal backslashes in JSON. The
+lesson text, embedded prompt and rubric criteria preserve LF and CRLF but
+reject other Unicode control characters. A single backslash before a maths
+command can decode to a tab or form feed. A mistaken line feed can still
+look like a valid newline. See [ADR-0118](../../../../docs/decisions/0118-lesson-prose.md)
+and the [escape examples](../../../../docs/research/101-lesson-escapes.md).
+Source quotes and standalone question generation are unchanged.
+
+Keep the draft and model replies private. Review the lesson (below) and the
+question ([#154](https://github.com/Mosaic-Labs-Dev/vanilla/issues/154)) before display.
+Only `text` and `check.prompt` are intended for the learner before an attempt.
+The caller handles delivery, recording and selection. See
+[proposed ADR-0103](../../../../docs/decisions/0103-text-lesson.md).
+
+## Reviewing a lesson against its source
+
+Call `generateCheckedTextLesson(llm, map, itemId, reviews, learnerId)` instead of
+`generateTextLesson` to draft and review in one go. A third request sends the
+item's ID, label, source quote and source pointer with the lesson text. The
+check and its rubric are not sent; [#154](https://github.com/Mosaic-Labs-Dev/vanilla/issues/154)
+reviews questions. The reviewer returns `supported`, or `unsupported` with
+each problem's claim and reason.
+
+The result is `{ status: "ready", lesson, review }` or
+`{ status: "dropped", itemId, review }`. A dropped lesson is not returned, so
+it cannot be shown by mistake. The checked path records each verdict in
+`reviews` (a `LessonReviews` instance). Read the stored reasons with
+`list(learnerId, itemId?)`. Nothing regenerates automatically: the caller can
+choose another format for the item or try again.
+
+`prepareLessonReview(map, lesson)` builds the same request without I/O, for
+clients that deliver replies later. Its `parse(reply)` validates the verdict.
+`reviewTextLesson(llm, map, lesson)` reviews an existing draft. Both first
+check the lesson against the current map and require the item's source quote.
+
+The reviewer is a model and can be wrong in both directions. How often is
+**unverified**. A pass means only that the model found no conflict with the
+quote; the quote is a short extract, not the full pages. See
+[proposed ADR-0103](../../../../docs/decisions/0103-text-lesson.md#review-before-display).

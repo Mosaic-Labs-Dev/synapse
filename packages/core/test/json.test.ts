@@ -82,3 +82,10 @@ describe("JSON replies containing Markdown", () => {
     expect(llm.requests).toHaveLength(2);
   });
 });
+
+it("rejects incomplete fences and duplicate keys even with embedded examples", () => {
+  expect(() => extractJson('```json {"a":1}x')).toThrow();
+  expect(() => extractJson('```json {"a":"```","a":1}```')).toThrow();
+  const root = 'a quote " before ```json {} ```';
+  expect(extractJson(JSON.stringify(root))).toBe(root);
+});

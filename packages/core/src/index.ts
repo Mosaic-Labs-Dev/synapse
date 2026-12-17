@@ -4,17 +4,37 @@ export * from "./map/types.js";
 export * from "./learner/types.js";
 export * from "./queue/types.js";
 export { markingResultSchema, type MarkingResult } from "./marking/result.js";
+export { markChoice } from "./marking/choice.js";
 
+export { containsMarkingField } from "./queue/visible.js";
+export { courseExamples } from "./map/course-examples.js";
 export * from "./store/store.js";
 export { MemoryStore } from "./store/memory-store.js";
 export { JsonFileStore } from "./store/json-file-store.js";
+export { initialCourse } from "./store/initial-course.js";
 
 export * from "./tunables/spec.js";
 export * from "./tunables/tunables.js";
 
 export type { LlmClient, LlmMessage, LlmRequest, LlmResponse } from "./llm/llm.js";
 export { FakeLlm } from "./llm/fake-llm.js";
+export { generateShortAnswer } from "./questions/short-answer.js";
+export {
+  LessonSpec,
+  lessonSpecSchema,
+  prepareTextLesson,
+  generateTextLesson,
+} from "./questions/text-lesson.js";
+export {
+  LessonReview,
+  prepareLessonReview,
+  reviewTextLesson,
+  generateCheckedTextLesson,
+  type CheckedLesson,
+} from "./questions/lesson-review.js";
+export { LessonReviews, type StoredLessonReview } from "./db/lesson-reviews.js";
 export { completeJson, extractJson, LlmOutputError } from "./llm/json.js";
+export { markFreeText } from "./marking/free-text.js";
 
 export { NotImplementedError } from "./not-implemented.js";
 export type { UploadedDocument } from "./extraction/document.js";
@@ -25,12 +45,18 @@ export * from "./extraction/links.js";
 export * from "./extraction/merge.js";
 export * from "./extraction/emergent-syllabus.js";
 export * from "./extraction/past-papers.js";
-export { extractMap } from "./extraction/extract.js";
+export * from "./extraction/extract.js";
+export * from "./extraction/checkpoints.js";
+export * from "./extraction/step-contracts.js";
 
 export { openDatabase, migrate, MIGRATIONS_DIR } from "./db/database.js";
 export { uuidv7, utcNow } from "./db/ids.js";
+export { MapStore } from "./db/map-store.js";
+export { ExtractionCheckpoints } from "./db/extraction-checkpoints.js";
+export type { MapData } from "./db/map-data.js";
 export { TutorLog, type LoggedAnswer, type LoggedNote } from "./db/tutor-log.js";
 export * from "./db/attempt-store.js";
+export * from "./model/tested-share.js";
 export {
   chanceCorrect,
   expectedChanceCorrect,
@@ -45,4 +71,23 @@ export {
 export { Fsrs, InvalidFsrsWeightsError, recallOn, reviewFsrs, type Grade } from "./model/fsrs.js";
 export { selectNext, type Framing, type Selection } from "./selector/select.js";
 export * from "./selector/score.js";
+export { storedCourseItems } from "./selector/stored-items.js";
+export * from "./selector/practice-pick.js";
 export * from "./selector/pacing.js";
+
+export { openPractice, practiceSnapshot } from "./practice.js";
+export { PracticeConflict } from "./db/practice-store.js";
+export {
+  openChatStudy,
+  type ChatBrief,
+  type ChatMark,
+  type ChatOutcome,
+  type TopicProgress,
+} from "./chat-study.js";
+export {
+  buildCoursePass,
+  CourseBuildReplies,
+  requestId,
+  type BuildPass,
+  type PendingRequest,
+} from "./extraction/chat-build.js";

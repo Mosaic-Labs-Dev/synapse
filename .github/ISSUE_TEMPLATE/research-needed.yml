@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        How these issues are worked is in [docs/agents/research-needed.md](https://github.com/Mosaic-Labs-Dev/synapse/blob/main/docs/agents/research-needed.md).
+        How these issues are worked is in [docs/agents/research-needed.md](https://github.com/Mosaic-Labs-Dev/vanilla/blob/main/docs/agents/research-needed.md).
   - type: textarea
     id: what
     attributes:

@@ -1,20 +1,28 @@
 import { html } from "hono/html";
 import { statusSummary, type StatusCounts } from "@synapse/ui";
+import { pageTheme } from "./page-theme.js";
 
-/** The development placeholder, before the study screens are mounted. */
+/** Diagnostics stay separate from the learner view. */
 export function statusPage(health: { ok: boolean; llmConfigured: boolean }, status: StatusCounts) {
   return html`<!doctype html>
     <html lang="en">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Synapse</title>
+        <title>Vanilla</title>
+        ${pageTheme()}
         <style>
           body {
-            font-family: system-ui, sans-serif;
-            max-width: 40rem;
-            margin: 2rem auto;
-            padding: 0 1rem;
+            line-height: 1.5;
+          }
+          h1,
+          h2,
+          h3 {
+            line-height: 1.15;
+          }
+          h1 {
+            font-size: 2.5rem;
+            margin: 0;
           }
           pre {
             white-space: pre-wrap;
@@ -24,7 +32,7 @@ export function statusPage(health: { ok: boolean; llmConfigured: boolean }, stat
       </head>
       <body>
         <main>
-          <h1>Synapse</h1>
+          <h1>Vanilla</h1>
           <p>Development build</p>
           <h2>Server status</h2>
           <p>${statusSummary(status)}</p>
