@@ -32,6 +32,13 @@ export class OpenAiLlm implements LlmClient {
       const reason = response.incomplete_details?.reason ?? "unknown reason";
       throw new Error(`The model stopped before finishing (${reason}).`);
     }
-    return { text: response.output_text };
+    const usage = response.usage
+      ? { inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens }
+      : undefined;
+    return {
+      text: response.output_text,
+      model: response.model || this.model,
+      ...(usage && { usage }),
+    };
   }
 }

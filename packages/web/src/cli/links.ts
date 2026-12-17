@@ -8,6 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { checkLinks, proposeLinks, type Edge, type Item, type LectureItems } from "@vanilla/core";
 import { llmFromEnv } from "../llm-provider.js";
+import { trackUsage } from "./usage.js";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -18,11 +19,12 @@ if (!itemsPath) {
   console.error("Usage: npm run extract:links -- <items.json> [--sample 50] [--out <folder>]");
   process.exit(1);
 }
-const { llm, missingKey } = llmFromEnv();
-if (!llm) {
+const { llm: rawLlm, missingKey } = llmFromEnv();
+if (!rawLlm) {
   console.error(`${missingKey} is not set. Add it to .env (see .env.example).`);
   process.exit(1);
 }
+const llm = await trackUsage(rawLlm, "links");
 
 // Lectures in course order, by file name.
 const lectures = (JSON.parse(await readFile(resolve(itemsPath), "utf8")) as LectureItems[]).sort(

@@ -18,6 +18,7 @@ import {
   type Syllabus,
 } from "@vanilla/core";
 import { llmFromEnv } from "../llm-provider.js";
+import { trackUsage } from "./usage.js";
 import { readPdf } from "../pdf.js";
 
 const { positionals, values } = parseArgs({
@@ -31,11 +32,12 @@ if (!syllabusPath || lectures.length === 0) {
   );
   process.exit(1);
 }
-const { llm, missingKey, model } = llmFromEnv();
-if (!llm) {
+const { llm: rawLlm, missingKey, model } = llmFromEnv();
+if (!rawLlm) {
   console.error(`${missingKey} is not set. Add it to .env (see .env.example).`);
   process.exit(1);
 }
+const llm = await trackUsage(rawLlm, "items");
 
 const syllabusText = await readFile(resolve(syllabusPath), "utf8");
 const syllabus = JSON.parse(syllabusText) as Syllabus;

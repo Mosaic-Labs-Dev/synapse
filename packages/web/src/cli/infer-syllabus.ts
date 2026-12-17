@@ -9,6 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { inferSyllabus, loadTunables, type Edge, type LectureItemSet } from "@vanilla/core";
 import { llmFromEnv } from "../llm-provider.js";
+import { trackUsage } from "./usage.js";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -21,11 +22,12 @@ if (!itemsPath || !linksPath) {
   );
   process.exit(1);
 }
-const { llm, missingKey } = llmFromEnv();
-if (!llm) {
+const { llm: rawLlm, missingKey } = llmFromEnv();
+if (!rawLlm) {
   console.error(`${missingKey} is not set. See .env.example.`);
   process.exit(1);
 }
+const llm = await trackUsage(rawLlm, "infer-syllabus");
 
 const lectures = (JSON.parse(await readFile(resolve(itemsPath), "utf8")) as LectureItemSet[]).sort(
   (a, b) => a.fileName.localeCompare(b.fileName, undefined, { numeric: true }),
