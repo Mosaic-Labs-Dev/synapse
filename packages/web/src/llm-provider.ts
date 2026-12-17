@@ -5,7 +5,6 @@
 //   VANILLA_MODEL         optional model override
 
 import type { LlmClient } from "@vanilla/core";
-import { vanillaEnvironment } from "@vanilla/core/compatibility";
 import { AnthropicLlm, DEFAULT_ANTHROPIC_MODEL } from "./llm-anthropic.js";
 import { DEFAULT_OPENAI_MODEL, OpenAiLlm } from "./llm-openai.js";
 
@@ -23,7 +22,7 @@ export interface ProviderChoice {
 }
 
 export function llmFromEnv(source: NodeJS.ProcessEnv = process.env): ProviderChoice {
-  const env = vanillaEnvironment(source);
+  const env = source;
   const provider = (env.VANILLA_LLM_PROVIDER || "openai") as Provider;
   if (!PROVIDERS.includes(provider)) {
     throw new Error(

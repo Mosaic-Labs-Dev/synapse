@@ -17,7 +17,7 @@ The project is in a build-only phase. Where anything below or in `docs/agents/` 
 
 Vanilla is an open-source AI tutor that prepares a student for a specific exam. Its objective is expected exam-day marks per minute of study ([ADR-0003](docs/decisions/0003-objective-exam-marks-per-minute.md)). It runs locally or self-hosted only for now: a standalone desktop app with the student's own API key, or a local or self-hosted MCP server ([ADR-0068](docs/decisions/0068-local-and-self-hosted-only-for-now.md)).
 
-Use **Vanilla** for the product, `@vanilla/*` for private workspace packages and `VANILLA_*` for configuration. Keep legacy installation support isolated in the core compatibility module.
+Use **Vanilla** for the product, `@vanilla/*` for private workspace packages and `VANILLA_*` for configuration.
 
 **The design lives in [docs/decisions/](docs/decisions/README.md)**, with every value in [docs/parameters.md](docs/parameters.md). It is being rebuilt from first principles ([ADR-0002](docs/decisions/0002-rebuild-from-first-principles.md)): don't reintroduce an earlier idea without a new ADR.
 
