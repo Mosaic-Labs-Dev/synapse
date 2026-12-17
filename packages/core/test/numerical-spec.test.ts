@@ -105,8 +105,8 @@ describe("numerical QuestionSpec", () => {
   });
 
   it("allows a rule only on numerical questions", () => {
-    // The chat tools validate with QuestionSpec, which does not yet take numerical specs.
-    expect(QuestionSpec.safeParse(energy).success).toBe(false);
+    // The chat tools and SQLite stores validate with QuestionSpec, which takes numerical specs (#750).
+    expect(QuestionSpec.safeParse(energy).success).toBe(true);
     expect(QuestionSpec.safeParse({ ...energy, answerType: "text" }).success).toBe(false);
     expect(
       QuestionSpec.safeParse({ ...energy, answerType: "expression", expectedLatex: "20" }).success,

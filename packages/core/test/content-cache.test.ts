@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  AttemptStore,
   ContentCache,
   type ContentKey,
   generatorVersion,
   type LessonSpec,
+  type NumericalRule,
   openDatabase,
   type QuestionSpec,
   TutorLog,
@@ -94,6 +96,44 @@ describe("ContentCache", () => {
       rubric: spec.rubric,
       expectedLatex: spec.expectedLatex,
     });
+  });
+
+  it("keeps each numerical rule private and in the stored rubric after display (#750)", () => {
+    const { db, cache, learner } = setup();
+    const rule = {
+      source: "Derived: 4 × 2 m",
+      value: { equals: "8" },
+      precision: null,
+      unit: { kind: "required", symbol: "m", conversions: [], acceptSiPrefixes: false },
+    } satisfies NumericalRule;
+    const spec = {
+      ...check,
+      itemIds: ["a", "b"],
+      answerType: "numerical",
+      rubric: [
+        { itemId: "a", marks: 1, criteria: "Give 8 m.", numerical: rule },
+        { itemId: "b", marks: 1, criteria: "Show the sum." },
+      ],
+    } satisfies QuestionSpec;
+    const numericalKey = { ...key, format: spec.format, itemIds: spec.itemIds };
+    const id = cache.put(learner, numericalKey, { kind: "question", spec, difficulty: null });
+    expect(JSON.stringify(cache.find(learner, numericalKey)?.display)).not.toMatch(
+      /"(?:numerical|rubric)":/,
+    );
+    const { questionId, display } = cache.show(learner, id);
+    expect(display).toEqual({
+      kind: "question",
+      question: {
+        version: 1,
+        answerType: "numerical",
+        format: "free-text",
+        prompt: spec.prompt,
+        itemIds: spec.itemIds,
+      },
+    });
+    expect(cache.answerKey(learner, id)).toEqual({ rubric: spec.rubric });
+    const parts = new AttemptStore(db).rubricParts(learner, questionId);
+    expect(parts.map(({ id: _, ...part }) => part)).toStrictEqual(spec.rubric);
   });
 
   it("makes no model call on a hit", async () => {

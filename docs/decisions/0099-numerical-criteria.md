@@ -25,7 +25,7 @@ Code marks a numerical answer only when every rubric part has such a rule. Other
 
 ### What the question spec records
 
-A numerical question is a `free-text` question with `answerType: "numerical"`, validated by `NumericalQuestionSpec` ([ADR-0080](0080-question-spec.md), [#156](https://github.com/Mosaic-Labs-Dev/vanilla/issues/156)). The chat tools and SQLite stores do not accept it yet ([#750](https://github.com/Mosaic-Labs-Dev/vanilla/issues/750)). Each rubric part may carry a `numerical` rule ([`NumericalRule`](../../packages/core/src/queue/numerical.ts)). Every field is stated by the author; none has a default.
+A numerical question is a `free-text` question with `answerType: "numerical"`, validated by `QuestionSpec` and on its own by `NumericalQuestionSpec` ([ADR-0080](0080-question-spec.md), [#156](https://github.com/Mosaic-Labs-Dev/vanilla/issues/156)). The chat tools and SQLite stores accept it, and the stored rubric keeps each part's rule ([#750](https://github.com/Mosaic-Labs-Dev/vanilla/issues/750)). Each rubric part may carry a `numerical` rule ([`NumericalRule`](../../packages/core/src/queue/numerical.ts)). Every field is stated by the author; none has a default.
 
 | Field | Records |
 | --- | --- |
