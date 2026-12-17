@@ -5,7 +5,7 @@ These guides back up [AGENTS.md](../../AGENTS.md). AGENTS.md holds the rules eve
 | Guide | Read it when |
 |---|---|
 | [issue-loop.md](issue-loop.md) | Starting, working on or handing off any issue |
-| [red-team.md](red-team.md) | Reviewing an issue before building it, or a diff before a PR is marked ready |
+| [red-team.md](red-team.md) | Paused in build-only mode (see AGENTS.md) |
 | [research-needed.md](research-needed.md) | A value or claim has no evidence behind it |
 | [overnight-run.md](overnight-run.md) | Running issues unattended, for example overnight |
 

@@ -1,0 +1,285 @@
+// The study loop in chat (ADR-0143): one call per question. Claude writes the
+// question from the brief, the learner answers in the chat box, Claude marks
+// it, and the next call saves that mark (or a skip) and returns the next brief.
+
+import type { McpServer } from "@modelcontextprotocol/server";
+import type { DatabaseSync } from "node:sqlite";
+import { openChatStudy, PracticeConflict, type Store, type Tunables } from "@synapse/core";
+import { z } from "zod";
+import { chooseCourse, chooseText, courseName } from "./courses.js";
+
+const fraction = z.number().min(0).max(1);
+
+export const STUDY_INSTRUCTIONS =
+  "When the learner wants to revise or study their course, use study_next. " +
+  "It returns a brief: a topic and a passage from their materials. When the brief says lesson, teach the topic briefly first. Then write ONE short question that tests " +
+  "only that topic, show it, and keep the passage and your model answer to yourself. " +
+  "When they answer (typed, voice or photo), mark it against the passage, give one or two sentences of " +
+  "feedback, then call study_next with `previous` holding the question, their answer, your score and " +
+  "feedback. If they skip or ask for a different question, call study_next with `skipped: true`. " +
+  "Explaining, chatting and teach-me requests are fine between questions; the brief waits. " +
+  "If the learner mentions their exam date, save it with set_exam_date. Use study_progress when they ask how they are doing. " +
+  "If the learner shares old marked work (supervision or past-paper answers), import it: call list_topics, " +
+  "match each question part to the one topic it tests, mark it against that topic's passage (keep the " +
+  "marker's score when one is written on the work), and call record_past_attempt once per part. " +
+  "A learner can keep one course per paper: list_courses names them, and every tool takes `course`.";
+
+export function registerStudyTool(
+  server: McpServer,
+  db: DatabaseSync,
+  store: Store,
+  tunables: Tunables,
+): void {
+  // Opens the study loop on the chosen course, or says which courses to choose from.
+  async function open(course: string | undefined) {
+    const chosen = await chooseCourse(store, course);
+    if ("choose" in chosen) return { ok: false as const, error: chooseText(chosen.choose) };
+    const id = chosen.id;
+    const study = await openChatStudy(
+      db,
+      tunables,
+      () => store.load(id),
+      async () => (await store.paperShares?.(id)) ?? [],
+    );
+    return { ok: true as const, study };
+  }
+
+  server.registerTool(
+    "list_courses",
+    {
+      title: "Saved courses",
+      description:
+        "List the learner's saved courses by name. Each has its own exam date and history.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      const saved = (await store.list?.()) ?? [];
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text: saved.length ? saved.map((c) => `- ${c}`).join("\n") : "No course is saved yet.",
+          },
+        ],
+        structuredContent: { courses: saved },
+      };
+    },
+  );
+  server.registerTool(
+    "study_next",
+    {
+      title: "Next revision question",
+      description:
+        "Revise the learner's own course. Saves the mark for the last question (or that it was skipped), " +
+        "updates what Vanilla knows about the learner and returns the next topic to ask about, chosen for " +
+        "the most exam marks per minute. Call with no arguments to start or to see the waiting topic.",
+      inputSchema: z.object({
+        course: courseName,
+        previous: z
+          .object({
+            question: z.string().regex(/\S/).describe("The question exactly as you showed it"),
+            answer: z
+              .string()
+              .regex(/\S/)
+              .describe("The learner's answer as given; for a photo, what they wrote"),
+            score: fraction.describe("Share of the marks earned, 0 to 1"),
+            markingConfidence: fraction.describe("How sure you are of the mark, 0 to 1"),
+            feedback: z.string().describe("The feedback you gave, in one or two sentences"),
+          })
+          .optional()
+          .describe("Your mark for the learner's answer to the last question"),
+        skipped: z
+          .boolean()
+          .optional()
+          .describe("True if the learner skipped the last question without answering"),
+      }),
+    },
+    async ({ course, previous, skipped }) => {
+      const opened = await open(course);
+      if (!opened.ok) return opened.error;
+      const { study } = opened;
+      let brief;
+      try {
+        brief = await study.next(
+          previous ? { marked: previous } : skipped ? { skipped: true } : undefined,
+        );
+      } catch (error) {
+        if (!(error instanceof PracticeConflict)) throw error;
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text" as const,
+              text: "No question is waiting. Call study_next with no arguments to get the current topic.",
+            },
+          ],
+        };
+      }
+      if ("noCourse" in brief) {
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: "No course is loaded yet. The learner needs to build their course in the Vanilla web app first.",
+            },
+          ],
+        };
+      }
+      if (brief.done) {
+        return { content: [{ type: "text" as const, text: "Nothing is left to ask right now." }] };
+      }
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text:
+              `Topic: ${brief.topic}${brief.subtopic ? ` (${brief.subtopic})` : ""}\n` +
+              `From ${brief.fileName}, p. ${brief.pages.join(", ")}:\n"${brief.sourceQuote}"\n\n` +
+              (brief.lesson
+                ? "This topic is new to the learner. First teach it in a few sentences from the passage, " +
+                  "then ask one question on it."
+                : "Write one question on this topic and show only the question."),
+          },
+        ],
+        structuredContent: brief,
+      };
+    },
+  );
+
+  server.registerTool(
+    "set_exam_date",
+    {
+      title: "Set the exam date",
+      description:
+        "Save the date of the learner's exam for this course, so questions are chosen for marks on that day.",
+      inputSchema: z.object({
+        course: courseName,
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/u)
+          .describe("The exam date as YYYY-MM-DD"),
+      }),
+    },
+    async ({ course, date }) => {
+      const opened = await open(course);
+      if (!opened.ok) return opened.error;
+      const { study } = opened;
+      const saved = await study.setExamDate(date);
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text: saved ? `Exam date saved: ${date}.` : "No course is loaded yet.",
+          },
+        ],
+      };
+    },
+  );
+
+  server.registerTool(
+    "study_progress",
+    {
+      title: "Revision progress",
+      description:
+        "Show how the learner stands on each topic of their course: attempts, whether it is learned, and " +
+        "the estimated chance of getting it right now. Weakest topics come first.",
+      inputSchema: z.object({ course: courseName }),
+    },
+    async ({ course }) => {
+      const opened = await open(course);
+      if (!opened.ok) return opened.error;
+      const { study } = opened;
+      const progress = await study.progress();
+      if (!progress)
+        return { content: [{ type: "text" as const, text: "No course is loaded yet." }] };
+      const lines = progress.topics.map(
+        (t) =>
+          `- ${t.topic}: ${Math.round(t.chanceNow * 100)}% now, ${t.attempts} attempt${t.attempts === 1 ? "" : "s"}${t.learned ? ", learned" : ""}`,
+      );
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text:
+              `Exam date: ${progress.examDate ?? "not set"}. Questions answered: ${progress.answered}.\n` +
+              lines.join("\n"),
+          },
+        ],
+        structuredContent: progress,
+      };
+    },
+  );
+
+  server.registerTool(
+    "list_topics",
+    {
+      title: "Course topics",
+      description:
+        "List the topics of the learner's course with their ids, to match old marked work to topics before " +
+        "recording it with record_past_attempt.",
+      inputSchema: z.object({ course: courseName }),
+    },
+    async ({ course }) => {
+      const opened = await open(course);
+      if (!opened.ok) return opened.error;
+      const { study } = opened;
+      const topics = await study.topics();
+      if (!topics)
+        return { content: [{ type: "text" as const, text: "No course is loaded yet." }] };
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text: topics
+              .map((t) => `- ${t.id}: ${t.label}${t.subtopic ? ` (${t.subtopic})` : ""}`)
+              .join("\n"),
+          },
+        ],
+        structuredContent: { topics },
+      };
+    },
+  );
+
+  server.registerTool(
+    "record_past_attempt",
+    {
+      title: "Import an old marked answer",
+      description:
+        "Record one part of the learner's old marked work (answered before, outside Vanilla) against one " +
+        "course topic, so what they already know counts. Call once per question part.",
+      inputSchema: z.object({
+        course: courseName,
+        itemId: z.string().regex(/\S/).describe("The topic id from list_topics"),
+        question: z.string().regex(/\S/).describe("The question part as it was set"),
+        answer: z.string().regex(/\S/).describe("The learner's answer to that part"),
+        score: fraction.describe("Share of the marks earned, 0 to 1"),
+        markingConfidence: fraction.describe("How sure the mark is, 0 to 1"),
+        feedback: z.string().describe("The marker's or your feedback, in a sentence; may be empty"),
+        answeredOn: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/u)
+          .describe("The day it was answered, YYYY-MM-DD"),
+      }),
+    },
+    async ({ course, ...past }) => {
+      const opened = await open(course);
+      if (!opened.ok) return opened.error;
+      const { study } = opened;
+      let saved;
+      try {
+        saved = await study.recordPast(past);
+      } catch (error) {
+        if (!(error instanceof PracticeConflict)) throw error;
+        return { isError: true, content: [{ type: "text" as const, text: error.message }] };
+      }
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text: saved ? "Recorded." : "No course is loaded yet.",
+          },
+        ],
+      };
+    },
+  );
+}
