@@ -120,7 +120,7 @@ export function registerStudyTool(
           content: [
             {
               type: "text" as const,
-              text: "No course is loaded yet. The learner needs to build their course in the Vanilla web app first.",
+              text: "No course is saved yet. Build one with build_course from the folder of course files on this computer, or in the Vanilla web app.",
             },
           ],
         };
