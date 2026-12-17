@@ -22,6 +22,8 @@ export const STUDY_INSTRUCTIONS =
   "If the learner shares old marked work (supervision or past-paper answers), import it: call list_topics, " +
   "match each question part to the one topic it tests, mark it against that topic's passage (keep the " +
   "marker's score when one is written on the work), and call record_past_attempt once per part. " +
+  "A new course opens with a short placement check (briefs marked placement): ask without teaching, " +
+  "mark as usual, and if the learner wants to skip the check, call study_next with endPlacement: true. " +
   "A learner can keep one course per paper: list_courses names them, and every tool takes `course`.";
 
 export function registerStudyTool(
@@ -92,16 +94,28 @@ export function registerStudyTool(
           .boolean()
           .optional()
           .describe("True if the learner skipped the last question without answering"),
+        endPlacement: z
+          .boolean()
+          .optional()
+          .describe(
+            "True if the learner wants to stop the opening placement check and start studying",
+          ),
       }),
     },
-    async ({ course, previous, skipped }) => {
+    async ({ course, previous, skipped, endPlacement }) => {
       const opened = await open(course);
       if (!opened.ok) return opened.error;
       const { study } = opened;
       let brief;
       try {
         brief = await study.next(
-          previous ? { marked: previous } : skipped ? { skipped: true } : undefined,
+          previous
+            ? { marked: previous }
+            : skipped
+              ? { skipped: true }
+              : endPlacement
+                ? { endPlacement: true }
+                : undefined,
         );
       } catch (error) {
         if (!(error instanceof PracticeConflict)) throw error;
@@ -135,10 +149,13 @@ export function registerStudyTool(
             text:
               `Topic: ${brief.topic}${brief.subtopic ? ` (${brief.subtopic})` : ""}\n` +
               `From ${brief.fileName}, p. ${brief.pages.join(", ")}:\n"${brief.sourceQuote}"\n\n` +
-              (brief.lesson
-                ? "This topic is new to the learner. First teach it in a few sentences from the passage, " +
-                  "then ask one question on it."
-                : "Write one question on this topic and show only the question."),
+              (brief.placement
+                ? "Placement check: the learner hasn't studied this topic in Vanilla yet. Do not teach it. " +
+                  "Ask one short question to see whether they already know it, and say it's a quick check."
+                : brief.lesson
+                  ? "This topic is new to the learner. First teach it in a few sentences from the passage, " +
+                    "then ask one question on it."
+                  : "Write one question on this topic and show only the question."),
           },
         ],
         structuredContent: brief,

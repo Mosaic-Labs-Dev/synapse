@@ -99,7 +99,7 @@ it("marks a never-studied topic as a lesson and later turns as practice", async 
   const data = course();
   data.map.items = data.map.items.slice(0, 1);
   const { study } = await setup(data);
-  expect(await study.next()).toMatchObject({ done: false, lesson: true });
+  expect(await study.next({ endPlacement: true })).toMatchObject({ done: false, lesson: true });
   expect(await study.next(mark(0))).toMatchObject({ done: false, lesson: false });
 });
 
@@ -132,14 +132,15 @@ it("imports old marked answers so the next pick moves on from what is already kn
   const { study, history } = await setup();
   // An exam tomorrow, so the pick does not hinge on forgetting before it.
   for (const s of [fresh.study, study]) await s.setExamDate(day(1));
-  const first = await fresh.study.next(undefined, now);
+  // Without the placement test, so the selector makes the pick.
+  const first = await fresh.study.next({ endPlacement: true }, now);
   if (!("topic" in first)) throw new Error("Expected a brief");
   const known = course().map.items.find((i) => i.label === first.topic)!.id;
   // Eight right answers a week apart, as from a term of supervisions.
   for (const n of [-56, -49, -42, -35, -28, -21, -14, -7])
     expect(await study.recordPast(past(known, day(n)), now)).toBe(true);
   expect(history().map((h) => h.itemId)).toEqual(Array(8).fill(known));
-  const next = await study.next(undefined, now);
+  const next = await study.next({ endPlacement: true }, now);
   if (!("topic" in next)) throw new Error("Expected a brief");
   expect(next.topic).not.toBe(first.topic);
 });
@@ -170,4 +171,29 @@ it("rejects an unknown topic, a bad date and a future date", async () => {
   ).rejects.toBeInstanceOf(PracticeConflict);
   expect(history()).toHaveLength(0);
   expect(await (await setup(null)).study.recordPast(past("area", "2026-11-01"))).toBe(false);
+});
+
+it("runs a placement test first: asks without teaching, then teaches what was missed", async () => {
+  const { study, history } = await setup();
+  const first = await study.next();
+  expect(first).toMatchObject({ done: false, placement: true, lesson: false });
+  const second = await study.next(mark(0));
+  expect(second).toMatchObject({ done: false, placement: true, lesson: false });
+  if (!("topic" in first) || !("topic" in second)) throw new Error("Expected briefs");
+  expect(second.topic).not.toBe(first.topic);
+  // Both items asked, so placement ends and practice starts with a lesson.
+  const third = await study.next(mark(1));
+  expect(third).toMatchObject({ done: false, placement: false, lesson: true });
+  expect(history().map((h) => h.kind)).toEqual(["placement", "placement"]);
+});
+
+it("ends the placement test when the learner asks, and keeps it ended", async () => {
+  const { study } = await setup();
+  expect(await study.next()).toMatchObject({ placement: true });
+  expect(await study.next({ endPlacement: true })).toMatchObject({
+    placement: false,
+    lesson: true,
+  });
+  await study.next(mark(1));
+  expect(await study.next()).toMatchObject({ placement: false });
 });
