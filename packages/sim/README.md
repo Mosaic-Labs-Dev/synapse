@@ -4,7 +4,7 @@ Simulated students for comparing question-selection rules before real use ([ADR-
 
 Each simulated student has a hidden ability, memory and focus. The selector sees only their answers and times, exactly as in real use, and runs the real core code (FSRS, the ability update, the score and pacing). On exam day we compute the marks the student would expect on a real past paper that the selector's weights didn't see.
 
-- **Student models** (`src/students.ts`): matched, fast forgetter, slow forgetter, power-law memory, wrong prerequisites, different learner. Their spreads and shapes are guesses, marked in the code.
+- **Student models** (`src/students.ts`): matched, fast forgetter, slow forgetter, power-law memory, wrong prerequisites, different learner. In the evidence world, forgetting comes from published fits ([C104](../../docs/parameters.md#c104), [C105](../../docs/parameters.md#c105), [research note](../../docs/research/176-forgetting-truth.md)); other spreads and shapes are guesses, marked in the code.
 - **Rules** (`src/policies.ts`): random, FSRS due-only, old greedy, greedy without sampling, full rule version 0 and 1, and ablations.
 - **Course**: an extracted map and tagged past papers, in the extraction's review markdown. Course files stay out of the repo; pass their paths.
 
