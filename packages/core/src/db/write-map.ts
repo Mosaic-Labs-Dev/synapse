@@ -86,11 +86,26 @@ export function writeMap(db: DatabaseSync, learner: string, data: MapData): void
   data.linkLog.forEach((message, i) => check(i, message));
 
   const paper = writer("papers", "position, file_name, sections");
-  const part = writer("paper_parts", "file_name, part_key, position, question, label, body, share");
+  const part = writer(
+    "paper_parts",
+    "file_name, part_key, position, question, label, body, share, printed_marks, full_text",
+  );
   const tag = writer("paper_part_items", "file_name, part_key, item_key, is_primary, position");
   data.papers.forEach((p, i) => {
     paper(i, p.fileName, JSON.stringify(p.sections));
-    p.parts.forEach((v, j) => part(p.fileName, v.id, j, v.question, v.label, v.text, v.share));
+    p.parts.forEach((v, j) =>
+      part(
+        p.fileName,
+        v.id,
+        j,
+        v.question,
+        v.label,
+        v.text,
+        v.share,
+        v.marks ?? null,
+        v.fullText ?? null,
+      ),
+    );
     for (const t of p.tags) {
       t.primary.forEach((id, j) => tag(p.fileName, t.partId, id, 1, j));
       t.secondary.forEach((id, j) => tag(p.fileName, t.partId, id, 0, j));

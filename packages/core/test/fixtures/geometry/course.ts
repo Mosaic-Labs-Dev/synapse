@@ -172,8 +172,20 @@ const replies = [
         number: "1",
         share: 1,
         parts: [
-          { label: "a", text: "Find the area of its base.", marks: 1 },
-          { label: "b", text: "Calculate its volume.", marks: 2 },
+          {
+            label: "a",
+            text: "Find the area of its base.",
+            marks: 1,
+            starts: "(a) Find the",
+            ends: "[1 mark]",
+          },
+          {
+            label: "b",
+            text: "Calculate its volume.",
+            marks: 2,
+            starts: "(b) Calculate its",
+            ends: "[2 marks]",
+          },
         ],
       },
     ],

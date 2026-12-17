@@ -53,6 +53,8 @@ const paper = z.object({
         label: z.string(),
         text: z.string().min(1),
         share: z.number().min(0).max(1),
+        marks: z.number().nonnegative().nullable().optional(),
+        fullText: z.string().min(1).nullable().optional(),
       }),
     )
     .nonempty(),
