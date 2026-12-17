@@ -42,6 +42,8 @@ Inside core:
 
 ## Getting started
 
+**Try the demo on Windows.** Extract the ZIP and double-click **Vanilla Demo.cmd**. You'll need Node.js 24 or newer with npm. The [practice walkthrough](packages/web/COURSE.md#windows) includes PowerShell commands and works without an API key.
+
 You need Node 24 (`nvm use` reads `.nvmrc`). On Windows, see the [local setup notes](CONTRIBUTING.md#local-setup-notes).
 
 ```bash

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { inlineTokenCss } from "@synapse/ui/inline";
+import { inlineTokenCss, studyAssets } from "@synapse/ui/inline";
 
 const css = inlineTokenCss();
 const light = /:root\s*\{([^}]+)\}/.exec(css)![1]!;
@@ -109,4 +109,20 @@ describe("shared themes", () => {
       expect(Buffer.from(embedded, "base64").equals(bytes)).toBe(true);
     },
   );
+});
+
+it("reserves translucent ink for the decorative frame, keeping control edges at A32 contrast", () => {
+  const { css } = studyAssets();
+  expect(css).toContain("--study-line: var(--ink-muted)");
+  expect(css.match(/var\(--study-frame\)/g)).toHaveLength(1);
+  for (const selector of [".study-entry", ".study-composer", ".study-next"]) {
+    const blocks = css
+      .split(selector + " {")
+      .slice(1)
+      .map((part) => part.split("}")[0]);
+    expect(
+      blocks.some((block) => block?.includes("1px solid var(--study-line)")),
+      selector,
+    ).toBe(true);
+  }
 });

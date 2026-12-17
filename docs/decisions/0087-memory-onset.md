@@ -23,7 +23,7 @@ We will test the first clear, unaided recall of a directly tested item as the re
 
 ## Consequences
 
-The reference can miss genuine forgetting. Check all alternatives on the same later probes, including cases without a memory, then compare actual item choices and exam marks at equal study time under [#299](https://github.com/Mosaic-Labs-Dev/vanilla/issues/299). A simulated prediction win alone cannot justify a rollout ([ADR-0055](0055-simulate-before-shipping-selection-rules.md)).
+The reference can miss genuine forgetting. Check all alternatives on the same later probes, including cases without a memory, then compare actual item choices and exam marks at equal study time as in the [equal-time panel](../research/299-onset-selection.md). Starting on a graded attempt changed which items were studied. With the original hidden onset rule the prediction ranking reversed when the policies were scored on the same histories. Retain both comparisons in the wider simulation. A simulated prediction win alone cannot justify a rollout ([ADR-0055](0055-simulate-before-shipping-selection-rules.md)).
 
 ## Sources
 

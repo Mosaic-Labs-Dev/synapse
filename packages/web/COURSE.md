@@ -14,7 +14,7 @@ Open [the same web view](http://127.0.0.1:3000/). It uses the [geometry fixture]
 
 ## Try marked practice
 
-Open the corner logo and choose **Marked practice**. Read the disclosure and press **Next** to start. With a connected model, each new question sends a course label and passage. Submitting sends the question, private rubric and answer. Both can incur charges. No model request occurs just because you reopened a saved course. A pending question can be reopened. Use the same menu to return to self-check.
+With a model configured, saved courses open on **Marked practice**. Read the disclosure and press **Next** to start. With a connected model, each new question sends a course label and passage. Submitting sends the question, private rubric and answer. Both can incur charges. No model request occurs just because you reopened a saved course. A pending question can be reopened. Open the corner logo for **Ungraded self-check**, per-topic progress and the exam date. Progress and dates share the local chat history in `.data` by default.
 
 To try both modes with no key or charges on the same local app, start the scripted geometry provider instead of the server above.
 
@@ -22,9 +22,27 @@ To try both modes with no key or charges on the same local app, start the script
 npm run demo
 ```
 
-With Node 24, run this from the repository root after `npm ci`. Open http://127.0.0.1:3000 and choose **Marked practice** under the logo.
+With Node 24, run this from the repository root after `npm ci`. Open http://127.0.0.1:3000.
 
-The [scripted provider](test/geometry-practice.mjs) uses two synthetic, single-point questions at equal fixture difficulty. It accepts the requested numeric answer. It has no network access requirements. The demo keeps everything in memory and loses its history when stopped. Try a wrong area and a correct volume. The next pass starts with area. Reverse the two outcomes in a fresh demo to check the difference.
+The [scripted provider](test/geometry-practice.mjs) uses two synthetic, single-point questions at equal fixture difficulty. It accepts the requested numeric answer. It has no network access requirements. The demo keeps everything in memory and loses its history when stopped. Answer a few questions right and wrong. An item answered fully right is set aside for spacing; a missed one tends to come back sooner. The selector samples from its uncertainty, so the order can differ between runs.
+
+### Windows
+
+1. Install [Node.js](https://nodejs.org/) 24 or newer with npm. In File Explorer, right-click the source ZIP and select **Extract All**. Open the folder containing both `package.json` and `package-lock.json`.
+2. Double-click **Vanilla Demo.cmd**. Press **Y** to download the locked dependencies on the first run. The launcher reuses an existing installation. If setup was interrupted, extract a fresh copy into a new folder.
+3. Leave the window open and visit the printed address, normally <http://127.0.0.1:3000/>. Select the corner logo, **Marked practice**, then **Next**. Try `12` for the rectangle and `30` for the box. Stop with Ctrl+C.
+
+For manual setup, type `powershell` in the address bar of that same folder and press Enter. Run these commands in a fresh copy. The first checks the location and the second installs the dependencies.
+
+```powershell
+Get-Item .\package-lock.json
+npm.cmd ci --include=dev
+npm.cmd run demo
+```
+
+Stop if any command fails. If the lockfile is missing, open the extracted folder containing it before trying again. The explicit `.cmd` runs without changing PowerShell's execution policy. On later launches, only run `npm.cmd run demo`.
+
+The demo uses scripted examples. To try uploads and model-generated questions instead, stop the demo and follow the [web app setup](../../README.md#run-the-web-app). Live requests can cost money.
 
 ## What happens to learner input
 
@@ -33,7 +51,7 @@ The [scripted provider](test/geometry-practice.mjs) uses two synthetic, single-p
 - In self-check, Enter or **Next** submits a nonblank attempt to the local web server. Shift+Enter inserts a line break. Compare the attempt to the source excerpt and page. The passage can give a method without solving the entire problem. No grade, learner update or model request follows. On a connection failure, retry on the same page. If the course changes, copy the draft before reopening. Reloading starts from the first example. Preserve the private course file including extraction evidence.
 - Marked practice uses [the core drill](../core/src/practice.ts) and [SQLite history](../core/src/db/practice-store.ts) in the same local database as extraction checkpoints. It records the submitted response, elapsed milliseconds in the question view, awarded points, confidence, feedback and any supplied misconception. Time in self-check or waiting for a provider is excluded. Background time with the question open can count. This is not a measure of focus.
 - A saved answer can be retried unchanged after a lost acknowledgement without applying it twice. If a provider succeeded but the write failed, a retry can cost another call. An interrupted draft stays on the page only. Check the passage against feedback. A generated question may repeat or be wrong. The app cannot guarantee semantic correctness.
-- The [practice policy](../../docs/decisions/0133-marked-practice.md) covers each sourced item once per pass and prioritises lower replayed ability within a pass. Only completed practice marks for the current map and local learner contribute. Full exam scheduling, placement, desktop and MCP study remain separate work. See [#77](https://github.com/Mosaic-Labs-Dev/vanilla/issues/77), [#119](https://github.com/Mosaic-Labs-Dev/vanilla/issues/119) and [#143](https://github.com/Mosaic-Labs-Dev/vanilla/issues/143).
+- The [practice policy](../../docs/decisions/0142-marked-practice-uses-the-selector.md) picks each item with the exam selector over the replayed history. Only completed practice marks for the current map and local learner contribute. Full exam scheduling, placement, desktop and MCP study remain separate work. See [#77](https://github.com/Mosaic-Labs-Dev/vanilla/issues/77), [#119](https://github.com/Mosaic-Labs-Dev/vanilla/issues/119) and [#143](https://github.com/Mosaic-Labs-Dev/vanilla/issues/143).
 
 ## Adapter contract
 

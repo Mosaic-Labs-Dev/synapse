@@ -75,7 +75,10 @@ export async function mergeLectureItems(
 ): Promise<MergeResult> {
   const shortlistSize = tunables.number("C8");
   const labelThreshold = tunables.number("C48");
-  const vectors = embedder ? await embedAll(embedder, lectures) : new Map<string, number[]>();
+  // Items can only match an earlier lecture. A first lecture needs no model download.
+  const canCompare = lectures.filter((lecture) => lecture.items.length > 0).length > 1;
+  const vectors =
+    embedder && canCompare ? await embedAll(embedder, lectures) : new Map<string, number[]>();
 
   const pool: Item[] = [];
   const merges: MergeRecord[] = [];

@@ -11,6 +11,8 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./study.css": "./assets/study.css",
+    "./study.mjs": "./assets/study.mjs",
     "./tokens.css": "./assets/tokens.css",
     "./inline": {
       "development": "./src/inline.ts",

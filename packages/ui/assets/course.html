@@ -17,6 +17,12 @@
       ></textarea>
     </div>
     <button id="practice" type="button" hidden>Marked practice</button>
+    <form id="progress" hidden>
+      <label>Exam date <input id="exam-date" type="date" required /></label>
+      <button id="save-date" type="submit">Save</button>
+      <p id="progress-status" role="status"></p>
+      <ul id="topics" aria-label="Estimated chance of answering correctly now"></ul>
+    </form>
     <a class="quiet" href="/status" target="_blank" rel="noopener">Server status</a>
   </div>
   <button type="button" id="sound" role="switch" aria-label="Sound" aria-checked="false">
@@ -44,7 +50,7 @@
   <h1 id="question" tabindex="-1"></h1>
   <div id="practice-consent" hidden>
     Your model receives course excerpts and answers. Charges may apply. Answers and marks are saved
-    locally. Use the logo to return to self-check.
+    locally. Open the logo menu for progress, exam date or ungraded self-check.
   </div>
   <div class="entry" id="response">
     <textarea

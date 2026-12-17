@@ -593,3 +593,74 @@ describe("ask_question request identity", () => {
     db.close();
   });
 });
+
+describe("study_next", () => {
+  async function studySetup() {
+    const db = openDatabase(":memory:");
+    const store = new MemoryStore();
+    const data = emptyStudentData("dev");
+    data.map.items = [
+      {
+        id: "area",
+        label: "Area of a rectangle",
+        sourceQuote: "The area of a rectangle is its length times its width.",
+        source: { fileName: "L1.pdf", pages: [2] },
+      },
+    ];
+    await store.save(data);
+    const deps = { store, tunables: await loadTunables(), tutorLog: new TutorLog(db), db };
+    const handler = createMcpHandler(() => createServer(deps));
+    return (args: object = {}) =>
+      call(handler, "tools/call", { name: "study_next", arguments: args });
+  }
+
+  it("returns a brief from the saved course and saves the chat model's mark", async () => {
+    const study = await studySetup();
+    const brief = await study();
+    expect(brief.structuredContent).toMatchObject({ done: false, topic: "Area of a rectangle" });
+    const next = await study({
+      previous: {
+        question: "Area of a 3 by 4 rectangle?",
+        answer: "12",
+        score: 1,
+        markingConfidence: 0.9,
+        feedback: "Right.",
+      },
+    });
+    expect(next.structuredContent).toMatchObject({ done: false, topic: "Area of a rectangle" });
+  });
+
+  it("explains a mark sent with no question waiting", async () => {
+    const study = await studySetup();
+    const result = await study({ skipped: true });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("No question is waiting");
+  });
+});
+
+describe("set_exam_date and study_progress", () => {
+  it("saves the date and reports it with each topic", async () => {
+    const db = openDatabase(":memory:");
+    const store = new MemoryStore();
+    const data = emptyStudentData("dev");
+    data.map.items = [
+      {
+        id: "area",
+        label: "Area of a rectangle",
+        sourceQuote: "The area of a rectangle is its length times its width.",
+        source: { fileName: "L1.pdf", pages: [2] },
+      },
+    ];
+    await store.save(data);
+    const deps = { store, tunables: await loadTunables(), tutorLog: new TutorLog(db), db };
+    const handler = createMcpHandler(() => createServer(deps));
+    const tool = (name: string, args: object = {}) =>
+      call(handler, "tools/call", { name, arguments: args });
+    expect((await tool("set_exam_date", { date: "2027-06-01" })).content[0].text).toContain(
+      "2027-06-01",
+    );
+    const progress = await tool("study_progress");
+    expect(progress.content[0].text).toContain("Exam date: 2027-06-01");
+    expect(progress.content[0].text).toContain("Area of a rectangle");
+  });
+});

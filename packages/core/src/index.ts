@@ -64,7 +64,22 @@ export { Fsrs, InvalidFsrsWeightsError, recallOn, reviewFsrs, type Grade } from 
 export { selectNext, type Framing, type Selection } from "./selector/select.js";
 export * from "./selector/score.js";
 export { storedCourseItems } from "./selector/stored-items.js";
+export * from "./selector/practice-pick.js";
 export * from "./selector/pacing.js";
 
 export { openPractice, practiceSnapshot } from "./practice.js";
 export { PracticeConflict } from "./db/practice-store.js";
+export {
+  openChatStudy,
+  type ChatBrief,
+  type ChatMark,
+  type ChatOutcome,
+  type TopicProgress,
+} from "./chat-study.js";
+export {
+  buildCoursePass,
+  CourseBuildReplies,
+  requestId,
+  type BuildPass,
+  type PendingRequest,
+} from "./extraction/chat-build.js";
