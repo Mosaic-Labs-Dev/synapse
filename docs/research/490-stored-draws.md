@@ -24,10 +24,10 @@ The fixture uses the [score test](../../packages/core/test/score.test.ts) clock 
 
 | Root answer | Stored Z and fresh root wins | Other wins | Stale θ root wins | Root wins given prepared root |
 | --- | --- | --- | --- | --- |
-| Incorrect | 141/256 | 115/256 | 165/256 | 130/165 |
-| Correct | 205/256 | 51/256 | 165/256 | 143/165 |
+| Incorrect | 139/256 | 117/256 | 163/256 | 127/163 |
+| Correct | 203/256 | 53/256 | 163/256 | 140/163 |
 
-Root wins use a card. Other wins use a worded question with a text-image lesson. The conditional fractions use a different denominator by design.
+Root wins use a card. Other wins use a worded question with a text-image lesson. The conditional fractions use a different denominator by design. The counts were updated when lesson candidates began scoring their question at the taught ability (#228).
 
 **Draw order.** In `PickView`, an item's prerequisite check can request a parent's θ before the item itself. C39 filters the item and C38 can also force an early draw. Seed 199 is a deliberately selected witness. Put a taught child before the unrelated item and its root. A correct root answer changes current prerequisite chance from 0.03336 to 0.11314, crossing 0.05. Replaying the stream now assigns the second draw to the child. The unrelated item's worded chance moves from 0.41572 to 0.04058 and the root wins. By ID it stays at 0.41572 and the unrelated item wins. A replayed seed can preserve a marginal distribution while breaking this per-item pairing.
 
