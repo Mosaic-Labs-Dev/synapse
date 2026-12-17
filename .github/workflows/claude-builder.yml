@@ -48,6 +48,8 @@ jobs:
             Build issue #${{ steps.issue.outputs.number }} of ${{ github.repository }}.
             Read it with `gh issue view ${{ steps.issue.outputs.number }} --comments`, then read AGENTS.md,
             docs/agents/issue-loop.md and every ADR and docs/parameters.md row the issue touches.
+            First read BUILDER_BRIEF.md at the repository root: it holds the maintainer's notes
+            for this run. Delete it with `git rm` in your first commit; it must not be merged.
             You are on branch ${{ github.head_ref }}, cut from dev. Build the issue with tests,
             run `npm run check` until it passes, commit with Conventional Commits and
             `git push origin HEAD:${{ github.head_ref }}`. Do not open or merge pull requests.
@@ -58,4 +60,4 @@ jobs:
           claude_args: |
             --model ${{ steps.issue.outputs.model }}
             --max-turns 250
-            --allowedTools "Bash(npm run check),Bash(npm test:*),Bash(npm run lint),Bash(npm run typecheck),Bash(npm run build),Bash(npm run format),Bash(npx vitest:*),Bash(npx tsc:*),Bash(gh issue view:*),Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git fetch:*),Bash(git merge origin/dev)"
+            --allowedTools "Bash(npm run check),Bash(npm test:*),Bash(npm run lint),Bash(npm run typecheck),Bash(npm run build),Bash(npm run format),Bash(npx vitest:*),Bash(npx tsc:*),Bash(gh issue view:*),Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git rm:*),Bash(git commit:*),Bash(git push:*),Bash(git fetch:*),Bash(git merge origin/dev)"
