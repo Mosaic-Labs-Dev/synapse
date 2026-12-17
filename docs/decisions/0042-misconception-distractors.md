@@ -22,7 +22,7 @@ Each wrong option (distractor) in a generated multiple-choice question targets a
 ## Consequences
 
 - Needs a list of likely misconceptions per item, which the LLM proposes and the student's answers refine.
-- A multiple-choice question spec carries an optional `misconceptions` array, one entry per option in the same order: a short label for each distractor, null for the correct option and for any unlabelled option. Questions written without it stay valid. `markChoice` puts the label of a picked distractor in the part's `misconception`, which the attempt store saves with the part mark (#162). The labels are marking data and stay hidden from the learner.
+- A multiple-choice question spec carries an optional `misconceptions` array, one entry per option in the same order: a short label for each distractor, null for the correct option and for any unlabelled option. Questions written without it stay valid. `markChoice` puts the label of a picked distractor in the part's `misconception`, which the attempt store saves with the part mark (#162). The labels are marking data and stay hidden from the learner. In chat, the tutor tool instructions ask the chat model to write the labels and send them with the spec only after the learner answers, so code marks the pick and saves the label ([#744](https://github.com/Mosaic-Labs-Dev/vanilla/issues/744), [ADR-0080](0080-question-spec.md)).
 
 ## Sources
 

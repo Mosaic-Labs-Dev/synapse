@@ -7,6 +7,8 @@ export { NumericalRule, hasNumericalRules } from "./queue/numerical.js";
 export { markingResultSchema, type MarkingResult } from "./marking/result.js";
 export { markChoice } from "./marking/choice.js";
 export { markNumerical, type NumericalMarkingOutcome } from "./marking/numerical.js";
+export { markInCode, type CodeAnswer, type CodeMarkingOutcome } from "./marking/code.js";
+export type { ChatMarkOutcome } from "./db/chat-marking.js";
 
 export { containsMarkingField } from "./queue/visible.js";
 export { courseExamples } from "./map/course-examples.js";

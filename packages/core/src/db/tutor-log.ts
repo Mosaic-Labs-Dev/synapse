@@ -3,8 +3,10 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { askQuestion, type ChatResult, type ChatTurn } from "./chat-turn.js";
+import { recordChatMark, type ChatMarkOutcome } from "./chat-marking.js";
+import type { CodeAnswer } from "../marking/code.js";
 import type { DatabaseSync } from "node:sqlite";
-import type { QuestionFormat } from "../queue/types.js";
+import type { QuestionFormat, QuestionSpec } from "../queue/types.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
 export interface LoggedAnswer {
@@ -164,6 +166,11 @@ export class TutorLog {
   /** Show a new question, or recover a previously completed request (A17). */
   askQuestion(learnerId: string, turn: ChatTurn): ChatResult {
     return askQuestion(this.db, this, learnerId, turn);
+  }
+
+  /** Mark the answer to the last question in code and save the mark (#744). */
+  recordMark(learnerId: string, question: QuestionSpec, answer: CodeAnswer): ChatMarkOutcome {
+    return recordChatMark(this.db, this, learnerId, question, answer);
   }
 
   answers(learnerId: string): LoggedAnswer[] {
