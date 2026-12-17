@@ -8,6 +8,7 @@ import { utcNow, uuidv7 } from "./db/ids.js";
 import { TutorLog } from "./db/tutor-log.js";
 import { Fsrs } from "./model/fsrs.js";
 import { chanceCorrect } from "./model/irt.js";
+import { nextPlacementItem, recordPlacementAnswer, startPlacement } from "./model/placement.js";
 import type { Item } from "./map/types.js";
 import { containsMarkingField } from "./queue/visible.js";
 import { pickPracticeItem, practiceBeliefs, practiceCourse } from "./selector/practice-pick.js";
@@ -41,7 +42,7 @@ export interface ChatMark {
 }
 
 /** What happened to the last brief, if anything. */
-export type ChatOutcome = { marked: ChatMark } | { skipped: true };
+export type ChatOutcome = { marked: ChatMark } | { skipped: true } | { endPlacement: true };
 
 /** What the chat model needs to write the next question. */
 export type ChatBrief =
@@ -50,8 +51,13 @@ export type ChatBrief =
       done: false;
       topic: string;
       subtopic?: string;
-      /** True for an item never studied: teach it briefly from the passage first. */
+      /** True for an item never taught: teach it briefly from the passage first. */
       lesson: boolean;
+      /**
+       * True during the placement test (ADR-0147): ask without teaching first,
+       * to find out what the learner already knows.
+       */
+      placement: boolean;
       sourceQuote: string;
       fileName: string;
       pages: number[];
@@ -114,6 +120,37 @@ export async function openChatStudy(
     };
   }
 
+  type Course = NonNullable<Awaited<ReturnType<typeof course>>>;
+  /**
+   * The next placement item, while the placement test runs (ADR-0147): before
+   * any taught turn, until it reaches its length (C6) or the learner ends it.
+   * Imported work counts as answers already given.
+   */
+  function placementNext(c: Course, history: ReturnType<PracticeStore["history"]>, skip?: string) {
+    if (history.some((h) => !h.kind)) return undefined;
+    const ended = db
+      .prepare("SELECT 1 FROM placement_ends WHERE learner_id = ? AND course_digest = ? LIMIT 1")
+      .get(c.learner, c.digest);
+    if (ended) return undefined;
+    const map = {
+      items: c.items.filter((i) => i.id !== skip),
+      edges: c.data.map.edges,
+    };
+    const discrimination = c.tunables.number("C13");
+    let state = startPlacement(map, c.tunables);
+    for (const turn of history) {
+      if (!state.abilities.has(turn.itemId)) continue;
+      state = recordPlacementAnswer(
+        state,
+        turn.itemId,
+        { difficulty: turn.question.difficulty ?? 0, discrimination, guessing: 0 },
+        turn.score,
+      );
+    }
+    const id = nextPlacementItem(map, state, c.tunables);
+    return id ? c.items.find((i) => i.id === id) : undefined;
+  }
+
   return {
     /**
      * Saves the mark for the pending brief, or records that it was skipped,
@@ -125,7 +162,17 @@ export async function openChatStudy(
       if (!c) return { noCourse: true };
       let pending = c.store.pending();
       let skippedItem: string | undefined;
-      if (outcome && "skipped" in outcome) {
+      if (outcome && "endPlacement" in outcome) {
+        if (pending?.placement) {
+          c.store.skip(pending.token);
+          pending = undefined;
+        }
+        const now = utcNow();
+        db.prepare(
+          `INSERT INTO placement_ends (id, learner_id, course_digest, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?)`,
+        ).run(uuidv7(), c.learner, c.digest, now, now);
+      } else if (outcome && "skipped" in outcome) {
         if (!pending) throw new PracticeConflict("No question is waiting to be skipped");
         skippedItem = pending.spec.itemIds[0]!;
         c.store.skip(pending.token);
@@ -151,6 +198,31 @@ export async function openChatStudy(
         // Keep the wording the learner saw beside the brief it came from.
         c.log.addAnswer(c.learner, mark.question, mark.answer, "free-text");
         pending = undefined;
+      }
+      if (!pending) {
+        const history = c.store.history();
+        const placementItem = placementNext(c, history, skippedItem);
+        if (placementItem) {
+          pending = c.store.publish(
+            {
+              version: 1,
+              format: "free-text",
+              answerType: "text",
+              prompt: `Write one short question to check whether the learner already knows: ${placementItem.label}`,
+              itemIds: [placementItem.id],
+              rubric: [
+                {
+                  itemId: placementItem.id,
+                  marks: 1,
+                  criteria: placementItem.sourceQuote,
+                },
+              ],
+            },
+            0,
+            history.length,
+            "placement",
+          );
+        }
       }
       if (!pending) {
         const history = c.store.history();
@@ -182,10 +254,13 @@ export async function openChatStudy(
         );
       }
       const item = c.items.find((i) => i.id === pending!.spec.itemIds[0])!;
-      const studied = c.store.history().some((h) => h.itemId === item.id);
+      const placement = Boolean(pending.placement);
+      // Taught once a turn with a lesson has been answered (ADR-0147).
+      const taught = c.store.history().some((h) => h.itemId === item.id && !h.kind);
       return {
         done: false,
-        lesson: !studied,
+        lesson: !placement && !taught,
+        placement,
         topic: item.label,
         ...(item.subtopic ? { subtopic: item.subtopic } : {}),
         sourceQuote: item.sourceQuote,

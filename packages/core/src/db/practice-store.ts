@@ -7,7 +7,8 @@ import { AttemptStore } from "./attempt-store.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
 type ShortAnswer = Extract<QuestionSpec, { answerType: "text" }>;
-type Pending = { token: string; spec: ShortAnswer; difficulty: number };
+type Pending = { token: string; spec: ShortAnswer; difficulty: number; placement?: true };
+export type TurnKind = "import" | "placement";
 type Result = { answer: string; score: number; feedback: string; itemId: string };
 
 export class PracticeConflict extends Error {}
@@ -50,11 +51,18 @@ export class PracticeStore {
     this.attempts = new AttemptStore(db);
   }
 
-  history(): { itemId: string; score: number; question: IrtQuestion; answeredAt: Date }[] {
+  history(): {
+    itemId: string;
+    score: number;
+    question: IrtQuestion;
+    answeredAt: Date;
+    /** Set when no lesson came before the answer: imported work or a placement question. */
+    kind?: TurnKind;
+  }[] {
     const rows = this.db
       .prepare(
         `SELECT r.item_id AS itemId, m.score, q.id, q.format, q.difficulty,
-           COALESCE(p.answered_at, a.created_at) AS answeredAt
+           COALESCE(p.answered_at, a.created_at) AS answeredAt, p.kind
          ${completed}
          JOIN questions q ON q.learner_id = p.learner_id AND q.id = p.question_id
          JOIN answers a ON a.learner_id = p.learner_id AND a.id = p.answer_id
@@ -62,7 +70,7 @@ export class PracticeStore {
          ORDER BY COALESCE(p.answered_at, a.created_at), p.position`,
       )
       .all(this.learnerId, this.course);
-    return rows.map(({ itemId, score, id, format, difficulty, answeredAt }) => {
+    return rows.map(({ itemId, score, id, format, difficulty, answeredAt, kind }) => {
       if (
         typeof itemId !== "string" ||
         typeof score !== "number" ||
@@ -71,7 +79,8 @@ export class PracticeStore {
         typeof difficulty !== "number" ||
         !Number.isFinite(difficulty) ||
         typeof answeredAt !== "string" ||
-        Number.isNaN(Date.parse(answeredAt))
+        Number.isNaN(Date.parse(answeredAt)) ||
+        (kind !== null && kind !== "import" && kind !== "placement")
       ) {
         throw new Error("Invalid practice history");
       }
@@ -80,6 +89,7 @@ export class PracticeStore {
         score,
         question: { id, format, difficulty },
         answeredAt: new Date(answeredAt),
+        ...(kind ? { kind } : {}),
       };
     });
   }
@@ -92,7 +102,7 @@ export class PracticeStore {
   private current() {
     const rows = this.db
       .prepare(
-        `SELECT p.id AS token, p.session_id, p.question_id, p.rubric_part_id, p.spec_digest,
+        `SELECT p.id AS token, p.session_id, p.question_id, p.rubric_part_id, p.spec_digest, p.kind,
            q.prompt, q.format, q.source, q.difficulty, r.id, r.item_id, r.marks, r.criteria
          FROM practice_questions p
          JOIN questions q ON q.learner_id = p.learner_id AND q.id = p.question_id
@@ -121,14 +131,24 @@ export class PracticeStore {
       throw new PracticeConflict("Practice question changed");
     }
     return {
-      pending: { token: row.token as string, spec, difficulty },
+      pending: {
+        token: row.token as string,
+        spec,
+        difficulty,
+        ...(row.kind === "placement" ? { placement: true as const } : {}),
+      },
       sessionId: row.session_id as string,
       questionId: row.question_id as string,
       rubricPartId: row.rubric_part_id as string,
     };
   }
 
-  publish(input: ShortAnswer, difficulty: number, expectedCount: number): Pending {
+  publish(
+    input: ShortAnswer,
+    difficulty: number,
+    expectedCount: number,
+    kind?: "placement",
+  ): Pending {
     return this.write(() => {
       const progress = this.db
         .prepare(
@@ -150,8 +170,8 @@ export class PracticeStore {
         .prepare(
           `INSERT INTO practice_questions
              (id, learner_id, course_digest, position, session_id, question_id,
-              rubric_part_id, spec_digest, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              rubric_part_id, spec_digest, kind, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           token,
@@ -162,6 +182,7 @@ export class PracticeStore {
           questionId,
           part!.id,
           digest(spec, difficulty),
+          kind ?? null,
           now,
           now,
         );
@@ -217,8 +238,8 @@ export class PracticeStore {
         .prepare(
           `INSERT INTO practice_questions
              (id, learner_id, course_digest, position, session_id, question_id,
-              rubric_part_id, spec_digest, answer_id, answered_at, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              rubric_part_id, spec_digest, answer_id, answered_at, kind, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', ?, ?)`,
         )
         .run(
           uuidv7(),

@@ -24,6 +24,12 @@ export interface PracticeTurn {
   score: number;
   question: IrtQuestion;
   answeredAt: Date;
+  /**
+   * Set when no lesson came before the answer: work imported from before the
+   * app, or a placement question (ADR-0147). Such a turn updates ability and
+   * memory from the mark but adds no lesson or practice gain.
+   */
+  kind?: "import" | "placement";
 }
 
 export interface PracticePickInput {
@@ -116,15 +122,19 @@ export function practiceBeliefs(
       });
       // The first turn on an item opens with a text lesson from its passage
       // (ADR-0065, B20, B23, C63); later turns are practice (B9, B22, C62).
-      const gain = belief.taught
-        ? s.delta * s.questionGainMultiplier.worded * (chance + (1 - chance) * s.wrongAnswerShare)
-        : s.lessonGain *
-          s.lessonGainMultiplier.text *
-          Math.exp(s.assistance.intercept - s.assistance.slope * chance);
+      // A turn with no lesson before it is evidence only (ADR-0147).
+      const gain = turn.kind
+        ? 0
+        : belief.taught
+          ? s.delta * s.questionGainMultiplier.worded * (chance + (1 - chance) * s.wrongAnswerShare)
+          : s.lessonGain *
+            s.lessonGainMultiplier.text *
+            Math.exp(s.assistance.intercept - s.assistance.slope * chance);
       ability = { ...ability, mean: ability.mean + gain };
       if (correct) memory = s.fsrs.review(undefined, "good", turn.answeredAt, retention);
     }
-    beliefs.set(turn.itemId, { ability, taught: true, ...(memory ? { memory } : {}) });
+    const taught = belief.taught || !turn.kind;
+    beliefs.set(turn.itemId, { ability, taught, ...(memory ? { memory } : {}) });
   }
   return beliefs;
 }
