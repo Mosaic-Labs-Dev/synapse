@@ -22,6 +22,7 @@ Each wrong option (distractor) in a generated multiple-choice question targets a
 ## Consequences
 
 - Needs a list of likely misconceptions per item, which the LLM proposes and the student's answers refine.
+- A multiple-choice question spec carries an optional `misconceptions` array, one entry per option in the same order: a short label for each distractor, null for the correct option and for any unlabelled option. Questions written without it stay valid. `markChoice` puts the label of a picked distractor in the part's `misconception`, which the attempt store saves with the part mark (#162). The labels are marking data and stay hidden from the learner.
 
 ## Sources
 

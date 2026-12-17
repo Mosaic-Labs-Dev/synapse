@@ -1,8 +1,8 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { migrate, openDatabase, TutorLog, uuidv7 } from "../src/index.js";
+import { migrate, MigrationOrderError, openDatabase, TutorLog, uuidv7 } from "../src/index.js";
 import { DatabaseSync } from "node:sqlite";
 
 describe("uuidv7", () => {
@@ -104,6 +104,116 @@ describe("migrations", () => {
       },
     );
   }
+
+  for (const enableForeignKeyConstraints of [true, false]) {
+    it(`refuses a new 0003 after 0007 before any pending SQL runs (foreign keys ${enableForeignKeyConstraints})`, () => {
+      const dir = mkdtempSync(join(tmpdir(), "vanilla-migrations-"));
+      const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints });
+      try {
+        writeFileSync(
+          join(dir, "0001_first.sql"),
+          "CREATE TABLE tally (n INTEGER) STRICT; INSERT INTO tally VALUES (1);",
+        );
+        writeFileSync(join(dir, "0007_double.sql"), "UPDATE tally SET n = n * 2;");
+        expect(migrate(db, dir)).toEqual([1, 7]);
+
+        writeFileSync(join(dir, "0003_late.sql"), "UPDATE tally SET n = n + 1;");
+        writeFileSync(join(dir, "0008_next.sql"), "UPDATE tally SET n = n + 100;");
+        const snapshot = () => ({
+          schema: db.prepare("SELECT name, sql FROM sqlite_schema ORDER BY name").all(),
+          ledger: db.prepare("SELECT * FROM schema_migrations ORDER BY version").all(),
+          data: db.prepare("SELECT n FROM tally").all(),
+          // total_changes also counts writes that a rollback would hide.
+          changes: db.prepare("SELECT total_changes() AS n").get(),
+          foreignKeys: db.prepare("PRAGMA foreign_keys").get(),
+        });
+        const before = snapshot();
+        for (let attempt = 0; attempt < 2; attempt++) {
+          let thrown: unknown;
+          try {
+            migrate(db, dir);
+          } catch (error) {
+            thrown = error;
+          }
+          expect(thrown).toBeInstanceOf(MigrationOrderError);
+          expect(thrown).toMatchObject({ file: "0003_late.sql", version: 3, highestRecorded: 7 });
+          expect((thrown as Error).message).toMatch(
+            /0003_late\.sql \(version 3\) is below version 7.*previous Vanilla version.*renumbered above 7/,
+          );
+          expect(snapshot()).toEqual(before);
+          expect(db.isTransaction).toBe(false);
+        }
+        expect(before.data).toEqual([{ n: 2 }]);
+        expect(before.foreignKeys).toEqual({ foreign_keys: Number(enableForeignKeyConstraints) });
+      } finally {
+        db.close();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+
+  it("refuses a lower file on startup and leaves the store file unchanged", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-migrations-"));
+    const migrations = join(dir, "migrations");
+    const path = join(dir, "store.db");
+    try {
+      mkdirSync(migrations);
+      writeFileSync(join(migrations, "0002_saved.sql"), "CREATE TABLE saved (id TEXT) STRICT;");
+      writeFileSync(join(migrations, "0070_more.sql"), "INSERT INTO saved VALUES ('a');");
+      openDatabase(path, migrations).close();
+      const before = readFileSync(path);
+
+      writeFileSync(join(migrations, "0030_late.sql"), "DROP TABLE saved;");
+      expect(() => openDatabase(path, migrations)).toThrow(MigrationOrderError);
+      expect(readFileSync(path).equals(before)).toBe(true);
+
+      // Recovery: the same file renumbered above the highest recorded version runs.
+      rmSync(join(migrations, "0030_late.sql"));
+      writeFileSync(join(migrations, "0071_late.sql"), "INSERT INTO saved VALUES ('b');");
+      const db = openDatabase(path, migrations);
+      try {
+        expect(db.prepare("SELECT id FROM saved ORDER BY id").all()).toEqual([
+          { id: "a" },
+          { id: "b" },
+        ]);
+        expect(db.prepare("SELECT version FROM schema_migrations ORDER BY version").all()).toEqual([
+          { version: 2 },
+          { version: 70 },
+          { version: 71 },
+        ]);
+      } finally {
+        db.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps starting a sparse history whose gaps have no pending file", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-migrations-"));
+    const db = new DatabaseSync(":memory:");
+    try {
+      // Late lower files recorded by an older runner stay as they are.
+      writeFileSync(join(dir, "0001_a.sql"), "CREATE TABLE t (n INTEGER) STRICT;");
+      writeFileSync(join(dir, "0070_b.sql"), "INSERT INTO t VALUES (70);");
+      expect(migrate(db, dir)).toEqual([1, 70]);
+      db.prepare(
+        "INSERT INTO schema_migrations VALUES (40, '0040_c.sql', '2026-01-01T00:00:00Z')",
+      ).run();
+      writeFileSync(join(dir, "0040_c.sql"), "INSERT INTO t VALUES (40);");
+      const ledger = db.prepare("SELECT * FROM schema_migrations ORDER BY version").all();
+      expect(migrate(db, dir)).toEqual([]);
+      writeFileSync(join(dir, "0071_d.sql"), "INSERT INTO t VALUES (71);");
+      expect(migrate(db, dir)).toEqual([71]);
+      expect(
+        db.prepare("SELECT * FROM schema_migrations ORDER BY version").all().slice(0, 3),
+      ).toEqual(ledger);
+      expect(db.prepare("SELECT n FROM t ORDER BY n").all()).toEqual([{ n: 70 }, { n: 71 }]);
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 
   it("orders unique sparse versions and ignores files outside the migration pattern", () => {
     const dir = mkdtempSync(join(tmpdir(), "vanilla-migrations-"));
