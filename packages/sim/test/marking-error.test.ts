@@ -3,7 +3,7 @@ import { loadTunables, PRACTICE_FORMATS } from "@synapse/core";
 import { parsePapers, parseReviewMap } from "../src/course.js";
 import { runCells, type Cell } from "../src/experiment.js";
 import { markingErrorEffects, renderReport } from "../src/report.js";
-import { parseMarkingError, type MarkingError } from "../src/simulate.js";
+import { expectedPracticeGain, parseMarkingError, type MarkingError } from "../src/simulate.js";
 
 const MAP = `
 ## Topic 1: Circuits
@@ -122,4 +122,15 @@ describe("parseMarkingError", () => {
     );
     expect(() => parseMarkingError('{"worded":{"falsePositive":0}}')).toThrow(/falseNegative/);
   });
+});
+
+it("only credits wrong answers that receive corrective feedback", () => {
+  expect(expectedPracticeGain(0.5, 1, 0)).toBe(1);
+  expect(expectedPracticeGain(0.5, 1, 1)).toBe(0.5);
+  expect(expectedPracticeGain(0.5, 1, 0.5)).toBe(0.75);
+});
+it("does not pair students from different seeds", async () => {
+  const clean = await run();
+  const noisy = (await run(everywhere(1, 0))).map((row) => ({ ...row, seed: 8 }));
+  for (const stat of markingErrorEffects([...clean, ...noisy])) expect(stat.n).toBe(0);
 });

@@ -109,8 +109,8 @@ export interface RunConfig {
   /** Mark totals to report minutes-to-reach for. */
   targets: readonly number[];
   /**
-   * Model marking errors. The student's true answer drives their learning;
-   * the app sees only the mark: the selector's update, reteaching and ending
+   * Model marking errors. Wrong answers earn practice gain only with feedback.
+   * The app sees only the mark: the selector's update, reteaching and ending
    * on a win all follow it.
    */
   markingError?: MarkingError;
@@ -365,7 +365,11 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
       const gain =
         p.delta *
         p.questionGainMultiplier[pick.questionFormat] *
-        (trueChance + (1 - trueChance) * p.wrongAnswerShare) *
+        expectedPracticeGain(
+          trueChance,
+          p.wrongAnswerShare,
+          config.markingError?.[pick.questionFormat]?.falsePositive ?? 0,
+        ) *
         effects.gain;
       student.theta.set(id, student.theta.get(id)! + gain);
       if (correct) student.memories.set(id, student.memory.start(now));
@@ -475,4 +479,14 @@ function cloneStudent(student: TrueStudent): TrueStudent {
     memories: new Map(student.memories),
     taught: new Set(student.taught),
   };
+}
+
+/** Expected share of practice gain before memory onset. */
+export function expectedPracticeGain(
+  chance: number,
+  wrongAnswerShare: number,
+  falsePositive: number,
+) {
+  // False positives skip reteaching, so they lack the feedback behind C62.
+  return chance + (1 - chance) * wrongAnswerShare * (1 - falsePositive);
 }

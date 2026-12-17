@@ -43,6 +43,7 @@ export interface Row extends RunResult {
   endOnWin: boolean;
   sweepName: string;
   student: number;
+  seed?: number;
   heldOutPaper: string;
   world: World;
   /** The marking error rates of the run, or null for none. */
@@ -142,6 +143,7 @@ export function runCells(
             ? cell.sweepName
             : JSON.stringify([cell.sweepName, "v1Retention", config.v1Retention]),
         student: k,
+        seed: config.seed,
         heldOutPaper: heldOut.name,
         world,
         markingError: cell.markingError ?? null,

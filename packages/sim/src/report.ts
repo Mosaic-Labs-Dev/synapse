@@ -168,7 +168,7 @@ export function markingErrorEffects(rows: readonly ReportRow[]): MarkingErrorSta
     const group = groups.get(key)!;
     group.rows.push(row);
     const base = clean.get(`${baseKey(row)}\n${row.policy}\n${row.student}`);
-    if (base && base.heldOutPaper === row.heldOutPaper)
+    if (base && base.seed === row.seed && base.heldOutPaper === row.heldOutPaper)
       group.diffs.push(row.examMarks - base.examMarks);
   }
   const stats: MarkingErrorStat[] = [];
