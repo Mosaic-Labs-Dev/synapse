@@ -1,0 +1,41 @@
+# Runs a Claude builder on an issue when a maintainer comments "@claude" on it.
+# The builder follows AGENTS.md, works on a branch from dev and pushes it;
+# a maintainer opens and merges the pull request. Uses the ANTHROPIC_API_KEY secret.
+name: Claude builder
+on:
+  issue_comment:
+    types: [created]
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  id-token: write
+concurrency:
+  group: claude-builder-${{ github.event.issue.number }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: >-
+      contains(github.event.comment.body, '@claude') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          base_branch: dev
+          claude_args: |
+            --model claude-opus-5-5
+            --max-turns 200
+            --allowedTools "Bash(npm run check),Bash(npm test:*),Bash(npm run lint),Bash(npm run typecheck),Bash(npm run build),Bash(npm run format),Bash(npx vitest:*),Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git fetch:*),Bash(git merge origin/dev)"
+            --append-system-prompt "You are a builder for this repository. Follow AGENTS.md and docs/agents/issue-loop.md, but do not merge anything and do not open pull requests: build on the branch you are given (from dev), run npm run check until it passes, commit with Conventional Commits, push, and finish with a comment in the AGENTS.md report format. Never invent values: use tunables.yaml with a docs/parameters.md row marked TBD and say which research-needed issue should track it."
