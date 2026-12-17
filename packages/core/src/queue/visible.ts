@@ -9,7 +9,7 @@ export function containsMarkingField(text: string): boolean {
     )
     .replaceAll("\\", "");
   return (
-    /["'](?:rubric|correctOption)["']\s*:/.test(visible) ||
-    (visible.includes("{") && /[{,]\s*(?:rubric|correctOption)\s*:/.test(visible))
+    /["'](?:rubric|correctOption|expectedLatex)["']\s*:/.test(visible) ||
+    (visible.includes("{") && /[{,]\s*(?:rubric|correctOption|expectedLatex)\s*:/.test(visible))
   );
 }
