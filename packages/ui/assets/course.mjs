@@ -130,9 +130,57 @@ export function mountCourse(root, host) {
     for (const field of root.querySelectorAll("textarea")) if (field.clientWidth) resize(field);
   });
   listen(win, "pagehide", stopListening);
+  const progress = get("progress");
+  const date = get("exam-date");
+  const save = get("save-date");
+  const status = get("progress-status");
+  const topics = get("topics");
+  async function refreshProgress(saving = false) {
+    if (progress.hidden || save.disabled) return;
+    save.disabled = date.disabled = true;
+    status.textContent = saving ? "Saving…" : "Loading progress…";
+    topics.replaceChildren();
+    try {
+      const result = await (saving ? host.setExamDate(date.value) : host.progress());
+      if (events.signal.aborted) return;
+      if (result.changed) {
+        status.textContent = "Course changed. Reopen to continue.";
+        return;
+      }
+      date.value = result.examDate ?? "";
+      status.textContent =
+        (saving ? "Exam date saved. " : "") +
+        (result.topics.length ? "Estimated chance of a correct answer now" : "No topics yet.");
+      const percent = new Intl.NumberFormat(undefined, { style: "percent" });
+      for (const { topic, attempts, chanceNow } of result.topics) {
+        const row = doc.createElement("li");
+        row.textContent =
+          topic +
+          " · " +
+          (attempts
+            ? percent.format(chanceNow) +
+              " (" +
+              attempts +
+              (attempts === 1 ? " attempt)" : " attempts)")
+            : "Not attempted");
+        topics.append(row);
+      }
+    } catch {
+      status.textContent = saving
+        ? "Couldn’t confirm the exam date. Try again."
+        : "Couldn’t load progress. Reopen the menu to retry.";
+    } finally {
+      save.disabled = date.disabled = false;
+    }
+  }
+  listen(progress, "submit", (event) => {
+    event.preventDefault();
+    refreshProgress(true);
+  });
   listen(settings, "toggle", () => {
     stopListening();
     if (settings.open) {
+      refreshProgress();
       resize(note);
       focus(note);
     }
@@ -285,6 +333,7 @@ export function mountCourse(root, host) {
 
   async function advance() {
     const session = current;
+    const opening = session.mode === "load";
     if (session.busy || session.changed || session.mode === "end") return;
     stopListening();
     const submitting = session.mode === "write";
@@ -362,13 +411,23 @@ export function mountCourse(root, host) {
         : "Couldn’t open the course. Try again.";
     } finally {
       session.busy = false;
-      if (!events.signal.aborted && current === session) render();
+      if (!events.signal.aborted && current === session) {
+        // The first local example establishes the course snapshot, including on retry.
+        if (opening && session.mode !== "load" && !session.changed) {
+          progress.hidden = !host.progress;
+          if (settings.open) refreshProgress();
+          if (host.practice) {
+            practice.hidden = false;
+            current = marked;
+          }
+        }
+        render();
+      }
     }
   }
 
   function study() {
     show("examples");
-    practice.hidden = !host.practice;
     get("response").hidden = true;
     advance();
   }

@@ -85,6 +85,9 @@ Read these in order to see how the design got to where it is.
 | [0033](0033-onboarding-lesson-richness.md) | Onboarding asks how rich lessons should be | Accepted |
 | [0132](0132-minimal-first-run.md) | End the first run when the learner drops their material | Proposed (pending human review) |
 | [0133](0133-marked-practice.md) | Offer voluntary practice on saved course material | Proposed (pending human review) |
+| [0142](0142-marked-practice-uses-the-selector.md) | Marked practice picks items with the exam selector | Proposed (pending human review) |
+| [0143](0143-chat-study-one-call-per-question.md) | The chat study loop takes one tool call per question | Proposed (pending human review) |
+| [0144](0144-build-the-course-in-chat-by-replay.md) | Build the course in chat by replaying extraction with stored replies | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |

@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   AttemptStore,
   emptyMap,
@@ -11,6 +11,7 @@ import {
   loadTunables,
   MemoryStore,
   openDatabase,
+  openChatStudy,
   TutorLog,
   type LlmClient,
 } from "@synapse/core";
@@ -34,6 +35,11 @@ const mark = (score: number) =>
   JSON.stringify({
     parts: [{ itemId: "target", score, feedback: "Check the units.", markingConfidence: 0.8 }],
   });
+// The selector samples with Math.random (ADR-0053). cos(2π · 0.75) = 0, so
+// every draw sits at the mean and the first pick is the same on every run.
+beforeEach(() => vi.spyOn(Math, "random").mockReturnValue(0.75));
+afterEach(() => vi.restoreAllMocks());
+
 const next = { consent: true };
 const reply = (token: string, answer = "6 m²") => ({
   token,
@@ -80,7 +86,7 @@ async function setup(llm: LlmClient, path = ":memory:") {
   };
 }
 
-it("replays the same extracted course after restart and changes the next target with only the mark changed", async () => {
+it("replays the same extracted course after restart and keeps choosing course items", async () => {
   for (const score of [0, 1]) {
     const llm = new FakeLlm([
       draft("First"),
@@ -135,9 +141,9 @@ it("replays the same extracted course after restart and changes the next target 
         { score, feedback: "Check the units." },
       ]);
       const sent = llm.requests.map((r) => r.messages[0]!.content);
-      expect(sent[0]).toContain("rectangle");
-      expect(sent[2]).toContain("cuboid");
-      expect(sent[4]).toEqual(sent[score === 0 ? 0 : 2]);
+      // The selector samples from uncertainty (ADR-0053), so the order is
+      // checked in core with a seeded source. Here every draft is a course item.
+      for (const i of [0, 2, 4]) expect(sent[i]).toMatch(/rectangle|cuboid/u);
       expect(sent.join(" ")).not.toMatch(/L1\.pdf|L2\.pdf|Exam\.pdf|Outline\.pdf/);
       expect(s.db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     } finally {
@@ -259,6 +265,54 @@ it("does not mix database learners or reveal a pending question on an ambiguous 
     expect((await s.post()).status).toBe(409);
     expect((await s.post(reply(token), "mark")).status).toBe(409);
     expect(llm.requests).toHaveLength(1);
+  } finally {
+    s.db.close();
+  }
+});
+
+it("shares topic progress and the exam date with chat across restarts", async () => {
+  const llm = new FakeLlm([draft("First"), mark(1)]);
+  const s = await setup(llm, join(mkdtempSync(join(tmpdir(), "study-")), "study.db"));
+  try {
+    const initial = await s.post({}, "progress");
+    expect(initial.headers.get("cache-control")).toBe("no-store");
+    expect(await initial.json()).toMatchObject({ answered: 0, examDate: null });
+    const date = "2030-06-15";
+    expect((await s.post({ date }, "exam-date")).status).toBe(200);
+    expect(llm.requests).toHaveLength(0);
+    const { token } = (await (await s.post()).json()) as { token: string };
+    expect((await s.post(reply(token), "mark")).status).toBe(200);
+    s.reopen();
+    const chat = await openChatStudy(s.db, await loadTunables(), () => s.store.load("dev"));
+    expect(await chat.progress()).toMatchObject({ examDate: date, answered: 1 });
+    await chat.setExamDate("2030-06-16");
+    expect(await (await s.post({}, "progress")).json()).toMatchObject({
+      examDate: "2030-06-16",
+      answered: 1,
+      topics: expect.arrayContaining([
+        expect.objectContaining({
+          attempts: 1,
+          topic: expect.any(String),
+          chanceNow: expect.any(Number),
+        }),
+      ]),
+    });
+  } finally {
+    s.db.close();
+  }
+});
+
+it("rejects invalid dates, other origins and stale progress requests", async () => {
+  const s = await setup(new FakeLlm([]));
+  try {
+    for (const date of [null, "2027-02-29", "tomorrow", "2027-13-01"])
+      expect((await s.post({ date }, "exam-date")).status).toBe(400);
+    const input = { date: "2028-02-29" };
+    expect((await s.post(input, "exam-date", "https://other.invalid")).status).toBe(403);
+    await s.store.save(emptyStudentData("dev"));
+    expect((await s.post(input, "exam-date")).status).toBe(409);
+    expect((await s.post({}, "progress")).status).toBe(409);
+    expect(s.db.prepare("SELECT * FROM exam_dates").all()).toHaveLength(0);
   } finally {
     s.db.close();
   }
