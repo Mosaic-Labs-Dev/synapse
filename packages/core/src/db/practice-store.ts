@@ -172,6 +172,29 @@ export class PracticeStore {
     });
   }
 
+  /**
+   * Withdraws the pending turn without an answer. Its question and session
+   * rows stay as the record that it was shown; nothing is marked.
+   */
+  skip(token: string): void {
+    this.db
+      .prepare(
+        `DELETE FROM practice_questions
+         WHERE learner_id = ? AND course_digest = ? AND id = ? AND answer_id IS NULL`,
+      )
+      .run(this.learnerId, this.course, token);
+  }
+
+  /** When a pending or answered turn was published, as UTC. */
+  publishedAt(token: string): Date | undefined {
+    const row = this.db
+      .prepare(
+        "SELECT created_at FROM practice_questions WHERE learner_id = ? AND course_digest = ? AND id = ?",
+      )
+      .get(this.learnerId, this.course, token);
+    return typeof row?.created_at === "string" ? new Date(row.created_at) : undefined;
+  }
+
   result(token: string): Result | undefined {
     const row = this.db
       .prepare(

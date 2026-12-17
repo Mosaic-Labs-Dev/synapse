@@ -7,7 +7,7 @@ import { chanceCorrect, startingAbility, updateAbility, type IrtQuestion } from 
 import type { Tunables } from "../tunables/tunables.js";
 import {
   DEFAULT_OPTIONS,
-  pickNext,
+  scoreCandidates,
   settingsFromTunables,
   type Candidate,
   type CourseItem,
@@ -37,6 +37,8 @@ export interface PracticePickInput {
   /** Uniform random numbers in [0, 1). Defaults to Math.random. */
   random?: () => number;
   log?: (entry: SelectionLogEntry) => void;
+  /** Leave this item out of this pick, such as one the learner just skipped. */
+  exclude?: ItemId;
 }
 
 /**
@@ -120,7 +122,7 @@ export function pickPracticeItem(input: PracticePickInput): Candidate | undefine
   const beliefs = practiceBeliefs(course, input.history, input.tunables);
   const examDate =
     input.examDate ?? new Date(input.now.getTime() + input.tunables.number("C44") * MS_PER_DAY);
-  return pickNext({
+  const ctx = {
     now: input.now,
     examDate,
     items: course,
@@ -130,6 +132,10 @@ export function pickPracticeItem(input: PracticePickInput): Candidate | undefine
     settings: settingsFromTunables(input.tunables),
     options: DEFAULT_OPTIONS,
     random: input.random ?? Math.random,
-    ...(input.log ? { log: input.log } : {}),
-  });
+  };
+  const candidates = scoreCandidates(ctx);
+  // A lone item is still asked after a skip.
+  const picked = candidates.find((c) => c.itemId !== input.exclude) ?? candidates[0];
+  input.log?.({ at: input.now.toISOString(), picked, candidates });
+  return picked;
 }
