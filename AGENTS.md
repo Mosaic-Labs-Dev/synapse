@@ -4,6 +4,15 @@ Instructions for coding agents (Claude Code, Codex and others) working in this r
 
 The step-by-step guides are in [docs/agents/](docs/agents/README.md). Read the one for the job before you start it.
 
+## Current mode: build only
+
+The project is in a build-only phase. Where anything below or in `docs/agents/` says otherwise, this section wins:
+
+- **Every agent is a builder.** Nobody red-teams issues or PRs, and builders skip the red-team steps of the loop. Don't add or wait for the `red-teamed` label; any eligible issue can be built.
+- **No approval is needed for `dev`.** Once your PR into `dev` is ready and its CI checks are green, merge it yourself with `node scripts/overnight/merge-to-dev.mjs <owner/repo> <pr>` (squash, `dev` only). Don't merge anything into `main`.
+- **Uncertain? Open an issue and keep building.** A missing value, an unverified claim or a judgement call doesn't stop the work: open a `research-needed` or `type:decision-review` issue, link it from the PR, and build with the value read from `tunables.yaml` marked `TBD`. Those issues stay open for tracking.
+- **`dev` to `main` still gets a real review** by a maintainer before it merges.
+
 ## What Synapse is
 
 Synapse is an open-source AI tutor that prepares a student for a specific exam. Its objective is expected exam-day marks per minute of study ([ADR-0003](docs/decisions/0003-objective-exam-marks-per-minute.md)). It runs locally or self-hosted only for now: a standalone desktop app with the student's own API key, or a local or self-hosted MCP server ([ADR-0068](docs/decisions/0068-local-and-self-hosted-only-for-now.md)).
@@ -23,7 +32,7 @@ Synapse is an open-source AI tutor that prepares a student for a specific exam. 
 
 ## Your role
 
-You are a **builder** unless whoever started you said you are a **red team**. Builders build issues and fix PRs sent back to them; red teams only review issues and PRs and never build. In an unattended run, roles and claims work as in [overnight-run.md](docs/agents/overnight-run.md#roles).
+You are a **builder**. Builders build issues and fix their own PRs. The red-team role is paused while the project is in [build-only mode](#current-mode-build-only). In an unattended run, claims work as in [overnight-run.md](docs/agents/overnight-run.md#claims-how-agents-avoid-clashing).
 
 ## The loop for every issue
 
@@ -31,16 +40,16 @@ The full version is [docs/agents/issue-loop.md](docs/agents/issue-loop.md). In s
 
 1. **Claim.** Only work on an issue that is unassigned or assigned to the person you work for (assign it to them when you start), whose blockers (`Blocked by #N`) are closed or merged into `dev` ([the dev branch](docs/agents/overnight-run.md#the-dev-branch)). One issue at a time.
 2. **Read first.** The issue, every ADR it links, every ADR for its area, and the rows in `docs/parameters.md` it touches. If the issue contradicts an accepted ADR, stop and hand off.
-3. **Red-team the issue.** Before planning, check the issue's own values, claims and assumptions, as deeply as the stakes call for ([red-team.md](docs/agents/red-team.md#red-teaming-an-issue)) and post the table on the issue. Unsupported rows get fixed in the issue text or ticketed as `research-needed`; build only when none are left. When red-team agents are running ([overnight-run.md](docs/agents/overnight-run.md#roles)), they do this step and builders only build issues labelled `red-teamed`.
+3. **Note what's uncertain.** If a value or claim the issue relies on has no source, open a `research-needed` issue for it and carry on with the value marked `TBD` in `tunables.yaml`. Don't red-team the issue.
 4. **Plan.** Write a short plan as the first comment on your draft PR: files to change, tests to add, values involved and where each comes from.
 5. **Build** on a branch from the latest `dev`, with the PR against `dev`, in the shared core unless the work is genuinely about one platform.
 6. **Verify.** `npm run check` passes locally. Tests cover the acceptance criteria in the issue.
-7. **Red-team the PR.** Run the review in [docs/agents/red-team.md](docs/agents/red-team.md) on your own diff and post its table on the PR. Fix or ticket every finding. When red-team agents are running, they do this once you mark the PR ready.
-8. **Hand off.** Mark the PR ready, comment on the issue in the report format below, and stop. Don't merge your own PR: once the red team passes it, the runner merges it into `dev`, and a maintainer promotes `dev` to `main`.
+7. **Merge into `dev`.** Mark the PR ready. Once CI is green, merge it with `node scripts/overnight/merge-to-dev.mjs <owner/repo> <pr>`. If CI fails, fix it; if the PR conflicts with `dev`, merge `origin/dev` into your branch (never rebase), run `npm run check`, push and try again.
+8. **Hand off.** Comment on the issue in the report format below and move on. A maintainer reviews and promotes `dev` to `main`.
 
 ## Hard rules
 
-- Never push to `main` or `dev`, force-push, or rewrite pushed history. Never merge a PR yourself unless the person you work for told you to merge that PR; overnight, only `scripts/overnight/merge-to-dev.mjs` merges, and only red-teamed PRs with green checks into `dev`.
+- Never push to `main` or `dev`, force-push, or rewrite pushed history. Merge only your own PRs, only into `dev`, only with green checks, and only through `scripts/overnight/merge-to-dev.mjs`. Never merge into `main`.
 - Never run `git reset --hard`, `git checkout -- .` or `git clean -fd` on unpushed work.
 - Never commit secrets, API keys, personal data or student data. Keys go in `.env`.
 - Never leave `main` broken. If `main` is red, fixing it is `P0` and comes before anything else.
@@ -53,7 +62,7 @@ The full version is [docs/agents/issue-loop.md](docs/agents/issue-loop.md). In s
 This is the rule most likely to be broken, so it comes first among the design rules.
 
 - **Never invent a number, threshold, weight, prior, time limit or default.** Every value in code must have a row in `docs/parameters.md` with its source.
-- If the work needs a value that has no evidence behind it, **don't pick one**. Open a `research-needed` issue ([docs/agents/research-needed.md](docs/agents/research-needed.md)), link it from your PR, and either stop or build the code so the value is read from `tunables.yaml` with the row marked `TBD`, whichever the issue allows.
+- If the work needs a value that has no evidence behind it, **don't pick one**. Open a `research-needed` issue ([docs/agents/research-needed.md](docs/agents/research-needed.md)), link it from your PR, and build the code so the value is read from `tunables.yaml` with the row marked `TBD`. The issue stays open to track it.
 - Prefer values that **emerge from data**: learned per student, fitted from real data, or derived from the maths. A value chosen by judgement is labelled "team judgement, unverified" and has a research issue.
 - **Every ADR change links its evidence:** a DOI or URL for each claim. Mark what you couldn't check as **unverified**. Never present a guess as evidence.
 - Don't change an accepted ADR's decision; write a new ADR that supersedes it. New decisions and new values go in the **same PR** as the code.
@@ -87,16 +96,15 @@ This is the rule most likely to be broken, so it comes first among the design ru
   | `area:apps` | `apps` | MCP server, widget, standalone app, shared UI |
   | `area:docs` / `area:infra` | `docs` / `infra` | Docs, ADRs; CI, build, repo setup |
 
-- `research-needed`: a value or claim must be researched from data and literature before anyone decides it. Its findings land in a PR, so they are red-teamed like any other change.
-- Any issue can be red-teamed, including epics, decisions and questions that agents don't build: comment with findings, open `research-needed` issues for gaps, and don't edit issues people own. You decide how deep to go from what is at stake, and do deep research when it matters ([how deep to go](docs/agents/red-team.md#how-deep-to-go)).
-- `red-teamed`: an issue or PR passed its red-team review with no unsupported rows. Agents add it; anyone removes it when the issue or PR changes materially.
+- `research-needed`: a value or claim must be researched from data and literature before anyone decides it. Open issues with this label track what is still unverified.
+- `red-teamed` / `needs-changes`: from the red-team review, which is paused in [build-only mode](#current-mode-build-only). Builders don't need either label to build.
 - Branch: `<type>/<issue>-<short-name>` from the latest `dev`; PRs target `dev`. One issue per branch and per PR, about 1 to 3 hours of work. Split anything bigger.
 - Commits and PR titles: Conventional Commits, `<type>(<scope>): <imperative summary, lower case, no full stop>`. Types: `feat` `fix` `docs` `refactor` `perf` `test` `build` `ci` `chore` `revert`.
-- PR body: fill in the template, `Closes #N` (or `No issue: <reason>` for small docs or config changes). Open as a draft after the first push. Squash-merge only, CI green.
+- PR body: fill in the template, `Closes #N` (or `No issue: <reason>` for small docs or config changes). Open as a draft after the first push. Squash-merge into `dev` only, CI green.
 
 ## When blocked
 
-Stop rather than guess. Comment on the issue with what you tried, what's missing and what would unblock it, add a `Blocked by #N` line if another issue is the cause, push any work in progress to the draft PR, and move on to the next eligible issue. Typical blocks: a missing value (open `research-needed`), a contradiction with an ADR (open a decision-review issue), a failing test you didn't cause (open a bug), missing access or secrets.
+Don't guess, and don't stop for something an open issue can track (see [build-only mode](#current-mode-build-only)). When the work truly can't go on, comment on the issue with what you tried, what's missing and what would unblock it, add a `Blocked by #N` line if another issue is the cause, push any work in progress to the draft PR, and move on to the next eligible issue. Typical blocks: a missing value (open `research-needed`), a contradiction with an ADR (open a decision-review issue), a failing test you didn't cause (open a bug), missing access or secrets.
 
 A judgement call that isn't a value (a module boundary, an approach) can go ahead if it is easy to undo: open a `type:decision-review` issue with the options, your choice, and how to roll it back ([issue-loop.md](docs/agents/issue-loop.md#judgement-calls)).
 
@@ -105,11 +113,11 @@ A judgement call that isn't a value (a module boundary, an approach) can go ahea
 End every issue with one comment in this shape, on the issue:
 
 ```
-Status: ready for review | blocked | stopped
+Status: merged into dev | blocked | stopped
 PR: #N
 Done: <what changed, one or two lines>
 Checks: npm run check passed | failed (<what>)
-Red team: <n> findings, <n> fixed, <n> ticketed (#..)
+Merged: into dev | not yet (<why>)
 New issues: #.. (research-needed: #..)
 Time: <minutes spent>
 ```

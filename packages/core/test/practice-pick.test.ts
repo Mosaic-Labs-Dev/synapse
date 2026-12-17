@@ -1,0 +1,71 @@
+import { expect, it } from "vitest";
+import {
+  loadTunables,
+  pickPracticeItem,
+  practiceBeliefs,
+  practiceCourse,
+  type PracticeTurn,
+} from "../src/index.js";
+
+// cos(2π · 0.75) = 0, so every Thompson draw sits at the mean.
+const atMean = () => 0.75;
+const now = new Date("2027-01-10T09:00:00Z");
+const items = [{ id: "area" }, { id: "volume" }];
+
+function turn(itemId: string, score: number, minutesAgo = 5): PracticeTurn {
+  return {
+    itemId,
+    score,
+    question: { id: `q-${itemId}-${score}`, format: "free-text", difficulty: 0 },
+    answeredAt: new Date(now.getTime() - minutesAgo * 60_000),
+  };
+}
+
+it("gives every item equal marks before any past paper and links prerequisites", () => {
+  const course = practiceCourse(items, [{ from: "area", to: "volume" }]);
+  expect(course.get("area")).toMatchObject({ marks: 0.5, difficulty: 0, dependents: ["volume"] });
+  expect(course.get("volume")!.prerequisites).toEqual([{ itemId: "area" }]);
+});
+
+it("starts memory only on a fully right answer and marks attempted items as taught", async () => {
+  const tunables = await loadTunables();
+  const course = practiceCourse(items, []);
+  const beliefs = practiceBeliefs(course, [turn("area", 1), turn("volume", 0.5)], tunables);
+  expect(beliefs.get("area")).toMatchObject({ taught: true, memory: expect.any(Object) });
+  expect(beliefs.get("volume")!.taught).toBe(true);
+  expect(beliefs.get("volume")!.memory).toBeUndefined();
+});
+
+it("raises ability after a right answer and lowers it after a wrong one", async () => {
+  const tunables = await loadTunables();
+  const course = practiceCourse(items, []);
+  const right = practiceBeliefs(course, [turn("area", 1)], tunables).get("area")!;
+  const wrong = practiceBeliefs(course, [turn("area", 0)], tunables).get("area")!;
+  expect(right.ability.mean).toBeGreaterThan(wrong.ability.mean);
+});
+
+it("rejects history for an item outside the course", async () => {
+  const tunables = await loadTunables();
+  expect(() => practiceBeliefs(practiceCourse(items, []), [turn("other", 1)], tunables)).toThrow();
+});
+
+it("moves on from an item just answered fully right", async () => {
+  const tunables = await loadTunables();
+  const pick = pickPracticeItem({
+    items,
+    edges: [],
+    history: [turn("area", 1, 1)],
+    tunables,
+    now,
+    examDate: new Date("2027-06-01T09:00:00Z"),
+    random: atMean,
+  });
+  expect(pick?.itemId).toBe("volume");
+});
+
+it("picks without an exam date and returns nothing for an empty course", async () => {
+  const tunables = await loadTunables();
+  const input = { edges: [], history: [], tunables, now, random: atMean };
+  expect(pickPracticeItem({ ...input, items })?.itemId).toMatch(/area|volume/u);
+  expect(pickPracticeItem({ ...input, items: [] })).toBeUndefined();
+});
