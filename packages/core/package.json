@@ -11,11 +11,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./compatibility": {
-      "development": "./src/compatibility.ts",
-      "types": "./dist/compatibility.d.ts",
-      "default": "./dist/compatibility.js"
-    },
     "./tunables.yaml": "./tunables.yaml",
     "./model-prices.yaml": "./model-prices.yaml",
     "./expression": {

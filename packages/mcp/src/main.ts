@@ -9,7 +9,7 @@
 
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { join } from "node:path";
-import { bothDatabases, dataDir, databasePath } from "./data-dir.js";
+import { dataDir, databasePath } from "./data-dir.js";
 import { httpAccessConfig, httpListener } from "./http-access.js";
 import { JsonFileStore, loadTunables, openDatabase, TutorLog } from "@vanilla/core";
 import { createServer } from "./server.js";
@@ -17,11 +17,6 @@ import { createServer } from "./server.js";
 const db = openDatabase(databasePath);
 // Keep local paths off the protocol stream. Report only the file SQLite opened.
 console.error(`Vanilla MCP opened database ${JSON.stringify(db.location() ?? ":memory:")}`);
-if (bothDatabases) {
-  console.warn(
-    "Both default database files exist. Verify the selected file before studying. Set VANILLA_DB_PATH to choose explicitly.",
-  );
-}
 const stdio = process.argv.includes("--stdio");
 const deps = {
   store: new JsonFileStore(stdio ? dataDir : join(dataDir, "http")),

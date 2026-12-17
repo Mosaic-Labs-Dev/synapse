@@ -4,7 +4,7 @@ An open-source AI tutor that prepares a student for a specific exam. It aims for
 
 > **Status: early development.** The project skeleton is in place, but the core algorithms (building the map, choosing questions, tracking what the student knows) are still being built. It isn't ready for studying with yet.
 
-> The project was previously called Synapse. Existing `SYNAPSE_DATA_DIR`, `SYNAPSE_DB_PATH`, `SYNAPSE_LLM_PROVIDER` and `SYNAPSE_MODEL` settings and an existing `synapse.db` still work when the `VANILLA_*` setting or `vanilla.db` is absent.
+> The project was previously called Synapse. Settings from that name (`SYNAPSE_*`, `synapse.db`) are no longer read.
 
 ## How it works
 

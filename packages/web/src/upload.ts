@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { File } from "node:buffer";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
@@ -18,7 +19,6 @@ import {
   type Tunables,
   type UploadedDocument,
 } from "@vanilla/core";
-import { vanillaDatabasePath, vanillaEnvironment } from "@vanilla/core/compatibility";
 import { pdfDocument } from "./pdf.js";
 
 export interface Upload {
@@ -34,9 +34,7 @@ export function localUpload(dir: string): Upload {
   const open = () => {
     if (!store) {
       store = mkdir(dir, { recursive: true }).then(() => {
-        const db = openDatabase(
-          vanillaDatabasePath(dir, vanillaEnvironment(process.env).VANILLA_DB_PATH),
-        );
+        const db = openDatabase(process.env.VANILLA_DB_PATH || join(dir, "vanilla.db"));
         return new ExtractionCheckpoints(db, new TutorLog(db).localLearner());
       });
       // Try again on the next use rather than keep a failed open until restart.
