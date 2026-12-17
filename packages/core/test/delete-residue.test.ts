@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { MIGRATIONS_DIR, openDatabase, TutorLog } from "../src/index.js";
+import { migrate, MIGRATIONS_DIR, openDatabase, TutorLog } from "../src/index.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -70,6 +70,9 @@ describe("deleting a learner leaves none of their text in the file (#252)", () =
     let log = new TutorLog(db);
     const learner = log.localLearner();
     fill(log, learner, "OLD-MARKER");
+    // Reproduce an upgrade performed before secure deletion was enabled.
+    db.exec("PRAGMA secure_delete = OFF");
+    migrate(db);
     db.close();
 
     // Upgrading copies answers into a new table and drops the old one.
@@ -89,4 +92,26 @@ describe("deleting a learner leaves none of their text in the file (#252)", () =
     expect(() => log.deleteLearner(learner)).toThrow(/transaction/);
     db.exec("ROLLBACK");
   });
+});
+
+it("reports a blocked checkpoint and clears the log on retry", () => {
+  const path = join(tempDir("synapse-delete-"), "store.db");
+  const db = openDatabase(path);
+  const reader = openDatabase(path);
+  try {
+    db.exec("PRAGMA busy_timeout=0");
+    const log = new TutorLog(db);
+    const id = log.localLearner();
+    log.addNote(id, "WAITING-MARKER");
+    reader.exec("BEGIN; SELECT * FROM notes");
+    expect(() => log.deleteLearner(id)).toThrow(/checkpoint/i);
+    expect(log.notes(id)).toHaveLength(0);
+    expect(occurrences(path, "WAITING-MARKER")).toBeGreaterThan(0);
+    reader.exec("ROLLBACK");
+    log.deleteLearner(id);
+    expect(occurrences(path, "WAITING-MARKER")).toBe(0);
+  } finally {
+    reader.close();
+    db.close();
+  }
 });
