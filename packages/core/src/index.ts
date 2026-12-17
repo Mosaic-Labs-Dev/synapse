@@ -64,6 +64,7 @@ export { Fsrs, InvalidFsrsWeightsError, recallOn, reviewFsrs, type Grade } from 
 export { selectNext, type Framing, type Selection } from "./selector/select.js";
 export * from "./selector/score.js";
 export { storedCourseItems } from "./selector/stored-items.js";
+export * from "./selector/practice-pick.js";
 export * from "./selector/pacing.js";
 
 export { openPractice, practiceSnapshot } from "./practice.js";

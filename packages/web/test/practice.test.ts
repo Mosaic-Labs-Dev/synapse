@@ -80,7 +80,7 @@ async function setup(llm: LlmClient, path = ":memory:") {
   };
 }
 
-it("replays the same extracted course after restart and changes the next target with only the mark changed", async () => {
+it("replays the same extracted course after restart and keeps choosing course items", async () => {
   for (const score of [0, 1]) {
     const llm = new FakeLlm([
       draft("First"),
@@ -135,9 +135,9 @@ it("replays the same extracted course after restart and changes the next target 
         { score, feedback: "Check the units." },
       ]);
       const sent = llm.requests.map((r) => r.messages[0]!.content);
-      expect(sent[0]).toContain("rectangle");
-      expect(sent[2]).toContain("cuboid");
-      expect(sent[4]).toEqual(sent[score === 0 ? 0 : 2]);
+      // The selector samples from uncertainty (ADR-0053), so the order is
+      // checked in core with a seeded source. Here every draft is a course item.
+      for (const i of [0, 2, 4]) expect(sent[i]).toMatch(/rectangle|cuboid/u);
       expect(sent.join(" ")).not.toMatch(/L1\.pdf|L2\.pdf|Exam\.pdf|Outline\.pdf/);
       expect(s.db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     } finally {

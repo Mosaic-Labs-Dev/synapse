@@ -50,27 +50,36 @@ export class PracticeStore {
     this.attempts = new AttemptStore(db);
   }
 
-  history(): { itemId: string; score: number; question: IrtQuestion }[] {
+  history(): { itemId: string; score: number; question: IrtQuestion; answeredAt: Date }[] {
     const rows = this.db
       .prepare(
-        `SELECT r.item_id AS itemId, m.score, q.id, q.format, q.difficulty
+        `SELECT r.item_id AS itemId, m.score, q.id, q.format, q.difficulty,
+           a.created_at AS answeredAt
          ${completed}
          JOIN questions q ON q.learner_id = p.learner_id AND q.id = p.question_id
+         JOIN answers a ON a.learner_id = p.learner_id AND a.id = p.answer_id
          WHERE p.learner_id = ? AND p.course_digest = ? ORDER BY p.position`,
       )
       .all(this.learnerId, this.course);
-    return rows.map(({ itemId, score, id, format, difficulty }) => {
+    return rows.map(({ itemId, score, id, format, difficulty, answeredAt }) => {
       if (
         typeof itemId !== "string" ||
         typeof score !== "number" ||
         typeof id !== "string" ||
         format !== "free-text" ||
         typeof difficulty !== "number" ||
-        !Number.isFinite(difficulty)
+        !Number.isFinite(difficulty) ||
+        typeof answeredAt !== "string" ||
+        Number.isNaN(Date.parse(answeredAt))
       ) {
         throw new Error("Invalid practice history");
       }
-      return { itemId, score, question: { id, format, difficulty } };
+      return {
+        itemId,
+        score,
+        question: { id, format, difficulty },
+        answeredAt: new Date(answeredAt),
+      };
     });
   }
 

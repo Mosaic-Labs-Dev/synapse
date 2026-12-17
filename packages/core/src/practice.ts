@@ -7,8 +7,9 @@ import { completeJson } from "./llm/json.js";
 import type { LlmClient } from "./llm/llm.js";
 import type { Item } from "./map/types.js";
 import { markFreeText } from "./marking/free-text.js";
-import { startingAbility, updateAbility } from "./model/irt.js";
+import { updateAbility } from "./model/irt.js";
 import { prepareShortAnswer } from "./questions/short-answer.js";
+import { pickPracticeItem, practiceBeliefs, practiceCourse } from "./selector/practice-pick.js";
 import { containsMarkingField } from "./queue/visible.js";
 import type { StudentData } from "./store/store.js";
 import type { Tunables } from "./tunables/tunables.js";
@@ -31,25 +32,27 @@ export function practiceSnapshot(data: StudentData) {
     .digest("hex");
 }
 
-// Replay each completed turn once, in presentation order. Each pass visits
-// every eligible item. Within a pass prefer lower estimated ability, with
-// stable map order for ties. This practice drill needs no hypothetical exam.
+// Choose with the exam selector over the replayed history (ADR-0142).
 function nextItem(
+  data: StudentData,
   items: Sourced[],
   history: ReturnType<PracticeStore["history"]>,
   tunables: Tunables,
 ) {
-  const initial = startingAbility(tunables);
-  const state = new Map(items.map((item) => [item.id, { item, ability: initial, visits: 0 }]));
-  for (const { itemId, question, score } of history) {
-    const prior = state.get(itemId);
-    if (!prior) throw new PracticeConflict();
-    prior.ability = updateAbility(prior.ability, question, score, tunables);
-    prior.visits++;
-  }
-  return [...state.values()].sort(
-    (a, b) => a.visits - b.visits || a.ability.mean - b.ability.mean,
-  )[0];
+  const ids = new Set(items.map((i) => i.id));
+  for (const turn of history) if (!ids.has(turn.itemId)) throw new PracticeConflict();
+  const pick = pickPracticeItem({
+    items,
+    edges: data.map.edges.filter((e) => ids.has(e.from) && ids.has(e.to)),
+    history,
+    tunables,
+    now: new Date(),
+    ...(data.learner.examDate ? { examDate: new Date(data.learner.examDate) } : {}),
+  });
+  if (!pick) return undefined;
+  const item = items.find((i) => i.id === pick.itemId)!;
+  const beliefs = practiceBeliefs(practiceCourse(items, []), history, tunables);
+  return { item, ability: beliefs.get(item.id)!.ability };
 }
 
 async function draft(llm: LlmClient, item: Sourced) {
@@ -124,7 +127,7 @@ export async function openPractice(
       let current = store.pending();
       if (!current) {
         const history = store.history();
-        const target = nextItem(items, history, tunables);
+        const target = nextItem(data, items, history, tunables);
         if (!target) return { done: true as const };
         const { item, ability } = target;
         const { spec, difficulty } = await draft(llm, item);
