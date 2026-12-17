@@ -77,6 +77,21 @@ export class AccessKeys {
     );
   }
 
+  /**
+   * Stop accepting every live key a learner holds. The learner, their data and
+   * the revoked rows stay, as with `revoke`. Returns how many keys were revoked.
+   */
+  revokeLearner(learnerId: string): number {
+    const now = utcNow();
+    return Number(
+      this.db
+        .prepare(
+          "UPDATE access_keys SET revoked_at = ?, updated_at = ? WHERE learner_id = ? AND revoked_at IS NULL",
+        )
+        .run(now, now, learnerId).changes,
+    );
+  }
+
   /** Retire HTTP access without losing the record of who was issued a key. */
   revokeAll(): void {
     const now = utcNow();

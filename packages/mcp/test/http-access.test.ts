@@ -385,6 +385,26 @@ describe("AccessKeys", () => {
     expect(keys.learnerFor(key)).toBeUndefined();
   });
 
+  it("revokes every live key of one learner and keeps the learner a key holder", () => {
+    const db = openDatabase(":memory:");
+    const keys = new AccessKeys(db);
+    const first = keys.issue();
+    const second = keys.issue(first.learnerId);
+    const other = keys.issue();
+    expect(keys.revoke(second.key)).toBe(true);
+    expect(keys.revokeLearner(first.learnerId)).toBe(1);
+    expect(keys.revokeLearner(first.learnerId)).toBe(0);
+    expect(keys.learnerFor(first.key)).toBeUndefined();
+    expect(keys.learnerFor(other.key)).toBe(other.learnerId);
+    expect(
+      db.prepare("SELECT count(*) AS n FROM learners WHERE id = ?").get(first.learnerId),
+    ).toEqual({
+      n: 1,
+    });
+    expect(new TutorLog(db).localLearner()).not.toBe(first.learnerId);
+    expect(keys.issue(first.learnerId).learnerId).toBe(first.learnerId);
+  });
+
   it("can add a key for an existing student and deletes keys with the learner", () => {
     const db = openDatabase(":memory:");
     const keys = new AccessKeys(db);

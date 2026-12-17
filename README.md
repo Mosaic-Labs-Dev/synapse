@@ -66,11 +66,14 @@ The web app talks to OpenAI by default. Set `SYNAPSE_LLM_PROVIDER=anthropic` to 
 
 ```bash
 npm run mcp:add-student     # issue an access key for a new student (shown once)
+npm run mcp:add-key -- --student <id>     # another key for that student, e.g. per device (shown once)
+npm run mcp:revoke-key -- --key           # revoke one key; enter it at the prompt or pipe it in
+npm run mcp:revoke-key -- --student <id>  # revoke every key that student holds
 npm run dev:mcp             # HTTP at http://localhost:3001/mcp
 npm run dev:mcp -- --stdio  # stdio, for a local desktop client
 ```
 
-Use one private key per student for HTTP. Send it as `Authorization: Bearer <key>` on each MCP request ([ADR-0126](docs/decisions/0126-self-hosted-access-keys.md)). Stdio needs no key. Keep pre-upgrade records local. Issuing a key creates a new student.
+Use one private key per student for HTTP. Send it as `Authorization: Bearer <key>` on each MCP request ([ADR-0126](docs/decisions/0126-self-hosted-access-keys.md)). Stdio needs no key. Keep pre-upgrade records local. `mcp:add-student` creates a new student; `mcp:add-key` gives an existing self-hosted student another key and refuses the local stdio student. `mcp:revoke-key` never takes the key as an argument, so it stays out of shell history. Revoking keeps the student and their records.
 
 **Keep the plain HTTP listener on loopback.** For remote access put an HTTPS reverse proxy or HTTPS tunnel in front of it. Protect the connection to the listener and never expose it directly to the network. Set `SYNAPSE_ALLOWED_HOSTS` to the hostnames the proxy forwards, comma-separated. The listener binds to `127.0.0.1` unless you set `SYNAPSE_BIND_HOST`. Browser origins must match a hostname in `SYNAPSE_ALLOWED_ORIGINS`, which defaults to the allowed hosts. A permitted browser can preflight a POST without a key. The POST itself requires one.
 
