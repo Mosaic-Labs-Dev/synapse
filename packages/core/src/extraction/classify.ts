@@ -8,7 +8,13 @@ import { z } from "zod";
 import { completeJson } from "../llm/json.js";
 import type { LlmClient } from "../llm/llm.js";
 import type { Tunables } from "../tunables/tunables.js";
-import type { UploadedDocument } from "./document.js";
+import {
+  imagesForPages,
+  orderedImages,
+  pageHasText,
+  pageListing,
+  type UploadedDocument,
+} from "./document.js";
 
 /** The kinds of file in ADR-0050 step 0. */
 export const DocumentKind = z.enum([
@@ -82,10 +88,14 @@ export async function classifyDocument(
   options: { hideName?: boolean } = {},
 ): Promise<ClassifiedFile> {
   const pagesToRead = tunables.number("C46");
-  const excerpt = doc.pages
-    .slice(0, pagesToRead)
-    .map((text, i) => `--- page ${i + 1} ---\n${text}`)
-    .join("\n");
+  const read = doc.pages.slice(0, pagesToRead);
+  // Pages with no text go as images when the app rendered them (#44).
+  const images = imagesForPages(
+    llm,
+    doc,
+    read.map((_, i) => i),
+  );
+  const excerpt = pageListing(read, images);
   const header = options.hideName ? "File name: (hidden)" : `File name: ${doc.name}`;
 
   const classification = await completeJson(
@@ -96,6 +106,7 @@ export async function classifyDocument(
         {
           role: "user",
           content: `${header}\nPages in file: ${doc.pages.length}\n\n${excerpt}`,
+          ...(images.size > 0 ? { images: orderedImages(images) } : {}),
         },
       ],
       maxTokens: 16000,
@@ -106,7 +117,7 @@ export async function classifyDocument(
   return {
     fileName: doc.name,
     pageCount: doc.pages.length,
-    pagesWithText: doc.pages.filter((p) => p.trim().length > 0).length,
+    pagesWithText: doc.pages.filter(pageHasText).length,
     ...classification,
   };
 }

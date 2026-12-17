@@ -99,7 +99,7 @@ export { markFreeText } from "./marking/free-text.js";
 export { markPhoto, type PhotoMarkingOutcome } from "./marking/photo.js";
 
 export { NotImplementedError } from "./not-implemented.js";
-export type { UploadedDocument } from "./extraction/document.js";
+export { pageHasText, type UploadedDocument } from "./extraction/document.js";
 export * from "./extraction/classify.js";
 export * from "./extraction/syllabus.js";
 export * from "./extraction/lecture-items.js";
