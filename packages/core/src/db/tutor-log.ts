@@ -40,7 +40,7 @@ export class TutorLog {
           "UNION ALL SELECT 1 FROM schema_migrations WHERE name = '0020_access_keys.sql'",
       )
       .get();
-    return this.db
+    const locals = this.db
       .prepare(
         hasKeys
           ? `SELECT id FROM learners
@@ -50,6 +50,14 @@ export class TutorLog {
       )
       .all()
       .map((row) => String(row.id));
+    // Imports preserve IDs. An older ID must never silently take over a
+    // local install. Only the operator can select a record, never an MCP argument.
+    const selected = process.env.SYNAPSE_LOCAL_LEARNER_ID;
+    if (selected === undefined) return locals;
+    if (!locals.includes(selected)) {
+      throw new Error("SYNAPSE_LOCAL_LEARNER_ID must identify an existing local learner");
+    }
+    return [selected];
   }
 
   /**
@@ -64,7 +72,11 @@ export class TutorLog {
       if (active.db !== this.db) throw new Error("Learner belongs to another store");
       return active.learnerId;
     }
-    const [local] = this.localLearners();
+    const locals = this.localLearners();
+    if (locals.length > 1) {
+      throw new Error("Multiple local learners. Set SYNAPSE_LOCAL_LEARNER_ID to choose one.");
+    }
+    const [local] = locals;
     if (local) return local;
     const id = uuidv7();
     const now = utcNow();

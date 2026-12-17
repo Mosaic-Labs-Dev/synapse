@@ -28,6 +28,40 @@ Use `AttemptStore` from `@synapse/core` with the same `openDatabase` connection 
 
 On the answer, supply only observed `responseTimeMs`, `marks` (awarded points), `markingConfidence` and `guessing`. Missing fields read back as null. The store does not calculate totals, infer timings or apply a confidence weight. See [A11](../../../../docs/parameters.md#a11) for units and [ADR-0076](../../../../docs/decisions/0076-attempt-ownership.md) for migration and rollback.
 
+## Moving a learner to another machine
+
+Use `exportLearnerFile(db, learnerId, path)` to write one JSON file from a
+single SQLite snapshot. It contains the learner row, all rows with that
+`learner_id` and the list of migrations. Other students' rows stay out
+([ADR-0006](../../../../docs/decisions/0006-per-student-data-only.md)).
+The file contains private data including answers, notes, marks and the SQLite
+map. Keep it on the learner's own machines. The writer uses owner-only
+permissions where supported and refuses to overwrite a file.
+
+Import only trusted files. For a self-hosted student the file includes key
+digests and revocations as of export. Keys active then will also work at the
+destination. Revoke unwanted keys before exporting. Never restore a stale
+copy to a live server.
+
+`importLearnerFile(db, path)` adds one learner alongside existing learners
+and returns their ID. Both machines must use the same migrations. A mismatch
+raises `SchemaMismatchError`. Import rejects duplicate learners, missing or
+unknown tables or columns, foreign rows and broken references. The entire
+import commits or rolls back together. The object forms are `exportLearner`
+and `importLearner`. Every data table except `learners` must have a
+`learner_id` column.
+
+With several local learners in one database, set `SYNAPSE_LOCAL_LEARNER_ID`
+to the ID returned by import or the original learner's ID and restart the
+local app. With the variable unset, `new TutorLog(db).localLearners()` lists
+the eligible IDs. The app refuses ambiguous selection. Active and revoked
+HTTP key holders are ineligible. A sole local learner works as before.
+
+The development JSON course files are separate from SQLite and excluded
+from the export. Use the selected learner's own `SYNAPSE_DATA_DIR` and point
+`SYNAPSE_DB_PATH` at the destination SQLite file. Keep each local learner's
+course folder private.
+
 ## Question reviews
 
 Use `new QuestionReviews(db, learnerId)` with the [checked question path](../questions/README.md).
