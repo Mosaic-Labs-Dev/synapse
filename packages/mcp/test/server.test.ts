@@ -595,6 +595,28 @@ describe("ask_question request identity", () => {
 });
 
 describe("study_next", () => {
+  it("lists a self-contained MCP Apps resource linked from study_next", async () => {
+    const { db, deps } = await setup();
+    onTestFinished(() => db.close());
+    const handler = createMcpHandler(() => createServer({ ...deps, db }));
+    const uri = "ui://synapse/question.html";
+    const mimeType = "text/html;profile=mcp-app";
+    const { resources } = await call(handler, "resources/list");
+    expect(resources).toContainEqual(expect.objectContaining({ uri, mimeType }));
+    const { tools } = await call(handler, "tools/list");
+    expect(tools).toContainEqual(
+      expect.objectContaining({
+        name: "study_next",
+        _meta: expect.objectContaining({ ui: { resourceUri: uri } }),
+      }),
+    );
+    const { contents } = await call(handler, "resources/read", { uri });
+    expect(contents[0]).toMatchObject({ uri, mimeType });
+    expect(contents[0].text).toContain(inlineTokenCss());
+    expect(contents[0].text).toContain("study_progress");
+    expect(contents[0].text).not.toContain("<input");
+  });
+
   async function studySetup() {
     const db = openDatabase(":memory:");
     const store = new MemoryStore();

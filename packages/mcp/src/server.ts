@@ -1,8 +1,5 @@
 // Builds the Synapse MCP server: its tools, on top of core.
 // Transports (HTTP and stdio) are wired up in main.ts.
-//
-// There is no screen yet: a teammate is designing it. Until then the tools
-// return text only, and the student answers in the chat box.
 
 import { McpServer } from "@modelcontextprotocol/server";
 import { loadOrCreate, type Store, type Tunables, type TutorLog } from "@synapse/core";
@@ -10,6 +7,7 @@ import { statusSummary } from "@synapse/ui";
 import { inlineTokenCss } from "@synapse/ui/inline";
 import { z } from "zod";
 import type { DatabaseSync } from "node:sqlite";
+import { StudyServer } from "./question-widget.js";
 import { registerStudyTool, STUDY_INSTRUCTIONS } from "./study-tool.js";
 import { registerTutorTools, TUTOR_INSTRUCTIONS } from "./tutor-tools.js";
 
@@ -28,7 +26,7 @@ export interface Deps {
 const LOCAL_STUDENT_ID = "local";
 
 export function createServer({ store, tunables, tutorLog, db }: Deps): McpServer {
-  const server = new McpServer(
+  const server = new StudyServer(
     { name: "synapse", version: "0.0.0" },
     { instructions: db ? `${STUDY_INSTRUCTIONS} ${TUTOR_INSTRUCTIONS}` : TUTOR_INSTRUCTIONS },
   );
@@ -36,7 +34,6 @@ export function createServer({ store, tunables, tutorLog, db }: Deps): McpServer
 
   registerTutorTools(server, tutorLog, tutorLog.localLearner());
 
-  // Static CSS only. Tool responses stay text-only until the widget in #129.
   server.registerResource(
     "design-tokens",
     "synapse://ui/tokens.css",

@@ -54,7 +54,7 @@ export function stateText(state: ScreenState): string {
   return detail ? `${title}. ${detail}` : `${title}.`;
 }
 
-function escape(text: string): string {
+export function escape(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
