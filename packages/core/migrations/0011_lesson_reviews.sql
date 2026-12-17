@@ -10,7 +10,8 @@ CREATE TABLE lesson_reviews (
   item_id TEXT NOT NULL,
   verdict TEXT NOT NULL CHECK (verdict IN ('supported', 'unsupported')),
   problems TEXT NOT NULL,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
 ) STRICT;
 
 CREATE INDEX lesson_reviews_learner_item ON lesson_reviews (learner_id, item_id);

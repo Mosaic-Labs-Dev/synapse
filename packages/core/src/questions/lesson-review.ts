@@ -2,7 +2,8 @@
 // before the student sees it (#404). A never-taught item's lesson is the
 // student's first exposure, so an error in it is taught directly.
 import { z } from "zod";
-import { completeJson, extractJson } from "../llm/json.js";
+import type { LessonReviews } from "../db/lesson-reviews.js";
+import { completeJson, extractWholeJson, LlmOutputError } from "../llm/json.js";
 import type { LlmClient, LlmRequest } from "../llm/llm.js";
 import { CourseMap, SourcePointer } from "../map/types.js";
 import { generateTextLesson, lessonSpecSchema, type LessonSpec } from "./text-lesson.js";
@@ -51,7 +52,7 @@ export function prepareLessonReview(map: CourseMap, lesson: LessonSpec) {
   };
   return {
     request,
-    parse: (reply: string): LessonReview => LessonReview.parse(extractJson(reply)),
+    parse: (reply: string): LessonReview => LessonReview.parse(extractWholeJson(reply)),
   };
 }
 
@@ -61,7 +62,33 @@ export async function reviewTextLesson(
   map: CourseMap,
   lesson: LessonSpec,
 ): Promise<LessonReview> {
-  return completeJson(llm, prepareLessonReview(map, lesson).request, LessonReview);
+  // A correction may fill in an absent verdict, but must never reverse a rejection.
+  const guarded: LlmClient = {
+    async complete(request) {
+      const response = await llm.complete(request);
+      let value: unknown;
+      try {
+        value = extractWholeJson(response.text);
+      } catch {
+        throw new LlmOutputError("Expected a single review", response.text);
+      }
+      if (
+        value &&
+        typeof value === "object" &&
+        "verdict" in value &&
+        value.verdict === "unsupported"
+      ) {
+        const problems = "problems" in value ? value.problems : undefined;
+        const rejected = LessonReview.safeParse({ verdict: "unsupported", problems });
+        if (!rejected.success) throw new LlmOutputError("Invalid rejection", response.text);
+        return { text: JSON.stringify(rejected.data) };
+      }
+      return response;
+    },
+  };
+  return completeJson(guarded, prepareLessonReview(map, lesson).request, LessonReview, {
+    wholeReply: true,
+  });
 }
 
 export type CheckedLesson =
@@ -70,16 +97,18 @@ export type CheckedLesson =
 
 /**
  * Draft a text lesson and review it. A lesson the reviewer finds unsupported
- * is dropped, not shown; the caller stores the review with `LessonReviews`
- * and can choose another format for the item.
+ * is dropped. Both verdicts are recorded before returning.
  */
 export async function generateCheckedTextLesson(
   llm: LlmClient,
   map: CourseMap,
   itemId: string,
+  reviews: LessonReviews,
+  learnerId: string,
 ): Promise<CheckedLesson> {
   const lesson = await generateTextLesson(llm, map, itemId);
   const review = await reviewTextLesson(llm, map, lesson);
+  reviews.record(learnerId, itemId, review);
   return review.verdict === "supported"
     ? { status: "ready", lesson, review }
     : { status: "dropped", itemId, review };

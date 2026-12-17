@@ -90,14 +90,30 @@ describe("generateCheckedTextLesson", () => {
 
   it("returns a lesson the reviewer supports", async () => {
     const llm = new FakeLlm([...drafts, JSON.stringify(supported)]);
-    const result = await generateCheckedTextLesson(llm, map, item.id);
+    const db = openDatabase(":memory:");
+    const learner = new TutorLog(db).localLearner();
+    const reviews = new LessonReviews(db);
+    const result = await generateCheckedTextLesson(llm, map, item.id, reviews, learner);
+    expect(reviews.list(learner, item.id).map((r) => r.review)).toStrictEqual([result.review]);
+    expect(
+      db.prepare("SELECT updated_at = created_at AS same FROM lesson_reviews").get()?.same,
+    ).toBe(1);
+    db.close();
     expect(result).toStrictEqual({ status: "ready", lesson, review: supported });
     expect(llm.requests).toHaveLength(3);
   });
 
   it("drops an unsupported lesson and keeps the reason, not the lesson", async () => {
     const llm = new FakeLlm([...drafts, JSON.stringify(unsupported)]);
-    const result = await generateCheckedTextLesson(llm, map, item.id);
+    const db = openDatabase(":memory:");
+    const learner = new TutorLog(db).localLearner();
+    const reviews = new LessonReviews(db);
+    const result = await generateCheckedTextLesson(llm, map, item.id, reviews, learner);
+    expect(reviews.list(learner, item.id).map((r) => r.review)).toStrictEqual([result.review]);
+    expect(
+      db.prepare("SELECT updated_at = created_at AS same FROM lesson_reviews").get()?.same,
+    ).toBe(1);
+    db.close();
     expect(result).toStrictEqual({ status: "dropped", itemId: item.id, review: unsupported });
     expect(result).not.toHaveProperty("lesson");
   });
@@ -118,9 +134,46 @@ describe("LessonReviews", () => {
         .sort(),
     ).toStrictEqual(["other", item.id]);
     expect(reviews.list("someone-else")).toStrictEqual([]);
+    expect(reviews.list("someone-else", item.id)).toStrictEqual([]);
     expect(() =>
       reviews.record(learner, item.id, { verdict: "unsupported", problems: [] }),
     ).toThrow();
     db.close();
   });
+});
+
+it("rejects competing review blocks in both paths", async () => {
+  const reply = [supported, unsupported]
+    .map((v) => "```json\n" + JSON.stringify(v) + "\n```")
+    .join("\n");
+  expect(() => prepareLessonReview(map, lesson).parse(reply)).toThrow();
+  const llm = new FakeLlm([reply, JSON.stringify(supported)]);
+  await expect(reviewTextLesson(llm, map, lesson)).rejects.toThrow(LlmOutputError);
+  expect(llm.requests).toHaveLength(1);
+});
+it("never retries an explicit rejection into approval", async () => {
+  const llm = new FakeLlm([
+    JSON.stringify({ ...unsupported, extra: true }),
+    JSON.stringify(supported),
+  ]);
+  expect(await reviewTextLesson(llm, map, lesson)).toStrictEqual(unsupported);
+  expect(llm.requests).toHaveLength(1);
+});
+it("checks the file name and current lesson constraints", () => {
+  expect(() =>
+    prepareLessonReview(
+      { ...map, items: [{ ...item, source: { ...item.source, fileName: " " } }] },
+      lesson,
+    ),
+  ).toThrow();
+  expect(() => prepareLessonReview(map, { ...lesson, learnTogether: ["missing"] })).toThrow();
+});
+
+it.each([
+  JSON.stringify({ verdict: "unsupported", problems: [] }),
+  "Result: " + JSON.stringify(unsupported),
+])("does not retry a malformed rejection (%s)", async (reply) => {
+  const llm = new FakeLlm([reply, JSON.stringify(supported)]);
+  await expect(reviewTextLesson(llm, map, lesson)).rejects.toThrow(LlmOutputError);
+  expect(llm.requests).toHaveLength(1);
 });

@@ -58,7 +58,7 @@ The caller handles delivery, recording and selection. See
 
 ## Reviewing a lesson against its source
 
-Call `generateCheckedTextLesson(llm, map, itemId)` instead of
+Call `generateCheckedTextLesson(llm, map, itemId, reviews, learnerId)` instead of
 `generateTextLesson` to draft and review in one go. A third request sends the
 item's ID, label, source quote and source pointer with the lesson text. The
 check and its rubric are not sent; [#154](https://github.com/Mosaic-Labs-Dev/vanilla/issues/154)
@@ -67,8 +67,8 @@ each problem's claim and reason.
 
 The result is `{ status: "ready", lesson, review }` or
 `{ status: "dropped", itemId, review }`. A dropped lesson is not returned, so
-it cannot be shown by mistake. Record every review with
-`new LessonReviews(db).record(learnerId, itemId, review)` and read them with
+it cannot be shown by mistake. The checked path records each verdict in
+`reviews` (a `LessonReviews` instance). Read the stored reasons with
 `list(learnerId, itemId?)`. Nothing regenerates automatically: the caller can
 choose another format for the item or try again.
 

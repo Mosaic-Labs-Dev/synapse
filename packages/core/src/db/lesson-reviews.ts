@@ -19,12 +19,13 @@ export class LessonReviews {
   record(learnerId: string, itemId: string, review: LessonReview): string {
     const { verdict, problems } = LessonReview.parse(review);
     const id = uuidv7();
+    const now = utcNow();
     this.db
       .prepare(
-        `INSERT INTO lesson_reviews (id, learner_id, item_id, verdict, problems, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO lesson_reviews (id, learner_id, item_id, verdict, problems, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(id, learnerId, itemId, verdict, JSON.stringify(problems), utcNow());
+      .run(id, learnerId, itemId, verdict, JSON.stringify(problems), now, now);
     return id;
   }
 

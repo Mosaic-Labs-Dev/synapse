@@ -42,7 +42,7 @@ beyond the quote is allowed when it agrees with it. These criteria are team
 judgement, **unverified**.
 
 An unsupported lesson is dropped and its review is stored per learner in
-`lesson_reviews`, with every pass, so the reviewer's verdicts can be audited.
+`lesson_reviews`, including passes. The stored verdicts and rejection reasons can be audited. A pass does not retain the lesson text.
 There is no automatic retry: a retry count would be a new value with no
 source. The check and rubric are left to the question review
 ([#154](https://github.com/Mosaic-Labs-Dev/vanilla/issues/154)).
