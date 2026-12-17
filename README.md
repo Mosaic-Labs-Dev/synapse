@@ -87,7 +87,7 @@ npm run mcp:install -- --client claude-code     # adds it for your user with `cl
 npm run mcp:install -- --client claude-desktop  # edits claude_desktop_config.json, then quit and reopen Claude Desktop
 ```
 
-Add `--dry-run` to see the change without making it, `--data-dir <path>` to keep the data elsewhere, or `--config <path>` if your Claude Desktop settings file is not in the [usual place](https://modelcontextprotocol.io/docs/develop/connect-local-servers). The command keeps the first existing settings file as `claude_desktop_config.json.bak`. On Linux the default path is `~/.config/Claude/claude_desktop_config.json`. Reinstalling leaves the original backup intact.
+If `claude` isn't installed, the Claude Code option prints the `claude mcp add` command to run yourself. See [packages/mcp/README.md](packages/mcp/README.md) for the details. Add `--dry-run` to see the change without making it, `--data-dir <path>` to keep the data elsewhere, or `--config <path>` if your Claude Desktop settings file is not in the [usual place](https://modelcontextprotocol.io/docs/develop/connect-local-servers). The command keeps the first existing settings file as `claude_desktop_config.json.bak`. On Linux the default path is `~/.config/Claude/claude_desktop_config.json`. Reinstalling leaves the original backup intact.
 
 Both apps keep student data as JSON files in `.data/` inside the package folder (git-ignored). Set `SYNAPSE_DATA_DIR` to change it.
 

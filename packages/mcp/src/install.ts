@@ -93,6 +93,35 @@ export function claudeCodeArgs(name: string, entry: ServerEntry): string[] {
   return ["mcp", "add-json", "--scope", "user", name, JSON.stringify(entry)];
 }
 
+/**
+ * The same install as a `claude mcp add` command a student can paste, for when
+ * `claude` can't be run from here. Syntax from https://code.claude.com/docs/en/mcp
+ */
+export function claudeCodeAddCommand(name: string, entry: ServerEntry): string {
+  const env = Object.entries(entry.env).flatMap(([key, value]) => ["--env", `${key}=${value}`]);
+  return [
+    "claude",
+    "mcp",
+    "add",
+    "--scope",
+    "user",
+    ...env,
+    "--transport",
+    "stdio",
+    name,
+    "--",
+    entry.command,
+    ...entry.args,
+  ]
+    .map(quoteArg)
+    .join(" ");
+}
+
+/** Double-quotes an argument that has spaces or quotes, for pasting into a shell. */
+function quoteArg(arg: string): string {
+  return /^[\w@%+=:,./\\-]+$/.test(arg) ? arg : `"${arg.replace(/(["$`])/g, "\\$1")}"`;
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
