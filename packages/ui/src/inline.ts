@@ -11,13 +11,18 @@ export function inlineTokenCss(): string {
   if (cached) return cached;
 
   const css = asset("tokens.css").toString();
-  const notices = ["bodoni-moda", "dm-sans"].map((family) => `/*\n${asset(`${family}/OFL.txt`)}*/`);
+  const notice = asset("latin-modern/GUST-FONT-LICENSE.TXT");
   // Only substitute this package's static, relative asset references.
-  const localUrl = /url\("((?:[a-z-]+\/)?[a-z0-9-]+\.(woff2|png))"\)/g;
+  const localUrl = /url\("((?:[a-z-]+\/)?[a-z0-9-]+\.(otf|png))"\)/g;
   const embedded = css.replaceAll(localUrl, (_, name, type) => {
-    const mime = type === "woff2" ? "font/woff2" : "image/png";
+    const mime = type === "otf" ? "font/otf" : "image/png";
     return `url("data:${mime};base64,${asset(name).toString("base64")}")`;
   });
-  cached = [...notices, embedded].join("\n");
+  cached = `/*\n${notice}*/\n${embedded}`;
   return cached;
+}
+
+/** Static files for a local browser adapter. The JS is served as a module, never evaluated here. */
+export function studyAssets(): { css: string; module: string } {
+  return { css: asset("study.css").toString(), module: asset("study.mjs").toString() };
 }

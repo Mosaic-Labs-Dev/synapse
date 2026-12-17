@@ -1,5 +1,7 @@
 # Red-team review
 
+> **Paused.** The project is in [build-only mode](../../AGENTS.md#current-mode-build-only): nobody red-teams issues or PRs for now. This guide is kept for when reviews resume.
+
 Any issue and any PR can be red-teamed: issues before anyone builds them (including epics, decision reviews and questions, which are reviewed but not built), and PRs before they are marked ready. The question throughout is **"where did this come from?"** Issues need it as much as code: their goals, "Done when" lists and research findings carry values and claims that the work will then take for granted.
 
 ## How deep to go
