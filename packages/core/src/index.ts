@@ -91,6 +91,7 @@ export {
   type ChatBrief,
   type ChatMark,
   type ChatOutcome,
+  type PastAttempt,
   type TopicProgress,
 } from "./chat-study.js";
 export {
