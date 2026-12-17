@@ -42,6 +42,15 @@ const multipleChoice = z.strictObject({
   answerType: z.literal("single-choice"),
   options: z.array(text).min(2),
   correctOption: z.number().int().nonnegative().describe("Zero-based index of the right option"),
+  /** The misconception each distractor stands for (ADR-0042). Optional for older questions. */
+  misconceptions: z
+    .array(text.nullable())
+    .optional()
+    .describe(
+      "One entry per option, in the same order: a short label of the misconception a learner " +
+        "who picks that wrong option probably holds. Null for the correct option and for any " +
+        "option without one. Keep labels out of the prompt and choices.",
+    ),
 });
 
 // A stored question can predate versioning. Its format and rubric rules still apply.
@@ -53,6 +62,7 @@ const fields = z.strictObject({
   format: QuestionFormat,
   options: multipleChoice.shape.options.optional(),
   correctOption: multipleChoice.shape.correctOption.optional(),
+  misconceptions: multipleChoice.shape.misconceptions,
 });
 
 function checkSpec(spec: z.infer<typeof fields>, ctx: z.RefinementCtx) {
@@ -90,11 +100,15 @@ function checkSpec(spec: z.infer<typeof fields>, ctx: z.RefinementCtx) {
     });
   }
   if (spec.format === "free-text") {
-    if (spec.options !== undefined || spec.correctOption !== undefined) {
+    if (
+      spec.options !== undefined ||
+      spec.correctOption !== undefined ||
+      spec.misconceptions !== undefined
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["options"],
-        message: "Free text cannot have options or an answer index",
+        message: "Free text cannot have options, an answer index or misconceptions",
       });
     }
     return;
@@ -110,6 +124,23 @@ function checkSpec(spec: z.infer<typeof fields>, ctx: z.RefinementCtx) {
       code: "custom",
       path: ["correctOption"],
       message: "Expected an index into the options",
+    });
+  }
+  const { misconceptions } = spec;
+  if (misconceptions === undefined) return;
+  if (spec.options && misconceptions.length !== spec.options.length) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["misconceptions"],
+      message: "Expected one misconception entry per option",
+    });
+  }
+  // The right answer reveals no misconception (ADR-0042).
+  if (spec.correctOption !== undefined && misconceptions[spec.correctOption] != null) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["misconceptions", spec.correctOption],
+      message: "The correct option cannot carry a misconception",
     });
   }
 }
