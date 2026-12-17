@@ -2,7 +2,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { mountPractice } from "./practice.js";
 import { coursePage, mountCourseAssets } from "./course-page.js";
-import { mountCourseReview } from "./course.js";
+import { mountCourseReview, mountProgress } from "./course.js";
 
 import { mountUpload, type Upload } from "./upload.js";
 import { Hono } from "hono";
@@ -16,7 +16,7 @@ export interface Deps {
   /** Null when no API key is configured; the app still runs, without LLM features. */
   llm: LlmClient | null;
   upload?: Upload;
-  /** Shared local connection, opened only after opt-in. */
+  /** Shared local connection for progress and marked practice. */
   practiceDb?: () => DatabaseSync;
 }
 
@@ -53,7 +53,11 @@ export function createApp({ store, tunables, llm, upload, practiceDb }: Deps): H
       if (current && current.learner.studentId !== "dev")
         return c.html(coursePage("unavailable"), 409);
       return c.html(
-        coursePage(current ? "saved" : llm ? "new" : "offline", Boolean(llm && practiceDb)),
+        coursePage(
+          current ? "saved" : llm ? "new" : "offline",
+          Boolean(llm && practiceDb),
+          Boolean(practiceDb),
+        ),
       );
     } catch {
       return c.html(coursePage("unavailable"), 500);
@@ -64,6 +68,7 @@ export function createApp({ store, tunables, llm, upload, practiceDb }: Deps): H
   app.get("/api/students/:id/status", async (c) => c.json(await studentStatus(c.req.param("id"))));
 
   mountCourseReview(app, store);
+  if (practiceDb) mountProgress(app, store, tunables, practiceDb);
   if (llm && practiceDb) mountPractice(app, store, llm, tunables, practiceDb);
   if (upload) mountUpload(app, upload, llm, tunables);
   return app;

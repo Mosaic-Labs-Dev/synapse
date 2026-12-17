@@ -14,7 +14,7 @@ Open [the same web view](http://127.0.0.1:3000/). It uses the [geometry fixture]
 
 ## Try marked practice
 
-Open the corner logo and choose **Marked practice**. Read the disclosure and press **Next** to start. With a connected model, each new question sends a course label and passage. Submitting sends the question, private rubric and answer. Both can incur charges. No model request occurs just because you reopened a saved course. A pending question can be reopened. Use the same menu to return to self-check.
+With a model configured, saved courses open on **Marked practice**. Read the disclosure and press **Next** to start. With a connected model, each new question sends a course label and passage. Submitting sends the question, private rubric and answer. Both can incur charges. No model request occurs just because you reopened a saved course. A pending question can be reopened. Open the corner logo for **Ungraded self-check**, per-topic progress and the exam date. Progress and dates share the local chat history in `.data` by default.
 
 To try both modes with no key or charges on the same local app, start the scripted geometry provider instead of the server above.
 
@@ -22,7 +22,7 @@ To try both modes with no key or charges on the same local app, start the script
 npm run demo
 ```
 
-With Node 24, run this from the repository root after `npm ci`. Open http://127.0.0.1:3000 and choose **Marked practice** under the logo.
+With Node 24, run this from the repository root after `npm ci`. Open http://127.0.0.1:3000.
 
 The [scripted provider](test/geometry-practice.mjs) uses two synthetic, single-point questions at equal fixture difficulty. It accepts the requested numeric answer. It has no network access requirements. The demo keeps everything in memory and loses its history when stopped. Answer a few questions right and wrong. An item answered fully right is set aside for spacing; a missed one tends to come back sooner. The selector samples from its uncertainty, so the order can differ between runs.
 

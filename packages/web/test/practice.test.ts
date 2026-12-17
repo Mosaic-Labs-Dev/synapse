@@ -11,6 +11,7 @@ import {
   loadTunables,
   MemoryStore,
   openDatabase,
+  openChatStudy,
   TutorLog,
   type LlmClient,
 } from "@synapse/core";
@@ -264,6 +265,54 @@ it("does not mix database learners or reveal a pending question on an ambiguous 
     expect((await s.post()).status).toBe(409);
     expect((await s.post(reply(token), "mark")).status).toBe(409);
     expect(llm.requests).toHaveLength(1);
+  } finally {
+    s.db.close();
+  }
+});
+
+it("shares topic progress and the exam date with chat across restarts", async () => {
+  const llm = new FakeLlm([draft("First"), mark(1)]);
+  const s = await setup(llm, join(mkdtempSync(join(tmpdir(), "study-")), "study.db"));
+  try {
+    const initial = await s.post({}, "progress");
+    expect(initial.headers.get("cache-control")).toBe("no-store");
+    expect(await initial.json()).toMatchObject({ answered: 0, examDate: null });
+    const date = "2030-06-15";
+    expect((await s.post({ date }, "exam-date")).status).toBe(200);
+    expect(llm.requests).toHaveLength(0);
+    const { token } = (await (await s.post()).json()) as { token: string };
+    expect((await s.post(reply(token), "mark")).status).toBe(200);
+    s.reopen();
+    const chat = await openChatStudy(s.db, await loadTunables(), () => s.store.load("dev"));
+    expect(await chat.progress()).toMatchObject({ examDate: date, answered: 1 });
+    await chat.setExamDate("2030-06-16");
+    expect(await (await s.post({}, "progress")).json()).toMatchObject({
+      examDate: "2030-06-16",
+      answered: 1,
+      topics: expect.arrayContaining([
+        expect.objectContaining({
+          attempts: 1,
+          topic: expect.any(String),
+          chanceNow: expect.any(Number),
+        }),
+      ]),
+    });
+  } finally {
+    s.db.close();
+  }
+});
+
+it("rejects invalid dates, other origins and stale progress requests", async () => {
+  const s = await setup(new FakeLlm([]));
+  try {
+    for (const date of [null, "2027-02-29", "tomorrow", "2027-13-01"])
+      expect((await s.post({ date }, "exam-date")).status).toBe(400);
+    const input = { date: "2028-02-29" };
+    expect((await s.post(input, "exam-date", "https://other.invalid")).status).toBe(403);
+    await s.store.save(emptyStudentData("dev"));
+    expect((await s.post(input, "exam-date")).status).toBe(409);
+    expect((await s.post({}, "progress")).status).toBe(409);
+    expect(s.db.prepare("SELECT * FROM exam_dates").all()).toHaveLength(0);
   } finally {
     s.db.close();
   }

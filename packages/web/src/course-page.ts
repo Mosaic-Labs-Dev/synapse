@@ -23,7 +23,11 @@ export function mountCourseAssets(app: Hono) {
   });
 }
 
-export function coursePage(state: "new" | "saved" | "offline" | "unavailable", practice = false) {
+export function coursePage(
+  state: "new" | "saved" | "offline" | "unavailable",
+  practice = false,
+  progress = false,
+) {
   return html`<!doctype html>
     <html lang="en">
       <head>
@@ -82,6 +86,12 @@ export function coursePage(state: "new" | "saved" | "offline" | "unavailable", p
               }
             },
             next: (after) => post("example", { after }),
+            ...(${progress ? "true" : "false"}
+              ? {
+                  progress: () => post("progress", {}),
+                  setExamDate: (date) => post("exam-date", { date }),
+                }
+              : {}),
             ...(${practice ? "true" : "false"}
               ? {
                   practice: () => post("practice", { consent: true }),
