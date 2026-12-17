@@ -213,7 +213,10 @@ export function fullTexts(
 }
 
 /** Gives each part's share to its primary items, split equally (C36). Exported for testing. */
-export function itemSharesFrom(parts: PaperPart[], tags: PartTags[]): Record<string, number> {
+export function itemSharesFrom<P extends Pick<PaperPart, "id" | "share">>(
+  parts: P[],
+  tags: PartTags[],
+): Record<string, number> {
   // An item ID can be any nonempty string, including "constructor" and "__proto__".
   const shares: Record<string, number> = Object.create(null);
   for (const part of parts) {
@@ -327,4 +330,76 @@ export async function readPastPaper(
     rejectedTags,
     itemShares: itemSharesFrom(parts, tags),
   };
+}
+
+/** A primary item the model guessed for a past-paper part, for the student to review (#539). */
+export interface GuessedTag {
+  fileName: string;
+  partId: string;
+  /** The part's short ask. */
+  text: string;
+  itemId: string;
+}
+
+/** The student's answer to one guess: keep or replace it with an item, or null for no item. */
+export interface GuessAnswer {
+  fileName: string;
+  partId: string;
+  itemId: string | null;
+}
+
+/** The parts of a paper these review helpers read and change. */
+interface ReviewedPaper {
+  fileName: string;
+  parts: Pick<PaperPart, "id" | "text" | "share">[];
+  tags: PartTags[];
+}
+
+/** Every part whose primary item is still the model's guess, in paper order. */
+
+export function guessedTags(papers: ReviewedPaper[]): GuessedTag[] {
+  return papers.flatMap((paper) =>
+    paper.tags
+      .filter((t) => t.guessed)
+      .map((t) => ({
+        fileName: paper.fileName,
+        partId: t.partId,
+        text: paper.parts.find((p) => p.id === t.partId)?.text ?? "",
+        itemId: t.primary[0]!,
+      })),
+  );
+}
+
+/**
+ * Applies the student's answers to guessed tags (#539, ADR-0151) and
+ * recomputes each paper's gaps and item shares. Returns false and changes
+ * nothing when an answer names a part that is not a guess, repeats a part,
+ * or names an item not in `known`.
+ */
+export function applyGuessAnswers(
+  papers: (ReviewedPaper & { unmapped: string[]; itemShares: Record<string, number> })[],
+  answers: GuessAnswer[],
+  known: ReadonlySet<string>,
+): boolean {
+  const seen = new Set<string>();
+  const targets = answers.map(({ fileName, partId, itemId }) => {
+    const key = JSON.stringify([fileName, partId]);
+    const tag = papers
+      .find((p) => p.fileName === fileName)
+      ?.tags.find((t) => t.partId === partId && t.guessed);
+    if (!tag || seen.has(key) || (itemId !== null && !known.has(itemId))) return null;
+    seen.add(key);
+    return { tag, itemId };
+  });
+  if (targets.some((t) => t === null)) return false;
+  for (const { tag, itemId } of targets as { tag: PartTags; itemId: string | null }[]) {
+    delete tag.guessed;
+    tag.primary = itemId === null ? [] : [itemId];
+    tag.secondary = tag.secondary.filter((s) => s !== itemId);
+  }
+  for (const paper of papers) {
+    paper.unmapped = paper.tags.filter((t) => t.primary.length === 0).map((t) => t.partId);
+    paper.itemShares = itemSharesFrom(paper.parts, paper.tags);
+  }
+  return true;
 }

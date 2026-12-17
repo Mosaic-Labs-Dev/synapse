@@ -1,5 +1,11 @@
 import { mkdir, readFile, rm, writeFile, rename, readdir } from "node:fs/promises";
 import { join } from "node:path";
+import {
+  applyCourseReview,
+  courseReview,
+  type CourseReview,
+  type CourseReviewAnswers,
+} from "./course-review.js";
 import { StudentData, type Store } from "./store.js";
 
 /**
@@ -38,6 +44,35 @@ export class JsonFileStore implements Store {
           shares !== null &&
           Object.values(shares).every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0),
       );
+  }
+
+  /** What is left to review in a saved course (#539), or null when there is none. */
+  async courseReview(studentId: string): Promise<CourseReview | null> {
+    const raw = await this.raw(studentId);
+    return raw === undefined ? null : courseReview(raw);
+  }
+
+  /**
+   * Saves the learner's review answers into the course record. Returns false
+   * and changes nothing when an answer doesn't match the saved course.
+   */
+  async recordCourseReview(studentId: string, answers: CourseReviewAnswers): Promise<boolean> {
+    const raw = await this.raw(studentId);
+    const updated = raw === undefined ? null : applyCourseReview(raw, answers);
+    if (updated === null) return false;
+    const path = this.pathFor(studentId);
+    await writeFile(`${path}.tmp`, JSON.stringify(updated));
+    await rename(`${path}.tmp`, path);
+    return true;
+  }
+
+  private async raw(studentId: string): Promise<unknown> {
+    try {
+      return JSON.parse(await readFile(this.pathFor(studentId), "utf8"));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      throw error;
+    }
   }
 
   async save(data: StudentData): Promise<void> {
