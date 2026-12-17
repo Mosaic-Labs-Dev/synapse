@@ -68,6 +68,7 @@ it("discovers and calls every local tool through the stdio entry point", async (
   const build = await call("build_course", { folder: dir, course: "new-course" });
   expect(build.data).toMatchObject({ answered: 0, pending: [{ id: expect.any(String) }] });
   expect((await call("list_courses")).data).toEqual({ courses: ["geometry"] });
+  expect((await call("review_course")).text).toContain("Nothing is left to review");
   expect((await call("list_topics")).data).toMatchObject({
     topics: [{ id: topic.id, label: topic.label }],
   });

@@ -12,7 +12,13 @@ import { inferSyllabus } from "./emergent-syllabus.js";
 import { extractLectureItems } from "./lecture-items.js";
 import { checkLinks, proposeLinks } from "./links.js";
 import { mergeLectureItems, type Embedder, type MergeRecord } from "./merge.js";
-import { itemSharesFrom, readPastPaper, type PaperResult } from "./past-papers.js";
+import {
+  applyGuessAnswers,
+  guessedTags,
+  readPastPaper,
+  type GuessedTag,
+  type PaperResult,
+} from "./past-papers.js";
 import { STEP_CONTRACTS, type CheckpointedStep } from "./step-contracts.js";
 import { readSyllabus, type Syllabus } from "./syllabus.js";
 
@@ -41,15 +47,6 @@ export interface ExtractedCourse {
   papers: PaperResult[];
   /** Each uploaded file's page text, so the lesson review can cite it later (#707). */
   sourcePages: SourceFilePages[];
-}
-
-/** A primary item the model guessed for a past-paper part, for the student to review (#539). */
-export interface GuessedTag {
-  fileName: string;
-  partId: string;
-  /** The part's short ask. */
-  text: string;
-  itemId: string;
 }
 
 export type ExtractionStep =
@@ -313,18 +310,8 @@ async function reviewGuesses(
   items: { id: string; label: string }[],
   options: ExtractionOptions,
 ) {
-  const guesses: GuessedTag[] = papers.flatMap((paper) =>
-    paper.tags
-      .filter((t) => t.guessed)
-      .map((t) => ({
-        fileName: paper.fileName,
-        partId: t.partId,
-        text: paper.parts.find((p) => p.id === t.partId)!.text,
-        itemId: t.primary[0]!,
-      })),
-  );
+  const guesses = guessedTags(papers);
   if (!options.confirmGuesses || guesses.length === 0) return;
-  const known = new Set(items.map((i) => i.id));
   const answers = z
     .array(z.string().nullable())
     .length(guesses.length)
@@ -334,17 +321,13 @@ async function reviewGuesses(
         items.map(({ id, label }) => ({ id, label })),
       ),
     );
-  if (!answers.success || answers.data.some((id) => id !== null && !known.has(id)))
+  const applied =
+    answers.success &&
+    applyGuessAnswers(
+      papers,
+      guesses.map(({ fileName, partId }, i) => ({ fileName, partId, itemId: answers.data[i]! })),
+      new Set(items.map((i) => i.id)),
+    );
+  if (!applied)
     throw new CourseInputError("Choose a course item or no item for each guessed part.");
-  answers.data.forEach((id, i) => {
-    const { fileName, partId } = guesses[i]!;
-    const tag = papers.find((p) => p.fileName === fileName)!.tags.find((t) => t.partId === partId)!;
-    delete tag.guessed;
-    tag.primary = id === null ? [] : [id];
-    tag.secondary = tag.secondary.filter((s) => s !== id);
-  });
-  for (const paper of papers) {
-    paper.unmapped = paper.tags.filter((t) => t.primary.length === 0).map((t) => t.partId);
-    paper.itemShares = itemSharesFrom(paper.parts, paper.tags);
-  }
 }

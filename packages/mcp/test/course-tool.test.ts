@@ -1,9 +1,15 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { JsonFileStore, loadTunables, openDatabase, TutorLog } from "@vanilla/core";
+import {
+  JsonFileStore,
+  loadTunables,
+  openDatabase,
+  PAPER_GUESS_SYSTEM,
+  TutorLog,
+} from "@vanilla/core";
 import { geometryCourse } from "../../core/test/fixtures/geometry/course.js";
 import { createServer } from "../src/server.js";
 
@@ -138,4 +144,80 @@ it("continues a build in a new chat from the saved replies", async () => {
   for (let round = 0; round < 100 && result.structuredContent; round++)
     result = await call(second, "build_course", { folder, replies: await answer(result) });
   expect(result.content[0].text).toContain("is built");
+});
+
+it("reviews guessed topics and timed-paper choices after a chat build (#539)", async () => {
+  const fixture = geometryCourse();
+  const folder = mkdtempSync(join(tmpdir(), "vanilla-course-"));
+  for (const doc of fixture.documents) writeFileSync(join(folder, doc.name), doc.pages.join("\f"));
+  const dataDir = mkdtempSync(join(tmpdir(), "vanilla-data-"));
+  const db = openDatabase(":memory:");
+  const deps = {
+    store: new JsonFileStore(dataDir),
+    tunables: await loadTunables(),
+    tutorLog: new TutorLog(db),
+    db,
+    dataDir,
+  };
+  const handler = createMcpHandler(() => createServer(deps));
+  // The tagging reply leaves Q1(a) untagged, so the build asks for a guess.
+  const reply = async (request: { system?: string }) => {
+    if (request.system === PAPER_GUESS_SYSTEM)
+      return JSON.stringify({ parts: [{ partId: "Q1(a)", itemId: "l1-area" }] });
+    const data = JSON.parse((await fixture.llm.complete(request as never)).text);
+    if (data.parts && !data.questions) data.parts[0].primary = [];
+    return JSON.stringify(data);
+  };
+  let replies: { id: string; text: string }[] = [];
+  let result;
+  for (let round = 0; round < 100; round++) {
+    result = await call(handler, "build_course", { folder, replies });
+    if (!result.structuredContent) break;
+    replies = [];
+    for (const { id, request } of result.structuredContent.pending)
+      replies.push({ id, text: await reply(request) });
+  }
+  expect(result.content[0].text).toContain("review_course");
+
+  const review = await call(handler, "review_course", {});
+  expect(review.structuredContent).toEqual({
+    guesses: [
+      {
+        fileName: "Exam.pdf",
+        partId: "Q1(a)",
+        text: "Find the area of its base.",
+        itemId: "l1-area",
+      },
+    ],
+    papers: [{ fileName: "Exam.pdf", year: expect.any(Number), reservation: null }],
+  });
+  expect(review.content[0].text).toContain("Guessed: ");
+  expect(review.content[0].text).toContain("l2-volume: ");
+
+  const file = join(dataDir, "dev.json");
+  const before = readFileSync(file, "utf8");
+  const wrong = await call(handler, "review_course", {
+    tags: [{ fileName: "Exam.pdf", partId: "Q1(b)", itemId: null }],
+  });
+  expect(wrong.isError).toBe(true);
+  expect(readFileSync(file, "utf8")).toBe(before);
+
+  const saved = await call(handler, "review_course", {
+    tags: [{ fileName: "Exam.pdf", partId: "Q1(a)", itemId: null }],
+    reservations: [{ fileName: "Exam.pdf", reservation: "practice" }],
+  });
+  expect(saved.content[0].text).toContain("Nothing is left to review");
+  const { extraction, learner } = JSON.parse(readFileSync(file, "utf8"));
+  expect(learner).toBeDefined();
+  expect(extraction.papers[0].unmapped).toEqual(["Q1(a)"]);
+  expect(extraction.papers[0].tags[0]).toEqual({ partId: "Q1(a)", primary: [], secondary: [] });
+  expect(extraction.papers[0].itemShares).toEqual({ "l2-volume": 2 / 3 });
+  expect(
+    extraction.files.find((f: { fileName: string }) => f.fileName === "Exam.pdf"),
+  ).toMatchObject({
+    reservation: "practice",
+  });
+  expect(await call(handler, "study_next", {})).toMatchObject({
+    structuredContent: { done: false },
+  });
 });
