@@ -60,7 +60,7 @@ export type DisplayContent =
   { kind: "question"; question: DisplayQuestion } | { kind: "lesson"; lesson: DisplayLesson };
 
 /** Read only by the marker. */
-export type AnswerKey = { rubric: RubricPart[]; correctOption?: number };
+export type AnswerKey = { rubric: RubricPart[]; correctOption?: number; expectedLatex?: string };
 
 /**
  * An unshown entry. `difficulty` is its stored C4 estimate (ADR-0093), so a
@@ -268,6 +268,9 @@ export class ContentCache {
     if (!row) throw new Error("No entry with this ID for this learner");
     const spec = parseSpec(row.kind, row.spec);
     const question = row.kind === "question" ? (spec as QuestionSpec) : (spec as LessonSpec).check;
+    if (question.answerType === "expression") {
+      return { rubric: question.rubric, expectedLatex: question.expectedLatex };
+    }
     return question.format === "multiple-choice"
       ? { rubric: question.rubric, correctOption: question.correctOption }
       : { rubric: question.rubric };

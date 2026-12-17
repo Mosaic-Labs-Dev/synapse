@@ -35,7 +35,10 @@ export function questionSelection(items: readonly Item[]) {
 /** Share the same prompt and selection checks with a lesson's worded question. */
 export function prepareShortAnswer(items: readonly Item[]) {
   const { selected, schema } = questionSelection(items);
-  const draft = schema.refine((q) => q.format === "free-text", "Expected a free-text question");
+  const draft = schema.refine(
+    (q) => q.answerType === "text",
+    "Expected a free-text question with a text answer",
+  );
   const request: LlmRequest = {
     system: PROMPT.text,
     messages: [{ role: "user", content: JSON.stringify(selected) }],
@@ -47,7 +50,7 @@ export function prepareShortAnswer(items: readonly Item[]) {
 export async function generateShortAnswer(
   llm: LlmClient,
   items: readonly Item[],
-): Promise<Extract<QuestionSpec, { format: "free-text" }>> {
+): Promise<Extract<QuestionSpec, { answerType: "text" }>> {
   const { request, schema } = prepareShortAnswer(items);
   return completeJson(llm, request, schema);
 }

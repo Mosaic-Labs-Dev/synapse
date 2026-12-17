@@ -40,7 +40,7 @@ const questionInput = z
   )
   .describe(
     "MCP clients may show tool arguments. Use plain text including any choices to hide the answer key and rubric. " +
-      "Send a structured spec as an object. Text containing rubric or correctOption properties can be rejected, even in code. " +
+      "Send a structured spec as an object. Text containing rubric, correctOption or expectedLatex properties can be rejected, even in code. " +
       "Keep solutions out of the prompt and choices. Other text is shown verbatim.",
   );
 

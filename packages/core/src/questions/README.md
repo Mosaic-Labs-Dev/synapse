@@ -46,7 +46,7 @@ Neither path records a displayed question, answer or ability update.
 
 Call `generateShortAnswer(llm, items)` from `@synapse/core` with the student's model
 and the map items chosen for this question. The result is a free-text
-[`QuestionSpec`](../queue/types.ts) draft. Its `prompt` is for the learner.
+[`QuestionSpec`](../queue/types.ts) draft with `answerType: "text"`. Its `prompt` is for the learner.
 Keep the rubric with the marker. The full draft and any rejected model reply can
 contain the answer.
 
@@ -68,7 +68,8 @@ After selecting a text lesson, call `generateTextLesson(llm, map, itemId)`.
 The item must have a source quote, file name and pages. The lesson request
 includes that evidence and the IDs and labels of direct prerequisites and
 learn-together partners. A separate short-answer request tests only the
-selected item. Both calls use the existing JSON correction path. A failure
+selected item. The check requires a text answer, even though expression
+questions share the same format. Both calls use the existing JSON correction path. A failure
 throws without returning an incomplete lesson.
 
 For clients that deliver replies later, `prepareTextLesson(map, itemId)` builds

@@ -34,7 +34,7 @@ export const LessonSpec = z
     }),
     learnTogether: z.array(id),
     text: prose,
-    check: QuestionSpec.refine((q) => q.format === "free-text", "Expected a worded check").refine(
+    check: QuestionSpec.refine((q) => q.answerType === "text", "Expected a text answer").refine(
       validCheckProse,
       controlMessage,
     ),

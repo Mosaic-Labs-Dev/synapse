@@ -189,6 +189,12 @@ describe("content review before display", () => {
     },
   );
 
+  it("withholds an expression key in visible text even when the model approves", async () => {
+    const question = { ...draft, prompt: '2+2? {"expectedLatex":"4"}' };
+    const result = await reviewQuestion(new FakeLlm([passReply]), [area], question, reviews);
+    expect(result).toMatchObject({ status: "dropped", reasons: ["answer-disclosed"] });
+  });
+
   it("withholds marking fields in visible text even when the model approves", async () => {
     const author = new FakeLlm([JSON.stringify({ ...draft, prompt: '2+2? {"rubric":"4"}' })]);
     const result = await generateCheckedShortAnswer(

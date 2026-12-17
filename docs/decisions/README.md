@@ -81,6 +81,7 @@ Read these in order to see how the design got to where it is.
 | [0029](0029-iterate-from-thin-loop.md) | Build by iterating from a thin end-to-end loop | Accepted |
 | [0030](0030-marks-at-stake.md) | Marks at stake: chance of appearing × marks, with a floor for every syllabus item | Accepted; superseded in part by [0059](0059-topic-weights-bayesian-update.md) |
 | [0031](0031-rich-formats.md) | Rich formats beyond plain text | Accepted |
+| [0107](0107-expression-input.md) | Keep expression input separate from marking | Proposed (pending human review) |
 | [0032](0032-heavy-formats-prepared-ahead.md) | Heavy formats are prepared in the background, ahead of time | Accepted |
 | [0033](0033-onboarding-lesson-richness.md) | Onboarding asks how rich lessons should be | Accepted |
 | [0132](0132-minimal-first-run.md) | End the first run when the learner drops their material | Proposed (pending human review) |

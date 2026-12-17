@@ -6,7 +6,7 @@ import { QuestionSpec } from "../queue/types.js";
 import { AttemptStore } from "./attempt-store.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
-type ShortAnswer = Extract<QuestionSpec, { format: "free-text" }>;
+type ShortAnswer = Extract<QuestionSpec, { answerType: "text" }>;
 type Pending = { token: string; spec: ShortAnswer; difficulty: number };
 type Result = { answer: string; score: number; feedback: string; itemId: string };
 
@@ -16,7 +16,7 @@ function checkedSpec(input: unknown, difficulty: number): ShortAnswer {
   const parsed = QuestionSpec.safeParse(input);
   if (
     !parsed.success ||
-    parsed.data.format !== "free-text" ||
+    parsed.data.answerType !== "text" ||
     parsed.data.itemIds.length !== 1 ||
     !Number.isFinite(difficulty)
   ) {

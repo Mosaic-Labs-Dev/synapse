@@ -86,7 +86,7 @@ Return only JSON of this shape:
     { wholeReply: true },
   );
   const { question, difficulty } = result;
-  if (question.format !== "free-text") throw new PracticeConflict();
+  if (question.answerType !== "text") throw new PracticeConflict();
   const spec = {
     ...question,
     itemIds: [item.id],

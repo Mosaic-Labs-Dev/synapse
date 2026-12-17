@@ -19,6 +19,11 @@
       "types": "./dist/inline.d.ts",
       "default": "./dist/inline.js"
     },
+    "./expression": {
+      "development": "./src/expression.ts",
+      "types": "./dist/expression.d.ts",
+      "default": "./dist/expression.js"
+    },
     "./maths": {
       "development": "./src/maths.ts",
       "types": "./dist/maths.d.ts",
@@ -39,6 +44,8 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "katex": "0.19.1"
+    "@synapse/core": "0.0.0",
+    "katex": "0.19.1",
+    "mathlive": "0.111.4"
   }
 }
