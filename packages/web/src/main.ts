@@ -1,6 +1,7 @@
 // Starts the web app: npm run dev:web, then open http://localhost:3000.
 
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { JsonFileStore, loadTunables, openDatabase } from "@synapse/core";
 import { createApp } from "./app.js";
@@ -18,7 +19,10 @@ if (process.env.SYNAPSE_DATA_DIR === "") {
   throw new Error("Choose a data directory or unset SYNAPSE_DATA_DIR.");
 }
 
-const dir = process.env.SYNAPSE_DATA_DIR ?? ".data";
+// Relative paths count from the repository root, so the web app and the MCP
+// server share one data folder whichever package directory npm runs them in.
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const dir = resolve(root, process.env.SYNAPSE_DATA_DIR ?? ".data");
 let db: ReturnType<typeof openDatabase> | undefined;
 const app = createApp({
   practiceDb: () => (db ??= openDatabase(process.env.SYNAPSE_DB_PATH || join(dir, "synapse.db"))),
