@@ -37,24 +37,37 @@ export interface PracticePickInput {
   /** Uniform random numbers in [0, 1). Defaults to Math.random. */
   random?: () => number;
   log?: (entry: SelectionLogEntry) => void;
+  /** Each tagged past paper's item shares (C36), for exam weights (ADR-0059). */
+  papers?: readonly Record<string, number>[];
   /** Leave this item out of this pick, such as one the learner just skipped. */
   exclude?: ItemId;
 }
 
 /**
- * The selector's view of the course before any past paper is tagged: the
- * even Dirichlet prior of ADR-0059 gives every item the same marks at stake,
- * and every item starts at the reference difficulty of the cold-start prior
- * (ADR-0057). Only the ratio of marks matters to the ranking.
+ * The selector's view of the course. Marks at stake follow ADR-0059: an even
+ * Dirichlet prior over items worth κ papers (B11), plus each tagged paper's
+ * item shares, with no recency decay (C11). Without papers every item has the
+ * same marks. Every item starts at the reference difficulty of the cold-start
+ * prior (ADR-0057). Only the ratio of marks matters to the ranking.
  */
 export function practiceCourse(
   items: readonly Pick<Item, "id">[],
   edges: readonly Pick<Edge, "from" | "to" | "anyOfGroup">[],
+  papers: readonly Record<string, number>[] = [],
+  kappa = 1,
 ): Map<ItemId, CourseItem> {
+  const counts = new Map(items.map(({ id }) => [id, kappa / items.length]));
+  let total = kappa;
+  for (const shares of papers)
+    for (const [id, share] of Object.entries(shares)) {
+      if (!counts.has(id)) continue;
+      counts.set(id, counts.get(id)! + share);
+      total += share;
+    }
   const course = new Map<ItemId, CourseItem>(
     items.map(({ id }) => [
       id,
-      { id, marks: 1 / items.length, difficulty: 0, prerequisites: [], dependents: [] },
+      { id, marks: counts.get(id)! / total, difficulty: 0, prerequisites: [], dependents: [] },
     ]),
   );
   for (const { from, to, anyOfGroup } of edges) {
@@ -122,7 +135,12 @@ export function practiceBeliefs(
  * stands in for one until the rolling-window objective of ADR-0046 is built.
  */
 export function pickPracticeItem(input: PracticePickInput): Candidate | undefined {
-  const course = practiceCourse(input.items, input.edges);
+  const course = practiceCourse(
+    input.items,
+    input.edges,
+    input.papers ?? [],
+    input.tunables.number("B11"),
+  );
   if (course.size === 0) return undefined;
   const beliefs = practiceBeliefs(course, input.history, input.tunables);
   const examDate =

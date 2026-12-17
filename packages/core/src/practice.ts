@@ -38,6 +38,7 @@ function nextItem(
   items: Sourced[],
   history: ReturnType<PracticeStore["history"]>,
   tunables: Tunables,
+  papers: Record<string, number>[],
 ) {
   const ids = new Set(items.map((i) => i.id));
   for (const turn of history) if (!ids.has(turn.itemId)) throw new PracticeConflict();
@@ -46,6 +47,7 @@ function nextItem(
     edges: data.map.edges.filter((e) => ids.has(e.from) && ids.has(e.to)),
     history,
     tunables,
+    papers,
     now: new Date(),
     ...(data.learner.examDate ? { examDate: new Date(data.learner.examDate) } : {}),
   });
@@ -103,6 +105,8 @@ export async function openPractice(
   defaults: Tunables,
   load: () => Promise<StudentData | null>,
   snapshot: string,
+  /** Tagged past papers' item shares, for exam weights (ADR-0059). */
+  papers: () => Promise<Record<string, number>[]> = async () => [],
 ) {
   const data = await load();
   if (!data || data.learner.studentId !== "dev") throw new PracticeConflict();
@@ -127,7 +131,7 @@ export async function openPractice(
       let current = store.pending();
       if (!current) {
         const history = store.history();
-        const target = nextItem(data, items, history, tunables);
+        const target = nextItem(data, items, history, tunables, await papers());
         if (!target) return { done: true as const };
         const { item, ability } = target;
         const { spec, difficulty } = await draft(llm, item);

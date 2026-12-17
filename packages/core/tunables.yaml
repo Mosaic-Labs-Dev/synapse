@@ -280,6 +280,14 @@ B20:
   min: 0
   value: 0.3
 
+B11:
+  name: Strength of the syllabus prior on exam weights, in papers' worth
+  description: κ in the Dirichlet-multinomial update of item marks from tagged past papers (ADR-0059). The default of one paper is team judgement; fitted by a rolling-origin backtest once there are 3 or more papers.
+  group: B
+  type: number
+  min: 0
+  value: 1
+
 C44:
   name: Window for no exam date, in days
   description: Recall is averaged over the next H days when the student gives no exam date (ADR-0046). Team judgement, unverified. Marked practice uses the end of the window as a stand-in exam date until the rolling-window objective is built (ADR-0142).

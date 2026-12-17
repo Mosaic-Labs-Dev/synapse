@@ -28,6 +28,11 @@ export interface Store {
   save(data: StudentData): Promise<void>;
   /** Removes everything we hold about the student (the deletion path, ADR-0007). */
   delete(studentId: string): Promise<void>;
+  /**
+   * Each tagged past paper's item shares (C36) saved with the course, if the
+   * store keeps extraction evidence. Used for exam weights (ADR-0059).
+   */
+  paperShares?(studentId: string): Promise<Record<string, number>[]>;
 }
 
 /** Loads the student's data, or starts them with an empty record. */

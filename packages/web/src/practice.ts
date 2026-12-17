@@ -19,6 +19,7 @@ export function mountPractice(
   database: () => DatabaseSync,
 ) {
   let busy = false;
+  const shares = async () => (await store.paperShares?.("dev")) ?? [];
   async function load() {
     const data = await store.load("dev");
     return data?.learner.studentId === "dev" ? data : null;
@@ -37,7 +38,7 @@ export function mountPractice(
       busy = true;
       try {
         if (action === "practice") {
-          const practice = await openPractice(database(), llm, tunables, load, snapshot);
+          const practice = await openPractice(database(), llm, tunables, load, snapshot, shares);
           const q = await practice.next();
           if ("done" in q) return c.json(q);
           const prompt = q.lesson
@@ -55,7 +56,7 @@ export function mountPractice(
           responseTimeMs < 0
         )
           return invalid();
-        const practice = await openPractice(database(), llm, tunables, load, snapshot);
+        const practice = await openPractice(database(), llm, tunables, load, snapshot, shares);
         const result = await practice.submit(token, answer, responseTimeMs);
         return c.json({
           ...result,
