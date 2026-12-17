@@ -176,7 +176,7 @@ export class AttemptStore {
     const id = uuidv7();
     const now = utcNow();
     // Name the rule column only for a part that has one, so a part without a rule
-    // writes the same row as before migration 0072.
+    // writes the same row as before migration 0073.
     const [column, value] =
       numerical === undefined ? ["", []] : [", numerical", [JSON.stringify(numerical)]];
     this.db
