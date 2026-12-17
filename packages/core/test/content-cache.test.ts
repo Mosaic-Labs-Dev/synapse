@@ -213,28 +213,60 @@ describe("ContentCache", () => {
     expect(cache.list(learner, key).map(({ id }) => id)).toEqual([easy]);
   });
 
-  it("returns its own entry when two prepare calls for one key overlap", async () => {
+  it("generates once when two prepare calls for one key overlap (#604)", async () => {
     const { cache, learner } = setup();
-    const release: Array<() => void> = [];
-    const generate = (difficulty: number) => () =>
-      new Promise<{ kind: "question"; spec: QuestionSpec; difficulty: number }>((resolve) => {
-        release.push(() => resolve({ kind: "question", spec: choice, difficulty }));
-      });
-    const first = cache.prepare(learner, key, generate(0));
-    const second = cache.prepare(learner, key, generate(1));
-    expect(release).toHaveLength(2);
-    release[0]!();
-    release[1]!();
+    let calls = 0;
+    let release = () => {};
+    const generate = () => {
+      calls++;
+      return new Promise<{ kind: "question"; spec: QuestionSpec; difficulty: number }>(
+        (resolve) => {
+          release = () => resolve({ kind: "question", spec: choice, difficulty: 0 });
+        },
+      );
+    };
+    const first = cache.prepare(learner, key, generate);
+    const second = cache.prepare(learner, { ...key, itemIds: ["b", "a"] }, generate);
+    release();
     const [a, b] = await Promise.all([first, second]);
-    expect(a.difficulty).toBe(0);
-    expect(b.difficulty).toBe(1);
+    expect(calls).toBe(1);
+    expect(b).toBe(a);
+    expect(cache.list(learner, key).map(({ id }) => id)).toEqual([a.id]);
+  });
+
+  it("generates again after an overlapping generation fails", async () => {
+    const { cache, learner } = setup();
+    let calls = 0;
+    const failing = () => {
+      calls++;
+      return Promise.reject(new Error("model down"));
+    };
+    const first = cache.prepare(learner, key, failing);
+    const second = cache.prepare(learner, key, failing);
+    await expect(first).rejects.toThrow("model down");
+    await expect(second).rejects.toThrow("model down");
+    expect(calls).toBe(1);
+    const entry = await cache.prepare(learner, key, async () => ({
+      kind: "question",
+      spec: choice,
+      difficulty: 0,
+    }));
+    expect(cache.list(learner, key).map(({ id }) => id)).toEqual([entry.id]);
+  });
+
+  it("does not share a generation between learners", async () => {
+    const { cache, learner, other } = setup();
+    let calls = 0;
+    const generate = async () => {
+      calls++;
+      return { kind: "question" as const, spec: choice, difficulty: 0 };
+    };
+    const [a, b] = await Promise.all([
+      cache.prepare(learner, key, generate),
+      cache.prepare(other, key, generate),
+    ]);
+    expect(calls).toBe(2);
     expect(a.id).not.toBe(b.id);
-    expect(
-      cache
-        .list(learner, key)
-        .map(({ id }) => id)
-        .sort(),
-    ).toEqual([a.id, b.id].sort());
   });
 
   it("leaves the answer key out of the display read", () => {

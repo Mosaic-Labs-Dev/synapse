@@ -159,6 +159,8 @@ function checkFits(key: z.output<typeof ContentKey>, content: CachedContent) {
 
 export class ContentCache {
   private readonly attempts: AttemptStore;
+  /** Generations under way in this process, by learner and key (#604). */
+  private readonly pending = new Map<string, Promise<CacheHit>>();
 
   constructor(private readonly db: DatabaseSync) {
     this.attempts = new AttemptStore(db);
@@ -228,12 +230,24 @@ export class ContentCache {
     keyInput: ContentKey,
     generate: () => Promise<CachedContent>,
   ): Promise<CacheHit> {
-    const hit = this.find(learnerId, keyInput);
-    if (hit) return hit;
-    const content = await generate();
-    // Return the entry just stored. An overlapping call for the same key may
-    // have stored an older one, which stays available to later calls.
-    return this.insert(learnerId, keyInput, content);
+    const key = ContentKey.parse(keyInput);
+    const [row] = this.findRows(learnerId, key);
+    if (row) return hit(row);
+    // An overlapping call for the same learner and key waits for the generation
+    // already under way instead of paying for a second one (#604). This covers
+    // one process only; another process sharing the file may still generate too.
+    const slot = JSON.stringify([learnerId, key]);
+    const running = this.pending.get(slot);
+    if (running) return running;
+    const generation = (async () => {
+      try {
+        return this.insert(learnerId, keyInput, await generate());
+      } finally {
+        this.pending.delete(slot);
+      }
+    })();
+    this.pending.set(slot, generation);
+    return generation;
   }
 
   /**
