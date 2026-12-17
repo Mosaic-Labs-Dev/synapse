@@ -85,16 +85,21 @@ async function run(batching: Batching | undefined, options: Options = {}) {
 const strip = (rows: Row[]) => rows.map(({ batching: _, batchStats: __, ...row }) => row);
 
 describe("batched selection (#469)", () => {
-  it("reproduces one-at-a-time results with batches of 1, refill at 0 and no latency", async () => {
-    for (const followStopRule of [false, true]) {
-      for (const breaks of ["fixed", "focus-model"] as const) {
-        const options = { policies: POLICIES, followStopRule, breaks };
-        const plain = await run(undefined, options);
-        const batched = await run(batch(1, 0, [0]), options);
-        expect(strip(batched)).toEqual(strip(plain));
-      }
-    }
-  });
+  // One test per setting, so each stays well inside the default timeout (#208).
+  it.each([
+    { followStopRule: false, breaks: "fixed" as const },
+    { followStopRule: true, breaks: "fixed" as const },
+    { followStopRule: false, breaks: "focus-model" as const },
+    { followStopRule: true, breaks: "focus-model" as const },
+  ])(
+    "reproduces one-at-a-time results with batches of 1, refill at 0 and no latency ($breaks breaks, stop rule $followStopRule)",
+    async (settings) => {
+      const options = { policies: POLICIES, ...settings };
+      const plain = await run(undefined, options);
+      const batched = await run(batch(1, 0, [0]), options);
+      expect(strip(batched)).toEqual(strip(plain));
+    },
+  );
 
   it("adds no batch fields to runs without batching", async () => {
     for (const row of await run(undefined)) {
