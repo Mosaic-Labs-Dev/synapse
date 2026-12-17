@@ -160,6 +160,7 @@ Read these in order to see how the design got to where it is.
 | [0124](0124-content-cache-key.md) | Key the content cache by items, format, origin and a generator digest | Proposed (pending human review) |
 | [0125](0125-mcp-llm-seam.md) | Split LLM steps into prompt and parse so the MCP app never awaits the model | Proposed (pending human review) |
 | [0126](0126-self-hosted-access-keys.md) | One private access key per student on a self-hosted server | Proposed (pending human review) |
+| [0128](0128-score-after-lesson.md) | Score the first answer after a lesson at the taught ability | Proposed (pending human review) |
 | [0131](0131-question-review.md) | Review generated questions before display and record rejected drafts | Proposed (pending human review) |
 
 ## Statuses

@@ -186,13 +186,22 @@ export class TutorLog {
    * Deletes everything held about the learner (ADR-0006, ADR-0069). The file is
    * then rebuilt and the write-ahead log emptied, so no deleted text remains in
    * free pages left by older versions or in the log (#252). Can't run inside a
-   * transaction. Deletion commits before cleanup. If VACUUM or the log
-   * checkpoint fails, release active readers and retry with the same ID.
+   * transaction. Deletion commits before cleanup, so a cleanup failure means the
+   * rows are gone but their text may remain in the file: the error says so
+   * (#601). If VACUUM or the log checkpoint fails, release active statements and
+   * readers, then retry with the same ID.
    */
   deleteLearner(learnerId: string): void {
     if (this.db.isTransaction) throw new Error("Cannot delete a learner inside a transaction");
     this.db.prepare("DELETE FROM learners WHERE id = ?").run(learnerId);
-    this.db.exec("VACUUM");
+    try {
+      this.db.exec("VACUUM");
+    } catch (cause) {
+      throw new Error(
+        "Learner deleted but the file was not cleaned, so deleted text may remain. Finish other statements and retry deletion.",
+        { cause },
+      );
+    }
     const checkpoint = this.db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
     if (checkpoint?.busy !== 0)
       throw new Error(

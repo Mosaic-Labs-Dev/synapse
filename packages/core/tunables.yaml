@@ -69,7 +69,7 @@ B6:
 
 B7:
   name: Target retention for scheduling
-  description: FSRS desired_retention. A placeholder; under the objective it should come from each item's mark weight and the exam date.
+  description: FSRS desired_retention, used only to set the FSRS due date after a review. The register sets no fixed target (ADR-0046); retention should come from each item's mark weight and the exam date. Until that is built, this interim value is the py-fsrs v6.3.4 default and is TBD (research in #284).
   group: B
   type: number
   min: 0

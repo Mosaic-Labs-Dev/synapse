@@ -17,6 +17,7 @@
       "default": "./dist/compatibility.js"
     },
     "./tunables.yaml": "./tunables.yaml",
+    "./model-prices.yaml": "./model-prices.yaml",
     "./expression": {
       "development": "./src/questions/expression.ts",
       "types": "./dist/questions/expression.d.ts",
@@ -26,6 +27,7 @@
   "files": [
     "dist",
     "tunables.yaml",
+    "model-prices.yaml",
     "migrations",
     "prompts"
   ],

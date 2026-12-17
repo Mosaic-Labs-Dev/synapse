@@ -115,3 +115,31 @@ it("reports a blocked checkpoint and clears the log on retry", () => {
     db.close();
   }
 });
+
+it("reports a failed clean-up after the rows are deleted, and cleans up on retry (#601)", () => {
+  const path = join(tempDir("vanilla-delete-"), "store.db");
+  const db = openDatabase(path);
+  try {
+    const log = new TutorLog(db);
+    const id = log.localLearner();
+    log.addNote(id, "VACUUM-MARKER");
+    // A statement still in progress on the same connection makes VACUUM fail.
+    const pending = db.prepare("SELECT 1 UNION ALL SELECT 2").iterate();
+    pending.next();
+    const error = (() => {
+      try {
+        log.deleteLearner(id);
+      } catch (e) {
+        return e as Error;
+      }
+    })();
+    expect(error?.message).toMatch(/deleted but the file was not cleaned/);
+    expect(error?.cause).toBeInstanceOf(Error);
+    pending.return?.();
+    expect(log.notes(id)).toHaveLength(0);
+    log.deleteLearner(id);
+    expect(occurrences(path, "VACUUM-MARKER")).toBe(0);
+  } finally {
+    db.close();
+  }
+});

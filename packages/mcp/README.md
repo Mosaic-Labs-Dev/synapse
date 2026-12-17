@@ -1,0 +1,63 @@
+# @vanilla/mcp
+
+The Vanilla MCP server and its MCP Apps widget. It is a thin adapter over [`@vanilla/core`](../core) ([ADR-0064](../../docs/decisions/0064-share-everything-thin-platform-adapters.md)) and runs on your own machine or your own server only ([ADR-0068](../../docs/decisions/0068-local-and-self-hosted-only-for-now.md)).
+
+## Install it in Claude Desktop or Claude Code
+
+You need [Node.js](https://nodejs.org/) 24 or later and a clone of this repository. From the root of the clone:
+
+```bash
+npm ci
+npm run mcp:install -- --client claude-desktop   # or --client claude-code
+```
+
+`mcp:install` builds the packages, then adds a server called `vanilla` that runs over stdio from this clone. Nothing is published, uploaded or hosted.
+
+### Claude Desktop
+
+The command adds the server to Claude Desktop's settings file and keeps every other setting and server in it. Quit and reopen Claude Desktop to load it.
+
+| System | Settings file |
+| --- | --- |
+| macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
+
+Paths from [Connect to local MCP servers](https://modelcontextprotocol.io/docs/develop/connect-local-servers). Claude Desktop is documented for macOS and Windows only; on Linux the command uses `~/.config/Claude/claude_desktop_config.json`, which is unverified. If your file is elsewhere, pass `--config <path>`.
+
+If a settings file already exists, the first one seen is kept next to it as `claude_desktop_config.json.bak`. Running the command again replaces the `vanilla` entry and leaves that backup alone. If the file isn't valid JSON, the command stops and changes nothing.
+
+### Claude Code
+
+The command runs `claude mcp add-json --scope user vanilla '<entry>'`, so the server is available in every project. Check it with `claude mcp list`. If the `claude` command isn't installed, it prints the equivalent command to run yourself, in the documented [`claude mcp add`](https://code.claude.com/docs/en/mcp) form:
+
+```bash
+claude mcp add --scope user --env VANILLA_DATA_DIR=<clone>/.data --transport stdio vanilla -- <node> <clone>/packages/mcp/dist/main.js --stdio
+```
+
+### Options
+
+| Option | What it does |
+| --- | --- |
+| `--client claude-desktop\|claude-code` | Which client to add the server to (required) |
+| `--name <name>` | Server name in the client (default `vanilla`) |
+| `--data-dir <path>` | Where the server keeps the student's data (default `.data` at the root of the clone, the same as `npm run dev:mcp`) |
+| `--config <path>` | Claude Desktop settings file, if it isn't in the usual place |
+| `--dry-run` | Print the change and make none |
+
+The entry uses absolute paths to `node` and to the built server, because a desktop client starts it from an unknown folder without your shell's `PATH`. If you move the clone or change Node versions, run the command again.
+
+## Run it by hand
+
+```bash
+npm run dev:mcp -- --stdio  # stdio, for a local desktop client
+npm run dev:mcp             # HTTP at http://localhost:3001/mcp, needs an access key per student
+```
+
+See the [root README](../../README.md#run-the-mcp-server) for the HTTP settings and access keys.
+
+## Code
+
+- `src/main.ts`: starts the server over stdio or HTTP.
+- `src/install.ts`: the server entry, the Claude Desktop settings path and merge, and the `claude` arguments.
+- `src/install-run.ts`: one install, with the machine (home folder, platform, `claude`) passed in so tests use temp folders.
+- `src/install-main.ts`: the `mcp:install` command line.
