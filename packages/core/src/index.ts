@@ -16,7 +16,16 @@ export { initialCourse } from "./store/initial-course.js";
 export * from "./tunables/spec.js";
 export * from "./tunables/tunables.js";
 
-export type { LlmClient, LlmMessage, LlmRequest, LlmResponse, LlmUsage } from "./llm/llm.js";
+export type {
+  LlmClient,
+  LlmImage,
+  LlmImageMediaType,
+  LlmMessage,
+  LlmRequest,
+  LlmResponse,
+  LlmUsage,
+} from "./llm/llm.js";
+export { LLM_IMAGE_MEDIA_TYPES, UnsupportedInputError } from "./llm/llm.js";
 export { FakeLlm } from "./llm/fake-llm.js";
 export { generateShortAnswer, SHORT_ANSWER_PROMPTS } from "./questions/short-answer.js";
 export { PromptRef, PromptRefs, type Prompt } from "./prompts/prompts.js";
@@ -47,6 +56,7 @@ export {
 export { LessonReviews, type StoredLessonReview } from "./db/lesson-reviews.js";
 export { completeJson, extractJson, LlmOutputError } from "./llm/json.js";
 export { markFreeText } from "./marking/free-text.js";
+export { markPhoto, type PhotoMarkingOutcome } from "./marking/photo.js";
 
 export { NotImplementedError } from "./not-implemented.js";
 export type { UploadedDocument } from "./extraction/document.js";
