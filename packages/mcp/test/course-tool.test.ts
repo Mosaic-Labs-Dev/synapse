@@ -77,9 +77,28 @@ it("builds a course from a folder in chat, then studies it", async () => {
     for (const { id, request } of result.structuredContent.pending)
       replies.push({ id, text: (await fixture.llm.complete(request)).text });
   }
-  expect(result.content[0].text).toContain("The course is built");
+  expect(result.content[0].text).toContain("is built");
   const brief = await call(handler, "study_next", {});
   expect(brief.structuredContent).toMatchObject({ done: false });
   const again = await call(handler, "build_course", { folder });
-  expect(again.content[0].text).toContain("already exists");
+  expect(again.content[0].text).toContain("already saved");
+
+  // A second course under its own name. The same files make the same
+  // requests, so the stored replies build it in one pass.
+  const second = await call(handler, "build_course", { course: "paper-2", folder });
+  expect(second.content[0].text).toContain("The course paper-2 is built");
+  expect((await call(handler, "list_courses", {})).structuredContent).toEqual({
+    courses: ["dev", "paper-2"],
+  });
+  const unnamed = await call(handler, "study_next", {});
+  expect(unnamed.isError).toBe(true);
+  expect(unnamed.content[0].text).toContain("dev, paper-2");
+  expect(await call(handler, "study_next", { course: "paper-2" })).toMatchObject({
+    structuredContent: { done: false },
+  });
+  await call(handler, "set_exam_date", { course: "paper-2", date: "2027-06-01" });
+  const progress = async (course: string) =>
+    (await call(handler, "study_progress", { course })).structuredContent;
+  expect(await progress("paper-2")).toMatchObject({ examDate: "2027-06-01", answered: 0 });
+  expect(await progress("dev")).toMatchObject({ examDate: null, answered: 0 });
 });

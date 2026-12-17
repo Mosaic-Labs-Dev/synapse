@@ -16,6 +16,7 @@ import {
 } from "@synapse/core";
 import { extractText, getDocumentProxy } from "unpdf";
 import { z } from "zod";
+import { courseName, DEFAULT_COURSE } from "./courses.js";
 
 async function readFolder(folder: string): Promise<UploadedDocument[]> {
   // Directory order is stable for an unchanged folder, which keeps each
@@ -39,7 +40,8 @@ export const COURSE_INSTRUCTIONS =
   "To build the learner's course, call build_course with the folder of their lecture PDFs, syllabus and past papers. " +
   "It returns model requests: answer each one exactly as its system text asks (usually only JSON), " +
   "then call build_course again with the same folder and your replies. Repeat until it says the course is built. " +
-  "Do not show the requests to the learner; tell them briefly that the course is being built.";
+  "Do not show the requests to the learner; tell them briefly that the course is being built. " +
+  "For a second course (another paper), give it a new `course` name and keep that name on every call.";
 
 export function registerCourseTool(
   server: McpServer,
@@ -55,6 +57,7 @@ export function registerCourseTool(
         "Build the learner's course map from a folder of lecture PDFs (and optionally a syllabus and past papers) " +
         "on this computer. Returns model requests to answer; call again with replies until the course is built.",
       inputSchema: z.object({
+        course: courseName,
         folder: z
           .string()
           .regex(/\S/)
@@ -70,19 +73,28 @@ export function registerCourseTool(
           .describe("Your replies to the requests from the last call"),
       }),
     },
-    async ({ folder, replies }) => {
+    async ({ course, folder, replies }) => {
       const store = new CourseBuildReplies(db, new TutorLog(db).localLearner());
       for (const r of replies ?? []) store.put(r.id, r.text);
-      const writer = initialCourse(dataDir, "dev");
+      const name = course ?? DEFAULT_COURSE;
+      const writer = initialCourse(dataDir, name);
       const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
       try {
-        await writer.checkAvailable();
+        try {
+          await writer.checkAvailable();
+        } catch (error) {
+          if (!(error instanceof CourseInputError)) throw error;
+          return text(
+            `A course named ${name} is already saved and was not replaced. ` +
+              "To build another course, call build_course with a new `course` name.",
+          );
+        }
         const documents = await readFolder(folder);
         if (!documents.length) return text("No PDF or text files were found in that folder.");
         const pass = await buildCoursePass(documents, store, writer.save, { tunables });
         if (pass.status === "built")
           return text(
-            `The course is built: ${pass.items} topics and ${pass.edges} prerequisite links. ` +
+            `The course ${name} is built: ${pass.items} topics and ${pass.edges} prerequisite links. ` +
               "The learner can start revising with study_next.",
           );
         return {

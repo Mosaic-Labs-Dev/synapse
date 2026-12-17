@@ -33,6 +33,8 @@ export interface Store {
    * store keeps extraction evidence. Used for exam weights (ADR-0059).
    */
   paperShares?(studentId: string): Promise<Record<string, number>[]>;
+  /** The IDs of every saved record, sorted, if the store can list them. */
+  list?(): Promise<string[]>;
 }
 
 /** Loads the student's data, or starts them with an empty record. */
