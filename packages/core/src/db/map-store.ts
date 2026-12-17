@@ -4,6 +4,7 @@ import { itemSharesFrom, type PaperResult, type PartTags } from "../extraction/p
 import { CourseMap } from "../map/types.js";
 import { checkedMapData, type MapData } from "./map-data.js";
 import { utcNow } from "./ids.js";
+import { SourcePages } from "./source-pages.js";
 import { writeMap } from "./write-map.js";
 
 /** The student's choice for a past paper (ADR-0044). */
@@ -31,7 +32,7 @@ export type StoredPaper = {
 };
 
 // Earlier stage-by-stage callers supplied MapData without a coverage check.
-type MapPublication = MapData & Partial<Pick<ExtractedCourse, "uncoveredSections">>;
+type MapPublication = MapData & Partial<Pick<ExtractedCourse, "uncoveredSections" | "sourcePages">>;
 type UncoveredSection = ExtractedCourse["uncoveredSections"][number];
 
 /** Refusal of a course whose extraction reported lecture sections without items
@@ -85,7 +86,13 @@ export class MapStore {
     }
     const data = checkedMapData(course);
     checkPublication(data.map, "uncoveredSections" in course);
-    this.transaction(() => writeMap(this.db, this.learnerId, data));
+    const pages = course.sourcePages ?? [];
+    this.transaction(() => {
+      writeMap(this.db, this.learnerId, data);
+      // Page text for the lesson review (#707), in the same savepoint as the map.
+      const store = new SourcePages(this.db);
+      for (const file of pages) store.write(this.learnerId, file);
+    });
   };
 
   /** Selector reads do not load paper text or extraction diagnostics. */

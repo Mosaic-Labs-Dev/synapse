@@ -6,6 +6,7 @@ import { CourseMap } from "../map/types.js";
 import { loadTunables, type Tunables } from "../tunables/tunables.js";
 import { checkpointKey, tunablesFingerprint, type CheckpointStore } from "./checkpoints.js";
 import { classifyDocument, DocumentKind, findGaps, type Gap } from "./classify.js";
+import type { SourceFilePages } from "../db/source-pages.js";
 import type { UploadedDocument } from "./document.js";
 import { inferSyllabus } from "./emergent-syllabus.js";
 import { extractLectureItems } from "./lecture-items.js";
@@ -38,6 +39,8 @@ export interface ExtractedCourse {
   merges: MergeRecord[];
   linkLog: string[];
   papers: PaperResult[];
+  /** Each uploaded file's page text, so the lesson review can cite it later (#707). */
+  sourcePages: SourceFilePages[];
 }
 
 export type ExtractionStep =
@@ -280,6 +283,7 @@ export async function extractMap(
     merges: merged.merges,
     linkLog: log,
     papers,
+    sourcePages: documents.map((d) => ({ fileName: d.name, pages: d.pages })),
   });
   return map;
 }

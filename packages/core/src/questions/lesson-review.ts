@@ -4,6 +4,7 @@
 // student's first exposure, so an error in it is taught directly.
 import { z } from "zod";
 import type { LessonReviews } from "../db/lesson-reviews.js";
+import type { SourcePages } from "../db/source-pages.js";
 import { completeJson, extractWholeJson, LlmOutputError } from "../llm/json.js";
 import type { LlmClient, LlmRequest } from "../llm/llm.js";
 import { CourseMap, SourcePointer } from "../map/types.js";
@@ -126,7 +127,8 @@ export type CheckedLesson =
 /**
  * Draft a text lesson and review it. A lesson the reviewer finds unsupported
  * is dropped. Both verdicts are recorded before returning. Pass the cited
- * pages' text when it is available locally (#597).
+ * pages' text when it is available locally (#597), or the learner's stored
+ * page text to read the item's cited pages from (#707).
  */
 export async function generateCheckedTextLesson(
   llm: LlmClient,
@@ -134,10 +136,14 @@ export async function generateCheckedTextLesson(
   itemId: string,
   reviews: LessonReviews,
   learnerId: string,
-  options: LessonReviewOptions = {},
+  options: LessonReviewOptions & { sourcePages?: SourcePages } = {},
 ): Promise<CheckedLesson> {
   const lesson = await generateTextLesson(llm, map, itemId);
-  const review = await reviewTextLesson(llm, map, lesson, options);
+  const source = map.items.find((i) => i.id === itemId)?.source;
+  const pages =
+    options.pages ??
+    (source && options.sourcePages?.cited(learnerId, source.fileName, source.pages));
+  const review = await reviewTextLesson(llm, map, lesson, pages ? { pages } : {});
   reviews.record(learnerId, itemId, review);
   return review.verdict === "supported"
     ? { status: "ready", lesson, review }
