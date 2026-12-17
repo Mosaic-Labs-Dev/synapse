@@ -28,6 +28,7 @@ const deps: Deps = {
   tunables: await loadTunables(),
   tutorLog: new TutorLog(db),
   db,
+  dataDir,
 };
 
 if (process.argv.includes("--stdio")) {
