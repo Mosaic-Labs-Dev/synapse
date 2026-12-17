@@ -33,6 +33,20 @@ export {
   type ShortAnswerOptions,
 } from "./questions/short-answer.js";
 export {
+  checkIsomorph,
+  generateIsomorph,
+  isomorphSource,
+  ISOMORPH_PROMPTS,
+  mayShowOriginal,
+  prepareIsomorph,
+  type IsomorphCheck,
+  type IsomorphChecks,
+  type IsomorphDraft,
+  type IsomorphSource,
+  type IsomorphVerdict,
+  type IsomorphWithheldReason,
+} from "./questions/isomorph.js";
+export {
   mayUseAsStyleExamples,
   pickStyleExamples,
   styleExampleCount,
