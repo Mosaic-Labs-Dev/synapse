@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  ALL_FORMATS,
   DEFAULT_OPTIONS,
+  LESSON_FORMATS,
+  MARKED_PRACTICE_FORMATS,
+  PRACTICE_FORMATS,
   chanceCorrect,
   hopsFrom,
   loadTunables,
@@ -194,5 +198,76 @@ describe("first answer after a lesson (#228)", () => {
     const lessons = scoreCandidates(c).filter((s) => s.lessonFormat);
     expect(lessons.length).toBeGreaterThan(0);
     for (const lesson of lessons) expect(lesson.chanceRightNow).toBeGreaterThan(before);
+  });
+});
+
+describe("item and format pairs (#171)", () => {
+  const untaught: ItemBelief = { ability: { mean: 0, uncertainty: 1.5 }, taught: false };
+
+  it("scores one candidate per item and format by default", async () => {
+    const c = await ctx([item("new"), item("old")], { new: untaught, old: taught() });
+    const scored = scoreCandidates(c);
+    const lessons = scored.filter((s) => s.itemId === "new").map((s) => s.lessonFormat);
+    const questions = scored.filter((s) => s.itemId === "old").map((s) => s.questionFormat);
+    expect(lessons.sort()).toEqual([...LESSON_FORMATS].sort());
+    expect(questions.sort()).toEqual([...PRACTICE_FORMATS].sort());
+    expect(scoreCandidates({ ...c, formats: ALL_FORMATS })).toEqual(scored);
+  });
+
+  it("offers only the formats the front end can present", async () => {
+    const c = await ctx([item("new"), item("old")], { new: untaught, old: taught() });
+    const scored = scoreCandidates({ ...c, formats: MARKED_PRACTICE_FORMATS });
+    expect(scored.map((s) => [s.itemId, s.lessonFormat, s.questionFormat])).toEqual(
+      expect.arrayContaining([
+        ["new", "text", "worded"],
+        ["old", undefined, "worded"],
+      ]),
+    );
+    expect(scored).toHaveLength(2);
+  });
+
+  it("scores each pair on its own, so a restriction keeps the same pair scores", async () => {
+    const c = await ctx([item("new"), item("old")], { new: untaught, old: taught() });
+    const all = scoreCandidates(c);
+    const some = scoreCandidates({
+      ...c,
+      formats: { questions: ["multiple-choice", "card"], lessons: ["worked-example"] },
+    });
+    for (const pair of some) {
+      const same = all.find(
+        (s) =>
+          s.itemId === pair.itemId &&
+          s.questionFormat === pair.questionFormat &&
+          s.lessonFormat === pair.lessonFormat,
+      );
+      expect(same).toEqual(pair);
+    }
+    expect(some.map((s) => s.lessonFormat ?? s.questionFormat).sort()).toEqual(
+      ["card", "multiple-choice", "worked-example"].sort(),
+    );
+  });
+
+  it("picks the item whose best offered pair scores highest", async () => {
+    const c = await ctx([item("new"), item("old")], { new: untaught, old: taught() });
+    const formats = {
+      questions: ["open-ended", "drawing"],
+      lessons: ["faded-worked-example"],
+    } as const;
+    const best = scoreCandidates({ ...c, formats })[0]!;
+    expect(pickNext({ ...c, formats })).toEqual(best);
+    const expected = scoreCandidates(c)
+      .filter((s) =>
+        s.lessonFormat
+          ? s.lessonFormat === "faded-worked-example"
+          : formats.questions.some((q) => q === s.questionFormat),
+      )
+      .sort((a, b) => b.score - a.score)[0];
+    expect(best).toEqual(expected);
+  });
+
+  it("leaves untaught items out when no lesson format can be shown", async () => {
+    const c = await ctx([item("new"), item("old")], { new: untaught, old: taught() });
+    const scored = scoreCandidates({ ...c, formats: { questions: ["worded"], lessons: [] } });
+    expect(scored.map((s) => s.itemId)).toEqual(["old"]);
   });
 });
