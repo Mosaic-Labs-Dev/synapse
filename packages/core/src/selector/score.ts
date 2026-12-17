@@ -31,7 +31,26 @@ export const LESSON_FORMATS = [
 ] as const;
 export type LessonFormat = (typeof LESSON_FORMATS)[number];
 
-/** The question format asked right after a lesson. */
+/**
+ * The formats a front end can present. The selector scores only these
+ * (item, format) pairs, so the pick is one the app can actually give and an
+ * item's score is not raised by a format it cannot show (#171).
+ */
+export interface FormatChoice {
+  questions: readonly PracticeFormat[];
+  lessons: readonly LessonFormat[];
+}
+
+/** Every format of ADR-0066. The simulator and the default use these. */
+export const ALL_FORMATS: FormatChoice = { questions: PRACTICE_FORMATS, lessons: LESSON_FORMATS };
+
+/**
+ * What marked practice presents today (ADR-0142): a short-answer question,
+ * opened on an item's first turn by a text lesson from its passage.
+ */
+export const MARKED_PRACTICE_FORMATS: FormatChoice = { questions: ["worded"], lessons: ["text"] };
+
+/** The question format asked right after a lesson (ADR-0065). */
 const PRACTICE_AFTER_LESSON: PracticeFormat = "worded";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -139,6 +158,8 @@ export interface PickContext {
   options: SelectorOptions;
   /** Uniform random numbers in [0, 1), for sampling. Seeded in the simulator. */
   random: () => number;
+  /** Formats the front end can present. Defaults to every format (ALL_FORMATS). */
+  formats?: FormatChoice;
   /**
    * Debug record of each pick, for playtesting and bug reports (#174). Off
    * unless set. Write it to local storage or the console only (ADR-0068).
@@ -177,8 +198,11 @@ export interface Candidate {
 }
 
 /**
- * Scores every allowed (item, format) pair and returns them best first.
- * Items whose prerequisites are very unlikely to be known are skipped (C39).
+ * Scores every allowed (item, format) pair and returns them best first, so the
+ * item and its format are chosen together (ADR-0058, ADR-0065, ADR-0066). An
+ * untaught item pairs with each lesson format in `ctx.formats`, followed by a
+ * worded question; a taught item pairs with each question format. Items whose
+ * prerequisites are very unlikely to be known are skipped (C39).
  */
 export function scoreCandidates(ctx: PickContext): Candidate[] {
   const view = new PickView(ctx);
@@ -225,11 +249,12 @@ class PickView {
     const recallNow = belief.memory ? s.fsrs.recallAt(belief.memory, ctx.now) : 1;
     const chanceRight = abilityChance * recallNow * ctx.focus.accuracy;
 
+    const formats = ctx.formats ?? ALL_FORMATS;
     const out: Candidate[] = [];
     // Untaught items are always taught first; the ADR-0065 ablation only
     // removes the costs, not the lesson.
     if (!belief.taught) {
-      for (const lesson of LESSON_FORMATS) {
+      for (const lesson of formats.lessons) {
         const gain = this.lessonGain(lesson, abilityChance);
         // The question is asked after the lesson, so its chance uses the taught ability (#228).
         const rightAfterLesson =
@@ -237,7 +262,7 @@ class PickView {
         out.push(this.candidate(item, PRACTICE_AFTER_LESSON, lesson, gain, rightAfterLesson));
       }
     } else {
-      for (const format of PRACTICE_FORMATS) {
+      for (const format of formats.questions) {
         const gain = belief.memory ? 0 : this.questionGain(format, abilityChance);
         const right = belief.memory
           ? chanceRight
