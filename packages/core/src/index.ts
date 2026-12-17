@@ -64,6 +64,7 @@ export { ExtractionCheckpoints } from "./db/extraction-checkpoints.js";
 export type { MapData } from "./db/map-data.js";
 export { TutorLog, type LoggedAnswer, type LoggedNote } from "./db/tutor-log.js";
 export * from "./db/attempt-store.js";
+export * from "./db/access-keys.js";
 export * from "./db/content-cache.js";
 export * from "./model/tested-share.js";
 export {

@@ -8,6 +8,7 @@
   "scripts": {
     "build": "tsc -b",
     "dev": "tsx --conditions=development --env-file-if-exists=../../.env src/main.ts",
+    "add-student": "tsx --conditions=development --env-file-if-exists=../../.env src/add-student.ts",
     "start": "node dist/main.js"
   },
   "dependencies": {
