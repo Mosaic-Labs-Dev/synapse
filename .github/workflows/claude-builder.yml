@@ -1,41 +1,53 @@
-# Runs a Claude builder on an issue when a maintainer comments "@claude" on it.
-# The builder follows AGENTS.md, works on a branch from dev and pushes it;
+# Runs a Claude builder when a maintainer creates a branch named build/<issue>-<name>.
+# The builder reads the issue, follows AGENTS.md, commits to that branch and pushes;
 # a maintainer opens and merges the pull request. Uses the ANTHROPIC_API_KEY secret.
+# Push-triggered (not issue_comment) so it runs from dev without being on main.
 name: Claude builder
 on:
-  issue_comment:
-    types: [created]
+  push:
+    branches: ["build/**"]
 permissions:
   contents: write
-  issues: write
-  pull-requests: write
+  issues: read
+  pull-requests: read
   id-token: write
 concurrency:
-  group: claude-builder-${{ github.event.issue.number }}
+  group: claude-builder-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   build:
-    if: >-
-      contains(github.event.comment.body, '@claude') &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    # Only when the branch is first created, so the builder's own pushes don't re-run it.
+    if: github.event.created
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: dev
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - id: issue
+        run: echo "number=$(echo '${{ github.ref_name }}' | sed -E 's#^build/([0-9]+).*#\1#')" >> "$GITHUB_OUTPUT"
       - uses: anthropics/claude-code-action@v1
+        env:
+          GH_TOKEN: ${{ github.token }}
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          base_branch: dev
+          prompt: |
+            Build issue #${{ steps.issue.outputs.number }} of ${{ github.repository }}.
+            Read it with `gh issue view ${{ steps.issue.outputs.number }} --comments`, then read AGENTS.md,
+            docs/agents/issue-loop.md and every ADR and docs/parameters.md row the issue touches.
+            You are on branch ${{ github.ref_name }}, cut from dev. Build the issue with tests,
+            run `npm run check` until it passes, commit with Conventional Commits and
+            `git push origin HEAD:${{ github.ref_name }}`. Do not open or merge pull requests.
+            Never invent values: read them from tunables.yaml with a docs/parameters.md row marked TBD.
+            New migrations take the next number above the highest in packages/core/migrations/.
+            If the issue can't be built, push what you have and explain why in your final message.
+            End with a short report: what changed, checks result, open questions.
           claude_args: |
             --model claude-opus-5-5
-            --max-turns 200
-            --allowedTools "Bash(npm run check),Bash(npm test:*),Bash(npm run lint),Bash(npm run typecheck),Bash(npm run build),Bash(npm run format),Bash(npx vitest:*),Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git fetch:*),Bash(git merge origin/dev)"
-            --append-system-prompt "You are a builder for this repository. Follow AGENTS.md and docs/agents/issue-loop.md, but do not merge anything and do not open pull requests: build on the branch you are given (from dev), run npm run check until it passes, commit with Conventional Commits, push, and finish with a comment in the AGENTS.md report format. Never invent values: use tunables.yaml with a docs/parameters.md row marked TBD and say which research-needed issue should track it."
+            --max-turns 250
+            --allowedTools "Bash(npm run check),Bash(npm test:*),Bash(npm run lint),Bash(npm run typecheck),Bash(npm run build),Bash(npm run format),Bash(npx vitest:*),Bash(npx tsc:*),Bash(gh issue view:*),Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(git fetch:*),Bash(git merge origin/dev)"
