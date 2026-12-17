@@ -17,11 +17,13 @@ import { createServer, type Deps } from "./server.js";
 const dataDir = process.env.SYNAPSE_DATA_DIR || ".data";
 mkdirSync(dataDir, { recursive: true });
 
+// One SQLite file for questions, answers, notes and study history (ADR-0069).
+const db = openDatabase(process.env.SYNAPSE_DB_PATH || join(dataDir, "synapse.db"));
 const deps: Deps = {
   store: new JsonFileStore(dataDir),
   tunables: await loadTunables(),
-  // One SQLite file for questions, answers and notes (ADR-0069).
-  tutorLog: new TutorLog(openDatabase(process.env.SYNAPSE_DB_PATH || join(dataDir, "synapse.db"))),
+  tutorLog: new TutorLog(db),
+  db,
 };
 
 if (process.argv.includes("--stdio")) {

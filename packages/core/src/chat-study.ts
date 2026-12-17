@@ -1,0 +1,160 @@
+// The study loop for chat hosts, where the server cannot call the model
+// (ADR-0125, ADR-0143). The chat model writes and marks each question; core
+// stores the attempt, updates the beliefs and picks the next item.
+
+import type { DatabaseSync } from "node:sqlite";
+import { PracticeConflict, PracticeStore } from "./db/practice-store.js";
+import { TutorLog } from "./db/tutor-log.js";
+import type { Item } from "./map/types.js";
+import { containsMarkingField } from "./queue/visible.js";
+import { pickPracticeItem } from "./selector/practice-pick.js";
+import { practiceSnapshot } from "./practice.js";
+import type { StudentData } from "./store/store.js";
+import type { Tunables } from "./tunables/tunables.js";
+
+type Sourced = Item & Required<Pick<Item, "source" | "sourceQuote">>;
+function sourced(item: Item): item is Sourced {
+  return Boolean(
+    item.label.trim() &&
+    item.source?.fileName.trim() &&
+    item.source.pages.length &&
+    item.sourceQuote?.trim() &&
+    !containsMarkingField(item.sourceQuote) &&
+    !containsMarkingField(item.label),
+  );
+}
+
+/** The chat model's mark for the answer to the last brief. */
+export interface ChatMark {
+  /** The question as the learner saw it. */
+  question: string;
+  /** The learner's answer, as they gave it. */
+  answer: string;
+  /** Share of the marks earned, 0 to 1. */
+  score: number;
+  /** The chat model's confidence in its mark, 0 to 1. */
+  markingConfidence: number;
+  feedback: string;
+}
+
+/** What happened to the last brief, if anything. */
+export type ChatOutcome = { marked: ChatMark } | { skipped: true };
+
+/** What the chat model needs to write the next question. */
+export type ChatBrief =
+  | { done: true }
+  | {
+      done: false;
+      topic: string;
+      subtopic?: string;
+      sourceQuote: string;
+      fileName: string;
+      pages: number[];
+    };
+
+/**
+ * Opens the chat study loop for the local learner. The course comes from
+ * `load`; attempts go to SQLite through the practice store (ADR-0133), so the
+ * web app and chat share one history.
+ */
+export async function openChatStudy(
+  db: DatabaseSync,
+  tunables: Tunables,
+  load: () => Promise<StudentData | null>,
+) {
+  async function course() {
+    const data = await load();
+    if (!data) return undefined;
+    const items = data.map.items.filter(sourced);
+    if (new Set(items.map((i) => i.id)).size !== items.length) throw new PracticeConflict();
+    const log = new TutorLog(db);
+    const learner = log.localLearner();
+    const store = new PracticeStore(db, learner, practiceSnapshot(data));
+    return {
+      data,
+      items,
+      log,
+      learner,
+      store,
+      tunables: tunables.forStudent(data.learner.tunableOverrides),
+    };
+  }
+
+  return {
+    /**
+     * Saves the mark for the pending brief, or records that it was skipped,
+     * then returns the next brief. With no outcome, a pending brief is
+     * returned again.
+     */
+    async next(outcome?: ChatOutcome, now = new Date()): Promise<ChatBrief | { noCourse: true }> {
+      const c = await course();
+      if (!c) return { noCourse: true };
+      let pending = c.store.pending();
+      let skippedItem: string | undefined;
+      if (outcome && "skipped" in outcome) {
+        if (!pending) throw new PracticeConflict("No question is waiting to be skipped");
+        skippedItem = pending.spec.itemIds[0]!;
+        c.store.skip(pending.token);
+        c.log.addNote(c.learner, "Skipped a question in chat.", skippedItem);
+        pending = undefined;
+      } else if (outcome) {
+        const mark = outcome.marked;
+        if (!pending) throw new PracticeConflict("No question is waiting for an answer");
+        if (!mark.answer.trim() || !mark.question.trim()) throw new PracticeConflict();
+        const publishedAt = c.store.publishedAt(pending.token)!;
+        const elapsed = Math.max(0, now.getTime() - publishedAt.getTime());
+        const itemId = pending.spec.itemIds[0]!;
+        c.store.save(pending.token, mark.answer, elapsed, {
+          parts: [
+            {
+              itemId,
+              score: mark.score,
+              markingConfidence: mark.markingConfidence,
+              feedback: mark.feedback.trim() || "Marked in chat.",
+            },
+          ],
+        });
+        // Keep the wording the learner saw beside the brief it came from.
+        c.log.addAnswer(c.learner, mark.question, mark.answer, "free-text");
+        pending = undefined;
+      }
+      if (!pending) {
+        const history = c.store.history();
+        const pick = pickPracticeItem({
+          items: c.items,
+          edges: c.data.map.edges,
+          history,
+          tunables: c.tunables,
+          now,
+          ...(c.data.learner.examDate ? { examDate: new Date(c.data.learner.examDate) } : {}),
+          ...(skippedItem ? { exclude: skippedItem } : {}),
+        });
+        if (!pick) return { done: true };
+        const item = c.items.find((i) => i.id === pick.itemId)!;
+        // The brief is the stored question: the chat model words it. Difficulty
+        // starts at the reference of ADR-0142.
+        pending = c.store.publish(
+          {
+            version: 1,
+            format: "free-text",
+            answerType: "text",
+            prompt: `Write one question on: ${item.label}`,
+            itemIds: [item.id],
+            rubric: [{ itemId: item.id, marks: 1, criteria: item.sourceQuote }],
+          },
+          0,
+          history.length,
+        );
+      }
+      const item = c.items.find((i) => i.id === pending!.spec.itemIds[0])!;
+      return {
+        done: false,
+        topic: item.label,
+        ...(item.subtopic ? { subtopic: item.subtopic } : {}),
+        sourceQuote: item.sourceQuote,
+        fileName: item.source.fileName,
+        pages: item.source.pages,
+      };
+    },
+  };
+}
