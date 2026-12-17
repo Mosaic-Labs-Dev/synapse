@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 
+declare const document: {
+  body: { innerHTML: string; textContent: string };
+  querySelector(selector: string): { textContent: string } | null;
+};
+
 const app = vi.hoisted(() => ({
   connect: vi.fn().mockResolvedValue(undefined),
   callServerTool: vi.fn(),

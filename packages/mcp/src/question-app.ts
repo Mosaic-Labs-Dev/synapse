@@ -1,9 +1,20 @@
-/// <reference lib="dom" />
 import { App } from "@modelcontextprotocol/ext-apps/app-with-deps";
 import { questionHtml, questionProgress, stateHtml } from "@synapse/ui";
 
+// Keep browser globals local so DOM fetch types do not replace Node’s in server tests.
+declare const document: {
+  querySelector(selector: "main"): {
+    innerHTML: string;
+    textContent: string;
+    firstElementChild: {
+      isConnected: boolean;
+      querySelector(selector: "footer"): { textContent: string };
+    };
+  };
+};
+
 const app = new App({ name: "Synapse", version: "0.0.0" });
-const root = document.querySelector("main")!;
+const root = document.querySelector("main");
 const failure = stateHtml({ kind: "error", reason: "connection" });
 let markedQuestion: string | undefined;
 
@@ -30,7 +41,7 @@ app.ontoolresult = async ({ structuredContent, isError }) => {
   }
   const view = { topic, markedQuestion, instruction: "Read the question and reply in chat." };
   root.innerHTML = questionHtml(view);
-  const section = root.firstElementChild!;
+  const section = root.firstElementChild;
   try {
     const result = await app.callServerTool({ name: "study_progress", arguments: {} });
     const progress = result.structuredContent;
@@ -39,7 +50,7 @@ app.ontoolresult = async ({ structuredContent, isError }) => {
         ? progress.answered
         : undefined;
     if (!result.isError && typeof answered === "number" && section.isConnected) {
-      section.querySelector("footer")!.textContent = questionProgress(answered);
+      section.querySelector("footer").textContent = questionProgress(answered);
     }
   } catch {
     // Hosts can decline tool calls. The question remains usable in chat.
