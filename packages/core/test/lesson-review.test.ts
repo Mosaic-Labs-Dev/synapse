@@ -76,6 +76,55 @@ describe("prepareLessonReview", () => {
   });
 });
 
+describe("cited pages (#597)", () => {
+  const cited = { ...item, source: { fileName: "geometry.pdf", pages: [3, 4] } };
+  const citedMap: CourseMap = { ...map, items: [cited] };
+  const page4 = { page: 4, text: "A square has four sides of equal length." };
+  const page3 = { page: 3, text: "The perimeter of a square is four times its side." };
+
+  it("sends the cited pages the caller has, in page order", () => {
+    const { request } = prepareLessonReview(citedMap, lesson, { pages: [page4, page3] });
+    const input = JSON.parse(request.messages[0]!.content);
+    expect(input.item.sourcePages).toStrictEqual([page3, page4]);
+    expect(input.item.source).toStrictEqual(cited.source);
+    expect(request.system).toContain("sourcePages");
+  });
+
+  it("sends only the pages it was given and leaves the field out when there are none", () => {
+    const some = prepareLessonReview(citedMap, lesson, { pages: [page4] }).request;
+    expect(JSON.parse(some.messages[0]!.content).item.sourcePages).toStrictEqual([page4]);
+    const none = prepareLessonReview(citedMap, lesson, { pages: [] }).request;
+    expect(JSON.parse(none.messages[0]!.content).item).not.toHaveProperty("sourcePages");
+  });
+
+  it.each([
+    { name: "an uncited page", pages: [{ page: 5, text: "Other topic." }] },
+    { name: "a repeated page", pages: [page3, { ...page3, text: "Again." }] },
+    { name: "a blank page", pages: [{ page: 3, text: "  " }] },
+    { name: "page zero", pages: [{ page: 0, text: "Cover." }] },
+  ])("refuses $name", ({ pages }) => {
+    expect(() => prepareLessonReview(citedMap, lesson, { pages })).toThrow();
+  });
+
+  it("reviews against the pages when drafting a checked lesson", async () => {
+    const drafts = [JSON.stringify({ text: lesson.text }), JSON.stringify(check)];
+    const llm = new FakeLlm([...drafts, JSON.stringify(unsupported)]);
+    const db = openDatabase(":memory:");
+    const learner = new TutorLog(db).localLearner();
+    const result = await generateCheckedTextLesson(
+      llm,
+      citedMap,
+      item.id,
+      new LessonReviews(db),
+      learner,
+      { pages: [page4] },
+    );
+    db.close();
+    expect(result.status).toBe("dropped");
+    expect(llm.requests[2]!.messages[0]!.content).toContain(page4.text);
+  });
+});
+
 describe("reviewTextLesson", () => {
   it("asks for one correction, then fails without a verdict", async () => {
     const llm = new FakeLlm(["{}", JSON.stringify(supported)]);
