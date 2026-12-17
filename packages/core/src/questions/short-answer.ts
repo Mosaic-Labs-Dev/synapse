@@ -3,7 +3,7 @@ import { completeJson } from "../llm/json.js";
 import type { LlmClient, LlmRequest } from "../llm/llm.js";
 import { Item } from "../map/types.js";
 import { QuestionSpec } from "../queue/types.js";
-import { loadPrompt } from "../prompts/prompts.js";
+import { loadPrompt, promptRef, type PromptRef } from "../prompts/prompts.js";
 
 // Keep file paths, upload metadata and unrelated fields out of the request.
 const selectedItem = z.object({
@@ -16,6 +16,9 @@ const selectedItem = z.object({
 
 // The prompt text is in packages/core/prompts/short-answer.v1.txt.
 const PROMPT = loadPrompt("short-answer", 1);
+
+/** The prompt behind a short-answer question. Store it with the question (#595). */
+export const SHORT_ANSWER_PROMPTS: readonly PromptRef[] = [promptRef(PROMPT)];
 
 /** Take the same private snapshot for drafting and content review. */
 export function questionSelection(items: readonly Item[]) {
@@ -43,7 +46,7 @@ export function prepareShortAnswer(items: readonly Item[]) {
     system: PROMPT.text,
     messages: [{ role: "user", content: JSON.stringify(selected) }],
   };
-  return { request, schema: draft };
+  return { request, schema: draft, prompts: [...SHORT_ANSWER_PROMPTS] };
 }
 
 /** Private draft only (ADR-0027). Use generateCheckedShortAnswer before display. */

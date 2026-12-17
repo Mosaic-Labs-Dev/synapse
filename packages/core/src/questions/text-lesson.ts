@@ -4,8 +4,8 @@ import { completeJson, extractJson } from "../llm/json.js";
 import type { LlmClient, LlmRequest } from "../llm/llm.js";
 import { CourseMap, ItemId, SourcePointer } from "../map/types.js";
 import { QuestionSpec } from "../queue/types.js";
-import { prepareShortAnswer } from "./short-answer.js";
-import { loadPrompt } from "../prompts/prompts.js";
+import { prepareShortAnswer, SHORT_ANSWER_PROMPTS } from "./short-answer.js";
+import { loadPrompt, promptRef, type PromptRef } from "../prompts/prompts.js";
 
 const nonBlank = z.string().regex(/\S/);
 const id = ItemId.regex(/\S/);
@@ -125,6 +125,12 @@ export function lessonSpecSchema(map: CourseMap, itemId: string) {
 // The prompt text is in packages/core/prompts/text-lesson.v1.txt.
 const PROMPT = loadPrompt("text-lesson", 1);
 
+/** The prompts behind a text lesson: its text, then its worded check. Store them with it (#595). */
+export const TEXT_LESSON_PROMPTS: readonly PromptRef[] = [
+  promptRef(PROMPT),
+  ...SHORT_ANSWER_PROMPTS,
+];
+
 function draft(map: CourseMap, itemId: string) {
   const { item, links, describe, schema } = lessonContext(map, itemId);
   const input = {
@@ -161,6 +167,7 @@ export function prepareTextLesson(map: CourseMap, itemId: string) {
   return {
     lesson: request,
     check: checkRequest,
+    prompts: [...TEXT_LESSON_PROMPTS],
     parse(lessonReply: string, checkReply: string) {
       return assemble(
         lessonText.parse(extractJson(lessonReply)),
