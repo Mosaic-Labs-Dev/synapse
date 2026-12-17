@@ -305,6 +305,14 @@ C44:
   min: 1
   value: 90
 
+C45:
+  name: Default importance of each exam
+  description: v_e, how much an exam counts when the student has several (ADR-0056). Every exam starts at this value and the student can change it, for example to each exam's share of the final grade. A value choice for the student, not something data can learn.
+  group: C
+  type: number
+  min: 0
+  value: 1
+
 B22:
   name: Learning-gain multiplier on delta per question format
   description: Prior means from ADR-0066. Fitted per student.
