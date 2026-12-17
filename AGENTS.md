@@ -78,7 +78,7 @@ This is the rule most likely to be broken, so it comes first among the design ru
 
 - Local or self-hosted only. No hosted service, accounts, telemetry or calls to our own servers ([ADR-0068](docs/decisions/0068-local-and-self-hosted-only-for-now.md)). LLM calls use the student's own model or key ([ADR-0016](docs/decisions/0016-extraction-on-students-own-model.md)).
 - One SQLite file for everything, through the shared store code ([ADR-0069](docs/decisions/0069-sqlite-store-portable-to-postgres.md), [ADR-0070](docs/decisions/0070-node-sqlite-library.md)): UUIDv7 IDs, `learner_id` and UTC timestamps on every row, `STRICT` tables with portable types, no `rowid` or `AUTOINCREMENT`.
-- Schema changes are new numbered files in `packages/core/migrations/`. Never edit a migration that has merged.
+- Schema changes are new numbered files in `packages/core/migrations/`, numbered above the highest one on `dev` ([ADR-0148](docs/decisions/0148-refuse-lower-migration-versions.md)). Never edit a migration that has merged.
 - Each student's data stays theirs; nothing is pooled across students ([ADR-0006](docs/decisions/0006-per-student-data-only.md)).
 
 ## Labels, branches and commits

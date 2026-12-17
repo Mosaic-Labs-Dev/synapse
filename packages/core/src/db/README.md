@@ -8,6 +8,16 @@ The caller owns a connection only after `openDatabase` returns. If setup or migr
 
 Each eligible SQL file must have a unique four-digit version. Gaps are allowed. If two filenames share a version, startup reports both names before creating the migration ledger or running a pending file. This check also covers files whose number is already recorded. Compare the release's file list with the database's recorded versions and names. Return to the last compatible build while the discrepancy is investigated. Keep all data and receipts intact. Never renumber applied SQL. A single file that reuses a recorded number under another name needs a [separate compatibility review](https://github.com/Mosaic-Labs-Dev/vanilla/issues/507).
 
+### Migration order
+
+Number a new migration above the highest file on `dev`. If a pending file is numbered below the highest version this database has already recorded, startup stops with `MigrationOrderError` before running any pending file. The error names the file, its version and the highest recorded version. The ledger, schema, data and foreign key setting are unchanged. Gaps with no pending file are fine, and versions already recorded are skipped as before ([ADR-0148](../../../../docs/decisions/0148-refuse-lower-migration-versions.md)).
+
+To recover:
+
+1. Keep the database file. Don't edit `schema_migrations` or delete files to get past the error.
+2. Return to the previous Vanilla version, which opens the same database as before.
+3. Report the error. The fix is a release that renumbers the new file above the highest recorded version. Renumber only a file no database has applied yet: renaming an applied file can run the same SQL twice. A file some databases already applied needs a tested upgrade for each history.
+
 For a [table rebuild](https://www.sqlite.org/lang_altertable.html#otheralter), leave transaction control to the runner. Foreign key actions are suspended during migrations, so write any intended changes to child rows explicitly.
 
 1. Record the definitions of affected indexes, triggers and views from [`sqlite_schema`](https://www.sqlite.org/schematab.html). Include views and triggers on other tables that reference the table being rebuilt.
