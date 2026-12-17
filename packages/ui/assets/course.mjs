@@ -67,17 +67,20 @@ export function mountCourse(root, host) {
     img.src = host.logo;
   }
 
-  // Never start cloud dictation or download a language pack. Only an explicit tap
-  // can request a local microphone. Keyboard input remains available throughout.
+  // Dictation uses the browser's built-in speech recognition (ADR-0150). The
+  // browser may send audio to its maker, which the student is told while it
+  // listens. The button appears only where the API exists, and only a tap
+  // starts listening. Keyboard input remains available throughout.
+  const Speech = win.SpeechRecognition ?? win.webkitSpeechRecognition;
   for (const field of root.querySelectorAll("textarea")) {
     const mic = doc.createElement("button");
     mic.type = "button";
     mic.className = "mic";
     mic.innerHTML =
       '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10.5a7 7 0 0 0 14 0M12 17.5V22M9 22h6"/></svg>';
-    mic.setAttribute("aria-label", "Dictate on this device");
+    mic.setAttribute("aria-label", "Dictate");
     mic.setAttribute("aria-pressed", "false");
-    field.after(mic);
+    if (Speech) field.after(mic);
     listen(field, "keydown", enter);
     listen(field, "input", () => {
       stopListening();
@@ -87,22 +90,19 @@ export function mountCourse(root, host) {
       const wasActive = mic.getAttribute("aria-pressed") === "true";
       stopListening();
       if (wasActive || field.readOnly) return;
-      const Speech = win.SpeechRecognition ?? win.webkitSpeechRecognition;
       const unavailable = () => {
         stopListening();
-        notice.textContent = "Local dictation unavailable. Try your keyboard microphone.";
+        notice.textContent = "Dictation stopped. Type instead.";
         focus(field);
       };
       try {
-        if (!Speech) return unavailable();
         const rec = new Speech();
-        if (!("processLocally" in rec)) return unavailable();
-        rec.processLocally = true;
-        if (!rec.processLocally) return unavailable();
+        rec.lang = doc.documentElement.lang || "en";
         const end = () => {
           rec.onresult = rec.onend = rec.onerror = null;
           mic.setAttribute("aria-pressed", "false");
           stopSpeech = undefined;
+          if (notice.textContent.startsWith("Listening")) notice.textContent = "";
           try {
             rec.abort();
           } catch {
@@ -120,6 +120,8 @@ export function mountCourse(root, host) {
           focus(field);
         };
         mic.setAttribute("aria-pressed", "true");
+        notice.textContent =
+          "Listening. Your browser's speech service may send audio to its maker.";
         rec.start();
       } catch {
         unavailable();
