@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { migrate, openDatabase, TutorLog, uuidv7 } from "../src/index.js";
 import { DatabaseSync } from "node:sqlite";
 
@@ -123,6 +123,72 @@ describe("migrations", () => {
     }
   });
 
+  it("closes a failed startup and reopens the same file with only the pending migration", () => {
+    const dir = mkdtempSync(join(tmpdir(), "failed-migration-"));
+    const path = join(dir, "store.db");
+    const pending = join(dir, "0002_next.sql");
+    const close = vi.spyOn(DatabaseSync.prototype, "close");
+    try {
+      writeFileSync(
+        join(dir, "0001_saved.sql"),
+        "CREATE TABLE saved (id TEXT PRIMARY KEY) STRICT; INSERT INTO saved VALUES ('a');",
+      );
+      writeFileSync(pending, "INSERT INTO saved VALUES ('b'), ('a');");
+      expect(() => openDatabase(path, dir)).toThrow(/0002_next.*UNIQUE/);
+      // SQLite can allow a second handle even when the first one leaked.
+      expect(close).toHaveBeenCalledOnce();
+      expect(close.mock.contexts[0]).toHaveProperty("isOpen", false);
+
+      writeFileSync(pending, "INSERT INTO saved VALUES ('b');");
+      const db = openDatabase(path, dir);
+      try {
+        expect(db.prepare("SELECT id FROM saved ORDER BY id").all()).toEqual([
+          { id: "a" },
+          { id: "b" },
+        ]);
+        expect(db.prepare("SELECT version FROM schema_migrations ORDER BY version").all()).toEqual([
+          { version: 1 },
+          { version: 2 },
+        ]);
+        expect(migrate(db, dir)).toEqual([]);
+        expect(db.isOpen).toBe(true);
+      } finally {
+        db.close();
+      }
+    } finally {
+      close.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves the original setup error even if closing also fails", () => {
+    const failure = new Error("pragma failed");
+    const exec = vi.spyOn(DatabaseSync.prototype, "exec").mockImplementationOnce(() => {
+      throw failure;
+    });
+    const realClose = DatabaseSync.prototype.close;
+    const close = vi.spyOn(DatabaseSync.prototype, "close").mockImplementationOnce(function (
+      this: DatabaseSync,
+    ) {
+      realClose.call(this);
+      throw new Error("close failed");
+    });
+    try {
+      let caught: unknown;
+      try {
+        openDatabase(":memory:");
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBe(failure);
+      expect(close).toHaveBeenCalledOnce();
+      expect(close.mock.contexts[0]).toHaveProperty("isOpen", false);
+    } finally {
+      exec.mockRestore();
+      close.mockRestore();
+    }
+  });
+
   it("applies numbered files once, in order", () => {
     const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
     try {
@@ -133,6 +199,26 @@ describe("migrations", () => {
       expect(migrate(db, dir)).toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("opens a private temporary store for an empty path", () => {
+    const db = openDatabase("");
+    try {
+      expect(db.prepare("PRAGMA database_list").get()).toMatchObject({ name: "main", file: "" });
+      expect(db.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+      const log = new TutorLog(db);
+      const learner = log.localLearner();
+      log.addNote(learner, "Temporary");
+      expect(log.notes(learner)).toHaveLength(1);
+    } finally {
+      db.close();
+    }
+    const next = openDatabase("");
+    try {
+      expect(next.prepare("SELECT * FROM notes").all()).toEqual([]);
+    } finally {
+      next.close();
     }
   });
 

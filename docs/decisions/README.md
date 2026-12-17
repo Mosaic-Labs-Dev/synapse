@@ -81,9 +81,16 @@ Read these in order to see how the design got to where it is.
 | [0029](0029-iterate-from-thin-loop.md) | Build by iterating from a thin end-to-end loop | Accepted |
 | [0030](0030-marks-at-stake.md) | Marks at stake: chance of appearing × marks, with a floor for every syllabus item | Accepted; superseded in part by [0059](0059-topic-weights-bayesian-update.md) |
 | [0031](0031-rich-formats.md) | Rich formats beyond plain text | Accepted |
+| [0107](0107-expression-input.md) | Keep expression input separate from marking | Proposed (pending human review) |
 | [0032](0032-heavy-formats-prepared-ahead.md) | Heavy formats are prepared in the background, ahead of time | Accepted |
 | [0033](0033-onboarding-lesson-richness.md) | Onboarding asks how rich lessons should be | Accepted |
 | [0132](0132-minimal-first-run.md) | End the first run when the learner drops their material | Proposed (pending human review) |
+| [0133](0133-marked-practice.md) | Offer voluntary practice on saved course material | Proposed (pending human review) |
+| [0142](0142-marked-practice-uses-the-selector.md) | Marked practice picks items with the exam selector | Proposed (pending human review) |
+| [0143](0143-chat-study-one-call-per-question.md) | The chat study loop takes one tool call per question | Proposed (pending human review) |
+| [0144](0144-build-the-course-in-chat-by-replay.md) | Build the course in chat by replaying extraction with stored replies | Proposed (pending human review) |
+| [0145](0145-import-past-marked-answers.md) | Import past marked answers as completed practice turns | Proposed (pending human review) |
+| [0146](0146-several-courses-in-chat.md) | Keep several courses in the chat app, one record each | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |
@@ -144,11 +151,15 @@ Read these in order to see how the design got to where it is.
 | [0078](0078-shared-status-summary.md) | Start the shared UI package with a text summary | Proposed (pending human review) |
 | [0079](0079-evaluate-question-difficulty.md) | Test a learner-specific correction to generated question difficulty | Proposed (pending human review) |
 | [0081](0081-stated-link-evidence.md) | Cite the target passage for stated prerequisites | Proposed (pending human review) |
+| [0083](0083-sqlite-contention.md) | Bound SQLite lock waits and check each pending version under the write lock | Proposed (pending human review) |
 | [0101](0101-simulator-intervals.md) | Compare selector rules with paired intervals over complete paper rotations | Proposed (pending human review) |
 | [0103](0103-text-lesson.md) | Draft a text lesson and its worded check together | Proposed (pending human review) |
 | [0118](0118-lesson-prose.md) | Check decoded prose in generated text lessons | Proposed (pending human review) |
+| [0122](0122-section-gap-coverage.md) | Refuse courses with section gaps and name the gaps, without storing coverage state yet | Proposed (pending human review) |
+| [0124](0124-content-cache-key.md) | Key the content cache by items, format, origin and a generator digest | Proposed (pending human review) |
 | [0125](0125-mcp-llm-seam.md) | Split LLM steps into prompt and parse so the MCP app never awaits the model | Proposed (pending human review) |
 | [0126](0126-self-hosted-access-keys.md) | One private access key per student on a self-hosted server | Proposed (pending human review) |
+| [0131](0131-question-review.md) | Review generated questions before display and record rejected drafts | Proposed (pending human review) |
 
 ## Statuses
 

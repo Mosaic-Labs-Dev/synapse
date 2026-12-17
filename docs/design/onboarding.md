@@ -4,9 +4,11 @@
 
 [ADR-0132](../decisions/0132-minimal-first-run.md) proposes three screens.
 
-1. **hi.** Fade to the next screen.
-2. **tell us about yourself, it’s okay to ramble.** One optional field and **Next**.
-3. **drop content**. Accept the file selection and end the introduction.
+1. Show the large Vanilla mark beside **hi.** Fade to the next screen. Keep the greeting readable without motion.
+2. **tell us about yourself, it’s okay to ramble.** One optional field with a microphone and **Next**. Expand downwards as the learner types.
+3. **drop content**. Offer a file picker as well as drag and drop. Show a small page with a filename for each selection. End the introduction here.
+
+A faint line encloses the page. After the greeting, put a small mark in the upper left corner. It opens the [feedback and sound controls](study-screens.md#telling-the-tutor-what-to-change). Closing it hides both. A selected PDF can appear before processing. Its icon confirms selection only.
 
 Keep the screen usable without sound, motion or a pointer. No date, course questionnaire, tier picker or walkthrough in this sequence. Keep unresolved permissions and course review separate. The [decision on timing](https://github.com/Mosaic-Labs-Dev/vanilla/issues/599) remains open. The current app still uses its existing upload and review flow.
 

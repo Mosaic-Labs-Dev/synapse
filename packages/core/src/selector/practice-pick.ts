@@ -1,0 +1,164 @@
+// Picks the next marked-practice item with the exam selector (ADR-0051),
+// replaying the learner's stored practice to rebuild what we believe about
+// each item. Proposed in ADR-0142.
+
+import type { Edge, Item, ItemId } from "../map/types.js";
+import { chanceCorrect, startingAbility, updateAbility, type IrtQuestion } from "../model/irt.js";
+import type { Tunables } from "../tunables/tunables.js";
+import {
+  DEFAULT_OPTIONS,
+  scoreCandidates,
+  settingsFromTunables,
+  type Candidate,
+  type CourseItem,
+  type ItemBelief,
+  type SelectionLogEntry,
+} from "./score.js";
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** One completed practice turn, in the order it was presented. */
+export interface PracticeTurn {
+  itemId: ItemId;
+  /** Share of the marks awarded, 0 to 1. */
+  score: number;
+  question: IrtQuestion;
+  answeredAt: Date;
+}
+
+export interface PracticePickInput {
+  items: readonly Pick<Item, "id">[];
+  edges: readonly Pick<Edge, "from" | "to" | "anyOfGroup">[];
+  history: readonly PracticeTurn[];
+  tunables: Tunables;
+  now: Date;
+  /** The learner's exam date, if they gave one. */
+  examDate?: Date;
+  /** Uniform random numbers in [0, 1). Defaults to Math.random. */
+  random?: () => number;
+  log?: (entry: SelectionLogEntry) => void;
+  /** Each tagged past paper's item shares (C36), for exam weights (ADR-0059). */
+  papers?: readonly Record<string, number>[];
+  /** Leave this item out of this pick, such as one the learner just skipped. */
+  exclude?: ItemId;
+}
+
+/**
+ * The selector's view of the course. Marks at stake follow ADR-0059: an even
+ * Dirichlet prior over items worth κ papers (B11), plus each tagged paper's
+ * item shares, with no recency decay (C11). Without papers every item has the
+ * same marks. Every item starts at the reference difficulty of the cold-start
+ * prior (ADR-0057). Only the ratio of marks matters to the ranking.
+ */
+export function practiceCourse(
+  items: readonly Pick<Item, "id">[],
+  edges: readonly Pick<Edge, "from" | "to" | "anyOfGroup">[],
+  papers: readonly Record<string, number>[] = [],
+  kappa = 1,
+): Map<ItemId, CourseItem> {
+  const counts = new Map(items.map(({ id }) => [id, kappa / items.length]));
+  let total = kappa;
+  for (const shares of papers)
+    for (const [id, share] of Object.entries(shares)) {
+      if (!counts.has(id)) continue;
+      counts.set(id, counts.get(id)! + share);
+      total += share;
+    }
+  const course = new Map<ItemId, CourseItem>(
+    items.map(({ id }) => [
+      id,
+      { id, marks: counts.get(id)! / total, difficulty: 0, prerequisites: [], dependents: [] },
+    ]),
+  );
+  for (const { from, to, anyOfGroup } of edges) {
+    const target = course.get(to);
+    const source = course.get(from);
+    if (!target || !source || from === to) continue;
+    target.prerequisites.push(
+      anyOfGroup === undefined ? { itemId: from } : { itemId: from, anyOfGroup },
+    );
+    source.dependents.push(to);
+  }
+  return course;
+}
+
+/**
+ * Replays stored turns into beliefs: the ability update from each mark
+ * (ADR-0071), the learning step for items not yet learned (ADR-0051, B9),
+ * and FSRS memory once an item is answered fully right (C43). The first turn
+ * on an item opens with a short lesson from its passage, so an attempted item
+ * counts as taught and its first turn gains the lesson gain (ADR-0065).
+ */
+export function practiceBeliefs(
+  course: ReadonlyMap<ItemId, CourseItem>,
+  history: readonly PracticeTurn[],
+  tunables: Tunables,
+): Map<ItemId, ItemBelief> {
+  const s = settingsFromTunables(tunables);
+  const retention = tunables.number("B7");
+  const initial = startingAbility(tunables);
+  const beliefs = new Map<ItemId, ItemBelief>(
+    [...course.keys()].map((id) => [id, { ability: initial, taught: false }]),
+  );
+  for (const turn of history) {
+    const belief = beliefs.get(turn.itemId);
+    if (!belief) throw new Error(`Practice history names an item not in the course`);
+    const correct = turn.score >= 1;
+    let ability = updateAbility(belief.ability, turn.question, turn.score, tunables);
+    let memory = belief.memory;
+    if (memory) {
+      memory = s.fsrs.review(memory, correct ? "good" : "again", turn.answeredAt, retention);
+    } else {
+      const chance = chanceCorrect(belief.ability.mean, {
+        difficulty: turn.question.difficulty ?? course.get(turn.itemId)!.difficulty,
+        discrimination: s.discrimination,
+        guessing: 0,
+      });
+      // The first turn on an item opens with a text lesson from its passage
+      // (ADR-0065, B20, B23, C63); later turns are practice (B9, B22, C62).
+      const gain = belief.taught
+        ? s.delta * s.questionGainMultiplier.worded * (chance + (1 - chance) * s.wrongAnswerShare)
+        : s.lessonGain *
+          s.lessonGainMultiplier.text *
+          Math.exp(s.assistance.intercept - s.assistance.slope * chance);
+      ability = { ...ability, mean: ability.mean + gain };
+      if (correct) memory = s.fsrs.review(undefined, "good", turn.answeredAt, retention);
+    }
+    beliefs.set(turn.itemId, { ability, taught: true, ...(memory ? { memory } : {}) });
+  }
+  return beliefs;
+}
+
+/**
+ * The best next item by expected exam marks per minute, or undefined when
+ * nothing can be asked. Without an exam date, the end of the C44 window
+ * stands in for one until the rolling-window objective of ADR-0046 is built.
+ */
+export function pickPracticeItem(input: PracticePickInput): Candidate | undefined {
+  const course = practiceCourse(
+    input.items,
+    input.edges,
+    input.papers ?? [],
+    input.tunables.number("B11"),
+  );
+  if (course.size === 0) return undefined;
+  const beliefs = practiceBeliefs(course, input.history, input.tunables);
+  const examDate =
+    input.examDate ?? new Date(input.now.getTime() + input.tunables.number("C44") * MS_PER_DAY);
+  const ctx = {
+    now: input.now,
+    examDate,
+    items: course,
+    beliefs,
+    speedFactor: 1,
+    focus: { gain: 1, accuracy: 1 },
+    settings: settingsFromTunables(input.tunables),
+    options: DEFAULT_OPTIONS,
+    random: input.random ?? Math.random,
+  };
+  const candidates = scoreCandidates(ctx);
+  // A lone item is still asked after a skip.
+  const picked = candidates.find((c) => c.itemId !== input.exclude) ?? candidates[0];
+  input.log?.({ at: input.now.toISOString(), picked, candidates });
+  return picked;
+}

@@ -132,7 +132,7 @@ describe("web app", () => {
       tunables: tunables.ids().length,
     });
 
-    const body = await (await app.request("/")).text();
+    const body = await (await app.request("/status")).text();
     expect(body).toContain("The map has 3 items and 2 links.");
     expect(body).toContain("The queue holds 1 question.");
     expect(body).toContain(statusSummary(status));

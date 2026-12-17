@@ -22,6 +22,7 @@ import {
   settingsFromTunables,
   storedCourseItems,
   TutorLog,
+  UncoveredSectionsError,
   utcNow,
   uuidv7,
   type ExtractedCourse,
@@ -439,13 +440,38 @@ describe("section coverage at SQLite publication", () => {
     },
   );
 
+  it("names each gap's file, heading and pages in the refusal", async () => {
+    const course = await geometryWithGaps(["Uncovered", "Also missing"]);
+    const error = await store.save(course).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(UncoveredSectionsError);
+    const { sections, message } = error as UncoveredSectionsError;
+    expect(sections).toEqual(course.uncoveredSections);
+    expect(sections).not.toBe(course.uncoveredSections);
+    for (const s of course.uncoveredSections) {
+      expect(message).toContain(s.fileName);
+      expect(message).toContain(s.title);
+      expect(message).toContain(`pages ${s.firstPage}-${s.lastPage}`);
+    }
+  });
+
   it("rejects malformed diagnostics including an explicitly undefined field", async () => {
     const before = changes();
-    for (const uncoveredSections of [undefined, null, false, "", { length: 0 }, [{}]]) {
+    const malformed = [
+      undefined,
+      null,
+      false,
+      "",
+      { length: 0 },
+      [{}],
+      [{ fileName: "a.pdf", title: "T", firstPage: "1", lastPage: 2 }],
+    ];
+    for (const uncoveredSections of malformed) {
       // @ts-expect-error Simulate an untyped caller at this boundary.
-      await expect(store.save({ ...sample(), uncoveredSections })).rejects.toThrow(
-        /uncoveredSections/,
-      );
+      const error = await store.save({ ...sample(), uncoveredSections }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toMatch(/uncoveredSections/);
+      // Only well-formed gap reports carry locations (ADR-0122).
+      expect(error).not.toBeInstanceOf(UncoveredSectionsError);
     }
     expect(changes()).toEqual(before);
     reopen();

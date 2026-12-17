@@ -4,7 +4,7 @@ Simulated students for comparing question-selection rules before real use ([ADR-
 
 Each simulated student has a hidden ability, memory and focus. The selector sees only their answers and times, exactly as in real use, and runs the real core code (FSRS, the ability update, the score and pacing). On exam day we compute the marks the student would expect on a real past paper that the selector's weights didn't see.
 
-- **Student models** (`src/students.ts`): matched, fast forgetter, slow forgetter, power-law memory, wrong prerequisites, different learner. Their spreads and shapes are guesses, marked in the code.
+- **Student models** (`src/students.ts`): matched, fast forgetter, slow forgetter, power-law memory, wrong prerequisites, different learner. In the evidence world, forgetting comes from published fits ([C104](../../docs/parameters.md#c104), [C105](../../docs/parameters.md#c105), [research note](../../docs/research/176-forgetting-truth.md)); other spreads and shapes are guesses, marked in the code.
 - **Rules** (`src/policies.ts`): random, FSRS due-only, old greedy, greedy without sampling, full rule version 0 and 1, and ablations.
 - **Course**: an extracted map and tagged past papers, in the extraction's review markdown. Course files stay out of the repo; pass their paths.
 
@@ -15,6 +15,8 @@ npm run sim -- report results.jsonl > report.md
 ```
 
 Options: `--world evidence|run-001` (true-world values: `evidence`, the default, sets them from published data with sources in `src/students.ts`; `run-001` reproduces the first run's guesses), `--end-on-win` (end each session on a likely-right question, ADR-0005), `--models`, `--policies` (comma-separated, default all), `--breaks fixed|focus-model|none`, `--stop-rule` (student follows stop suggestions), `--sweep '{"lessonGain": 1}'` with `--sweep-name` to change a true value for a guess sweep, `--seed`.
+
+`--marking-error '{"worded":{"falsePositive":0.1,"falseNegative":0.05}}'` adds model marking errors per practice format (#178): a wrong answer is marked right with chance `falsePositive`, a right one wrong with chance `falseNegative`, and formats left out are marked without error. Before memory onset, the expected gain from wrong answers scales with the chance of corrective feedback (1 minus the false-positive rate, C62). The app (selector update, reteaching, ending on a win) sees only the mark. There are no built-in rates while marking accuracy is researched (#164, #243), so sweep them. Run the same cells with the same seed once without the flag: the report then adds a "Marking errors" section with each rule's paired change in exam marks against error-free marking.
 
 What the simulator can't test, because every simulated student shares it, is listed in the scope document linked from issue #66.
 

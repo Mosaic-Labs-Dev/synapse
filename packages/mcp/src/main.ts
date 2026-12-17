@@ -12,20 +12,26 @@ import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { mkdirSync } from "node:fs";
-import { join } from "node:path";
-import { AccessKeys, JsonFileStore, loadTunables, openDatabase, TutorLog } from "@synapse/core";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { httpAccessConfig, httpAccessGuard, httpServerFactory } from "./http-access.js";
+import { AccessKeys, JsonFileStore, loadTunables, openDatabase, TutorLog } from "@synapse/core";
 import { createServer, type Deps } from "./server.js";
 
-const dataDir = process.env.SYNAPSE_DATA_DIR || ".data";
+// Relative paths count from the repository root, so the MCP server and the web
+// app share one data folder whichever package directory npm runs them in.
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const dataDir = resolve(root, process.env.SYNAPSE_DATA_DIR || ".data");
 mkdirSync(dataDir, { recursive: true });
 
-// One SQLite file for questions, answers, notes and access keys (ADR-0069).
+// One SQLite file for questions, answers, notes and study history (ADR-0069).
 const db = openDatabase(process.env.SYNAPSE_DB_PATH || join(dataDir, "synapse.db"));
 const deps: Deps = {
   store: new JsonFileStore(dataDir),
   tunables: await loadTunables(),
   tutorLog: new TutorLog(db),
+  db,
+  dataDir,
 };
 
 if (process.argv.includes("--stdio")) {

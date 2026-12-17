@@ -139,7 +139,9 @@ describe("MCP server", () => {
       expect(tool.inputSchema.properties.question.description).toMatch(
         /clients may show tool arguments/i,
       );
-      expect(tool.inputSchema.properties.question.description).toMatch(/rubric or correctOption/);
+      expect(tool.inputSchema.properties.question.description).toMatch(
+        /rubric, correctOption or expectedLatex/,
+      );
       if (name === "record_answer")
         expect(tool.description).toMatch(/full text including any choices/);
       expect(tool.inputSchema.properties.question.anyOf).toMatchObject([
@@ -147,6 +149,13 @@ describe("MCP server", () => {
         {
           oneOf: [
             { properties: { version: { const: 1 }, answerType: { const: "text" } } },
+            {
+              properties: {
+                version: { const: 1 },
+                answerType: { const: "expression" },
+                expectedLatex: { type: "string" },
+              },
+            },
             { properties: { version: { const: 1 }, answerType: { const: "single-choice" } } },
           ],
         },
@@ -186,6 +195,29 @@ describe("MCP server", () => {
     expect(record).not.toMatch(/correctOption|rubric|resistance-unit|Names the ohm/);
     expect(db.prepare("SELECT format, prompt FROM questions").all()).toEqual([
       { format: "multiple-choice", prompt: displayed },
+    ]);
+  });
+
+  it("omits an expression key from the prompt, response and history", async () => {
+    const { db, tool } = await setup();
+    const question = {
+      ...written,
+      answerType: "expression",
+      prompt: "Write the area of a square of side x.",
+      itemIds: ["area"],
+      rubric: [{ itemId: "area", criteria: "Square the side", marks: 1 }],
+      expectedLatex: "x^{2}",
+    };
+    const result = await tool("ask_question", { question });
+    expect(result.structuredContent).toStrictEqual({ question: question.prompt });
+    await tool("record_answer", { question, answer: "x" });
+    const record = await tool("get_learner_record");
+    expect(JSON.parse(record.content[0].text).answers).toMatchObject([
+      { question: question.prompt, answer: "x" },
+    ]);
+    expect(JSON.stringify([result, record])).not.toMatch(/expectedLatex|x\^\{2\}|Square the side/);
+    expect(db.prepare("SELECT format, prompt FROM questions").all()).toEqual([
+      { format: "free-text", prompt: question.prompt },
     ]);
   });
 
@@ -265,6 +297,8 @@ describe("MCP server", () => {
     { kind: "truncated", question: serialized.slice(0, -1) },
     { kind: "single quoted", question: "Show {'rubric': 'Names the ohm'}" },
     { kind: "bare field", question: "Show {correctOption: 1}" },
+    { kind: "quoted expression key", question: 'Show {"expectedLatex":"x^2"}' },
+    { kind: "bare expression key", question: "Show {expectedLatex: x^2}" },
     { kind: "escaped name", question: String.raw`Show [{"\u0072ubric": "Names the ohm"}]` },
     { kind: "programming example with a reserved name", question: 'Read {"rubric": null}' },
     { kind: "malformed nested key", question: 'Key: {"correctOption": 1,' },
@@ -280,7 +314,7 @@ describe("MCP server", () => {
       expect(result.content[0].text).toMatch(/JSON/);
       expect(result.structuredContent).toBeUndefined();
       expect(JSON.stringify(result)).not.toMatch(
-        /correctOption|rubric|Names the ohm|resistance-unit/,
+        /correctOption|rubric|Names the ohm|resistance-unit|expectedLatex|x\^2/,
       );
     }
     expect(db.prepare("SELECT prompt FROM questions").all()).toEqual([{ prompt: "First?" }]);
@@ -591,5 +625,133 @@ describe("ask_question request identity", () => {
       /private-id|private-note|Names the ohm/,
     );
     db.close();
+  });
+});
+
+describe("study_next", () => {
+  it("lists a self-contained MCP Apps resource linked from study_next", async () => {
+    const { db, deps } = await setup();
+    onTestFinished(() => db.close());
+    const handler = createMcpHandler(() => createServer({ ...deps, db }));
+    const uri = "ui://synapse/question.html";
+    const mimeType = "text/html;profile=mcp-app";
+    const { resources } = await call(handler, "resources/list");
+    expect(resources).toContainEqual(expect.objectContaining({ uri, mimeType }));
+    const { tools } = await call(handler, "tools/list");
+    expect(tools).toContainEqual(
+      expect.objectContaining({
+        name: "study_next",
+        _meta: expect.objectContaining({ ui: { resourceUri: uri } }),
+      }),
+    );
+    const { contents } = await call(handler, "resources/read", { uri });
+    expect(contents[0]).toMatchObject({ uri, mimeType });
+    expect(contents[0].text).toContain(inlineTokenCss());
+    expect(contents[0].text).toContain("study_progress");
+    expect(contents[0].text).not.toContain("<input");
+  });
+
+  async function studySetup() {
+    const db = openDatabase(":memory:");
+    const store = new MemoryStore();
+    const data = emptyStudentData("dev");
+    data.map.items = [
+      {
+        id: "area",
+        label: "Area of a rectangle",
+        sourceQuote: "The area of a rectangle is its length times its width.",
+        source: { fileName: "L1.pdf", pages: [2] },
+      },
+    ];
+    await store.save(data);
+    const deps = { store, tunables: await loadTunables(), tutorLog: new TutorLog(db), db };
+    const handler = createMcpHandler(() => createServer(deps));
+    return (args: object = {}) =>
+      call(handler, "tools/call", { name: "study_next", arguments: args });
+  }
+
+  it("returns a brief from the saved course and saves the chat model's mark", async () => {
+    const study = await studySetup();
+    const brief = await study();
+    expect(brief.structuredContent).toMatchObject({ done: false, topic: "Area of a rectangle" });
+    const next = await study({
+      previous: {
+        question: "Area of a 3 by 4 rectangle?",
+        answer: "12",
+        score: 1,
+        markingConfidence: 0.9,
+        feedback: "Right.",
+      },
+    });
+    expect(next.structuredContent).toMatchObject({ done: false, topic: "Area of a rectangle" });
+  });
+
+  it("explains a mark sent with no question waiting", async () => {
+    const study = await studySetup();
+    const result = await study({ skipped: true });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("No question is waiting");
+  });
+});
+
+describe("set_exam_date and study_progress", () => {
+  it("saves the date and reports it with each topic", async () => {
+    const db = openDatabase(":memory:");
+    const store = new MemoryStore();
+    const data = emptyStudentData("dev");
+    data.map.items = [
+      {
+        id: "area",
+        label: "Area of a rectangle",
+        sourceQuote: "The area of a rectangle is its length times its width.",
+        source: { fileName: "L1.pdf", pages: [2] },
+      },
+    ];
+    await store.save(data);
+    const deps = { store, tunables: await loadTunables(), tutorLog: new TutorLog(db), db };
+    const handler = createMcpHandler(() => createServer(deps));
+    const tool = (name: string, args: object = {}) =>
+      call(handler, "tools/call", { name, arguments: args });
+    expect((await tool("set_exam_date", { date: "2027-06-01" })).content[0].text).toContain(
+      "2027-06-01",
+    );
+    const progress = await tool("study_progress");
+    expect(progress.content[0].text).toContain("Exam date: 2027-06-01");
+    expect(progress.content[0].text).toContain("Area of a rectangle");
+  });
+});
+
+describe("list_topics and record_past_attempt", () => {
+  it("lists topic ids and records an old marked answer against one", async () => {
+    const db = openDatabase(":memory:");
+    const store = new MemoryStore();
+    const data = emptyStudentData("dev");
+    data.map.items = [
+      {
+        id: "area",
+        label: "Area of a rectangle",
+        sourceQuote: "The area of a rectangle is its length times its width.",
+        source: { fileName: "L1.pdf", pages: [2] },
+      },
+    ];
+    await store.save(data);
+    const deps = { store, tunables: await loadTunables(), tutorLog: new TutorLog(db), db };
+    const handler = createMcpHandler(() => createServer(deps));
+    const tool = (name: string, args: object = {}) =>
+      call(handler, "tools/call", { name, arguments: args });
+    expect((await tool("list_topics")).content[0].text).toBe("- area: Area of a rectangle");
+    const attempt = {
+      itemId: "area",
+      question: "Find the area of a 3 by 4 rectangle.",
+      answer: "12",
+      score: 1,
+      markingConfidence: 0.8,
+      feedback: "Correct.",
+      answeredOn: "2026-11-01",
+    };
+    expect((await tool("record_past_attempt", attempt)).content[0].text).toBe("Recorded.");
+    const unknown = await tool("record_past_attempt", { ...attempt, itemId: "volume" });
+    expect(unknown.isError).toBe(true);
+    expect((await tool("study_progress")).content[0].text).toContain("1 attempt, learned");
   });
 });
