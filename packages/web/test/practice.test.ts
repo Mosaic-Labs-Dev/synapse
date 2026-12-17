@@ -324,3 +324,67 @@ it("rejects invalid dates, other origins and stale progress requests", async () 
     s.db.close();
   }
 });
+
+// A photo of working is marked by the student's model and never stored (#705, #730).
+const photo = { mediaType: "image/png", data: "aGVsbG8=" };
+const photoReply = (token: string, extra: object = {}) => ({
+  token,
+  answer: "",
+  responseTimeMs: 4000,
+  consent: true,
+  photo,
+  ...extra,
+});
+
+it("marks a photo of working with a model that reads images, and stores no photo", async () => {
+  const llm = new FakeLlm([draft("First"), mark(1)], { supportsImages: true });
+  const s = await setup(llm);
+  const first = (await (await s.post()).json()) as { token: string };
+  const response = await s.post(photoReply(first.token), "mark");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ score: 1, fileName: "L1.pdf" });
+  expect(llm.requests.at(-1)!.messages[0]!.images).toEqual([photo]);
+  const learner = new TutorLog(s.db).localLearner();
+  const [attempt] = new AttemptStore(s.db).attemptsWithQuestions(learner);
+  expect(attempt!.response).toBe("(photo of working)");
+  const dump = JSON.stringify(
+    s.db
+      .prepare("SELECT * FROM answers")
+      .all()
+      .concat(s.db.prepare("SELECT * FROM questions").all()),
+  );
+  expect(dump).not.toContain(photo.data);
+  // A lost reply is replayed without marking again.
+  expect(await (await s.post(photoReply(first.token), "mark")).json()).toMatchObject({ score: 1 });
+  expect(llm.requests).toHaveLength(2);
+});
+
+it("saves nothing and asks for typing when the model can't read photos", async () => {
+  const llm = new FakeLlm([draft("First"), mark(1)]);
+  const s = await setup(llm);
+  const first = (await (await s.post()).json()) as { token: string };
+  expect(await (await s.post(photoReply(first.token), "mark")).json()).toEqual({
+    unsupported: "Your model can't read photos. Type your answer instead.",
+  });
+  expect(new AttemptStore(s.db).attemptsWithQuestions(new TutorLog(s.db).localLearner())).toEqual(
+    [],
+  );
+  // The same question can still be answered by typing.
+  expect((await s.post(reply(first.token), "mark")).status).toBe(200);
+});
+
+it("refuses a malformed photo, or a photo sent with typed text", async () => {
+  const llm = new FakeLlm([draft("First")], { supportsImages: true });
+  const s = await setup(llm);
+  const first = (await (await s.post()).json()) as { token: string };
+  for (const extra of [
+    { answer: "typed too" },
+    { photo: { mediaType: "image/tiff", data: "aGVsbG8=" } },
+    { photo: { mediaType: "image/png", data: "" } },
+    { photo: { mediaType: "image/png", data: "aGVsbG8=", name: "x.png" } },
+    { photo: "aGVsbG8=" },
+  ]) {
+    expect((await s.post(photoReply(first.token, extra), "mark")).status).toBe(400);
+  }
+  expect(llm.requests).toHaveLength(1);
+});
