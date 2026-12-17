@@ -29,9 +29,15 @@ export class AnthropicLlm implements LlmClient {
     if (response.stop_reason === "refusal") {
       throw new Error("The model declined this request.");
     }
+    // A closed stream can contain parseable JSON even after a cutoff.
+    // This client requests neither tools nor custom stop sequences.
+    if (response.stop_reason !== "end_turn") {
+      throw new Error("The model stopped before finishing. Try again.");
+    }
     const text = response.content
       .map((block) => (block.type === "text" ? block.text : ""))
       .join("");
+    if (!text.trim()) throw new Error("The model returned no text. Try again.");
     return { text };
   }
 }

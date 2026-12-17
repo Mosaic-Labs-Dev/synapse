@@ -16,17 +16,24 @@
       "types": "./dist/compatibility.d.ts",
       "default": "./dist/compatibility.js"
     },
-    "./tunables.yaml": "./tunables.yaml"
+    "./tunables.yaml": "./tunables.yaml",
+    "./expression": {
+      "development": "./src/questions/expression.ts",
+      "types": "./dist/questions/expression.d.ts",
+      "default": "./dist/questions/expression.js"
+    }
   },
   "files": [
     "dist",
     "tunables.yaml",
-    "migrations"
+    "migrations",
+    "prompts"
   ],
   "scripts": {
     "build": "tsc -b"
   },
   "dependencies": {
+    "@cortex-js/compute-engine": "0.173.0",
     "graphology": "^0.26.0",
     "graphology-communities-louvain": "^2.0.2",
     "graphology-types": "^0.24.8",

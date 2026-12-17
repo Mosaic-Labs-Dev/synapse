@@ -3,6 +3,7 @@
 //   npm run sim -- run --map <review map .md> --papers <extraction report .md> \
 //     [--students 20] [--days 3,21,90] [--models all] [--policies all] \
 //     [--breaks fixed] [--stop-rule] [--sweep '{"lessonGain":1}'] [--sweep-name name] [--world evidence|run-001] \
+//     [--marking-error '{"worded":{"falsePositive":0.1,"falseNegative":0.05}}'] \
 //     [--seed 1] --out results.jsonl
 //   npm run sim -- report results.jsonl [more.jsonl ...] > report.md
 //
@@ -15,7 +16,7 @@ import { parsePapers, parseReviewMap } from "./course.js";
 import { runCells, type Cell, type Row } from "./experiment.js";
 import { POLICIES, type Policy } from "./policies.js";
 import { renderReport } from "./report.js";
-import type { BreakRule } from "./simulate.js";
+import { parseMarkingError, type BreakRule } from "./simulate.js";
 import { STUDENT_MODELS, WORLDS, type StudentModel, type World } from "./students.js";
 
 const TARGETS = [10, 20];
@@ -50,6 +51,7 @@ async function main(argv: string[]): Promise<void> {
       "sweep-name": { type: "string", default: "none" },
       seed: { type: "string", default: "1" },
       world: { type: "string", default: "evidence" },
+      "marking-error": { type: "string" },
       out: { type: "string" },
     },
   });
@@ -59,6 +61,9 @@ async function main(argv: string[]): Promise<void> {
   if (!(WORLDS as readonly string[]).includes(values.world)) {
     throw new Error(`--world must be one of ${WORLDS.join(", ")}`);
   }
+  const markingError = values["marking-error"]
+    ? parseMarkingError(values["marking-error"])
+    : undefined;
   const map = parseReviewMap(readFileSync(values.map, "utf8"));
   const papers = parsePapers(readFileSync(values.papers, "utf8"), map.items);
   const models = (
@@ -78,6 +83,7 @@ async function main(argv: string[]): Promise<void> {
           endOnWin: values["end-on-win"],
           sweepName: values["sweep-name"],
           ...(values.sweep ? { sweep: JSON.parse(values.sweep) } : {}),
+          ...(markingError ? { markingError } : {}),
         });
       }
     }

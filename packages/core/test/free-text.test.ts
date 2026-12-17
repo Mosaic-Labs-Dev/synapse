@@ -85,6 +85,12 @@ describe("markFreeText", () => {
       correctOption: 1,
     } satisfies QuestionSpec;
     await expect(markFreeText(llm, choice, answer)).rejects.toThrow("free-text");
+    const expression = {
+      ...question,
+      answerType: "expression",
+      expectedLatex: "12",
+    } satisfies QuestionSpec;
+    await expect(markFreeText(llm, expression, answer)).rejects.toThrow("text answer");
     await expect(markFreeText(llm, { ...question, prompt: " " }, answer)).rejects.toThrow();
     await expect(markFreeText(llm, { ...question, rubric: [area] }, answer)).rejects.toThrow();
     await expect(markFreeText(llm, question, " \n\t")).rejects.toThrow("non-blank");

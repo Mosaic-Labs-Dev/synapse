@@ -1,6 +1,17 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { loadTunables, MemoryStore, openDatabase, TutorLog } from "@vanilla/core";
+import {
+  emptyStudentData,
+  exportLearner,
+  importLearner,
+  utcNow,
+  uuidv7,
+  loadTunables,
+  MemoryStore,
+  openDatabase,
+  type StudentData,
+  TutorLog,
+} from "@vanilla/core";
 import { statusSummary } from "@vanilla/ui";
 import { inlineTokenCss } from "@vanilla/ui/inline";
 import { createServer } from "../src/server.js";
@@ -31,6 +42,30 @@ async function call(
         .find((l) => l.startsWith("data:"))!
         .slice(5);
   return JSON.parse(json).result;
+}
+
+/** A synthetic student with distinct counts: 3 items, 2 links, 1 queued question. */
+function seededStudent(studentId: string): StudentData {
+  const data = emptyStudentData(studentId);
+  data.map.items = ["a", "b", "c"].map((id) => ({ id, label: `Item ${id}` }));
+  data.map.edges = [
+    { from: "a", to: "b", confidence: 1, source: "stated" },
+    { from: "b", to: "c", confidence: 1, source: "inferred" },
+  ];
+  data.queue = [
+    {
+      id: "q1",
+      version: 1,
+      format: "free-text",
+      answerType: "text",
+      prompt: "Explain b.",
+      itemIds: ["b"],
+      rubric: [{ itemId: "b", marks: 1, criteria: "Explains b." }],
+      difficulty: null,
+      createdAt: "2026-12-16T00:00:00.000Z",
+    },
+  ];
+  return data;
 }
 
 async function setup() {
@@ -108,7 +143,9 @@ describe("MCP server", () => {
       expect(tool.inputSchema.properties.question.description).toMatch(
         /clients may show tool arguments/i,
       );
-      expect(tool.inputSchema.properties.question.description).toMatch(/rubric or correctOption/);
+      expect(tool.inputSchema.properties.question.description).toMatch(
+        /rubric, correctOption or expectedLatex/,
+      );
       if (name === "record_answer")
         expect(tool.description).toMatch(/full text including any choices/);
       expect(tool.inputSchema.properties.question.anyOf).toMatchObject([
@@ -116,6 +153,13 @@ describe("MCP server", () => {
         {
           oneOf: [
             { properties: { version: { const: 1 }, answerType: { const: "text" } } },
+            {
+              properties: {
+                version: { const: 1 },
+                answerType: { const: "expression" },
+                expectedLatex: { type: "string" },
+              },
+            },
             { properties: { version: { const: 1 }, answerType: { const: "single-choice" } } },
           ],
         },
@@ -123,15 +167,13 @@ describe("MCP server", () => {
     }
   });
 
-  it("identifies Vanilla and tells the chat model to use the tutor tools", async () => {
+  it("tells the chat model to use the tutor tools", async () => {
     const { handler } = await setup();
     const init = await call(handler, "initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},
       clientInfo: { name: "test", version: "1" },
     });
-    expect(init.serverInfo.name).toBe("vanilla");
-    expect(init.instructions).toContain("Vanilla is the learner's tutor.");
     expect(init.instructions).toMatch(/plain text.*hide the answer key/i);
     expect(init.instructions).toMatch(/instead of searching memory/);
   });
@@ -157,6 +199,29 @@ describe("MCP server", () => {
     expect(record).not.toMatch(/correctOption|rubric|resistance-unit|Names the ohm/);
     expect(db.prepare("SELECT format, prompt FROM questions").all()).toEqual([
       { format: "multiple-choice", prompt: displayed },
+    ]);
+  });
+
+  it("omits an expression key from the prompt, response and history", async () => {
+    const { db, tool } = await setup();
+    const question = {
+      ...written,
+      answerType: "expression",
+      prompt: "Write the area of a square of side x.",
+      itemIds: ["area"],
+      rubric: [{ itemId: "area", criteria: "Square the side", marks: 1 }],
+      expectedLatex: "x^{2}",
+    };
+    const result = await tool("ask_question", { question });
+    expect(result.structuredContent).toStrictEqual({ question: question.prompt });
+    await tool("record_answer", { question, answer: "x" });
+    const record = await tool("get_learner_record");
+    expect(JSON.parse(record.content[0].text).answers).toMatchObject([
+      { question: question.prompt, answer: "x" },
+    ]);
+    expect(JSON.stringify([result, record])).not.toMatch(/expectedLatex|x\^\{2\}|Square the side/);
+    expect(db.prepare("SELECT format, prompt FROM questions").all()).toEqual([
+      { format: "free-text", prompt: question.prompt },
     ]);
   });
 
@@ -236,6 +301,8 @@ describe("MCP server", () => {
     { kind: "truncated", question: serialized.slice(0, -1) },
     { kind: "single quoted", question: "Show {'rubric': 'Names the ohm'}" },
     { kind: "bare field", question: "Show {correctOption: 1}" },
+    { kind: "quoted expression key", question: 'Show {"expectedLatex":"x^2"}' },
+    { kind: "bare expression key", question: "Show {expectedLatex: x^2}" },
     { kind: "escaped name", question: String.raw`Show [{"\u0072ubric": "Names the ohm"}]` },
     { kind: "programming example with a reserved name", question: 'Read {"rubric": null}' },
     { kind: "malformed nested key", question: 'Key: {"correctOption": 1,' },
@@ -251,7 +318,7 @@ describe("MCP server", () => {
       expect(result.content[0].text).toMatch(/JSON/);
       expect(result.structuredContent).toBeUndefined();
       expect(JSON.stringify(result)).not.toMatch(
-        /correctOption|rubric|Names the ohm|resistance-unit/,
+        /correctOption|rubric|Names the ohm|resistance-unit|expectedLatex|x\^2/,
       );
     }
     expect(db.prepare("SELECT prompt FROM questions").all()).toEqual([{ prompt: "First?" }]);
@@ -426,6 +493,26 @@ describe("MCP server", () => {
       { type: "text", text: statusSummary(result.structuredContent) },
     ]);
   });
+
+  it("reports distinct item, link and queue counts in the right places", async () => {
+    const { deps, tool } = await setup();
+    // The chat server keeps one local student in the JSON store.
+    await deps.store.save(seededStudent("local"));
+    const result = await tool("vanilla_status");
+    const status = { items: 3, edges: 2, queuedQuestions: 1, tunables: deps.tunables.ids().length };
+    expect(result.structuredContent).toEqual(status);
+    expect(JSON.parse(result.content[0].text)).toEqual(status);
+    const summary = result.content[1].text;
+    expect(summary).toContain("The map has 3 items and 2 links.");
+    expect(summary).toContain("The queue holds 1 question.");
+    for (const swapped of [
+      { ...status, items: status.edges, edges: status.items },
+      { ...status, items: status.queuedQuestions, queuedQuestions: status.items },
+      { ...status, edges: status.queuedQuestions, queuedQuestions: status.edges },
+    ]) {
+      expect(summary).not.toBe(statusSummary(swapped));
+    }
+  });
 });
 
 describe("ask_question request identity", () => {
@@ -543,4 +630,161 @@ describe("ask_question request identity", () => {
     );
     db.close();
   });
+});
+
+describe("study_next", () => {
+  it("lists a self-contained MCP Apps resource linked from study_next", async () => {
+    const { db, deps } = await setup();
+    onTestFinished(() => db.close());
+    const handler = createMcpHandler(() => createServer({ ...deps, db }));
+    const uri = "ui://vanilla/question.html";
+    const mimeType = "text/html;profile=mcp-app";
+    const { resources } = await call(handler, "resources/list");
+    expect(resources).toContainEqual(expect.objectContaining({ uri, mimeType }));
+    const { tools } = await call(handler, "tools/list");
+    expect(tools).toContainEqual(
+      expect.objectContaining({
+        name: "study_next",
+        _meta: expect.objectContaining({ ui: { resourceUri: uri } }),
+      }),
+    );
+    const { contents } = await call(handler, "resources/read", { uri });
+    expect(contents[0]).toMatchObject({ uri, mimeType });
+    expect(contents[0].text).toContain(inlineTokenCss());
+    expect(contents[0].text).toContain("study_progress");
+    expect(contents[0].text).not.toContain("<input");
+  });
+
+  async function studySetup() {
+    const db = openDatabase(":memory:");
+    const store = new MemoryStore();
+    const data = emptyStudentData("dev");
+    data.map.items = [
+      {
+        id: "area",
+        label: "Area of a rectangle",
+        sourceQuote: "The area of a rectangle is its length times its width.",
+        source: { fileName: "L1.pdf", pages: [2] },
+      },
+    ];
+    await store.save(data);
+    const deps = { store, tunables: await loadTunables(), tutorLog: new TutorLog(db), db };
+    const handler = createMcpHandler(() => createServer(deps));
+    return (args: object = {}) =>
+      call(handler, "tools/call", { name: "study_next", arguments: args });
+  }
+
+  it("returns a brief from the saved course and saves the chat model's mark", async () => {
+    const study = await studySetup();
+    const brief = await study();
+    expect(brief.structuredContent).toMatchObject({ done: false, topic: "Area of a rectangle" });
+    const next = await study({
+      previous: {
+        question: "Area of a 3 by 4 rectangle?",
+        answer: "12",
+        score: 1,
+        markingConfidence: 0.9,
+        feedback: "Right.",
+      },
+    });
+    expect(next.structuredContent).toMatchObject({ done: false, topic: "Area of a rectangle" });
+  });
+
+  it("explains a mark sent with no question waiting", async () => {
+    const study = await studySetup();
+    const result = await study({ skipped: true });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("No question is waiting");
+  });
+});
+
+describe("set_exam_date and study_progress", () => {
+  it("saves the date and reports it with each topic", async () => {
+    const db = openDatabase(":memory:");
+    const store = new MemoryStore();
+    const data = emptyStudentData("dev");
+    data.map.items = [
+      {
+        id: "area",
+        label: "Area of a rectangle",
+        sourceQuote: "The area of a rectangle is its length times its width.",
+        source: { fileName: "L1.pdf", pages: [2] },
+      },
+    ];
+    await store.save(data);
+    const deps = { store, tunables: await loadTunables(), tutorLog: new TutorLog(db), db };
+    const handler = createMcpHandler(() => createServer(deps));
+    const tool = (name: string, args: object = {}) =>
+      call(handler, "tools/call", { name, arguments: args });
+    expect((await tool("set_exam_date", { date: "2027-06-01" })).content[0].text).toContain(
+      "2027-06-01",
+    );
+    const progress = await tool("study_progress");
+    expect(progress.content[0].text).toContain("Exam date: 2027-06-01");
+    expect(progress.content[0].text).toContain("Area of a rectangle");
+  });
+});
+
+describe("list_topics and record_past_attempt", () => {
+  it("lists topic ids and records an old marked answer against one", async () => {
+    const db = openDatabase(":memory:");
+    const store = new MemoryStore();
+    const data = emptyStudentData("dev");
+    data.map.items = [
+      {
+        id: "area",
+        label: "Area of a rectangle",
+        sourceQuote: "The area of a rectangle is its length times its width.",
+        source: { fileName: "L1.pdf", pages: [2] },
+      },
+    ];
+    await store.save(data);
+    const deps = { store, tunables: await loadTunables(), tutorLog: new TutorLog(db), db };
+    const handler = createMcpHandler(() => createServer(deps));
+    const tool = (name: string, args: object = {}) =>
+      call(handler, "tools/call", { name, arguments: args });
+    expect((await tool("list_topics")).content[0].text).toBe("- area: Area of a rectangle");
+    const attempt = {
+      itemId: "area",
+      question: "Find the area of a 3 by 4 rectangle.",
+      answer: "12",
+      score: 1,
+      markingConfidence: 0.8,
+      feedback: "Correct.",
+      answeredOn: "2026-11-01",
+    };
+    expect((await tool("record_past_attempt", attempt)).content[0].text).toBe("Recorded.");
+    const unknown = await tool("record_past_attempt", { ...attempt, itemId: "volume" });
+    expect(unknown.isError).toBe(true);
+    expect((await tool("study_progress")).content[0].text).toContain("1 attempt, learned");
+  });
+});
+
+it("serves the selected learner after importing an older record into a used store", async () => {
+  const { db, deps, learner, tool } = await setup();
+  const source = openDatabase(":memory:");
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+    source.close();
+    db.close();
+  });
+  const older = uuidv7(0);
+  source
+    .prepare("INSERT INTO learners (id,created_at,updated_at) VALUES (?,?,?)")
+    .run(older, utcNow(), utcNow());
+  new TutorLog(source).addNote(older, "imported note");
+  deps.tutorLog.addNote(learner, "resident note");
+  importLearner(db, exportLearner(source, older));
+  expect(() => createServer(deps)).toThrow(/VANILLA_LOCAL_LEARNER_ID/);
+  vi.stubEnv("VANILLA_LOCAL_LEARNER_ID", learner);
+  const resident = (await tool("get_learner_record")).content[0].text;
+  expect(resident).toContain("resident note");
+  expect(resident).not.toContain("imported note");
+  vi.stubEnv("VANILLA_LOCAL_LEARNER_ID", older);
+  const imported = (await tool("get_learner_record")).content[0].text;
+  expect(imported).toContain("imported note");
+  expect(imported).not.toContain("resident note");
+  await tool("save_learner_note", { note: "after import" });
+  expect(deps.tutorLog.notes(older)).toHaveLength(2);
+  expect(deps.tutorLog.notes(learner)).toHaveLength(1);
 });

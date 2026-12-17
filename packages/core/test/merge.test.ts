@@ -32,6 +32,46 @@ describe("label helpers", () => {
 describe("mergeLectureItems", async () => {
   const tunables = await loadTunables();
 
+  it("needs no vectors when only one lecture has items", async () => {
+    const lectures = [
+      { fileName: "Empty", items: [] },
+      {
+        fileName: "Area",
+        items: [item("a", "Rectangle area"), item("b", "Triangle area")],
+        ungrounded: ["b"],
+      },
+    ];
+    const unavailable: Embedder = {
+      async embed() {
+        throw new Error("No local model");
+      },
+    };
+    for (const input of [[], lectures.slice(0, 1), lectures.slice(1), lectures]) {
+      const result = await mergeLectureItems(new FakeLlm([]), unavailable, input, tunables);
+      expect(result).toEqual({ lectures: input, merges: [], judged: 0 });
+    }
+  });
+
+  it("reports embedding failures when items from different lectures can match", async () => {
+    const unavailable: Embedder = {
+      async embed() {
+        throw new Error("No local model");
+      },
+    };
+    await expect(
+      mergeLectureItems(
+        new FakeLlm([]),
+        unavailable,
+        [
+          { fileName: "Area", items: [item("a", "Rectangle area")] },
+          { fileName: "Empty", items: [] },
+          { fileName: "Box", items: [item("b", "Base of a cuboid")] },
+        ],
+        tunables,
+      ),
+    ).rejects.toThrow("No local model");
+  });
+
   it("merges exact labels for free and keeps the earliest ID", async () => {
     const llm = new FakeLlm([]);
     const result = await mergeLectureItems(
@@ -91,6 +131,34 @@ describe("mergeLectureItems", async () => {
       "l2-gain>l1-surplus",
     ]);
     expect(result.lectures[1]!.items.map((i) => i.id)).toEqual(["l2-other"]);
+  });
+
+  it("splits the judge's work into requests of C88 new items", async () => {
+    expect(tunables.number("C88")).toBe(20);
+    const decide = (ids: string[]) =>
+      JSON.stringify({ decisions: ids.map((itemId) => ({ itemId, sameAs: null, reason: "" })) });
+    const llm = new FakeLlm([decide(["b1", "b2"]), decide(["b3"])]);
+    const result = await mergeLectureItems(
+      llm,
+      null,
+      [
+        { fileName: "L1", items: [item("a", "Wage gap decomposition")] },
+        {
+          fileName: "L2",
+          items: [
+            item("b1", "Wage gap decomposition method"),
+            item("b2", "Wage gap decomposition steps"),
+            item("b3", "Wage gap decomposition terms"),
+          ],
+        },
+      ],
+      {
+        ...tunables,
+        number: (id: string) => (id === "C88" ? 2 : tunables.number(id)),
+      } as typeof tunables,
+    );
+    expect(llm.requests).toHaveLength(2);
+    expect(result.judged).toBe(3);
   });
 
   it("ignores a judge answer that isn't one of the candidates", async () => {

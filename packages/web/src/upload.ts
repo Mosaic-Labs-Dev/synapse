@@ -1,29 +1,70 @@
 import type { File } from "node:buffer";
 import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
 import type { Hono } from "hono";
 import { stream } from "hono/streaming";
 import {
   CourseInputError,
   emptyMap,
   extractMap,
+  ExtractionCheckpoints,
   initialCourse,
+  openDatabase,
+  TutorLog,
+  type CheckpointStore,
   type Embedder,
   type ExtractedCourse,
   type LlmClient,
   type Tunables,
   type UploadedDocument,
 } from "@vanilla/core";
+import { vanillaDatabasePath, vanillaEnvironment } from "@vanilla/core/compatibility";
 import { pdfDocument } from "./pdf.js";
 
 export interface Upload {
   writer: ReturnType<typeof initialCourse>;
   embedder: Embedder | null;
+  /** Finished extraction steps, kept apart from the course so a retry resumes (#137). */
+  checkpoints?: CheckpointStore;
 }
 
 export function localUpload(dir: string): Upload {
+  // Open the store on first use, so a status-only visit creates no file.
+  let store: Promise<ExtractionCheckpoints> | undefined;
+  const open = () => {
+    if (!store) {
+      store = mkdir(dir, { recursive: true }).then(() => {
+        const db = openDatabase(
+          vanillaDatabasePath(dir, vanillaEnvironment(process.env).VANILLA_DB_PATH),
+        );
+        return new ExtractionCheckpoints(db, new TutorLog(db).localLearner());
+      });
+      // Try again on the next use rather than keep a failed open until restart.
+      store.catch(() => (store = undefined));
+    }
+    return store;
+  };
+  // Reading or writing a checkpoint only saves model calls. If the database is
+  // locked by another process or can't be opened, run the step without it
+  // rather than fail the upload.
+  async function tryStore<T>(use: (s: ExtractionCheckpoints) => Promise<T>, fallback: T) {
+    try {
+      return await use(await open());
+    } catch (error) {
+      console.warn("Saved extraction steps are unavailable; continuing without them.", error);
+      return fallback;
+    }
+  }
   // Avoid loading the native embedding runtime on a status-only visit.
   return {
     writer: initialCourse(dir, "dev"),
+    checkpoints: {
+      get: (key) => tryStore((s) => s.get(key), undefined),
+      put: (key, value) => tryStore((s) => s.put(key, value), undefined),
+      // A failed delete would leave a rejected reply to be replayed on retry,
+      // so it fails the upload instead.
+      delete: async (key) => (await open()).delete(key),
+    },
     embedder: {
       async embed(texts) {
         const { defaultEmbedder } = await import("./embedder-local.js");
@@ -67,7 +108,7 @@ function coverageReport({ uncoveredSections, papers }: ExtractedCourse): string[
 
 export function mountUpload(
   app: Hono,
-  { writer, embedder }: Upload,
+  { writer, embedder, checkpoints }: Upload,
   llm: LlmClient | null,
   tunables: Tunables,
 ) {
@@ -145,6 +186,7 @@ export function mountUpload(
         await extractMap(llm, files, emptyMap(), {
           tunables,
           embedder,
+          ...(checkpoints ? { checkpoints } : {}),
           progress: (step) => send({ step }),
           confirmFiles: (choices, gaps) => review({ choices, gaps }),
           confirmInferred: async (syllabus) =>

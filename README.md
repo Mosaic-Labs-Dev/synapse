@@ -1,18 +1,21 @@
 # Vanilla
 
-Vanilla is an open-source AI tutor for exam preparation. Its goal is to help you decide what to practise next by estimating how many exam marks you could gain per minute of study.
+An open-source AI tutor that prepares a student for a specific exam. It aims for the most exam-day marks per minute of study, and runs inside AI chat clients (Claude and ChatGPT) as an MCP app, with a standalone web app for development and playtesting.
 
-> **In development.** You can [preview the web app without an API key](#run-the-web-app). The [study screens](docs/design/study-screens.md) and [automatic question selection from saved progress](packages/core/src/selector/select.ts) are still in progress.
+> **Status: early development.** The project skeleton is in place, but the core algorithms (building the map, choosing questions, tracking what the student knows) are still being built. It isn't ready for studying with yet.
+
+> The project was previously called Synapse. Existing `SYNAPSE_DATA_DIR`, `SYNAPSE_DB_PATH`, `SYNAPSE_LLM_PROVIDER` and `SYNAPSE_MODEL` settings and an existing `synapse.db` still work when the `VANILLA_*` setting or `vanilla.db` is absent.
 
 ## How it works
 
-You can try three parts of Vanilla separately.
+1. **The student uploads their course files:** lecture notes, problem sheets, past papers and the syllabus.
+2. **Vanilla builds a map** of the small, testable items in the course and how they depend on each other, and estimates how many marks each item is worth in the exam.
+3. **It picks the next question** that is expected to gain the most marks for the time it takes, given what the student already knows and what they are likely to forget before the exam.
+4. **Each answer updates its estimate** of what the student knows, and the next question is chosen from there.
 
-- **Build a course map.** The local web app uses your configured model to identify testable items and their prerequisites in lecture notes, syllabuses and past papers.
-- **Practise in chat.** The [MCP server](#run-the-mcp-server) lets a chat client ask questions, record answers and save notes about your progress.
-- **Compare study strategies.** The [simulator](packages/sim/README.md) tests how different rules choose questions for simulated students. It accounts for study time, prior answers and forgetting. Its results cannot establish how much a real student will learn.
+LLM work runs on the student's own model or API key. Each student's data is used only for that student.
 
-See the [design decisions](docs/decisions/README.md), [parameter register](docs/parameters.md) and [screen mockups](docs/design/README.md).
+The reasoning behind every design choice is in [docs/decisions/](docs/decisions/README.md), and every value it depends on is in [docs/parameters.md](docs/parameters.md). Screen mockups and format notes are in [docs/design/](docs/design/README.md).
 
 ## Contributing
 
@@ -26,58 +29,70 @@ One shared core with two front ends ([ADR-0049](docs/decisions/0049-typescript-m
 | --- | --- |
 | [`packages/core`](packages/core) | The learning logic as a plain library: the map, the learner record, the question queue, the tunables and the LLM interface. Knows nothing about any front end. |
 | [`packages/ui`](packages/ui) | Shared presentation components. The web page and the MCP status tool use the same text summary ([ADR-0064](docs/decisions/0064-share-everything-thin-platform-adapters.md), [proposed ADR-0078](docs/decisions/0078-shared-status-summary.md)). |
-| [`packages/web`](packages/web) | A local development app with a status page, design preview and course upload. |
-| [`packages/mcp`](packages/mcp) | Text-based tools for chat clients such as Claude and ChatGPT. The [MCP Apps widget](https://github.com/Mosaic-Labs-Dev/vanilla/issues/129) is planned. |
-| [`packages/sim`](packages/sim) | Compares question selection rules on the same simulated learners. |
+| [`packages/web`](packages/web) | A minimal web app for development and playtesting. Uses your own OpenAI or Anthropic API key. |
+| [`packages/mcp`](packages/mcp) | The MCP server and its MCP Apps widget, for Claude and ChatGPT. |
 
-The core library includes the following modules.
+Inside core:
 
 - `src/map/`, `src/learner/`, `src/queue/`: the data shapes, as [zod](https://zod.dev) schemas.
 - `src/store/`: where student data is kept. `MemoryStore` for tests, `JsonFileStore` for local development.
 - `src/tunables/` and [`tunables.yaml`](packages/core/tunables.yaml): every tunable value, keyed by its ID in the parameter register.
 - `src/llm/`: the `LlmClient` interface and `FakeLlm` for tests. [`completeJson`](packages/core/src/llm/json.ts) rejects repeated keys within a JSON object before schema validation, even when the spellings differ only by JSON escapes. It asks for one correction and raises `LlmOutputError` if the reply still fails validation.
-- `src/extraction/`, `src/model/`, `src/selector/`: course extraction, ability and memory models, and scoring for question selection.
+- `src/extraction/`, `src/model/`, `src/selector/`: the algorithms. Stubs for now, each linked to its issue.
 
 ## Getting started
 
-Use Node 24 (`nvm use` reads [`.nvmrc`](.nvmrc)). On Windows, see the [local setup notes](CONTRIBUTING.md#local-setup-notes).
+**Try the demo on Windows.** Extract the ZIP and double-click **Vanilla Demo.cmd**. You'll need Node.js 24 or newer with npm. The [practice walkthrough](packages/web/COURSE.md#windows) includes PowerShell commands and works without an API key.
+
+You need Node 24 (`nvm use` reads `.nvmrc`). On Windows, see the [local setup notes](CONTRIBUTING.md#local-setup-notes).
+
+```bash
+npm install
+cp .env.example .env   # then add your OPENAI_API_KEY (or ANTHROPIC_API_KEY) for the web app
+npm run check          # lint, typecheck, test and build
+```
 
 ### Run the web app
 
-From the repository root, install dependencies and start the local server.
-
 ```bash
-npm ci
 npm run dev:web
 ```
 
-Open the [status page](http://localhost:3000) or [design preview](http://localhost:3000/design). Both work without an API key.
+Open http://localhost:3000. It restarts when you change a file. Without an API key it still runs, without LLM features.
 
-To try course upload, create `.env` from [`.env.example`](.env.example) if you don't already have one. Set `OPENAI_API_KEY` for the default provider or set both `VANILLA_LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`. Use `VANILLA_MODEL` to override the provider's default model. Restart the server after changing `.env`.
-
-Under **Add course material**, choose text-based PDFs or UTF-8 `.txt` files. Your model provider receives the filenames and text. Calls may incur charges. The first run may need to download a local embedding model. Review the [upload guide](packages/web/UPLOAD.md) before choosing a folder. To check your configuration separately, `npm run smoke:llm` sends one small request.
+The web app talks to OpenAI by default. Set `VANILLA_LLM_PROVIDER=anthropic` to use Anthropic instead, and `VANILLA_MODEL` to pick a model. To check your key and model work, run `npm run smoke:llm`. It sends one tiny request and prints the reply, never the key.
 
 ### Run the MCP server
 
 ```bash
+npm run mcp:add-student     # issue an access key for a new student (shown once)
+npm run mcp:add-key -- --student <id>     # another key for that student, e.g. per device (shown once)
+npm run mcp:revoke-key -- --key           # revoke one key; enter it at the prompt or pipe it in
+npm run mcp:revoke-key -- --student <id>  # revoke every key that student holds
 npm run dev:mcp             # HTTP at http://localhost:3001/mcp
 npm run dev:mcp -- --stdio  # stdio, for a local desktop client
 ```
 
-The MCP server identifies itself as `vanilla`. After upgrading, reconnect the client to discover the renamed `vanilla_status` tool and `vanilla://ui/tokens.css` resource. Update any saved tool and resource references.
+Use one private key per student for HTTP. Send it as `Authorization: Bearer <key>` on each MCP request ([ADR-0126](docs/decisions/0126-self-hosted-access-keys.md)). Stdio needs no key. Keep pre-upgrade records local. `mcp:add-student` creates a new student; `mcp:add-key` gives an existing self-hosted student another key and refuses the local stdio student. `mcp:revoke-key` never takes the key as an argument, so it stays out of shell history. Revoking keeps the student and their records.
 
-For a local desktop client, use the stdio command above. Keep the development HTTP server private. To try its tools locally, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector): `npx @modelcontextprotocol/inspector` and connect to `http://localhost:3001/mcp`.
+**Keep the plain HTTP listener on loopback.** For remote access put an HTTPS reverse proxy or HTTPS tunnel in front of it. Protect the connection to the listener and never expose it directly to the network. Set `VANILLA_ALLOWED_HOSTS` to the hostnames the proxy forwards, comma-separated. The listener binds to `127.0.0.1` unless you set `VANILLA_BIND_HOST`. Browser origins must match a hostname in `VANILLA_ALLOWED_ORIGINS`, which defaults to the allowed hosts. A permitted browser can preflight a POST without a key. The POST itself requires one.
 
-### Existing installations
+Use a personal connector. **Never use an organization-wide static key for individual records.** On [Claude Team and Enterprise](https://claude.com/docs/connectors/building/authentication#static-credentials-in-request-headers), the owner's static credential is shared by every member, so everyone would access the same learner.
 
-The root package is `vanilla` and all five private workspaces use `@vanilla/*`. Run `npm ci` at the repository root after upgrading and update custom imports.
+The folder reader stays local. The HTTP study tools read only the student's own record at `http/<learner-id>.json` inside the data directory. Its student ID must match the ID printed by the key issuer. This single course appears as `dev`. The server never falls back to a local course. To test locally, connect the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) to `http://localhost:3001/mcp` with the key as a bearer token.
 
-Keep your existing configuration when upgrading. The [compatibility tests](packages/core/test/compatibility.test.ts) list the exact earlier names and database filename. To migrate a setting, copy its value to the corresponding key in [the example configuration](.env.example). Preserve any custom paths before starting either app.
+### Add it to Claude Code or Claude Desktop
 
-- `VANILLA_DATA_DIR` selects the JSON store. By default this is `.data/` inside the package folder. `VANILLA_DB_PATH` selects the MCP server's SQLite file. A blank path, including whitespace only, falls back to the earlier setting. A nonblank path takes priority.
-- With no explicit database path, MCP opens `vanilla.db` in the data directory. If only the previous default file exists, it opens that file in place. No files are renamed or copied.
-- Check the database path printed to standard error on startup. If both default files exist, MCP warns and selects `vanilla.db`. Before studying, stop the server, set `VANILLA_DB_PATH` to the absolute path of the file with your history and restart. Keep both files. Omit local paths from shared logs.
-- `VANILLA_LLM_PROVIDER` and `VANILLA_MODEL` use the previous values only when the corresponding new keys are absent. An empty model selects the provider default.
+From a clone, after `npm ci`, one command builds the server and adds it to your client. It runs locally over stdio; nothing is published or hosted.
+
+```bash
+npm run mcp:install -- --client claude-code     # adds it for your user with `claude mcp add-json`
+npm run mcp:install -- --client claude-desktop  # edits claude_desktop_config.json, then quit and reopen Claude Desktop
+```
+
+Add `--dry-run` to see the change without making it, `--data-dir <path>` to keep the data elsewhere, or `--config <path>` if your Claude Desktop settings file is not in the [usual place](https://modelcontextprotocol.io/docs/develop/connect-local-servers). The command keeps the first existing settings file as `claude_desktop_config.json.bak`. On Linux the default path is `~/.config/Claude/claude_desktop_config.json`. Reinstalling leaves the original backup intact.
+
+Both apps keep student data as JSON files in `.data/` inside the package folder (git-ignored). Set `VANILLA_DATA_DIR` to change it.
 
 ## Scripts
 

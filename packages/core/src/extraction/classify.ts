@@ -59,7 +59,7 @@ export interface Gap {
   message: string;
 }
 
-const SYSTEM = `You sort a student's course files for one exam paper.
+export const CLASSIFY_SYSTEM = `You sort a student's course files for one exam paper.
 For each file, decide what kind it is:
 - "lecture": lecture slides or notes
 - "supervision": a supervision, tutorial, class or problem sheet
@@ -91,7 +91,7 @@ export async function classifyDocument(
   const classification = await completeJson(
     llm,
     {
-      system: SYSTEM,
+      system: CLASSIFY_SYSTEM,
       messages: [
         {
           role: "user",

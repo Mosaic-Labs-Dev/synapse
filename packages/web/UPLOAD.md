@@ -4,11 +4,20 @@ For the local development app, use a fresh private data directory. Set `VANILLA_
 
 If `VANILLA_DATA_DIR` is unset, the web app still honours the previous directory setting and reads existing course files in place. The app and extraction commands also honour the previous provider and model settings when `VANILLA_LLM_PROVIDER` or `VANILLA_MODEL` is unset, respectively.
 
-1. Choose a folder or individual files. Use distinct names, readable text PDFs or UTF-8 text files. Include lectures, optionally a syllabus and past papers. The local app lists and skips other file types, including `.DS_Store`. Scans and diagrams require separate work in [#44](https://github.com/Mosaic-Labs-Dev/vanilla/issues/44).
-2. Choose **Sort files**. This sends filenames and excerpts from every `.pdf` and `.txt` file in the selection to your configured provider, including files in subfolders. Remove sensitive files before choosing the folder. Full page text for confirmed materials goes to that provider during extraction. Model calls may cost money, even for a cancelled run. [Local embeddings](../../docs/decisions/0073-local-embedding-model.md) need a first download.
+1. Leave the optional introduction blank or type and choose **Next**. Drop files or choose a folder or individual files. Use distinct names, readable text PDFs or UTF-8 text files. Include lectures, optionally a syllabus and past papers. The local app lists and skips other file types, including `.DS_Store`. Scans and diagrams require separate work in [#44](https://github.com/Mosaic-Labs-Dev/vanilla/issues/44).
+2. Review the staged filenames and choose **Next** to sort files. This sends filenames and excerpts from every `.pdf` and `.txt` file in the selection to your configured provider, including files in subfolders. Remove sensitive files before choosing the folder. Full page text for confirmed materials goes to that provider during extraction. Model calls may cost money, even for a cancelled run.
 3. Review file types, lecture numbers, missing files and exam years. Exclude unrelated files, mark schemes and supervision sheets. These last two file types have no dedicated reader in this workflow. Numbered lectures run first. Ties and unnumbered lectures retain their upload order.
-4. Confirm to start extraction. The development app does not perform the [online syllabus search](../../docs/decisions/0023-find-missing-syllabus-online.md). If you omit the syllabus, check the inferred topics after prerequisite validation. Cancel if the outline looks wrong. The saved syllabus records its source as `inferred`.
-5. Review any coverage warnings by filename before opening **View updated status**. The app never replaces an existing `dev.json`, even if it has an empty map. Adding later lectures is [#140](https://github.com/Mosaic-Labs-Dev/vanilla/issues/140).
+4. Choose **Next** to confirm and start extraction. The development app does not perform the [online syllabus search](../../docs/decisions/0023-find-missing-syllabus-online.md). If you omit the syllabus, check the inferred topics after prerequisite validation. Cancel if the outline looks wrong. The saved syllabus records its source as `inferred`.
+5. Review any coverage warnings by filename before opening **Server status**. On a clean save, **Next** opens the [ungraded course examples](COURSE.md). The app never replaces an existing `dev.json`, even if it has an empty map. Adding later lectures is [#140](https://github.com/Mosaic-Labs-Dev/vanilla/issues/140).
+
+For a first try, one text-based lecture PDF is enough. Classification and extraction use your configured model. Comparing items across two or more populated lectures also uses a [local model](../../docs/decisions/0073-local-embedding-model.md) that downloads on first use. A single populated lecture skips that download, even if you also include a syllabus.
+
+## If finding key ideas stops
+
+During “Reading the lectures…”, “File 4 of 4” means the fourth file in the file review, counting PDFs and text files in upload order before sorting by lecture number. Skipped file types do not count. The message identifies the last failed check. An unreadable reply or incomplete item describes the model output. A passage or section warning means the app could not verify the result against the document.
+
+Retry with the same files. The importer reuses matching completed steps when local checkpoints are available. It asks again for the rejected document and saves no partial course. If the same passage check keeps failing, check that the text is readable in that file.
+
 
 ## Reviewing coverage
 
@@ -26,6 +35,8 @@ The [initial writer](../core/src/store/initial-course.ts) uses a temporary file 
 The course file includes extracted quotations, paper parts and local evidence under `extraction`, including the syllabus, merge records and validation log. Keep the whole file private. The normal development reader exposes only map, learner and queue. A later whole-record rewrite through the legacy store would discard the extra evidence. Preserve the original file for [SQLite map storage](https://github.com/Mosaic-Labs-Dev/vanilla/issues/148). The upload never modifies the SQLite learner.
 
 This is a local playtest for small trusted courses. Files are buffered in memory. There is no spend limit, upload quota, resumable job or guarantee of model accuracy. Use one upload at a time. The web route checks browser origin, with no authentication for other local programs. Keep the server on a trusted device. The [shared confirmation screen](https://github.com/Mosaic-Labs-Dev/vanilla/issues/121) will cover reserving papers. This action does not present paper questions for practice.
+
+The Anthropic adapter accepts nonblank text only after a normal [end of turn](https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons). A stream can end at a token limit even when the text looks like valid JSON. The adapter rejects that reply before extraction or marking can use it. If this happens while marking, retry the same pending question.
 
 ## Offline checks
 
