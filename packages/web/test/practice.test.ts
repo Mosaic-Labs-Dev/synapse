@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   AttemptStore,
   emptyMap,
@@ -34,6 +34,11 @@ const mark = (score: number) =>
   JSON.stringify({
     parts: [{ itemId: "target", score, feedback: "Check the units.", markingConfidence: 0.8 }],
   });
+// The selector samples with Math.random (ADR-0053). cos(2π · 0.75) = 0, so
+// every draw sits at the mean and the first pick is the same on every run.
+beforeEach(() => vi.spyOn(Math, "random").mockReturnValue(0.75));
+afterEach(() => vi.restoreAllMocks());
+
 const next = { consent: true };
 const reply = (token: string, answer = "6 m²") => ({
   token,
