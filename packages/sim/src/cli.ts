@@ -4,6 +4,8 @@
 //     [--students 20] [--days 3,21,90] [--models all] [--policies all] \
 //     [--breaks fixed] [--stop-rule] [--sweep '{"lessonGain":1}'] [--sweep-name name] [--world evidence|run-001] \
 //     [--marking-error '{"worded":{"falsePositive":0.1,"falseNegative":0.05}}'] \
+//     [--batch-sizes 1,3 --refill-at 0,1 --batch-mode write-time,show-time \
+//      --latency '{"1":[0.2,0.3],"3":[0.4,0.6]}'] \
 //     [--seed 1] --out results.jsonl
 //   npm run sim -- report results.jsonl [more.jsonl ...] > report.md
 //
@@ -12,6 +14,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { loadTunables } from "@synapse/core";
+import { batchingGrid, parseLatency, type Batching } from "./batching.js";
 import { parsePapers, parseReviewMap } from "./course.js";
 import { runCells, type Cell, type Row } from "./experiment.js";
 import { POLICIES, type Policy } from "./policies.js";
@@ -52,6 +55,10 @@ async function main(argv: string[]): Promise<void> {
       seed: { type: "string", default: "1" },
       world: { type: "string", default: "evidence" },
       "marking-error": { type: "string" },
+      "batch-sizes": { type: "string" },
+      "refill-at": { type: "string" },
+      "batch-mode": { type: "string" },
+      latency: { type: "string" },
       out: { type: "string" },
     },
   });
@@ -64,6 +71,21 @@ async function main(argv: string[]): Promise<void> {
   const markingError = values["marking-error"]
     ? parseMarkingError(values["marking-error"])
     : undefined;
+  const batchFlags = ["batch-sizes", "refill-at", "batch-mode", "latency"] as const;
+  const given = batchFlags.filter((flag) => values[flag] !== undefined);
+  if (given.length > 0 && given.length < batchFlags.length) {
+    throw new Error(`Batched runs need all of ${batchFlags.map((f) => `--${f}`).join(", ")}`);
+  }
+  // No batching values are built in (C27, C28 and latency are measured by #383).
+  const batchings: (Batching | undefined)[] =
+    given.length === 0
+      ? [undefined]
+      : batchingGrid(
+          values["batch-mode"]!.split(","),
+          values["batch-sizes"]!.split(",").map(Number),
+          values["refill-at"]!.split(",").map(Number),
+          parseLatency(values.latency!),
+        );
   const map = parseReviewMap(readFileSync(values.map, "utf8"));
   const papers = parsePapers(readFileSync(values.papers, "utf8"), map.items);
   const models = (
@@ -74,17 +96,20 @@ async function main(argv: string[]): Promise<void> {
   for (const model of models) {
     for (const days of values.days.split(",").map(Number)) {
       for (const policy of policies) {
-        cells.push({
-          model,
-          daysToExam: days,
-          policy,
-          breaks: values.breaks as BreakRule,
-          followStopRule: values["stop-rule"],
-          endOnWin: values["end-on-win"],
-          sweepName: values["sweep-name"],
-          ...(values.sweep ? { sweep: JSON.parse(values.sweep) } : {}),
-          ...(markingError ? { markingError } : {}),
-        });
+        for (const batching of batchings) {
+          cells.push({
+            model,
+            daysToExam: days,
+            policy,
+            breaks: values.breaks as BreakRule,
+            followStopRule: values["stop-rule"],
+            endOnWin: values["end-on-win"],
+            sweepName: values["sweep-name"],
+            ...(values.sweep ? { sweep: JSON.parse(values.sweep) } : {}),
+            ...(markingError ? { markingError } : {}),
+            ...(batching ? { batching } : {}),
+          });
+        }
       }
     }
   }
