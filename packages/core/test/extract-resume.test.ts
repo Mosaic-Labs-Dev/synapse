@@ -91,7 +91,7 @@ function reopen(path: string) {
 
 it("resumes after a failure mid-run without repeating finished model calls", async () => {
   const full = await baseline();
-  const path = join(await mkdtemp(join(tmpdir(), "synapse-checkpoints-")), "synapse.db");
+  const path = join(await mkdtemp(join(tmpdir(), "vanilla-checkpoints-")), "vanilla.db");
 
   // Fail when the links step starts: classify, syllabus, items and merge are done.
   const first = replay(full.replies);
@@ -202,7 +202,7 @@ it("keeps each learner's checkpoints apart and removes them with the learner", a
 
 it("asks the model again on retry when every stored lecture reply had no items", async () => {
   const full = await baseline();
-  const path = join(await mkdtemp(join(tmpdir(), "synapse-checkpoints-")), "synapse.db");
+  const path = join(await mkdtemp(join(tmpdir(), "vanilla-checkpoints-")), "vanilla.db");
   // The lecture replies pass the per-step check but contain no items.
   const empty = replay(full.replies);
   const emptyLectures: LlmClient = {

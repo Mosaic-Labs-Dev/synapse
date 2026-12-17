@@ -14,7 +14,7 @@
 
 import { appendFileSync, readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { loadTunables } from "@synapse/core";
+import { loadTunables } from "@vanilla/core";
 import { batchingGrid, parseLatency, type Batching } from "./batching.js";
 import { parsePapers, parseReviewMap } from "./course.js";
 import { quitGrid, type QuitModel } from "./quitting.js";

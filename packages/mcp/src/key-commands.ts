@@ -6,7 +6,7 @@
 import { Writable, type Readable } from "node:stream";
 import { createInterface } from "node:readline/promises";
 import type { DatabaseSync } from "node:sqlite";
-import { AccessKeys } from "@synapse/core";
+import { AccessKeys } from "@vanilla/core";
 
 /** What a command prints, and whether it succeeded. */
 export interface CommandResult {

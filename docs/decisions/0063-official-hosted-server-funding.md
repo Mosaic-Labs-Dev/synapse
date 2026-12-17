@@ -9,7 +9,7 @@
 
 ## Context
 
-Synapse runs locally by default, and we run an official hosted server for clients that can't reach a local one, such as claude.ai on the web and mobile, and ChatGPT ([ADR-0062](0062-local-by-default-hosted-option.md)). Running it costs money: hosting, rendering videos ([ADR-0032](0032-heavy-formats-prepared-ahead.md)), and any LLM work we pay for. Synapse is open source and not run for profit. How the server is funded is **not fully decided** (issue #47).
+Vanilla runs locally by default, and we run an official hosted server for clients that can't reach a local one, such as claude.ai on the web and mobile, and ChatGPT ([ADR-0062](0062-local-by-default-hosted-option.md)). Running it costs money: hosting, rendering videos ([ADR-0032](0032-heavy-formats-prepared-ahead.md)), and any LLM work we pay for. Vanilla is open source and not run for profit. How the server is funded is **not fully decided** (issue #47).
 
 ## Decision (proposed)
 
@@ -28,7 +28,7 @@ Local and self-hosted servers have no cap and no fee; their users pay their own 
 
 ## Alternatives considered
 
-- **Charge from the start:** sustainable, but a barrier before anyone knows whether Synapse helps them.
+- **Charge from the start:** sustainable, but a barrier before anyone knows whether Vanilla helps them.
 - **Free with no cap:** one heavy user could use up the whole budget.
 - **No official hosted server:** no running cost, but students on claude.ai or ChatGPT would have no way in.
 

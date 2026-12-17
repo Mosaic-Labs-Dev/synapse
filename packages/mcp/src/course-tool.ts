@@ -13,7 +13,7 @@ import {
   TutorLog,
   type Tunables,
   type UploadedDocument,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { extractText, getDocumentProxy } from "unpdf";
 import { z } from "zod";
 import { courseName, DEFAULT_COURSE } from "./courses.js";

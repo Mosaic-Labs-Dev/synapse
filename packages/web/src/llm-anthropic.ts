@@ -2,9 +2,9 @@
 // The student's own key pays (ADR-0016).
 
 import Anthropic from "@anthropic-ai/sdk";
-import type { LlmClient, LlmRequest, LlmResponse } from "@synapse/core";
+import type { LlmClient, LlmRequest, LlmResponse } from "@vanilla/core";
 
-/** Used when SYNAPSE_MODEL is not set. */
+/** Used when VANILLA_MODEL is not set. */
 export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
 
 export class AnthropicLlm implements LlmClient {

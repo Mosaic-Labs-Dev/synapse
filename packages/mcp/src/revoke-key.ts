@@ -7,7 +7,7 @@
 // The key is read from standard input or a prompt, never from the command
 // line. The student and their records stay in place.
 
-import { openDatabase } from "@synapse/core";
+import { openDatabase } from "@vanilla/core";
 import { databasePath } from "./data-dir.js";
 import { readKeyFrom, revokeKeyCommand } from "./key-commands.js";
 

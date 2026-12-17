@@ -1,6 +1,6 @@
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
-import { emptyStudentData, JsonFileStore } from "@synapse/core";
+import { emptyStudentData, JsonFileStore } from "@vanilla/core";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it, onTestFinished } from "vitest";
 
 it("discovers and calls every local tool through the stdio entry point", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "synapse-stdio-"));
+  const dir = await mkdtemp(join(tmpdir(), "vanilla-stdio-"));
   const client = new Client({ name: "test-host", version: "1" });
   onTestFinished(async () => {
     try {
@@ -35,10 +35,10 @@ it("discovers and calls every local tool through the stdio entry point", async (
     new StdioClientTransport({
       command: process.execPath,
       args: ["--conditions=development", "--import", "tsx", entry, "--stdio"],
-      env: { SYNAPSE_DATA_DIR: dir },
+      env: { VANILLA_DATA_DIR: dir },
     }),
   );
-  expect(client.getServerVersion()?.name).toBe("synapse");
+  expect(client.getServerVersion()?.name).toBe("vanilla");
   const { tools } = await client.listTools();
   const called = new Set<string>();
   async function call(name: string, args: Record<string, unknown> = {}) {
@@ -50,7 +50,7 @@ it("discovers and calls every local tool through the stdio entry point", async (
     return { text: first.text, data: result.structuredContent };
   }
 
-  const status = await call("synapse_status");
+  const status = await call("vanilla_status");
   expect(JSON.parse(status.text)).toEqual(status.data);
   const question = "What is the unit of resistance?";
   const answer = "Ω";

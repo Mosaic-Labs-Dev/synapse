@@ -165,3 +165,123 @@ export function mountStudyMenu(root, options = {}) {
     },
   };
 }
+
+/** The answer area for the standalone app (#180): typed text and an optional
+ * photo of working. Dictation is not included yet (see the README).
+ * The photo stays in the page as a File handed to `onSubmit`; this module
+ * never uploads, stores or sends it anywhere. Only trusted static markup goes
+ * in the template. */
+export function mountAnswerInput(root, options = {}) {
+  const doc = root.ownerDocument;
+  const view = doc.defaultView;
+  const area = doc.createElement("div");
+  area.className = "study-answer-input";
+  area.innerHTML = `
+    <div class="study-entry entry">
+      <textarea rows="1" enterkeyhint="send"></textarea>
+      <button type="button" class="study-photo" aria-label="Add a photo of your working">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg>
+      </button>
+      <input type="file" accept="image/*" capture="environment" hidden tabindex="-1" aria-hidden="true">
+    </div>
+    <figure class="study-photo-preview" hidden>
+      <img alt="Your photo of your working">
+      <figcaption>
+        <button type="button" class="study-photo-replace">Replace photo</button>
+        <button type="button" class="study-photo-remove">Remove photo</button>
+      </figcaption>
+    </figure>`;
+  const field = area.querySelector("textarea");
+  const photoButton = area.querySelector(".study-photo");
+  const picker = area.querySelector('input[type="file"]');
+  const preview = area.querySelector(".study-photo-preview");
+  const image = preview.querySelector("img");
+  if (options.labelledBy) field.setAttribute("aria-labelledby", options.labelledBy);
+  else field.setAttribute("aria-label", options.label || "Your answer");
+  if (options.inputMode) field.setAttribute("inputmode", options.inputMode);
+  photoButton.hidden = options.photo === false;
+  root.append(area);
+
+  let photo = null;
+  let previewUrl = null;
+  function release() {
+    if (previewUrl && view?.URL?.revokeObjectURL) view.URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+  function setPhoto(file) {
+    release();
+    photo = file ?? null;
+    if (photo && view?.URL?.createObjectURL) previewUrl = view.URL.createObjectURL(photo);
+    if (previewUrl) image.src = previewUrl;
+    else image.removeAttribute("src");
+    preview.hidden = !photo;
+    photoButton.setAttribute(
+      "aria-label",
+      photo ? "Replace the photo of your working" : "Add a photo of your working",
+    );
+    options.onPhotoChange?.(photo);
+  }
+  function choose() {
+    picker.value = "";
+    picker.click();
+  }
+  function resize() {
+    field.style.height = "auto";
+    if (field.scrollHeight) field.style.height = field.scrollHeight + "px";
+  }
+  function submit() {
+    const text = field.value.trim();
+    if (!text && !photo) return false;
+    options.onSubmit?.({ text, photo });
+    return true;
+  }
+  function clear() {
+    field.value = "";
+    resize();
+    setPhoto(null);
+  }
+
+  photoButton.onclick = choose;
+  preview.querySelector(".study-photo-replace").onclick = choose;
+  preview.querySelector(".study-photo-remove").onclick = () => {
+    setPhoto(null);
+    photoButton.focus({ preventScroll: true });
+  };
+  picker.onchange = () => {
+    const file = picker.files?.[0];
+    if (!file) return;
+    // Only images: the picker's accept list is a hint that a user can override.
+    if (!/^image\//.test(file.type)) {
+      options.onReject?.(file);
+      return;
+    }
+    setPhoto(file);
+  };
+  field.oninput = resize;
+  field.onkeydown = (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    submit();
+  };
+
+  return {
+    area,
+    field,
+    photoButton,
+    picker,
+    preview,
+    submit,
+    clear,
+    setPhoto,
+    get photo() {
+      return photo;
+    },
+    focus() {
+      field.focus({ preventScroll: true });
+    },
+    destroy() {
+      release();
+      area.remove();
+    },
+  };
+}

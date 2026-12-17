@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { courseView } from "@synapse/ui/course";
+import { courseView } from "@vanilla/ui/course";
 
 it("gives the sound switch one name independent of playback", () => {
   const button = courseView.html.match(/<button\b[^>]*id="sound"[^>]*>/)?.[0];

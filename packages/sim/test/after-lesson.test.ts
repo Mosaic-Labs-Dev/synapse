@@ -4,7 +4,7 @@ import {
   loadTunables,
   settingsFromTunables,
   updateAbilityWith,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { abilityAfterAnswer } from "../src/simulate.js";
 
 describe("belief after the first answer after a lesson (#228)", () => {

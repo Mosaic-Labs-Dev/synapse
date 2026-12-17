@@ -7,7 +7,7 @@ import {
   type ItemBelief,
   type QuestionParams,
   type SelectorSettings,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { answerLoss } from "./placement.js";
 import { mixSeed, seeded } from "./random.js";
 import { trueExpectedMarks, type TrueStudent } from "./students.js";

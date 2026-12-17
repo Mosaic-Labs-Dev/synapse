@@ -1,6 +1,6 @@
 /* global document */
 // Real browser smoke test. See packages/ui/README.md for the local harness.
-import { createExpressionInput } from "@synapse/ui/expression";
+import { createExpressionInput } from "@vanilla/ui/expression";
 
 const { field, read } = createExpressionInput("Your answer");
 document.body.append(field);

@@ -1,6 +1,6 @@
 // Offline sensitivity study for #284. See docs/research/284-planned-retention.md.
 import assert from "node:assert/strict";
-import { DEFAULT_OPTIONS, Fsrs, loadTunables } from "@synapse/core";
+import { DEFAULT_OPTIONS, Fsrs, loadTunables } from "@vanilla/core";
 import type { Course } from "../src/course.js";
 import { runCells, type Cell, type Row } from "../src/experiment.js";
 import { optionsFor } from "../src/policies.js";

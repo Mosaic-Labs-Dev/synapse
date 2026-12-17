@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { JsonFileStore, loadTunables, openDatabase, TutorLog } from "@synapse/core";
+import { JsonFileStore, loadTunables, openDatabase, TutorLog } from "@vanilla/core";
 import { geometryCourse } from "../../core/test/fixtures/geometry/course.js";
 import { createServer } from "../src/server.js";
 

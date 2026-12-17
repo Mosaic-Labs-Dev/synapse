@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseExpressionAnswer } from "@synapse/core/expression";
+import { parseExpressionAnswer } from "@vanilla/core/expression";
 
 describe("expression answers", () => {
   it.each([

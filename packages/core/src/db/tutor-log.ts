@@ -52,10 +52,10 @@ export class TutorLog {
       .map((row) => String(row.id));
     // Imports preserve IDs. An older ID must never silently take over a
     // local install. Only the operator can select a record, never an MCP argument.
-    const selected = process.env.SYNAPSE_LOCAL_LEARNER_ID;
+    const selected = process.env.VANILLA_LOCAL_LEARNER_ID;
     if (selected === undefined) return locals;
     if (!locals.includes(selected)) {
-      throw new Error("SYNAPSE_LOCAL_LEARNER_ID must identify an existing local learner");
+      throw new Error("VANILLA_LOCAL_LEARNER_ID must identify an existing local learner");
     }
     return [selected];
   }
@@ -74,7 +74,7 @@ export class TutorLog {
     }
     const locals = this.localLearners();
     if (locals.length > 1) {
-      throw new Error("Multiple local learners. Set SYNAPSE_LOCAL_LEARNER_ID to choose one.");
+      throw new Error("Multiple local learners. Set VANILLA_LOCAL_LEARNER_ID to choose one.");
     }
     const [local] = locals;
     if (local) return local;

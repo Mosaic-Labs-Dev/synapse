@@ -9,7 +9,7 @@ import {
   type CourseItem,
   type PickContext,
   type SelectorSettings,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { choose } from "./policies.js";
 import { mixSeed, seeded } from "./random.js";
 import { draw, guess, layout, pairedRates, rotations, routes } from "./sharing.js";

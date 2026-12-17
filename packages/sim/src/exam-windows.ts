@@ -6,7 +6,7 @@ import {
   STARTING_ABILITY_MEAN,
   type FsrsState,
   type SelectorSettings,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { mixSeed, normal, seeded } from "./random.js";
 import { PowerLawMemory, ScaledFsrsMemory, type MemoryState } from "./students.js";
 

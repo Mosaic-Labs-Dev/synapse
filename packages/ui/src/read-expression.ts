@@ -1,4 +1,4 @@
-import { parseExpressionAnswer, type ExpressionAnswer } from "@synapse/core/expression";
+import { parseExpressionAnswer, type ExpressionAnswer } from "@vanilla/core/expression";
 
 interface FieldValue {
   readonly errors: readonly unknown[];

@@ -34,7 +34,7 @@ function fill(log: TutorLog, learner: string, marker: string) {
 
 describe("deleting a learner leaves none of their text in the file (#252)", () => {
   it("on a fresh file, before and after closing, and keeps other learners", () => {
-    const path = join(tempDir("synapse-delete-"), "store.db");
+    const path = join(tempDir("vanilla-delete-"), "store.db");
     const db = openDatabase(path);
     const log = new TutorLog(db);
     const gone = log.localLearner();
@@ -58,9 +58,9 @@ describe("deleting a learner leaves none of their text in the file (#252)", () =
   });
 
   it("on a file upgraded from the first schema, whose migration dropped a table", () => {
-    const dir = tempDir("synapse-upgrade-");
+    const dir = tempDir("vanilla-upgrade-");
     // Start at migration 0001 only, as an older install would have.
-    const legacy = tempDir("synapse-0001-");
+    const legacy = tempDir("vanilla-0001-");
     copyFileSync(
       join(MIGRATIONS_DIR, "0001_learners_questions_answers_notes.sql"),
       join(legacy, "0001_learners_questions_answers_notes.sql"),
@@ -95,7 +95,7 @@ describe("deleting a learner leaves none of their text in the file (#252)", () =
 });
 
 it("reports a blocked checkpoint and clears the log on retry", () => {
-  const path = join(tempDir("synapse-delete-"), "store.db");
+  const path = join(tempDir("vanilla-delete-"), "store.db");
   const db = openDatabase(path);
   const reader = openDatabase(path);
   try {
@@ -117,7 +117,7 @@ it("reports a blocked checkpoint and clears the log on retry", () => {
 });
 
 it("reports a failed clean-up after the rows are deleted, and cleans up on retry (#601)", () => {
-  const path = join(tempDir("synapse-delete-"), "store.db");
+  const path = join(tempDir("vanilla-delete-"), "store.db");
   const db = openDatabase(path);
   try {
     const log = new TutorLog(db);

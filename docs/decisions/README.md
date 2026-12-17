@@ -122,7 +122,7 @@ Read these in order to see how the design got to where it is.
 | [0058](0058-expected-time-per-question.md) | Expected time per question: format baseline, scaled by difficulty and the student's own speed | Accepted (first version, pending simulator validation) |
 | [0059](0059-topic-weights-bayesian-update.md) | Topic weights: a syllabus prior updated by past papers | Proposed |
 | [0060](0060-detect-fatigue-from-own-baseline.md) | A per-student focus model that detects fatigue and paces sessions with breaks | Accepted (first version, pending simulator validation) |
-| [0061](0061-student-sign-in.md) | On the official hosted server, students sign in with their own Synapse account, not their AI provider's identity | Accepted, on hold |
+| [0061](0061-student-sign-in.md) | On the official hosted server, students sign in with their own Vanilla account, not their AI provider's identity | Accepted, on hold |
 | [0062](0062-local-by-default-hosted-option.md) | Run locally by default; a hosted server for clients that can't reach a local one | Accepted, partly superseded by 0068 |
 | [0063](0063-official-hosted-server-funding.md) | The official hosted server is free in v1, with per-user cost caps; payment comes later | Proposed, on hold |
 | [0064](0064-share-everything-thin-platform-adapters.md) | The standalone app and the MCP app share everything except thin platform adapters | Accepted |
@@ -134,6 +134,7 @@ Read these in order to see how the design got to where it is.
 | [0114](0114-programming-assessment.md) | Defer executable programming answers | Proposed |
 | [0067](0067-model-quality-cost-picker.md) | In chat, use the chat's model; with an API key, the student picks a quality and cost tier | Accepted |
 | [0068](0068-local-and-self-hosted-only-for-now.md) | Local and self-hosted only for now; no official hosted server until there is demand | Accepted |
+| [0120](0120-vanilla-installation-compatibility.md) | Keep existing installations working under the Vanilla name | Proposed (pending human review) |
 | [0069](0069-sqlite-store-portable-to-postgres.md) | Store everything in one SQLite file, with conventions that port cleanly to Postgres | Accepted |
 | [0070](0070-node-sqlite-library.md) | Use Node's built-in node:sqlite for the store | Proposed |
 | [0088](0088-initial-sqlite-map.md) | Store a first course map with stable item keys | Proposed (pending human review) |

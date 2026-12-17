@@ -54,24 +54,24 @@
 }
 
 /* Static unless the user permits motion. The two helpers can share an element (A26). */
-.synapse-motion-ink,
-.synapse-motion-rule {
+.vanilla-motion-ink,
+.vanilla-motion-rule {
   /* Removing the property also cancels a transition already in progress. */
   transition-property: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .synapse-motion-ink,
-  .synapse-motion-rule {
+  .vanilla-motion-ink,
+  .vanilla-motion-rule {
     transition-duration: 70ms;
   }
-  .synapse-motion-ink {
+  .vanilla-motion-ink {
     transition-property: color;
   }
-  .synapse-motion-rule {
+  .vanilla-motion-rule {
     transition-property: border-color;
   }
-  .synapse-motion-ink.synapse-motion-rule {
+  .vanilla-motion-ink.vanilla-motion-rule {
     transition-property: color, border-color;
   }
 }

@@ -1,6 +1,6 @@
 // Offline two-rating diagnostic for #246. See docs/research/246-difficulty-history.md.
 import assert from "node:assert/strict";
-import { expectedChanceCorrect, loadTunables } from "@synapse/core";
+import { expectedChanceCorrect, loadTunables } from "@vanilla/core";
 import { seeded } from "../src/random.js";
 
 type Pair = [number, number]; // Easier and harder rating, in that order.

@@ -9,7 +9,7 @@
 
 ## Context
 
-Synapse marks each tested item separately ([ADR-0039](0039-per-item-marking.md)). For an item with an existing memory, FSRS needs a retrieval rating ([ADR-0010](0010-student-model-irt.md)). The reference implementation treats Hard as a success. The same partial mark could indicate missing knowledge or a slip after successful recall.
+Vanilla marks each tested item separately ([ADR-0039](0039-per-item-marking.md)). For an item with an existing memory, FSRS needs a retrieval rating ([ADR-0010](0010-student-model-irt.md)). The reference implementation treats Hard as a success. The same partial mark could indicate missing knowledge or a slip after successful recall.
 
 ## Decision
 

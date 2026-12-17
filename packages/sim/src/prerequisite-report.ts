@@ -1,5 +1,5 @@
 // node --conditions=development --import tsx packages/sim/src/prerequisite-report.ts
-import { loadTunables, settingsFromTunables, startingAbility } from "@synapse/core";
+import { loadTunables, settingsFromTunables, startingAbility } from "@vanilla/core";
 import { prerequisiteCell } from "./prerequisite-controls.js";
 
 const tunables = await loadTunables();

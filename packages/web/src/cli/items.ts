@@ -16,7 +16,7 @@ import {
   LECTURE_ITEMS_SYSTEM,
   type LectureItems,
   type Syllabus,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { llmFromEnv } from "../llm-provider.js";
 import { readPdf } from "../pdf.js";
 

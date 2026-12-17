@@ -13,14 +13,14 @@ On Debian 13 x64, the same probe passed under **stock Node 24.23.0**, **Electron
 <details>
 <summary>Reproduce the store probe with synthetic data</summary>
 
-On the revision above, run `npm ci` and `npm run build` with Node 24. Save this as `probe.mjs` outside the checkout. From the repository root, pipe it to the verified executables with `/path/to/node --input-type=module < /path/to/probe.mjs` and `ELECTRON_RUN_AS_NODE=1 /path/to/electron --input-type=module < /path/to/probe.mjs`. Each run creates a fresh test directory under the OS temporary directory.
+On the revision above, run `npm ci` and `npm run build` with Node 24. The example uses the current package name. To reproduce the earlier run, replace `@vanilla/core` with the `name` in [that revision’s core manifest](https://github.com/Mosaic-Labs-Dev/vanilla/blob/816accaa7a6ecfb7edf398a65252d771eece02e3/packages/core/package.json#L2). Save this as `probe.mjs` outside the checkout. From the repository root, pipe it to the verified executables with `/path/to/node --input-type=module < /path/to/probe.mjs` and `ELECTRON_RUN_AS_NODE=1 /path/to/electron --input-type=module < /path/to/probe.mjs`. Each run creates a fresh test directory under the OS temporary directory.
 
 ```js
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { loadTunables, openDatabase, TutorLog } from "@synapse/core";
+import { loadTunables, openDatabase, TutorLog } from "@vanilla/core";
 
 const path = join(mkdtempSync(join(tmpdir(), "shell-")), "test.db");
 let db = openDatabase(path);
@@ -71,7 +71,7 @@ The first restricted environment could not launch Chromium's sandbox. On a host 
 
 ## How much ships?
 
-These are **component sizes in bytes**. Only the Electron ZIP column measures a download. The other columns describe uncompressed files. No complete Synapse installer exists in this comparison.
+These are **component sizes in bytes**. Only the Electron ZIP column measures a download. The other columns describe uncompressed files. No complete Vanilla installer exists in this comparison.
 
 | Target | Electron ZIP | Electron ZIP contents | Tauri Hello World executable | Stock Node executable | Tauri example + Node (sum) |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -83,7 +83,7 @@ The Tauri example used nightly Rust to rebuild the standard library (`-Z build-s
 
 The sum is an estimate for a bare Tauri example plus a stock Node executable. It omits sidecar integration and the system WebView. Tauri's [Windows installer guide](https://github.com/tauri-apps/tauri-docs/blob/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/distribute/windows-installer.mdx#webview2-installation-options) estimates about 127 MB extra for an offline WebView2 installer when needed. Electron includes Chromium and ancillary files that a packager might prune. These are different bundles. Their difference cannot predict end-user savings.
 
-Both hosts need the same screens, core, dependencies, migrations, tunables and an embedding strategy. On the tested revision, `npm pack --dry-run --json -w @synapse/core` reported 361,106 unpacked bytes including migration 0001 and `tunables.yaml`, excluding dependencies. The [current embedder](../../packages/web/src/embedder-local.ts) runs in the web adapter. Include the target's native ONNX runtime in the comparison if packaging that path, and count the model cache separately. [ADR-0073](../decisions/0073-local-embedding-model.md) describes a first-use download. Test cold and warm caches separately before promising offline extraction.
+Both hosts need the same screens, core, dependencies, migrations, tunables and an embedding strategy. On the tested revision, the core package measured 361,106 unpacked bytes including migration 0001 and `tunables.yaml`, excluding dependencies. To reproduce the measurement, run `npm pack --dry-run --json -w ./packages/core`. The [current embedder](../../packages/web/src/embedder-local.ts) runs in the web adapter. Include the target's native ONNX runtime in the comparison if packaging that path, and count the model cache separately. [ADR-0073](../decisions/0073-local-embedding-model.md) describes a first-use download. Test cold and warm caches separately before promising offline extraction.
 
 ## Host and release trade-offs
 
@@ -117,4 +117,4 @@ All sources were read on **2026-12-16**. These are engineering measurements, off
 6. **Tauri contributors.** [Process Model](https://github.com/tauri-apps/tauri-docs/blob/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/concept/process-model.md), [Node.js as a sidecar](https://github.com/tauri-apps/tauri-docs/blob/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/learn/sidecar-nodejs.mdx) and [Embedding External Binaries](https://github.com/tauri-apps/tauri-docs/blob/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/develop/sidecar.mdx). Tauri v2 guides, GitHub snapshot 2026-12-15. **Moderate.** Explain system WebViews and per-target helpers. The short-lived example leaves the persistent database connection untested.
 7. **Tauri contributors.** [Updater](https://github.com/tauri-apps/tauri-docs/blob/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/plugin/updater.mdx), [Windows installers](https://github.com/tauri-apps/tauri-docs/blob/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/distribute/windows-installer.mdx), [AppImage](https://github.com/tauri-apps/tauri-docs/blob/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/distribute/appimage.mdx) and [platform signing guides](https://github.com/tauri-apps/tauri-docs/tree/8231f46e1c93179e6e0ea0a02c1e295929f16c0f/src/content/docs/distribute/Sign). Tauri v2 documentation, GitHub snapshot 2026-12-15. **Moderate** for supported formats and mandatory updater signatures, **weak** for future WebView installer size. No OS install was tested.
 8. **Electron Forge and RPM contributors.** [Forge RPM maker](https://github.com/electron/forge/blob/fd095203fe9a144ca62a6e14e6e9820bf2636c5f/packages/maker/rpm/src/MakerRpm.ts), 2026-12-15, and [rpmsign](https://github.com/rpm-software-management/rpm/blob/b87011b8945fa7a323a48a3717598b1b28595357/docs/man/rpmsign.1.scd) and [rpmkeys](https://github.com/rpm-software-management/rpm/blob/b87011b8945fa7a323a48a3717598b1b28595357/docs/man/rpmkeys.8.scd) manuals, 2026-12-02, GitHub. **Moderate.** Source and tooling references support building, signing and verifying an RPM. This route alone cannot cover all Linux distributions.
-9. **NW.js contributors.** [Getting Started](https://github.com/nwjs/nw.js/blob/1437c7647b26771ffcf962dc3c8242fa18dafca1/docs/For%20Users/Getting%20Started.md#L8), [Manifest Format](https://github.com/nwjs/nw.js/blob/1437c7647b26771ffcf962dc3c8242fa18dafca1/docs/References/Manifest%20Format.md#L47-L53) and [Package and Distribute](https://github.com/nwjs/nw.js/blob/1437c7647b26771ffcf962dc3c8242fa18dafca1/docs/For%20Users/Package%20and%20Distribute.md#L39-L57), GitHub snapshot 2026-12-15. **Moderate for the documented integration model, weak for application fit.** The guides describe browser access to Node, the option to disable it and runtime distribution. No Synapse build was tested with this host.
+9. **NW.js contributors.** [Getting Started](https://github.com/nwjs/nw.js/blob/1437c7647b26771ffcf962dc3c8242fa18dafca1/docs/For%20Users/Getting%20Started.md#L8), [Manifest Format](https://github.com/nwjs/nw.js/blob/1437c7647b26771ffcf962dc3c8242fa18dafca1/docs/References/Manifest%20Format.md#L47-L53) and [Package and Distribute](https://github.com/nwjs/nw.js/blob/1437c7647b26771ffcf962dc3c8242fa18dafca1/docs/For%20Users/Package%20and%20Distribute.md#L39-L57), GitHub snapshot 2026-12-15. **Moderate for the documented integration model, weak for application fit.** The guides describe browser access to Node, the option to disable it and runtime distribution. No Vanilla build was tested with this host.

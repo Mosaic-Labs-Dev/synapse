@@ -1,6 +1,6 @@
 # Parameter register
 
-Every value the Synapse design depends on, and where it comes from.
+Every value the Vanilla design depends on, and where it comes from.
 
 Our aim is for values to **emerge from each student's own data**. Where that isn't possible yet, this page says so plainly, so anyone can see what is a guess and suggest something better. The reasoning behind each value is in the linked [decision record](decisions/README.md).
 

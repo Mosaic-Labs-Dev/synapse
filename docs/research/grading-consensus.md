@@ -26,7 +26,7 @@ With five labels nearly half the answers need another path at the higher thresho
 
 The [perturbation results][results] also cut against treating every wording change as equivalent. Paraphrase had negligible or slightly positive effects. Automatic substitutions were more disruptive. An [example in Appendix B][example] changes the device in the answer from a motor to an alarm. A changed grade there can reflect changed meaning. Testing repeatability needs the same response and prompt.
 
-## Application to Synapse
+## Application to Vanilla
 
 **Moderate evidence** for testing accuracy alongside coverage in a comparable short-answer task. **Weak evidence** for a per-part update rule. The study uses one model and categorical science labels. It does not compare subsequent learning, fractional rubric marks or learner-specific calibration.
 

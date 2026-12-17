@@ -1,5 +1,5 @@
 // node --conditions=development --import tsx packages/sim/src/exam-window-study.ts
-import { loadTunables, settingsFromTunables } from "@synapse/core";
+import { loadTunables, settingsFromTunables } from "@vanilla/core";
 import { compareExamWindows } from "./exam-windows.js";
 
 const settings = settingsFromTunables(await loadTunables());

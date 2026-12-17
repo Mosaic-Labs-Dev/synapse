@@ -24,7 +24,7 @@ import { listToolsOverStdio } from "./stdio-client.js";
 
 /** An empty home folder and a fake package folder with a built server file. */
 function cleanMachine(platform: NodeJS.Platform) {
-  const root = mkdtempSync(join(tmpdir(), "synapse-clean-"));
+  const root = mkdtempSync(join(tmpdir(), "vanilla-clean-"));
   const home = join(root, "home");
   const packageDir = join(root, "repo", "packages", "mcp");
   mkdirSync(home);
@@ -46,8 +46,8 @@ function cleanMachine(platform: NodeJS.Platform) {
   return { root, home, packageDir, env, out, err, claudeCalls };
 }
 
-const desktop: InstallOptions = { client: "claude-desktop", name: "synapse", dryRun: false };
-const code: InstallOptions = { client: "claude-code", name: "synapse", dryRun: false };
+const desktop: InstallOptions = { client: "claude-desktop", name: "vanilla", dryRun: false };
+const code: InstallOptions = { client: "claude-code", name: "vanilla", dryRun: false };
 
 describe("runInstall for Claude Desktop on a clean machine", () => {
   for (const platform of ["darwin", "win32", "linux"] as const) {
@@ -60,11 +60,11 @@ describe("runInstall for Claude Desktop on a clean machine", () => {
       const entry = serverEntry({ node: "/usr/bin/node", packageDir: m.packageDir });
       expect(config).toEqual({
         mcpServers: {
-          synapse: { command: entry.command, args: entry.args, env: entry.env },
+          vanilla: { command: entry.command, args: entry.args, env: entry.env },
         },
       });
       expect(existsSync(path + ".bak")).toBe(false);
-      expect(m.out.join("\n")).toMatch(/Added "synapse"/);
+      expect(m.out.join("\n")).toMatch(/Added "vanilla"/);
       expect(m.claudeCalls).toEqual([]);
     });
   }
@@ -76,7 +76,7 @@ describe("runInstall for Claude Desktop on a clean machine", () => {
     writeFileSync(path, JSON.stringify({ mcpServers: { other: { command: "x", args: [] } } }));
     expect(runInstall(desktop, m.env)).toBe(0);
     const config = JSON.parse(readFileSync(path, "utf8"));
-    expect(Object.keys(config.mcpServers).sort()).toEqual(["other", "synapse"]);
+    expect(Object.keys(config.mcpServers).sort()).toEqual(["other", "vanilla"]);
     expect(config.mcpServers.other).toEqual({ command: "x", args: [] });
   });
 
@@ -115,7 +115,7 @@ describe("runInstall for Claude Code", () => {
       "add-json",
       "--scope",
       "user",
-      "synapse",
+      "vanilla",
     ]);
     expect(readdirSync(m.home)).toEqual([]);
   });
@@ -124,7 +124,7 @@ describe("runInstall for Claude Code", () => {
     const m = cleanMachine("linux");
     expect(runInstall({ ...code, dryRun: true }, m.env)).toBe(0);
     expect(m.claudeCalls).toEqual([]);
-    expect(m.out[0]).toMatch(/^claude mcp add --scope user --env SYNAPSE_DATA_DIR=/);
+    expect(m.out[0]).toMatch(/^claude mcp add --scope user --env VANILLA_DATA_DIR=/);
   });
 
   it("prints the command to run by hand when `claude` is not installed", () => {
@@ -144,11 +144,11 @@ describe("runInstall for Claude Code", () => {
 describe("claudeCodeAddCommand", () => {
   it("follows the documented `claude mcp add` form", () => {
     const entry = serverEntry({ node: "/usr/bin/node", packageDir: "/repo/packages/mcp" });
-    expect(claudeCodeAddCommand("synapse", entry)).toBe(
+    expect(claudeCodeAddCommand("vanilla", entry)).toBe(
       [
         "claude mcp add --scope user",
-        `--env SYNAPSE_DATA_DIR=${join("/repo", ".data")}`,
-        "--transport stdio synapse --",
+        `--env VANILLA_DATA_DIR=${join("/repo", ".data")}`,
+        "--transport stdio vanilla --",
         `/usr/bin/node ${join("/repo/packages/mcp", "dist", "main.js")} --stdio`,
       ].join(" "),
     );
@@ -156,7 +156,7 @@ describe("claudeCodeAddCommand", () => {
 
   it("quotes paths with spaces", () => {
     const entry = serverEntry({ node: "/Program Files/node", packageDir: "/p" });
-    expect(claudeCodeAddCommand("synapse", entry)).toContain(` -- "/Program Files/node" `);
+    expect(claudeCodeAddCommand("vanilla", entry)).toContain(` -- "/Program Files/node" `);
   });
 });
 
@@ -164,7 +164,7 @@ describe("the install command on a clean machine", () => {
   // Runs the real command line with an empty home folder and no `claude` on
   // PATH. Uses the built server, which `npm run check` builds before testing.
   function cleanEnv() {
-    const root = mkdtempSync(join(tmpdir(), "synapse-clean-cli-"));
+    const root = mkdtempSync(join(tmpdir(), "vanilla-clean-cli-"));
     const home = join(root, "home");
     const appData = join(home, "AppData", "Roaming");
     const emptyBin = join(root, "bin");
@@ -195,16 +195,16 @@ describe("the install command on a clean machine", () => {
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
     const path = desktopConfigPath(process.platform, c.home, c.appData);
-    const server = JSON.parse(readFileSync(path, "utf8")).mcpServers.synapse as {
+    const server = JSON.parse(readFileSync(path, "utf8")).mcpServers.vanilla as {
       command: string;
       args: string[];
       env: Record<string, string>;
     };
-    expect(server.env.SYNAPSE_DATA_DIR).toBe(dataDir);
+    expect(server.env.VANILLA_DATA_DIR).toBe(dataDir);
     // Start it the way a desktop client would: only the entry's own environment
     // and an unrelated working folder.
     const tools = await listToolsOverStdio(server.command, server.args, server.env, c.root);
-    expect(tools).toContain("synapse_status");
+    expect(tools).toContain("vanilla_status");
   }, 30_000);
 
   it("prints the Claude Code command when `claude` is not installed", () => {

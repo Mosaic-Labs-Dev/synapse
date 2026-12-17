@@ -4,7 +4,7 @@
 
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { DatabaseSync } from "node:sqlite";
-import { openChatStudy, PracticeConflict, type Store, type Tunables } from "@synapse/core";
+import { openChatStudy, PracticeConflict, type Store, type Tunables } from "@vanilla/core";
 import { z } from "zod";
 import { chooseCourse, chooseText, courseName } from "./courses.js";
 

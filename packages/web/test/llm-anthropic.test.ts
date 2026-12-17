@@ -6,7 +6,7 @@ import {
   openDatabase,
   openPractice,
   practiceSnapshot,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { AnthropicLlm } from "../src/llm-anthropic.js";
 
 // Let the pinned SDK handle the event stream. Replace the transport before

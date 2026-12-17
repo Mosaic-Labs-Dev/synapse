@@ -11,7 +11,7 @@ import {
   type Candidate,
   type CourseItem,
   type PickContext,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { expect, it } from "vitest";
 import { seeded } from "../src/random.js";
 

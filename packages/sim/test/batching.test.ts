@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadTunables } from "@synapse/core";
+import { loadTunables } from "@vanilla/core";
 import {
   batchingGrid,
   parseLatency,

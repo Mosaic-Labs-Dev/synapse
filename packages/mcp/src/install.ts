@@ -1,4 +1,4 @@
-// Adds the local Synapse MCP server to Claude Code or Claude Desktop.
+// Adds the local Vanilla MCP server to Claude Code or Claude Desktop.
 //
 // The server runs from this clone over stdio, so nothing is published or
 // hosted (ADR-0068). See install-main.ts for the command line.
@@ -35,7 +35,7 @@ export function serverEntry({
     type: "stdio",
     command: node,
     args: [join(packageDir, "dist", "main.js"), "--stdio"],
-    env: { SYNAPSE_DATA_DIR: resolve(dataDir) },
+    env: { VANILLA_DATA_DIR: resolve(dataDir) },
   };
 }
 

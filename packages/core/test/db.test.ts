@@ -21,7 +21,7 @@ describe("migrations", () => {
   it.each([false, true])(
     "refuses duplicates before creating a file or switching to WAL (existing database %s)",
     (existing) => {
-      const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+      const dir = mkdtempSync(join(tmpdir(), "vanilla-migrations-"));
       try {
         const path = join(dir, "store.db");
         if (existing) {
@@ -49,7 +49,7 @@ describe("migrations", () => {
     it.each(["fresh", cache, checkpoints])(
       `rejects duplicate versions before any write on %s (foreign keys ${enableForeignKeyConstraints})`,
       (history) => {
-        const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+        const dir = mkdtempSync(join(tmpdir(), "vanilla-migrations-"));
         const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints });
         try {
           const files = new Map([
@@ -106,7 +106,7 @@ describe("migrations", () => {
   }
 
   it("orders unique sparse versions and ignores files outside the migration pattern", () => {
-    const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-migrations-"));
     const db = new DatabaseSync(":memory:");
     try {
       writeFileSync(join(dir, "0010_insert.sql"), "INSERT INTO cache VALUES ('a');");
@@ -190,7 +190,7 @@ describe("migrations", () => {
   });
 
   it("applies numbered files once, in order", () => {
-    const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-migrations-"));
     try {
       writeFileSync(join(dir, "0002_second.sql"), "CREATE TABLE b (id TEXT PRIMARY KEY) STRICT;");
       writeFileSync(join(dir, "0001_first.sql"), "CREATE TABLE a (id TEXT PRIMARY KEY) STRICT;");
@@ -223,7 +223,7 @@ describe("migrations", () => {
   });
 
   it("checks each file even if the caller started with foreign keys off", () => {
-    const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-migrations-"));
     const db = new DatabaseSync(":memory:", { enableForeignKeyConstraints: false });
     try {
       writeFileSync(
@@ -264,7 +264,7 @@ describe("migrations", () => {
   });
 
   it("restores enforcement and reports the failed file when SQLite rolls it back", () => {
-    const dir = mkdtempSync(join(tmpdir(), "synapse-migrations-"));
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-migrations-"));
     const db = new DatabaseSync(":memory:");
     try {
       writeFileSync(

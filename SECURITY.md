@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Synapse is in early development and has no releases yet. Security fixes go to `main`.
+Vanilla is in early development and has no releases yet. Security fixes go to `main`.
 
 ## Reporting a vulnerability
 
@@ -14,7 +14,7 @@ You can expect an acknowledgement within a few days. We'll keep you updated whil
 
 ## Scope
 
-Synapse stores students' learning data and handles users' own LLM API keys, so we especially want to hear about:
+Vanilla stores students' learning data and handles users' own LLM API keys, so we especially want to hear about:
 
 - ways to read or change another student's data;
 - API keys being logged, stored or sent anywhere they shouldn't be;

@@ -1,9 +1,9 @@
 {
-  "name": "@synapse/ui",
+  "name": "@vanilla/ui",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
-  "description": "Host-independent presentation components for Synapse.",
+  "description": "Host-independent presentation components for Vanilla.",
   "type": "module",
   "exports": {
     ".": {
@@ -44,7 +44,7 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@synapse/core": "0.0.0",
+    "@vanilla/core": "0.0.0",
     "katex": "0.19.1",
     "mathlive": "0.111.4"
   }

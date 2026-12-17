@@ -1,5 +1,5 @@
 // From the root: node --conditions=development --import tsx packages/sim/src/deferral-report.ts
-import { PRACTICE_FORMATS, loadTunables, settingsFromTunables } from "@synapse/core";
+import { PRACTICE_FORMATS, loadTunables, settingsFromTunables } from "@vanilla/core";
 import { actions, cases, comparison, nextPicks, probes } from "./deferral.js";
 import { ScaledFsrsMemory, PowerLawMemory } from "./students.js";
 

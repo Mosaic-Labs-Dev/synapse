@@ -9,7 +9,7 @@
 
 ## Context
 
-Synapse ships as an MCP app inside Claude and ChatGPT ([ADR-0007](0007-remote-mcp-server-with-local-option.md), [ADR-0036](0036-target-platforms.md)), but an MCP app is slow to develop against: every test needs a hosted server or tunnel and two hosts that behave differently, and the runtime model is untested ([ADR-0037](0037-runtime-model-bursts.md)). A plain web app is quicker to iterate on, but only if it runs the same learning logic. LLM work must always run on the student's own model or key ([ADR-0016](0016-extraction-on-students-own-model.md)). An earlier prototype was in JavaScript.
+Vanilla ships as an MCP app inside Claude and ChatGPT ([ADR-0007](0007-remote-mcp-server-with-local-option.md), [ADR-0036](0036-target-platforms.md)), but an MCP app is slow to develop against: every test needs a hosted server or tunnel and two hosts that behave differently, and the runtime model is untested ([ADR-0037](0037-runtime-model-bursts.md)). A plain web app is quicker to iterate on, but only if it runs the same learning logic. LLM work must always run on the student's own model or key ([ADR-0016](0016-extraction-on-students-own-model.md)). An earlier prototype was in JavaScript.
 
 ## Decision
 

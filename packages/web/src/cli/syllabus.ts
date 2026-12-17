@@ -6,7 +6,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { readSyllabus } from "@synapse/core";
+import { readSyllabus } from "@vanilla/core";
 import { llmFromEnv } from "../llm-provider.js";
 import { readPdf } from "../pdf.js";
 

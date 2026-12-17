@@ -21,7 +21,7 @@ import {
 } from "../src/index.js";
 
 it("preserves older questions and chat writes without inferring difficulty or options", () => {
-  const dir = mkdtempSync(join(tmpdir(), "synapse-question-"));
+  const dir = mkdtempSync(join(tmpdir(), "vanilla-question-"));
   try {
     for (const file of [
       "0001_learners_questions_answers_notes.sql",
@@ -81,7 +81,7 @@ const choice = {
 it("reopens both formats with their part marks, A1 floors and original model inputs", async () => {
   const tunables = await loadTunables();
   const prior = startingAbility(tunables);
-  const dir = mkdtempSync(join(tmpdir(), "synapse-irt-"));
+  const dir = mkdtempSync(join(tmpdir(), "vanilla-irt-"));
   const path = join(dir, "study.db");
   try {
     const db = openDatabase(path);
@@ -219,7 +219,7 @@ it("fails explicitly on corrupt options without breaking the existing history re
 });
 
 it("keeps the history order and snapshot across tied attempts and a concurrent change", () => {
-  const dir = mkdtempSync(join(tmpdir(), "synapse-history-"));
+  const dir = mkdtempSync(join(tmpdir(), "vanilla-history-"));
   const path = join(dir, "study.db");
   const db = openDatabase(path);
   const writer = openDatabase(path);

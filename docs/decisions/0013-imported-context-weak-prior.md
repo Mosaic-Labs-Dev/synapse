@@ -9,7 +9,7 @@
 
 ## Context
 
-Synapse runs inside AI chat clients. The student may already have chats or projects about the course with their AI provider, which hint at what they have covered.
+Vanilla runs inside AI chat clients. The student may already have chats or projects about the course with their AI provider, which hint at what they have covered.
 
 ## Decision
 

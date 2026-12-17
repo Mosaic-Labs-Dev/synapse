@@ -1,4 +1,4 @@
-# @synapse/sim
+# @vanilla/sim
 
 Simulated students for comparing question-selection rules before real use ([ADR-0055](../../docs/decisions/0055-simulate-before-shipping-selection-rules.md)). Development only; nothing here ships to students.
 

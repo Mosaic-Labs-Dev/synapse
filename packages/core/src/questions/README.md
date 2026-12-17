@@ -44,7 +44,7 @@ Neither path records a displayed question, answer or ability update.
 
 ## Short-answer drafts
 
-Call `generateShortAnswer(llm, items)` from `@synapse/core` with the student's model
+Call `generateShortAnswer(llm, items)` from `@vanilla/core` with the student's model
 and the map items chosen for this question. The result is a free-text
 [`QuestionSpec`](../queue/types.ts) draft with `answerType: "text"`. Its `prompt` is for the learner.
 Keep the rubric with the marker. The full draft and any rejected model reply can

@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { FakeLlm } from "@synapse/core";
+import { FakeLlm } from "@vanilla/core";
 import { expect, it, vi } from "vitest";
 import { llmFromEnv } from "../src/llm-provider.js";
 
@@ -30,7 +30,7 @@ it("keeps current lecture checks and the winning reason in the offline link CLI"
     { id: "area", label: "Area" },
     { id: "volume", label: "Volume", sourceQuote: passage, source: { fileName, pages: [1] } },
   ];
-  const dir = await mkdtemp(join(tmpdir(), "synapse-links-"));
+  const dir = await mkdtemp(join(tmpdir(), "vanilla-links-"));
   const original = process.argv;
   const output = vi.spyOn(console, "log").mockImplementation(() => {});
   try {
@@ -68,7 +68,7 @@ it("omits an earlier out-of-scope duplicate from both hand-check reports", async
   const llm = new FakeLlm([reply("Rejected explanation"), reply("Accepted explanation")]);
   vi.mocked(llmFromEnv).mockReturnValue({ provider: "openai", model: "fake", llm });
   const lectures = ["a", "b"].map((id) => ({ fileName: id, items: [{ id, label: id }] }));
-  const dir = await mkdtemp(join(tmpdir(), "synapse-links-"));
+  const dir = await mkdtemp(join(tmpdir(), "vanilla-links-"));
   const original = process.argv;
   const output = vi.spyOn(console, "log").mockImplementation(() => {});
   try {

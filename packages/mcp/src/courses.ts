@@ -1,7 +1,7 @@
 // Several courses in one data folder (#686): one saved record per course.
 // The course the web app uses is the default, so existing data keeps working.
 
-import type { Store } from "@synapse/core";
+import type { Store } from "@vanilla/core";
 import { z } from "zod";
 
 /** The record the web app and extraction CLI use. */
