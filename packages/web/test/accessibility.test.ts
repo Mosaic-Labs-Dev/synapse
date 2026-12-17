@@ -3,6 +3,7 @@
 import axe from "axe-core";
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
+import { coursePage } from "../src/course-page.js";
 import { designPage } from "../src/design-page.js";
 import { statusPage } from "../src/status-page.js";
 
@@ -21,23 +22,21 @@ async function violations(html: string) {
   return result.violations.map(({ id, help, nodes }) => ({ id, help, nodes: nodes.length }));
 }
 
-// The upload panel shows only while the map is empty, so the upload cases
-// use an empty map; otherwise the form would never be checked.
-const filled = { items: 3, edges: 2, queuedQuestions: 1, tunables: 40 };
-const empty = { items: 0, edges: 0, queuedQuestions: 0, tunables: 40 };
+// The upload form moved from the status page to the course page.
+const counts = { items: 3, edges: 2, queuedQuestions: 1, tunables: 40 };
 
 describe("development pages meet WCAG 2.2 AA automated checks", () => {
-  for (const upload of [false, true]) {
-    for (const llmConfigured of [false, true]) {
-      it(`status page (upload ${upload}, model ${llmConfigured})`, async () => {
-        const html = String(
-          await statusPage({ ok: true, llmConfigured }, upload ? empty : filled, upload),
-        );
-        if (upload) expect(html).toContain('id="upload-title"');
-        if (upload && llmConfigured) expect(html).toContain('<form id="course">');
-        expect(await violations(html)).toEqual([]);
-      });
-    }
+  for (const llmConfigured of [false, true]) {
+    it(`status page (model ${llmConfigured})`, async () => {
+      const html = String(await statusPage({ ok: true, llmConfigured }, counts));
+      expect(await violations(html)).toEqual([]);
+    });
+  }
+
+  for (const state of ["new", "saved", "offline", "unavailable"] as const) {
+    it(`course page (${state})`, async () => {
+      expect(await violations(String(await coursePage(state, true)))).toEqual([]);
+    });
   }
 
   it("design page", async () => {
