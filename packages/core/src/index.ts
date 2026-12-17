@@ -33,6 +33,13 @@ export {
   type ShortAnswerOptions,
 } from "./questions/short-answer.js";
 export {
+  figuresForItems,
+  generateShortAnswerWithFigures,
+  prepareShortAnswerWithFigures,
+  type Figure,
+  type PageImageLookup,
+} from "./questions/figures.js";
+export {
   fadeWorkedExample,
   generateWorkedExample,
   prepareWorkedExample,
