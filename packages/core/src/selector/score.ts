@@ -1,7 +1,8 @@
 // Scoring candidates for the next question: expected exam-day marks gained
 // per expected minute (ADR-0051), with prerequisites (ADR-0052), sampling
 // from uncertainty (ADR-0053), expected time (ADR-0058), teaching and
-// switching costs (ADR-0065) and gains per format (ADR-0066).
+// switching costs (ADR-0065) and gains per format (ADR-0066). With several
+// exams, marks gained add up across them, weighted by importance (ADR-0056).
 //
 // This file is pure maths over plain inputs, so the app and the simulator
 // (ADR-0055) run exactly the same code. `settingsFromTunables` reads every
@@ -123,10 +124,29 @@ export function settingsFromTunables(tunables: Tunables): SelectorSettings {
   };
 }
 
+/** One exam the student is preparing for (ADR-0056). */
+export interface ExamTerm {
+  date: Date;
+  /** v_e: how much this exam counts to the student (C45). */
+  importance: number;
+  /**
+   * w_i,e: marks at stake per item on this exam (ADR-0022, ADR-0059). An item
+   * not listed is not tested on this exam. Leave out to use each item's `marks`.
+   */
+  marks?: ReadonlyMap<ItemId, number>;
+}
+
 /** Everything one pick needs. */
 export interface PickContext {
   now: Date;
+  /** The exam date when there is one exam. Ignored when `exams` is given. */
   examDate: Date;
+  /**
+   * Several exams (ADR-0056): an item's marks gained are the sum over exams
+   * of importance x its marks on that exam x the change in its chance on that
+   * exam's date. Exams whose date has passed drop out.
+   */
+  exams?: readonly ExamTerm[];
   items: ReadonlyMap<ItemId, CourseItem>;
   beliefs: ReadonlyMap<ItemId, ItemBelief>;
   /** Map hops from the previous item (C58), or undefined at the start of a session. */
@@ -199,20 +219,33 @@ export function pickNext(ctx: PickContext): Candidate | undefined {
 }
 
 /**
- * Per-pick working state: the ability drawn for each item and cached exam-day
- * chances, so prerequisites and dependents use the same draw.
+ * The exams a pick counts (ADR-0056). One exam on `examDate` with each item's
+ * `marks` and importance 1 when `exams` is not given; otherwise the exams
+ * whose date has not passed.
+ */
+export function activeExams(ctx: Pick<PickContext, "now" | "examDate" | "exams">): ExamTerm[] {
+  if (!ctx.exams) return [{ date: ctx.examDate, importance: 1 }];
+  return ctx.exams.filter((exam) => exam.date.getTime() > ctx.now.getTime());
+}
+
+/**
+ * Per-pick working state: the ability drawn for each item, shared by every
+ * exam, so prerequisites, dependents and exams all use the same draw.
  */
 class PickView {
   private readonly theta = new Map<ItemId, number>();
-  private readonly ownExam = new Map<ItemId, number>();
-  /** Exam-day recall after a review now, per learned item (format doesn't change it). */
-  private readonly reviewedRecall = new Map<ItemId, number>();
-  /** Exam-day recall of a memory that starts now: the same for every unlearned item. */
-  private freshRecall: number | undefined;
-  private readonly daysToExam: number;
+  private readonly exams: { importance: number; view: ExamView }[];
 
   constructor(private readonly ctx: PickContext) {
-    this.daysToExam = (ctx.examDate.getTime() - ctx.now.getTime()) / MS_PER_DAY;
+    this.exams = activeExams(ctx).map((exam) => ({
+      importance: exam.importance,
+      view: new ExamView(
+        ctx,
+        exam,
+        (id) => this.thetaOf(id),
+        (id) => this.belief(id),
+      ),
+    }));
   }
 
   candidatesFor(item: CourseItem): Candidate[] {
@@ -257,18 +290,9 @@ class PickView {
     abilityGain: number,
     chanceRightNow: number,
   ): Candidate {
-    const before = this.ownExamChance(item.id);
-    const after = this.ownExamChanceIfAsked(item.id, abilityGain);
-    let marksGained = item.marks * (after - before) * this.prerequisiteFactor(item);
-    if (this.ctx.options.prerequisiteCredit) {
-      for (const dependentId of item.dependents) {
-        const dependent = this.ctx.items.get(dependentId);
-        if (!dependent) continue;
-        const own = this.ownExamChance(dependentId);
-        const change =
-          this.prerequisiteFactor(dependent, item.id, after) - this.prerequisiteFactor(dependent);
-        marksGained += dependent.marks * own * change;
-      }
+    let marksGained = 0;
+    for (const { importance, view } of this.exams) {
+      marksGained += importance * view.marksGained(item, abilityGain);
     }
     const minutes = this.expectedMinutes(item, questionFormat, lessonFormat, chanceRightNow);
     return {
@@ -317,6 +341,100 @@ class PickView {
     const m = this.ctx.options.formatGains ? s.lessonGainMultiplier[format] : 1;
     const assistance = Math.exp(s.assistance.intercept - s.assistance.slope * chance);
     return s.lessonGain * m * assistance * this.ctx.focus.gain;
+  }
+
+  /** The same factor with chances right now, for the guardrail (C39). */
+  prerequisiteChanceNow(item: CourseItem): number {
+    const { ctx } = this;
+    return combinePrerequisites(item, (id) => {
+      const prereq = ctx.items.get(id);
+      if (!prereq) return 1;
+      const belief = this.belief(id);
+      const recall = belief.memory ? ctx.settings.fsrs.recallAt(belief.memory, ctx.now) : 1;
+      return chanceCorrect(this.thetaOf(id), this.questionParams(prereq, 0)) * recall;
+    });
+  }
+
+  private thetaOf(id: ItemId): number {
+    const cached = this.theta.get(id);
+    if (cached !== undefined) return cached;
+    const { mean, uncertainty } = this.belief(id).ability;
+    const value =
+      this.ctx.options.sampling === "thompson"
+        ? mean + uncertainty * standardNormal(this.ctx.random)
+        : mean;
+    this.theta.set(id, value);
+    return value;
+  }
+
+  private belief(id: ItemId): ItemBelief {
+    const belief = this.ctx.beliefs.get(id);
+    if (!belief) throw new Error(`No belief for item ${id}`);
+    return belief;
+  }
+
+  private questionParams(item: CourseItem, guessing: number): QuestionParams {
+    return {
+      difficulty: item.difficulty,
+      discrimination: this.ctx.settings.discrimination,
+      guessing,
+    };
+  }
+}
+
+/**
+ * One exam's part of a pick: the item's chance on that exam's date, cached per
+ * item, and the marks a question now gains on that exam (ADR-0051, ADR-0052).
+ */
+class ExamView {
+  private readonly ownExam = new Map<ItemId, number>();
+  /** Exam-day recall after a review now, per learned item (format doesn't change it). */
+  private readonly reviewedRecall = new Map<ItemId, number>();
+  /** Exam-day recall of a memory that starts now: the same for every unlearned item. */
+  private freshRecall: number | undefined;
+  private readonly daysToExam: number;
+  private readonly examDate: Date;
+
+  constructor(
+    private readonly ctx: PickContext,
+    private readonly exam: ExamTerm,
+    private readonly thetaOf: (id: ItemId) => number,
+    private readonly belief: (id: ItemId) => ItemBelief,
+  ) {
+    this.examDate = exam.date;
+    this.daysToExam = (exam.date.getTime() - ctx.now.getTime()) / MS_PER_DAY;
+  }
+
+  /** w_i,e: the item's marks on this exam. */
+  private marksOf(item: CourseItem): number {
+    const { marks } = this.exam;
+    return marks ? (marks.get(item.id) ?? 0) : item.marks;
+  }
+
+  /** Marks gained on this exam if the item is asked now, with the prerequisite credit. */
+  marksGained(item: CourseItem, abilityGain: number): number {
+    const before = this.ownExamChance(item.id);
+    const after = this.ownExamChanceIfAsked(item.id, abilityGain);
+    let gained = this.marksOf(item) * (after - before) * this.prerequisiteFactor(item);
+    if (this.ctx.options.prerequisiteCredit) {
+      for (const dependentId of item.dependents) {
+        const dependent = this.ctx.items.get(dependentId);
+        if (!dependent) continue;
+        const own = this.ownExamChance(dependentId);
+        const change =
+          this.prerequisiteFactor(dependent, item.id, after) - this.prerequisiteFactor(dependent);
+        gained += this.marksOf(dependent) * own * change;
+      }
+    }
+    return gained;
+  }
+
+  private questionParams(item: CourseItem, guessing: number): QuestionParams {
+    return {
+      difficulty: item.difficulty,
+      discrimination: this.ctx.settings.discrimination,
+      guessing,
+    };
   }
 
   /** The item's own exam-day chance, A x R(exam), without prerequisites. */
@@ -375,12 +493,12 @@ class PickView {
     const fsrs = ctx.settings.fsrs;
     const state = memory ?? fsrs.review(undefined, "good", ctx.now, ctx.options.plannedRetention);
     if (ctx.options.projection === "v0" || this.daysToExam <= 0) {
-      return fsrs.recallAt(state, ctx.examDate);
+      return fsrs.recallAt(state, this.examDate);
     }
     return recallWithPlannedReviews(
       fsrs,
       state,
-      ctx.examDate,
+      this.examDate,
       ctx.options.plannedRetention,
       ctx.now,
     );
@@ -395,44 +513,6 @@ class PickView {
     const chance = (id: ItemId) =>
       id === replaceId && replaceWith !== undefined ? replaceWith : this.ownExamChance(id);
     return combinePrerequisites(item, chance);
-  }
-
-  /** The same factor with chances right now, for the guardrail (C39). */
-  prerequisiteChanceNow(item: CourseItem): number {
-    const { ctx } = this;
-    return combinePrerequisites(item, (id) => {
-      const prereq = ctx.items.get(id);
-      if (!prereq) return 1;
-      const belief = this.belief(id);
-      const recall = belief.memory ? ctx.settings.fsrs.recallAt(belief.memory, ctx.now) : 1;
-      return chanceCorrect(this.thetaOf(id), this.questionParams(prereq, 0)) * recall;
-    });
-  }
-
-  private thetaOf(id: ItemId): number {
-    const cached = this.theta.get(id);
-    if (cached !== undefined) return cached;
-    const { mean, uncertainty } = this.belief(id).ability;
-    const value =
-      this.ctx.options.sampling === "thompson"
-        ? mean + uncertainty * standardNormal(this.ctx.random)
-        : mean;
-    this.theta.set(id, value);
-    return value;
-  }
-
-  private belief(id: ItemId): ItemBelief {
-    const belief = this.ctx.beliefs.get(id);
-    if (!belief) throw new Error(`No belief for item ${id}`);
-    return belief;
-  }
-
-  private questionParams(item: CourseItem, guessing: number): QuestionParams {
-    return {
-      difficulty: item.difficulty,
-      discrimination: this.ctx.settings.discrimination,
-      guessing,
-    };
   }
 }
 
