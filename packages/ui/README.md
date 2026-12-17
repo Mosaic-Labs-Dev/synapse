@@ -28,6 +28,18 @@ Use the HTML only in element content. It has classes (`synapse-state`, `synapse-
 `synapse-state-title`, `synapse-state-detail`) and no inline style, so it takes the host's tokens.
 Nothing animates, so the states look the same with reduced motion.
 
+## Lessons and worked examples
+
+`lessonHtml` and `lessonText` render a short text lesson or a worked example step
+by step ([#181](https://github.com/Mosaic-Labs-Dev/vanilla/issues/181)). A worked
+example takes its steps in order, each `shown` (with its text) or `faded` (with an
+optional hint). The screen decides nothing about which steps fade; that comes from
+the caller ([#99](https://github.com/Mosaic-Labs-Dev/vanilla/issues/99),
+[#403](https://github.com/Mosaic-Labs-Dev/vanilla/issues/403)). A faded step has no
+text field in its type, so its answer is never in the page. Each faded step gets a
+labelled text field (`data-step`) and a `data-action="reveal-step"` button for the
+host to handle. Lesson text is plain prose: blank lines separate paragraphs.
+
 ## Maths
 
 Import the renderer and its small [stylesheet](assets/maths.css) in the screen bundle.
