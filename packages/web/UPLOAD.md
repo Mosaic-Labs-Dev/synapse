@@ -10,6 +10,13 @@ For the local development app, use a fresh private data directory. Set `SYNAPSE_
 
 For a first try, one text-based lecture PDF is enough. Classification and extraction use your configured model. Comparing items across two or more populated lectures also uses a [local model](../../docs/decisions/0073-local-embedding-model.md) that downloads on first use. A single populated lecture skips that download, even if you also include a syllabus.
 
+## If finding key ideas stops
+
+During “Reading the lectures…”, “File 4 of 4” means the fourth file in the file review, counting PDFs and text files in upload order before sorting by lecture number. Skipped file types do not count. The message identifies the last failed check. An unreadable reply or incomplete item describes the model output. A passage or section warning means the app could not verify the result against the document.
+
+Retry with the same files. The importer reuses matching completed steps when local checkpoints are available. It asks again for the rejected document and saves no partial course. If the same passage check keeps failing, check that the text is readable in that file.
+
+
 ## Reviewing coverage
 
 The development page shows counts for each affected file. Inspect the evidence under `extraction` in the private `dev.json` for [re-extraction](../../docs/decisions/0050-extraction-pipeline.md).

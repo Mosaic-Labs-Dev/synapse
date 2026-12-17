@@ -8,6 +8,8 @@ import {
   FakeLlm,
   initialCourse,
   JsonFileStore,
+  LECTURE_ITEMS_SYSTEM,
+  LlmOutputError,
   loadTunables,
   type LlmClient,
 } from "@synapse/core";
@@ -278,7 +280,7 @@ it("cancels an upload at file review without further model calls", async () => {
   expect(await readdir(dir)).toEqual([]);
 });
 
-it("resumes a failed upload from its finished steps", async () => {
+async function recordCourse() {
   // Record the fixture's reply to each request, so replies can come in any order.
   const fixture = geometryCourse();
   const replies = new Map<string, string>();
@@ -293,6 +295,94 @@ it("resumes a failed upload from its finished steps", async () => {
     fixture.documents,
     emptyMap(),
   );
+  return { fixture, replies };
+}
+
+async function uploadCourse({ submit, review }: Awaited<ReturnType<typeof setup>>) {
+  const data = uploadData();
+  data.append("files", new Blob(["skipped"]), "unrelated.bin");
+  const stream = (await submit(data)).body!.getReader();
+  const events = [];
+  for (;;) {
+    const { done, value } = await stream.read();
+    if (done) break;
+    const event = JSON.parse(new TextDecoder().decode(value));
+    if (event.review) await review(event.review, event.choices);
+    events.push(event);
+  }
+  return events;
+}
+
+it.each([
+  ["json", "The model’s reply could not be read.", 2],
+  ["schema", "The model returned incomplete or invalid ideas.", 2],
+  ["quote", "The source passages could not be verified.", 1],
+  ["section", "The section references could not be verified.", 1],
+] as const)(
+  "identifies a failed %s check and retries just the affected lecture",
+  async (problem, message, attempts) => {
+    const { replies } = await recordCourse();
+    const requested: string[] = [];
+    let reject = true;
+    let rejected = 0;
+    const session = await setup(
+      {
+        async complete(request) {
+          const key = JSON.stringify(request);
+          const text = replies.get(key);
+          // L1 is first in teaching order but fourth in the imported documents.
+          if (
+            reject &&
+            request.system === LECTURE_ITEMS_SYSTEM &&
+            key.includes("Lecture file: L1.pdf")
+          ) {
+            rejected++;
+            if (problem === "json") return { text: "private diagnostic" };
+            if (problem === "schema") return { text: '{"items":"private diagnostic"}' };
+            const data = JSON.parse(text!);
+            if (problem === "quote") data.items[0].sourceQuote = "private diagnostic";
+            else data.items[0].section = data.sections.length;
+            return { text: JSON.stringify(data) };
+          }
+          if (text === undefined) throw new Error("Unexpected request");
+          requested.push(key);
+          return { text };
+        },
+      },
+      true,
+    );
+    expect((await uploadCourse(session)).at(-1)).toEqual({
+      error: `File 4 of 4. ${message} Retry with the same files.`,
+    });
+    expect(rejected).toBe(attempts);
+    expect(await readdir(session.dir)).not.toContain("dev.json");
+    expect(requested.some((key) => key.includes("Lecture file: L2.pdf"))).toBe(true);
+    reject = false;
+    expect((await uploadCourse(session)).at(-1).done).toBe(true);
+    expect(requested.sort()).toEqual([...replies.keys()].sort());
+    expect(await readdir(session.dir)).toContain("dev.json");
+  },
+);
+
+it.each([undefined, "schema"] as const)(
+  "does not present a client error (%s) as a failed item check",
+  async (failure) => {
+    const { llm } = geometryCourse();
+    const session = await setup({
+      async complete(request) {
+        if (request.system === LECTURE_ITEMS_SYSTEM)
+          throw new LlmOutputError("private message", "private reply", failure);
+        return llm.complete(request);
+      },
+    });
+    const error = (await uploadCourse(session)).at(-1).error;
+    expect(error).toContain("Could not finish");
+    expect(error).not.toMatch(/private|File [0-9]/);
+  },
+);
+
+it("resumes a failed upload from its finished steps", async () => {
+  const { fixture, replies } = await recordCourse();
   const requests: string[] = [];
   let failAfter = Infinity;
   const llm: LlmClient = {
@@ -302,19 +392,9 @@ it("resumes a failed upload from its finished steps", async () => {
       return { text: replies.get(JSON.stringify(request))! };
     },
   };
-  const { submit, review, dir } = await setup(llm, true);
-  async function upload() {
-    const stream = (await submit(uploadData())).body!.getReader();
-    const events = [];
-    for (;;) {
-      const { done, value } = await stream.read();
-      if (done) break;
-      const event = JSON.parse(new TextDecoder().decode(value));
-      if (event.review) await review(event.review, event.choices);
-      events.push(event);
-    }
-    return events;
-  }
+  const session = await setup(llm, true);
+  const { dir } = session;
+  const upload = () => uploadCourse(session);
   // Fail after the classifications, the syllabus and both lectures.
   failAfter = fixture.documents.length + 3;
   expect((await upload()).at(-1).error).toMatch(/Could not finish/);
