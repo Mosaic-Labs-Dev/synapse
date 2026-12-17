@@ -90,6 +90,19 @@ For a connection you create yourself, `migrate(db)` preserves your busy policy. 
 A dropped lesson is never shown, so its row is the only record of why. See
 [Reviewing a lesson](../questions/README.md#reviewing-a-lesson-against-its-source).
 
+## Recording contested marks
+
+`ContestedMarks` keeps a learner's contest of a mark
+([#146](https://github.com/Mosaic-Labs-Dev/vanilla/issues/146)) in
+`contested_marks`: learner, question, answer, the learner's reason if they gave
+one, and the time. A contest covers the whole answer, not one rubric part
+([#715](https://github.com/Mosaic-Labs-Dev/vanilla/issues/715)). An answer is
+flagged once; contesting it again returns the first contest. The answer and its
+part marks are never changed, and nothing re-marks or discounts the attempt:
+what a contest does to the student model is open research
+([#489](https://github.com/Mosaic-Labs-Dev/vanilla/issues/489)). Deleting the
+learner or the answer deletes the contest.
+
 ## Resuming an extraction
 
 Pass `new ExtractionCheckpoints(db, learnerId)` as the `checkpoints` option of `extractMap` ([#137](https://github.com/Mosaic-Labs-Dev/vanilla/issues/137)). Each model-backed step (classify, syllabus, lecture items, merge, links, inferred syllabus, past papers) stores its checked output under a SHA-256 of the step name and everything it read: the file's name and page text, upstream results, the tunable values, and the step's system prompts and reply schemas. A rerun with the same inputs skips the step; changed content under the same file name, or a changed upstream result, recomputes that step and everything after it.
