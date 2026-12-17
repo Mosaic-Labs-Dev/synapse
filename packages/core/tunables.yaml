@@ -29,7 +29,7 @@ B1:
 
 B2:
   name: Topic layer pull
-  description: How strongly the topic layer pulls item abilities in the same topic together.
+  description: How strongly the topic layer pulls item abilities in the same topic together. The starting uncertainty of a topic's level, in logits at C13 = 1; each item's ability is that level plus an item effect with SD B1. Unset or 0 means no topic layer (packages/core/src/model/topic-layer.ts).
   group: B
   type: number
   min: 0
