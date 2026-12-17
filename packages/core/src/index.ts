@@ -18,7 +18,20 @@ export * from "./tunables/tunables.js";
 
 export type { LlmClient, LlmMessage, LlmRequest, LlmResponse, LlmUsage } from "./llm/llm.js";
 export { FakeLlm } from "./llm/fake-llm.js";
-export { generateShortAnswer, SHORT_ANSWER_PROMPTS } from "./questions/short-answer.js";
+export {
+  generateShortAnswer,
+  SHORT_ANSWER_PROMPTS,
+  type ShortAnswerOptions,
+} from "./questions/short-answer.js";
+export {
+  mayUseAsStyleExamples,
+  pickStyleExamples,
+  styleExampleCount,
+  type PaperChoice,
+  type StyleExample,
+  type StylePaper,
+  type StylePart,
+} from "./questions/style-examples.js";
 export { PromptRef, PromptRefs, type Prompt } from "./prompts/prompts.js";
 export {
   QuestionDropReason,
