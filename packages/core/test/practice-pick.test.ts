@@ -69,3 +69,14 @@ it("picks without an exam date and returns nothing for an empty course", async (
   expect(pickPracticeItem({ ...input, items })?.itemId).toMatch(/area|volume/u);
   expect(pickPracticeItem({ ...input, items: [] })).toBeUndefined();
 });
+
+it("gives the first turn on an item the lesson gain rather than the practice step", async () => {
+  const tunables = await loadTunables();
+  const course = practiceCourse(items, []);
+  const once = practiceBeliefs(course, [turn("area", 0.5)], tunables).get("area")!;
+  const twice = practiceBeliefs(course, [turn("area", 0.5), turn("area", 0.5)], tunables).get(
+    "area",
+  )!;
+  expect(once.taught).toBe(true);
+  expect(twice.ability.mean).not.toBe(once.ability.mean);
+});

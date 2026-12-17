@@ -94,3 +94,11 @@ it("saves the exam date for the course and reports progress weakest first", asyn
   expect(progress.topics.at(-1)).toMatchObject({ attempts: 1, learned: true });
   expect(progress.topics[0]!.chanceNow).toBeLessThan(progress.topics[1]!.chanceNow);
 });
+
+it("marks a never-studied topic as a lesson and later turns as practice", async () => {
+  const data = course();
+  data.map.items = data.map.items.slice(0, 1);
+  const { study } = await setup(data);
+  expect(await study.next()).toMatchObject({ done: false, lesson: true });
+  expect(await study.next(mark(0))).toMatchObject({ done: false, lesson: false });
+});
