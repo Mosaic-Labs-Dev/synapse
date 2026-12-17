@@ -80,3 +80,17 @@ it("rejects a mark or skip with no question waiting, and reports a missing cours
   const empty = await setup(null);
   expect(await empty.study.next()).toEqual({ noCourse: true });
 });
+
+it("saves the exam date for the course and reports progress weakest first", async () => {
+  const { study } = await setup();
+  await expect(study.setExamDate("next June")).rejects.toBeInstanceOf(PracticeConflict);
+  expect(await study.setExamDate("2027-06-01")).toBe(true);
+  // Answers are stamped with the real clock, so read progress at the real time.
+  await study.next();
+  await study.next(mark(1));
+  const progress = (await study.progress())!;
+  expect(progress).toMatchObject({ examDate: "2027-06-01", answered: 1 });
+  expect(progress.topics).toHaveLength(2);
+  expect(progress.topics.at(-1)).toMatchObject({ attempts: 1, learned: true });
+  expect(progress.topics[0]!.chanceNow).toBeLessThan(progress.topics[1]!.chanceNow);
+});

@@ -19,7 +19,8 @@ export const STUDY_INSTRUCTIONS =
   "When they answer (typed, voice or photo), mark it against the passage, give one or two sentences of " +
   "feedback, then call study_next with `previous` holding the question, their answer, your score and " +
   "feedback. If they skip or ask for a different question, call study_next with `skipped: true`. " +
-  "Explaining, chatting and teach-me requests are fine between questions; the brief waits.";
+  "Explaining, chatting and teach-me requests are fine between questions; the brief waits. " +
+  "If the learner mentions their exam date, save it with set_exam_date. Use study_progress when they ask how they are doing.";
 
 export function registerStudyTool(
   server: McpServer,
@@ -98,6 +99,65 @@ export function registerStudyTool(
           },
         ],
         structuredContent: brief,
+      };
+    },
+  );
+
+  server.registerTool(
+    "set_exam_date",
+    {
+      title: "Set the exam date",
+      description:
+        "Save the date of the learner's exam for this course, so questions are chosen for marks on that day.",
+      inputSchema: z.object({
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/u)
+          .describe("The exam date as YYYY-MM-DD"),
+      }),
+    },
+    async ({ date }) => {
+      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID));
+      const saved = await study.setExamDate(date);
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text: saved ? `Exam date saved: ${date}.` : "No course is loaded yet.",
+          },
+        ],
+      };
+    },
+  );
+
+  server.registerTool(
+    "study_progress",
+    {
+      title: "Revision progress",
+      description:
+        "Show how the learner stands on each topic of their course: attempts, whether it is learned, and " +
+        "the estimated chance of getting it right now. Weakest topics come first.",
+      inputSchema: z.object({}),
+    },
+    async () => {
+      const study = await openChatStudy(db, tunables, () => store.load(COURSE_STUDENT_ID));
+      const progress = await study.progress();
+      if (!progress)
+        return { content: [{ type: "text" as const, text: "No course is loaded yet." }] };
+      const lines = progress.topics.map(
+        (t) =>
+          `- ${t.topic}: ${Math.round(t.chanceNow * 100)}% now, ${t.attempts} attempt${t.attempts === 1 ? "" : "s"}${t.learned ? ", learned" : ""}`,
+      );
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text:
+              `Exam date: ${progress.examDate ?? "not set"}. Questions answered: ${progress.answered}.\n` +
+              lines.join("\n"),
+          },
+        ],
+        structuredContent: progress,
       };
     },
   );

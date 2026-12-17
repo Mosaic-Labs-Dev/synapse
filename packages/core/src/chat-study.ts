@@ -4,10 +4,13 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { PracticeConflict, PracticeStore } from "./db/practice-store.js";
+import { utcNow, uuidv7 } from "./db/ids.js";
 import { TutorLog } from "./db/tutor-log.js";
+import { Fsrs } from "./model/fsrs.js";
+import { chanceCorrect } from "./model/irt.js";
 import type { Item } from "./map/types.js";
 import { containsMarkingField } from "./queue/visible.js";
-import { pickPracticeItem } from "./selector/practice-pick.js";
+import { pickPracticeItem, practiceBeliefs, practiceCourse } from "./selector/practice-pick.js";
 import { practiceSnapshot } from "./practice.js";
 import type { StudentData } from "./store/store.js";
 import type { Tunables } from "./tunables/tunables.js";
@@ -52,6 +55,16 @@ export type ChatBrief =
       pages: number[];
     };
 
+/** One item's standing, for the learner to see. */
+export interface TopicProgress {
+  topic: string;
+  attempts: number;
+  /** Estimated chance of a fully right answer now, 0 to 1 (ability times recall). */
+  chanceNow: number;
+  /** Whether the item counts as learned (C43). */
+  learned: boolean;
+}
+
 /**
  * Opens the chat study loop for the local learner. The course comes from
  * `load`; attempts go to SQLite through the practice store (ADR-0133), so the
@@ -69,8 +82,18 @@ export async function openChatStudy(
     if (new Set(items.map((i) => i.id)).size !== items.length) throw new PracticeConflict();
     const log = new TutorLog(db);
     const learner = log.localLearner();
-    const store = new PracticeStore(db, learner, practiceSnapshot(data));
+    const digest = practiceSnapshot(data);
+    const store = new PracticeStore(db, learner, digest);
+    const row = db
+      .prepare(
+        `SELECT exam_date FROM exam_dates WHERE learner_id = ? AND course_digest = ?
+         ORDER BY created_at DESC, id DESC LIMIT 1`,
+      )
+      .get(learner, digest);
+    const examDate = typeof row?.exam_date === "string" ? row.exam_date : data.learner.examDate;
     return {
+      digest,
+      examDate,
       data,
       items,
       log,
@@ -126,7 +149,7 @@ export async function openChatStudy(
           history,
           tunables: c.tunables,
           now,
-          ...(c.data.learner.examDate ? { examDate: new Date(c.data.learner.examDate) } : {}),
+          ...(c.examDate ? { examDate: new Date(`${c.examDate}T09:00:00Z`) } : {}),
           ...(skippedItem ? { exclude: skippedItem } : {}),
         });
         if (!pick) return { done: true };
@@ -154,6 +177,50 @@ export async function openChatStudy(
         sourceQuote: item.sourceQuote,
         fileName: item.source.fileName,
         pages: item.source.pages,
+      };
+    },
+
+    /** Records the exam date (YYYY-MM-DD) for this course. */
+    async setExamDate(date: string): Promise<boolean> {
+      const c = await course();
+      if (!c) return false;
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(date) || Number.isNaN(Date.parse(date)))
+        throw new PracticeConflict("Expected a date as YYYY-MM-DD");
+      const now = utcNow();
+      db.prepare(
+        `INSERT INTO exam_dates (id, learner_id, course_digest, exam_date, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      ).run(uuidv7(), c.learner, c.digest, date, now, now);
+      return true;
+    },
+
+    /** Each item's standing from the stored history, weakest first. */
+    async progress(now = new Date()) {
+      const c = await course();
+      if (!c) return undefined;
+      const history = c.store.history();
+      const beliefs = practiceBeliefs(practiceCourse(c.items, []), history, c.tunables);
+      const fsrs = Fsrs.fromTunables(c.tunables);
+      const discrimination = c.tunables.number("C13");
+      const topics: TopicProgress[] = c.items.map((item) => {
+        const b = beliefs.get(item.id)!;
+        const ability = chanceCorrect(b.ability.mean, {
+          difficulty: 0,
+          discrimination,
+          guessing: 0,
+        });
+        const recall = b.memory ? fsrs.recallAt(b.memory, now) : 1;
+        return {
+          topic: item.label,
+          attempts: history.filter((h) => h.itemId === item.id).length,
+          chanceNow: ability * recall,
+          learned: Boolean(b.memory),
+        };
+      });
+      return {
+        examDate: c.examDate ?? null,
+        answered: history.length,
+        topics: topics.sort((a, b) => a.chanceNow - b.chanceNow),
       };
     },
   };

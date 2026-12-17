@@ -69,4 +69,10 @@ export * from "./selector/pacing.js";
 
 export { openPractice, practiceSnapshot } from "./practice.js";
 export { PracticeConflict } from "./db/practice-store.js";
-export { openChatStudy, type ChatBrief, type ChatMark, type ChatOutcome } from "./chat-study.js";
+export {
+  openChatStudy,
+  type ChatBrief,
+  type ChatMark,
+  type ChatOutcome,
+  type TopicProgress,
+} from "./chat-study.js";
