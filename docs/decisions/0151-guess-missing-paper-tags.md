@@ -1,4 +1,4 @@
-# ADR-0149: Guess a missing past-paper tag and ask the student to check it
+# ADR-0151: Guess a missing past-paper tag and ask the student to check it
 
 - **Status:** Proposed
 - **Date:** 2026-12-17

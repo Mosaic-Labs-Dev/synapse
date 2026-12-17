@@ -49,7 +49,7 @@ and a separate timed-revision choice for each past paper
 choice is preselected ([C30](../../docs/parameters.md#c30)); an unanswered paper stays
 out of practice. A `{ guesses, items }` event lists the past-paper parts the model
 could only guess a topic for, each starting on its guess, with "No item fits" as a
-choice ([ADR-0149](../../docs/decisions/0149-guess-missing-paper-tags.md)). It returns `{ title, read }`; the host shows the title, sends
+choice ([ADR-0151](../../docs/decisions/0151-guess-missing-paper-tags.md)). It returns `{ title, read }`; the host shows the title, sends
 `read()` back to extraction and handles files, progress and cancelling.
 
 ## Answer area
