@@ -3,6 +3,7 @@
 // stores the attempt, updates the beliefs and picks the next item.
 
 import type { DatabaseSync } from "node:sqlite";
+import { ChatStopRule, type StopSuggestion } from "./chat-stop.js";
 import { PracticeConflict, PracticeStore } from "./db/practice-store.js";
 import { utcNow, uuidv7 } from "./db/ids.js";
 import { TutorLog } from "./db/tutor-log.js";
@@ -12,6 +13,7 @@ import { nextPlacementItem, recordPlacementAnswer, startPlacement } from "./mode
 import type { Item } from "./map/types.js";
 import { containsMarkingField } from "./queue/visible.js";
 import { pickPracticeItem, practiceBeliefs, practiceCourse } from "./selector/practice-pick.js";
+import type { Candidate } from "./selector/score.js";
 import { practiceSnapshot } from "./practice.js";
 import type { StudentData } from "./store/store.js";
 import type { Tunables } from "./tunables/tunables.js";
@@ -61,6 +63,8 @@ export type ChatBrief =
       sourceQuote: string;
       fileName: string;
       pages: number[];
+      /** Set when the session stop rule suggests stopping (ADR-0054). */
+      stopSuggestion?: StopSuggestion;
     };
 
 /** An answer the learner gave before, outside the app, with its mark. */
@@ -108,6 +112,7 @@ export async function openChatStudy(
       )
       .get(learner, digest);
     const examDate = typeof row?.exam_date === "string" ? row.exam_date : data.learner.examDate;
+    const studentTunables = tunables.forStudent(data.learner.tunableOverrides);
     return {
       digest,
       examDate,
@@ -116,7 +121,8 @@ export async function openChatStudy(
       log,
       learner,
       store,
-      tunables: tunables.forStudent(data.learner.tunableOverrides),
+      tunables: studentTunables,
+      stop: new ChatStopRule(db, learner, digest, studentTunables),
     };
   }
 
@@ -155,15 +161,25 @@ export async function openChatStudy(
     /**
      * Saves the mark for the pending brief, or records that it was skipped,
      * then returns the next brief. With no outcome, a pending brief is
-     * returned again.
+     * returned again, and a new session starts unless the learner carries on.
+     * With `carryOn`, the learner keeps going after a suggestion to stop, and
+     * that reason is not suggested again until it clears and comes back.
      */
-    async next(outcome?: ChatOutcome, now = new Date()): Promise<ChatBrief | { noCourse: true }> {
+    async next(
+      outcome?: ChatOutcome,
+      now = new Date(),
+      carryOn = false,
+    ): Promise<ChatBrief | { noCourse: true }> {
       const c = await course();
       if (!c) return { noCourse: true };
+      if (carryOn) c.stop.carryOn();
+      else if (!outcome) c.stop.start(now);
       let pending = c.store.pending();
       let skippedItem: string | undefined;
+      let marked = false;
       if (outcome && "endPlacement" in outcome) {
         if (pending?.placement) {
+          c.stop.skipped(pending.token);
           c.store.skip(pending.token);
           pending = undefined;
         }
@@ -175,6 +191,7 @@ export async function openChatStudy(
       } else if (outcome && "skipped" in outcome) {
         if (!pending) throw new PracticeConflict("No question is waiting to be skipped");
         skippedItem = pending.spec.itemIds[0]!;
+        c.stop.skipped(pending.token);
         c.store.skip(pending.token);
         c.log.addNote(c.learner, "Skipped a question in chat.", skippedItem);
         pending = undefined;
@@ -197,6 +214,8 @@ export async function openChatStudy(
         });
         // Keep the wording the learner saw beside the brief it came from.
         c.log.addAnswer(c.learner, mark.question, mark.answer, "free-text");
+        c.stop.answered(pending.token, mark.score, now);
+        marked = true;
         pending = undefined;
       }
       if (!pending) {
@@ -224,17 +243,21 @@ export async function openChatStudy(
           );
         }
       }
+      let stopSuggestion: StopSuggestion | undefined;
       if (!pending) {
         const history = c.store.history();
+        let candidates: readonly Candidate[] = [];
+        const examDate = c.examDate ? new Date(`${c.examDate}T09:00:00Z`) : undefined;
         const pick = pickPracticeItem({
           items: c.items,
           edges: c.data.map.edges,
           history,
           tunables: c.tunables,
           now,
-          ...(c.examDate ? { examDate: new Date(`${c.examDate}T09:00:00Z`) } : {}),
+          ...(examDate ? { examDate } : {}),
           ...(skippedItem ? { exclude: skippedItem } : {}),
           papers: await papers(),
+          log: (entry) => (candidates = entry.candidates),
         });
         if (!pick) return { done: true };
         const item = c.items.find((i) => i.id === pick.itemId)!;
@@ -252,6 +275,9 @@ export async function openChatStudy(
           0,
           history.length,
         );
+        c.stop.predict(pending.token, pick, now);
+        // After each marked answer, the session stop rule may suggest stopping.
+        if (marked) stopSuggestion = c.stop.check(candidates, now, examDate);
       }
       const item = c.items.find((i) => i.id === pending!.spec.itemIds[0])!;
       const placement = Boolean(pending.placement);
@@ -266,6 +292,7 @@ export async function openChatStudy(
         sourceQuote: item.sourceQuote,
         fileName: item.source.fileName,
         pages: item.source.pages,
+        ...(stopSuggestion ? { stopSuggestion } : {}),
       };
     },
 

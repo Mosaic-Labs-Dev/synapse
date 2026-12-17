@@ -24,6 +24,8 @@ export const STUDY_INSTRUCTIONS =
   "marker's score when one is written on the work), and call record_past_attempt once per part. " +
   "A new course opens with a short placement check (briefs marked placement): ask without teaching, " +
   "mark as usual, and if the learner wants to skip the check, call study_next with endPlacement: true. " +
+  "When a brief suggests stopping, pass the reason on to the learner in your own words, after your feedback; " +
+  "it's their choice. If they keep going, add carryOn: true to the next study_next call. " +
   "A learner can keep one course per paper: list_courses names them, and every tool takes `course`.";
 
 export function registerStudyTool(
@@ -100,9 +102,15 @@ export function registerStudyTool(
           .describe(
             "True if the learner wants to stop the opening placement check and start studying",
           ),
+        carryOn: z
+          .boolean()
+          .optional()
+          .describe(
+            "True if the learner chose to keep going after the last suggestion to stop; it is not suggested again for the same reason",
+          ),
       }),
     },
-    async ({ course, previous, skipped, endPlacement }) => {
+    async ({ course, previous, skipped, endPlacement, carryOn }) => {
       const opened = await open(course);
       if (!opened.ok) return opened.error;
       const { study } = opened;
@@ -116,6 +124,8 @@ export function registerStudyTool(
               : endPlacement
                 ? { endPlacement: true }
                 : undefined,
+          new Date(),
+          carryOn ?? false,
         );
       } catch (error) {
         if (!(error instanceof PracticeConflict)) throw error;
@@ -155,7 +165,12 @@ export function registerStudyTool(
                 : brief.lesson
                   ? "This topic is new to the learner. First teach it in a few sentences from the passage, " +
                     "then ask one question on it."
-                  : "Write one question on this topic and show only the question."),
+                  : "Write one question on this topic and show only the question.") +
+              (brief.stopSuggestion
+                ? `\n\nSuggest stopping: ${brief.stopSuggestion.message} ` +
+                  "Tell the learner this after your feedback; it's their choice. If they want to keep going, " +
+                  "ask the question above and call study_next with carryOn: true next time."
+                : ""),
           },
         ],
         structuredContent: brief,

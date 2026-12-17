@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   emptyStudentData,
   loadTunables,
@@ -196,4 +196,61 @@ it("ends the placement test when the learner asks, and keeps it ended", async ()
   });
   await study.next(mark(1));
   expect(await study.next()).toMatchObject({ placement: false });
+});
+
+describe("the session stop rule in chat (ADR-0054)", () => {
+  const MINUTE = 60_000;
+  // Briefs are stamped with the real clock, so answer times count from now.
+  const after = (minutes: number) => new Date(Date.now() + minutes * MINUTE);
+
+  async function practising() {
+    const setupResult = await setup();
+    // Skip the placement check, so the selector picks and predicts each turn.
+    await setupResult.study.next({ endPlacement: true });
+    return setupResult;
+  }
+
+  it("leaves a quick session without a suggestion", async () => {
+    const { study } = await practising();
+    const next = await study.next(mark(1), after(0.5));
+    expect(next).toMatchObject({ done: false });
+    expect(next).not.toHaveProperty("stopSuggestion");
+  });
+
+  it("suggests a break after a long stretch of work, in plain words", async () => {
+    const { study, db } = await practising();
+    // An hour on one answer lowers focus until a break beats carrying on.
+    const next = await study.next(mark(1), after(60));
+    expect(next).toMatchObject({
+      done: false,
+      stopSuggestion: { reason: "break", message: expect.stringMatching(/break/u) },
+    });
+    // The session's state is kept for the next tool call.
+    const row = db.prepare("SELECT suggestion, answers FROM chat_study_sessions").get()!;
+    expect(row.suggestion).toBe("break");
+    expect(JSON.parse(row.answers as string)).toHaveLength(1);
+  });
+
+  it("carries on past a suggestion and does not repeat it while it holds", async () => {
+    const { study } = await practising();
+    await study.next(mark(1), after(60));
+    // Without carrying on, the next answer suggests it again.
+    expect(await study.next(mark(1), after(61))).toHaveProperty("stopSuggestion.reason", "break");
+    // The learner keeps going: the waiting brief comes back with no suggestion...
+    const kept = await study.next(undefined, after(61), true);
+    expect(kept).toMatchObject({ done: false });
+    expect(kept).not.toHaveProperty("stopSuggestion");
+    // ...and the same reason is not suggested again while it still holds.
+    const later = await study.next(mark(1), after(62));
+    expect(later).toMatchObject({ done: false });
+    expect(later).not.toHaveProperty("stopSuggestion");
+  });
+
+  it("starts a fresh session when called with nothing to save, timing a waiting brief from then", async () => {
+    const { study } = await practising();
+    await study.next(mark(1), after(60));
+    await study.next(undefined, after(120));
+    const next = await study.next(mark(1), after(120.5));
+    expect(next).not.toHaveProperty("stopSuggestion");
+  });
 });

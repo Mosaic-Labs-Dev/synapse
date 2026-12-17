@@ -165,6 +165,7 @@ export {
   type PastAttempt,
   type TopicProgress,
 } from "./chat-study.js";
+export { stopMessage, type StopSuggestion } from "./chat-stop.js";
 export {
   buildCoursePass,
   CourseBuildReplies,
