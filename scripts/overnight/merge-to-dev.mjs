@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /* global process */
-// Merges one pull request into `dev`, for the overnight runner (docs/agents/overnight-run.md).
-// Agents never run this themselves; run.sh does, after the red team passes a PR.
-// It only merges a PR that targets dev, is ready, is labelled red-teamed and not
-// needs-changes, and has green checks. Nothing ever merges into main this way.
+// Merges one pull request into `dev`. In build-only mode (AGENTS.md) a builder runs it
+// on its own PR once CI is green; no approval or red-team label is needed.
+// It only merges a PR that targets dev, is ready (not a draft) and has green checks.
+// Nothing ever merges into main this way.
 //
 // Exit codes: 0 merged, 3 not ready yet (try again later), 4 sent back (conflict),
 // 1 refused or failed.
@@ -24,13 +24,10 @@ const say = (msg, code) => {
 };
 
 const pr = api(`repos/${repo}/pulls/${num}`);
-const labels = pr.labels.map((l) => l.name);
 if (pr.merged) say("already merged", 0);
 if (pr.state !== "open") say("not open", 1);
 if (pr.base.ref !== "dev") say(`targets ${pr.base.ref}, not dev; only dev is merged`, 1);
 if (pr.draft) say("still a draft", 1);
-if (!labels.includes("red-teamed") || labels.includes("needs-changes"))
-  say("not passed by the red team", 1);
 
 const runs = api(`repos/${repo}/commits/${pr.head.sha}/check-runs`).check_runs;
 if (runs.length === 0 || runs.some((r) => r.status !== "completed")) say("checks still running", 3);

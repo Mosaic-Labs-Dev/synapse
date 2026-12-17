@@ -1,6 +1,6 @@
 # Forgetting in the simulated students
 
-[Issue #176](https://github.com/Mosaic-Labs-Dev/vanilla/issues/176) · [Epic #85](https://github.com/Mosaic-Labs-Dev/vanilla/issues/85) · [C86](../parameters.md#c86) · [C87](../parameters.md#c87) · [ADR-0055](../decisions/0055-simulate-before-shipping-selection-rules.md)
+[Issue #176](https://github.com/Mosaic-Labs-Dev/vanilla/issues/176) · [Epic #85](https://github.com/Mosaic-Labs-Dev/vanilla/issues/85) · [C104](../parameters.md#c104) · [C105](../parameters.md#c105) · [ADR-0055](../decisions/0055-simulate-before-shipping-selection-rules.md)
 
 **The evidence world now forgets with sourced values.** The fast and slow
 forgetters take their rates from per-user FSRS-6 fits to 9,999 Anki users.
@@ -13,7 +13,7 @@ exam skills such as solving a circuit, so both stay **unverified** for our
 material. They replace guesses with the closest published fits, not with
 ground truth.
 
-## Fast and slow forgetters (C86)
+## Fast and slow forgetters (C104)
 
 `ScaledFsrsMemory` runs the default FSRS-6 student ([B6](../parameters.md#b6))
 on a clock that is `rate` times as fast. Run 001 used rates 2 and 0.5, chosen
@@ -51,7 +51,7 @@ Limits:
   shape these fits.
 - These are cards, not exam skills.
 
-## Activation memory (C87)
+## Activation memory (C105)
 
 Run 001's `PowerLawMemory` used decay 0.3, threshold −0.88 and noise 0.4,
 all guesses. It is replaced in the evidence world by the model from Pavlik

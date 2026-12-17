@@ -83,7 +83,7 @@ export const EVIDENCE = {
    */
   fatigue: false,
   /**
-   * Forgetting rates for the fast- and slow-forgetter models (#176, C86):
+   * Forgetting rates for the fast- and slow-forgetter models (#176, C104):
    * time runs this many times as fast for FSRS-6. Per-user FSRS-6 fits on
    * 9,999 Anki users (open-spaced-repetition/srs-benchmark 57c0b07,
    * result/FSRS-6-short.jsonl) put the first-review stability after Good
@@ -95,7 +95,7 @@ export const EVIDENCE = {
    */
   forgetterRates: { fast: 1.79, slow: 0.27 },
   /**
-   * ACT-R activation memory with activation-dependent decay (C87), as
+   * ACT-R activation memory with activation-dependent decay (C105), as
    * fitted to 40 adults learning 104 Japanese-English pairs over two
    * sessions 1 or 7 days apart (Pavlik & Anderson, "An ACT-R model of the
    * spacing effect", Table 1). Vocabulary, not exam skills; unverified for
