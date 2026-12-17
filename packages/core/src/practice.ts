@@ -138,7 +138,19 @@ export async function openPractice(
         await verify();
         current = store.publish(spec, difficulty, history.length);
       }
-      return { token: current.token, prompt: current.spec.prompt };
+      const itemId = current.spec.itemIds[0]!;
+      const item = items.find((i) => i.id === itemId);
+      // A first turn opens with the passage as a short lesson (ADR-0065).
+      const lesson =
+        item && !store.history().some((h) => h.itemId === itemId)
+          ? {
+              topic: item.label,
+              quote: item.sourceQuote,
+              fileName: item.source.fileName,
+              pages: item.source.pages,
+            }
+          : undefined;
+      return { token: current.token, prompt: current.spec.prompt, lesson };
     },
     async submit(token: string, answer: string, responseTimeMs: number) {
       if (

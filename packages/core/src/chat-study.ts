@@ -50,6 +50,8 @@ export type ChatBrief =
       done: false;
       topic: string;
       subtopic?: string;
+      /** True for an item never studied: teach it briefly from the passage first. */
+      lesson: boolean;
       sourceQuote: string;
       fileName: string;
       pages: number[];
@@ -170,8 +172,10 @@ export async function openChatStudy(
         );
       }
       const item = c.items.find((i) => i.id === pending!.spec.itemIds[0])!;
+      const studied = c.store.history().some((h) => h.itemId === item.id);
       return {
         done: false,
+        lesson: !studied,
         topic: item.label,
         ...(item.subtopic ? { subtopic: item.subtopic } : {}),
         sourceQuote: item.sourceQuote,

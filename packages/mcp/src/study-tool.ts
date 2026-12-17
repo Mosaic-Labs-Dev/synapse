@@ -14,7 +14,7 @@ const fraction = z.number().min(0).max(1);
 
 export const STUDY_INSTRUCTIONS =
   "When the learner wants to revise or study their course, use study_next. " +
-  "It returns a brief: a topic and a passage from their materials. Write ONE short question that tests " +
+  "It returns a brief: a topic and a passage from their materials. When the brief says lesson, teach the topic briefly first. Then write ONE short question that tests " +
   "only that topic, show it, and keep the passage and your model answer to yourself. " +
   "When they answer (typed, voice or photo), mark it against the passage, give one or two sentences of " +
   "feedback, then call study_next with `previous` holding the question, their answer, your score and " +
@@ -95,7 +95,10 @@ export function registerStudyTool(
             text:
               `Topic: ${brief.topic}${brief.subtopic ? ` (${brief.subtopic})` : ""}\n` +
               `From ${brief.fileName}, p. ${brief.pages.join(", ")}:\n"${brief.sourceQuote}"\n\n` +
-              "Write one question on this topic and show only the question.",
+              (brief.lesson
+                ? "This topic is new to the learner. First teach it in a few sentences from the passage, " +
+                  "then ask one question on it."
+                : "Write one question on this topic and show only the question."),
           },
         ],
         structuredContent: brief,

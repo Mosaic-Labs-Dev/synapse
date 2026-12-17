@@ -72,9 +72,9 @@ export function practiceCourse(
 /**
  * Replays stored turns into beliefs: the ability update from each mark
  * (ADR-0071), the learning step for items not yet learned (ADR-0051, B9),
- * and FSRS memory once an item is answered fully right (C43). Feedback with
- * the source passage follows every answer, so an attempted item counts as
- * taught (ADR-0065).
+ * and FSRS memory once an item is answered fully right (C43). The first turn
+ * on an item opens with a short lesson from its passage, so an attempted item
+ * counts as taught and its first turn gains the lesson gain (ADR-0065).
  */
 export function practiceBeliefs(
   course: ReadonlyMap<ItemId, CourseItem>,
@@ -101,8 +101,13 @@ export function practiceBeliefs(
         discrimination: s.discrimination,
         guessing: 0,
       });
-      const gain =
-        s.delta * s.questionGainMultiplier.worded * (chance + (1 - chance) * s.wrongAnswerShare);
+      // The first turn on an item opens with a text lesson from its passage
+      // (ADR-0065, B20, B23, C63); later turns are practice (B9, B22, C62).
+      const gain = belief.taught
+        ? s.delta * s.questionGainMultiplier.worded * (chance + (1 - chance) * s.wrongAnswerShare)
+        : s.lessonGain *
+          s.lessonGainMultiplier.text *
+          Math.exp(s.assistance.intercept - s.assistance.slope * chance);
       ability = { ...ability, mean: ability.mean + gain };
       if (correct) memory = s.fsrs.review(undefined, "good", turn.answeredAt, retention);
     }

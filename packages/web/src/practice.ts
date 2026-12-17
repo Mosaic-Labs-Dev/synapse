@@ -40,7 +40,10 @@ export function mountPractice(
           const practice = await openPractice(database(), llm, tunables, load, snapshot);
           const q = await practice.next();
           if ("done" in q) return c.json(q);
-          return c.json({ ...q, parts: courseParts(q.prompt) });
+          const prompt = q.lesson
+            ? `New topic: ${q.lesson.topic}. From ${q.lesson.fileName}, p. ${q.lesson.pages.join(", ")}: “${q.lesson.quote}”\n\n${q.prompt}`
+            : q.prompt;
+          return c.json({ token: q.token, prompt, parts: courseParts(prompt) });
         }
         if (
           typeof token !== "string" ||
