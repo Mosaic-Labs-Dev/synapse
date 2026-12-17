@@ -9,6 +9,9 @@ export function mountCourseAssets(app: Hono) {
   app.get("/course.mjs", (c) =>
     c.body(courseView.module, 200, { "Content-Type": "text/javascript; charset=utf-8" }),
   );
+  app.get("/review.mjs", (c) =>
+    c.body(courseView.reviewModule, 200, { "Content-Type": "text/javascript; charset=utf-8" }),
+  );
   app.get("/course.mp3", (c) =>
     c.body(readFileSync(courseView.sound), 200, { "Content-Type": "audio/mpeg" }),
   );

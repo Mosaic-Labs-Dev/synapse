@@ -12,6 +12,8 @@ export const courseView = {
   html: asset("course.html"),
   css: asset("course.css") + "\n" + asset("maths.css") + "\n" + lessonCss,
   module: asset("course.mjs"),
+  /** The upload's review step, shared by both apps (#121). */
+  reviewModule: asset("review.mjs"),
   sound: new URL("../assets/still-room.mp3", import.meta.url),
 };
 
