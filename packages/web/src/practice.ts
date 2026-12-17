@@ -1,14 +1,27 @@
 import type { DatabaseSync } from "node:sqlite";
 import {
+  LLM_IMAGE_MEDIA_TYPES,
   openPractice,
   PracticeConflict,
   type LlmClient,
+  type LlmImage,
   type Store,
   type Tunables,
 } from "@vanilla/core";
 import { courseParts } from "@vanilla/ui/course";
 import { lessonHtml } from "@vanilla/ui";
 import type { Hono } from "hono";
+
+/** A photo of working as sent by the page, or null when malformed. Its bytes
+ * are passed to the student's model only and never stored (#730). */
+function photoInput(value: unknown): LlmImage | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { mediaType, data, ...rest } = value as Record<string, unknown>;
+  if (Object.keys(rest).length) return null;
+  if (!LLM_IMAGE_MEDIA_TYPES.includes(mediaType as LlmImage["mediaType"])) return null;
+  if (typeof data !== "string" || !data) return null;
+  return { mediaType: mediaType as LlmImage["mediaType"], data };
+}
 
 // Mounted after the shared course origin, JSON and no-cache checks. This
 // adapter has one local learner. Don't start a second paid call on double tap.
@@ -30,9 +43,12 @@ export function mountPractice(
       const input: unknown = await c.req.json().catch(() => null);
       const invalid = () => c.text("Invalid practice request.", 400);
       if (!input || typeof input !== "object" || Array.isArray(input)) return invalid();
-      const { consent, token, answer, responseTimeMs } = input as Record<string, unknown>;
-      if (consent !== true || Object.keys(input).length !== (action === "practice" ? 1 : 4))
-        return invalid();
+      const { consent, token, answer, responseTimeMs, photo } = input as Record<string, unknown>;
+      // A mark may carry a photo of working instead of typed text (#705).
+      const fields = action === "practice" ? 1 : photo === undefined ? 4 : 5;
+      if (consent !== true || Object.keys(input).length !== fields) return invalid();
+      const image = photo === undefined ? undefined : photoInput(photo);
+      if (image === null) return invalid();
       const snapshot = c.req.header("X-Vanilla-Course");
       if (!snapshot) return invalid();
       if (busy) return c.text("Practice in progress. Try again.", 503);
@@ -57,14 +73,16 @@ export function mountPractice(
           typeof token !== "string" ||
           !token.trim() ||
           typeof answer !== "string" ||
-          !answer.trim() ||
+          (image ? answer.trim() !== "" : !answer.trim()) ||
           typeof responseTimeMs !== "number" ||
           !Number.isFinite(responseTimeMs) ||
           responseTimeMs < 0
         )
           return invalid();
         const practice = await openPractice(database(), llm, tunables, load, snapshot, shares);
-        const result = await practice.submit(token, answer, responseTimeMs);
+        const result = await practice.submit(token, answer, responseTimeMs, image);
+        if ("unsupported" in result)
+          return c.json({ unsupported: "Your model can't read photos. Type your answer instead." });
         return c.json({
           ...result,
           parts: courseParts(result.feedback),

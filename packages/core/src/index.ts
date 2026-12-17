@@ -145,7 +145,7 @@ export * from "./selector/pacing.js";
 export * from "./selector/planner.js";
 export * from "./selector/exams.js";
 
-export { openPractice, practiceSnapshot } from "./practice.js";
+export { openPractice, PHOTO_RESPONSE, practiceSnapshot } from "./practice.js";
 export { PracticeConflict } from "./db/practice-store.js";
 export {
   openChatStudy,

@@ -432,3 +432,7 @@ body:has([data-course]) {
 [data-course] #progress-status {
   margin-top: 0.75rem;
 }
+[data-course] .photo[hidden],
+[data-course] .photo-status[hidden] {
+  display: none;
+}

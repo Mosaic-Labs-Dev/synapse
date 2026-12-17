@@ -4,9 +4,16 @@ import { z } from "zod";
 import { PracticeConflict, PracticeStore } from "./db/practice-store.js";
 import { TutorLog } from "./db/tutor-log.js";
 import { completeJson } from "./llm/json.js";
-import type { LlmClient } from "./llm/llm.js";
+import type { LlmClient, LlmImage } from "./llm/llm.js";
 import type { Item } from "./map/types.js";
 import { markFreeText } from "./marking/free-text.js";
+import { markPhoto } from "./marking/photo.js";
+
+/**
+ * The response recorded for an answer given as a photo of working. The photo
+ * itself is only sent to the student's model and never stored (#705, #730).
+ */
+export const PHOTO_RESPONSE = "(photo of working)";
 import { updateAbility } from "./model/irt.js";
 import { prepareShortAnswer } from "./questions/short-answer.js";
 import { pickPracticeItem, practiceBeliefs, practiceCourse } from "./selector/practice-pick.js";
@@ -157,7 +164,16 @@ export async function openPractice(
           : undefined;
       return { token: current.token, prompt: current.spec.prompt, lesson };
     },
-    async submit(token: string, answer: string, responseTimeMs: number) {
+    /**
+     * Mark a typed answer, or a photo of working when `photo` is given. A photo
+     * answer is marked from the photo alone, so `answer` must then be empty. A
+     * model that can't read the photo gives `{ unsupported }` and nothing is saved.
+     */
+    async submit(token: string, answer: string, responseTimeMs: number, photo?: LlmImage) {
+      if (photo) {
+        if (answer.trim()) throw new PracticeConflict();
+        answer = PHOTO_RESPONSE;
+      }
       if (
         !answer.trim() ||
         /[\uD800-\uDFFF]/u.test(answer) ||
@@ -173,11 +189,17 @@ export async function openPractice(
         if (!current || current.token !== token) throw new PracticeConflict();
         const { spec } = current;
         const itemId = spec.itemIds[0]!;
-        const mark = await markFreeText(
-          llm,
-          { ...spec, itemIds: ["target"], rubric: [{ ...spec.rubric[0]!, itemId: "target" }] },
-          answer,
-        );
+        const target = {
+          ...spec,
+          itemIds: ["target"],
+          rubric: [{ ...spec.rubric[0]!, itemId: "target" }],
+        };
+        let mark;
+        if (photo) {
+          const outcome = await markPhoto(llm, target, photo);
+          if (outcome.status === "unsupported") return { unsupported: outcome.reason };
+          mark = outcome.result;
+        } else mark = await markFreeText(llm, target, answer);
         mark.parts[0]!.itemId = itemId;
         await verify();
         result = store.save(token, answer, responseTimeMs, mark);
