@@ -296,16 +296,19 @@ export class MapStore {
       });
       tags.set(fileName, new Map());
     }
-    for (const { fileName, ...part } of rows<PaperResult["parts"][number] & { fileName: string }>(
+    for (const { fileName, guessed, ...part } of rows<
+      PaperResult["parts"][number] & { fileName: string; guessed: number }
+    >(
       `file_name AS fileName, part_key AS id, question, label, body AS text, share,
-       printed_marks AS marks, full_text AS fullText`,
+       printed_marks AS marks, full_text AS fullText, primary_guessed AS guessed`,
       "paper_parts",
       "file_name, position",
     )) {
       const paper = papers.get(fileName)!;
       // Rows from before migration 0070 have neither field.
       paper.parts.push(present(part) as PaperResult["parts"][number]);
-      const tag = { partId: part.id, primary: [], secondary: [] };
+      const tag: PartTags = { partId: part.id, primary: [], secondary: [] };
+      if (guessed) tag.guessed = true;
       paper.tags.push(tag);
       tags.get(fileName)!.set(part.id, tag);
     }
@@ -322,7 +325,10 @@ export class MapStore {
       const tag = tags.get(row.file_name)!.get(row.part_key)!;
       (row.is_primary ? tag.primary : tag.secondary).push(row.item_key);
     }
-    for (const paper of papers.values()) paper.itemShares = itemSharesFrom(paper.parts, paper.tags);
+    for (const paper of papers.values()) {
+      paper.itemShares = itemSharesFrom(paper.parts, paper.tags);
+      paper.unmapped = paper.tags.filter((t) => t.primary.length === 0).map((t) => t.partId);
+    }
     return [...papers.values()];
   }
 }

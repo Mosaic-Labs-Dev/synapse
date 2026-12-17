@@ -11,6 +11,7 @@ import {
   LECTURE_ITEMS_SYSTEM,
   LlmOutputError,
   loadTunables,
+  PAPER_GUESS_SYSTEM,
   type LlmClient,
 } from "@vanilla/core";
 import { geometryCourse } from "../../core/test/fixtures/geometry/course.js";
@@ -177,6 +178,8 @@ it("skips unrelated files and reports saved coverage gaps without exposing passa
   const { llm, documents, replyCount } = geometryCourse();
   const { submit, review, dir } = await setup({
     async complete(request) {
+      if (request.system === PAPER_GUESS_SYSTEM)
+        return { text: JSON.stringify({ parts: [{ partId: "Q1(a)", itemId: "l1-area" }] }) };
       const reply = JSON.parse((await llm.complete(request)).text);
       if (reply.items?.[0].slug === "area") {
         reply.sections.push({ title: "Private summary", firstPage: 2, lastPage: 2 });
@@ -203,11 +206,24 @@ it("skips unrelated files and reports saved coverage gaps without exposing passa
     const event = JSON.parse(text);
     expect(event.error).toBeUndefined();
     if (event.skipped) notices.push(...event.skipped);
-    if (event.review) {
+    if (event.review && event.choices) {
       expect(event.choices.map((file: { fileName: string }) => file.fileName)).toEqual(
         documents.map((d) => d.name),
       );
       expect((await review(event.review, event.choices)).status).toBe(204);
+    }
+    // #539: the guessed tag is shown for review; "No item fits" leaves a gap.
+    if (event.review && event.guesses) {
+      expect(event.guesses).toEqual([
+        {
+          fileName: "Exam.pdf",
+          partId: "Q1(a)",
+          text: "Find the area of its base.",
+          itemId: "l1-area",
+        },
+      ]);
+      expect(event.items.map((i: { id: string }) => i.id)).toContain("l1-area");
+      expect((await review(event.review, [null])).status).toBe(204);
     }
     if (event.done) notices.push(...event.warnings);
   }

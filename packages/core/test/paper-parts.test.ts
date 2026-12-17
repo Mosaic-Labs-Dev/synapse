@@ -7,6 +7,7 @@ import {
   extractMap,
   extractLectureItems,
   fullTexts,
+  itemSharesFrom,
   loadTunables,
   MapStore,
   mergeLectureItems,
@@ -190,5 +191,52 @@ describe("choice made at upload", () => {
         save: async () => {},
       }),
     ).rejects.toThrow(/Only a past paper/);
+  });
+});
+
+describe("guessed paper tags (#539)", () => {
+  it("keeps the guess mark through the store and allows parts with no item", async () => {
+    const db = openDatabase(":memory:");
+    const store = new MapStore(db, new TutorLog(db).localLearner());
+    const data = await course();
+    const paper = data.papers[0]!;
+    paper.tags[0] = { ...paper.tags[0]!, primary: [paper.tags[1]!.primary[0]!], guessed: true };
+    paper.tags[1] = { ...paper.tags[1]!, primary: [], secondary: [] };
+    paper.unmapped = [paper.tags[1]!.partId];
+    paper.rejectedTags = [{ partId: paper.tags[1]!.partId, itemId: "made-up" }];
+    paper.itemShares = itemSharesFrom(paper.parts, paper.tags);
+    await store.save(data);
+    const saved = (await store.read())!.papers[0]!;
+    expect(saved.tags[0]!.guessed).toBe(true);
+    expect(saved.tags[1]).toEqual({ partId: paper.tags[1]!.partId, primary: [], secondary: [] });
+    expect(saved.unmapped).toEqual([paper.tags[1]!.partId]);
+  });
+
+  it.each([
+    [
+      "a guess with two primary items",
+      (p: MapData["papers"][number]) => {
+        p.tags[0] = {
+          ...p.tags[0]!,
+          primary: [p.tags[0]!.primary[0]!, p.tags[1]!.primary[0]!],
+          guessed: true,
+        };
+        p.itemShares = itemSharesFrom(p.parts, p.tags);
+      },
+    ],
+    [
+      "a part without items missing from the unmapped list",
+      (p: MapData["papers"][number]) => {
+        p.tags[1] = { ...p.tags[1]!, primary: [], secondary: [] };
+        p.itemShares = itemSharesFrom(p.parts, p.tags);
+      },
+    ],
+  ])("refuses %s", async (_, change) => {
+    const db = openDatabase(":memory:");
+    const store = new MapStore(db, new TutorLog(db).localLearner());
+    const data = await course();
+    change(data.papers[0]!);
+    await expect(store.save(data)).rejects.toThrow();
+    expect(await store.read()).toBeNull();
   });
 });
