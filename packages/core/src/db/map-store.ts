@@ -7,6 +7,33 @@ import { writeMap } from "./write-map.js";
 
 // Earlier stage-by-stage callers supplied MapData without a coverage check.
 type MapPublication = MapData & Partial<Pick<ExtractedCourse, "uncoveredSections">>;
+type UncoveredSection = ExtractedCourse["uncoveredSections"][number];
+
+/** Refusal of a course whose extraction reported lecture sections without items
+ * (A5, ADR-0122). Carries each gap's file, heading and pages so the upload can
+ * point the learner at what to repair. Nothing was written. */
+export class UncoveredSectionsError extends Error {
+  readonly sections: readonly UncoveredSection[];
+  constructor(sections: readonly UncoveredSection[]) {
+    const where = sections
+      .map((s) => `${s.fileName}: "${s.title}" (pages ${s.firstPage}-${s.lastPage})`)
+      .join("; ");
+    super(`Refused a course with uncoveredSections: ${where}`);
+    this.name = "UncoveredSectionsError";
+    this.sections = sections.map((s) => ({ ...s }));
+  }
+}
+
+function isSection(value: unknown): value is UncoveredSection {
+  if (typeof value !== "object" || value === null) return false;
+  const s = value as Record<string, unknown>;
+  return (
+    typeof s.fileName === "string" &&
+    typeof s.title === "string" &&
+    Number.isInteger(s.firstPage) &&
+    Number.isInteger(s.lastPage)
+  );
+}
 
 /** Each operation reads a single learner's course under one snapshot.
  * The unique initial_course index also arbitrates concurrent uploads. */
@@ -21,11 +48,18 @@ export class MapStore {
     // Migration 0004 cannot retain A5 gaps. Check before MapData strips this field.
     if ("uncoveredSections" in course) {
       const gaps = course.uncoveredSections;
-      if (!Array.isArray(gaps) || gaps.length !== 0) {
+      if (!Array.isArray(gaps)) {
         throw new Error("Expected an empty uncoveredSections array when supplied.");
+      }
+      if (gaps.length !== 0) {
+        if (!gaps.every(isSection)) {
+          throw new Error("Expected an empty uncoveredSections array when supplied.");
+        }
+        throw new UncoveredSectionsError(gaps);
       }
     }
     const data = checkedMapData(course);
+    checkPublication(data.map, "uncoveredSections" in course);
     this.transaction(() => writeMap(this.db, this.learnerId, data));
   };
 
@@ -183,4 +217,36 @@ export class MapStore {
 /** A missing optional field stays absent. Preserve zero confidence and false flags. */
 function present(fields: object) {
   return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null));
+}
+
+/** Check new publications only. Older rows can lack evidence or contain cycles. */
+function checkPublication(map: CourseMap, requireEvidence: boolean): void {
+  type Vertex = { incoming: number; next: Vertex[] };
+  const vertices = new Map<string, Vertex>();
+  for (const item of map.items) {
+    // SourcePointer already checks page numbers. Only extraction has the original text.
+    if (requireEvidence && (!item.source || !item.sourceQuote?.trim())) {
+      throw new Error("Each extracted item needs a source pointer and a nonblank quote.");
+    }
+    vertices.set(item.id, { incoming: 0, next: [] });
+  }
+  // A2 applies to directed prerequisites only. Leave unknown endpoints to the foreign keys.
+  for (const edge of map.edges) {
+    const from = vertices.get(edge.from);
+    const to = vertices.get(edge.to);
+    if (!from || !to) continue;
+    from.next.push(to);
+    to.incoming++;
+  }
+  // Kahn's algorithm avoids recursion even for a long prerequisite chain.
+  const ready = [...vertices.values()].filter((vertex) => vertex.incoming === 0);
+  let remaining = vertices.size;
+  while (ready.length) {
+    remaining--;
+    for (const next of ready.pop()!.next) {
+      next.incoming--;
+      if (next.incoming === 0) ready.push(next);
+    }
+  }
+  if (remaining) throw new Error("Cannot publish a map with a prerequisite cycle.");
 }
