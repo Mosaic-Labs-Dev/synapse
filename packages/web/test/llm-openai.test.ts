@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { UnsupportedInputError } from "@vanilla/core";
 import { OpenAiLlm } from "../src/llm-openai.js";
 
 // Replace the transport so neither credentials nor a provider are needed.
@@ -46,5 +47,51 @@ it("leaves usage out when the provider reports none", async () => {
   await expect(llm.complete({ messages: [] })).resolves.toEqual({
     text: "ok",
     model: "reported-model",
+  });
+});
+
+describe("images (#721)", () => {
+  const photo = { mediaType: "image/jpeg" as const, data: "aGVsbG8=" };
+
+  it("sends a message's images as data URLs before its text, and plain messages as before", async () => {
+    fakeResponse({});
+    const llm = new OpenAiLlm("test-key");
+    expect(llm.supportsImages).toBe(true);
+    await llm.complete({
+      messages: [
+        { role: "user", content: "Mark this", images: [photo] },
+        { role: "user", content: "Plain" },
+      ],
+    });
+    const fetch = globalThis.fetch as unknown as { mock: { calls: [string, RequestInit][] } };
+    expect(JSON.parse(String(fetch.mock.calls[0]![1].body)).input).toEqual([
+      {
+        role: "user",
+        content: [
+          { type: "input_image", detail: "auto", image_url: "data:image/jpeg;base64,aGVsbG8=" },
+          { type: "input_text", text: "Mark this" },
+        ],
+      },
+      { role: "user", content: "Plain" },
+    ]);
+  });
+
+  it("reports a rejected image as unsupported input", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: { message: "secret detail", type: "invalid" } }), {
+            status: 400,
+            headers: { "Content-Type": "application/json" },
+          }),
+      ),
+    );
+    const llm = new OpenAiLlm("test-key");
+    const rejected = llm.complete({ messages: [{ role: "user", content: "x", images: [photo] }] });
+    await expect(rejected).rejects.toBeInstanceOf(UnsupportedInputError);
+    await expect(
+      llm.complete({ messages: [{ role: "user", content: "x" }] }),
+    ).rejects.not.toBeInstanceOf(UnsupportedInputError);
   });
 });

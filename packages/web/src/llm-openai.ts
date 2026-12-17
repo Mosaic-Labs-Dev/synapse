@@ -2,7 +2,12 @@
 // Uses the Responses API. The student's own key pays (ADR-0016).
 
 import OpenAI from "openai";
-import type { LlmClient, LlmRequest, LlmResponse } from "@vanilla/core";
+import {
+  UnsupportedInputError,
+  type LlmClient,
+  type LlmRequest,
+  type LlmResponse,
+} from "@vanilla/core";
 
 /**
  * Used when VANILLA_MODEL is not set. OpenAI's mid-tier model, at $2 and $10 per million
@@ -13,6 +18,12 @@ export const DEFAULT_OPENAI_MODEL = "gpt-6.2-sol";
 
 export class OpenAiLlm implements LlmClient {
   private readonly client: OpenAI;
+  /**
+   * Images are sent as data URLs (#721). Which models accept them isn't listed
+   * here: a model that refuses an image surfaces as UnsupportedInputError, and
+   * photo marking then awards no mark.
+   */
+  readonly supportsImages = true;
 
   constructor(
     apiKey: string,
@@ -22,12 +33,38 @@ export class OpenAiLlm implements LlmClient {
   }
 
   async complete(request: LlmRequest): Promise<LlmResponse> {
-    const response = await this.client.responses.create({
-      model: this.model,
-      ...(request.system ? { instructions: request.system } : {}),
-      input: request.messages,
-      ...(request.maxTokens ? { max_output_tokens: request.maxTokens } : {}),
-    });
+    const hasImages = request.messages.some((m) => m.images?.length);
+    let response;
+    try {
+      response = await this.client.responses.create({
+        model: this.model,
+        ...(request.system ? { instructions: request.system } : {}),
+        // Messages without images are sent exactly as before.
+        input: request.messages.map(({ role, content, images }) =>
+          images?.length
+            ? {
+                role,
+                content: [
+                  // "auto" is the API's documented default detail level.
+                  ...images.map((image) => ({
+                    type: "input_image" as const,
+                    detail: "auto" as const,
+                    image_url: `data:${image.mediaType};base64,${image.data}`,
+                  })),
+                  { type: "input_text" as const, text: content },
+                ],
+              }
+            : { role, content },
+        ),
+        ...(request.maxTokens ? { max_output_tokens: request.maxTokens } : {}),
+      });
+    } catch (error) {
+      // A rejected request that carried an image: report it without the provider's text.
+      if (hasImages && error instanceof OpenAI.BadRequestError) {
+        throw new UnsupportedInputError("The model did not accept the image.");
+      }
+      throw error;
+    }
     if (response.status === "incomplete") {
       const reason = response.incomplete_details?.reason ?? "unknown reason";
       throw new Error(`The model stopped before finishing (${reason}).`);

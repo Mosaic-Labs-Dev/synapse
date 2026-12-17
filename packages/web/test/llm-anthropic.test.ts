@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   emptyStudentData,
   FakeLlm,
@@ -6,6 +6,7 @@ import {
   openDatabase,
   openPractice,
   practiceSnapshot,
+  UnsupportedInputError,
 } from "@vanilla/core";
 import { AnthropicLlm } from "../src/llm-anthropic.js";
 
@@ -153,4 +154,56 @@ it.each(["", "   "])("rejects a completed stream without usable text (%j)", asyn
   const fetch = fakeStream("end_turn", [text]);
   await expect(new AnthropicLlm("test-key").complete({ messages: [] })).rejects.toThrow();
   expect(fetch).toHaveBeenCalledOnce();
+});
+
+describe("images (#721)", () => {
+  const photo = { mediaType: "image/png" as const, data: "aGVsbG8=" };
+
+  it("sends a message's images as base64 blocks before its text", async () => {
+    const fetch = fakeStream("end_turn");
+    const llm = new AnthropicLlm("test-key");
+    expect(llm.supportsImages).toBe(true);
+    await llm.complete({
+      messages: [
+        { role: "user", content: "Mark this", images: [photo] },
+        { role: "assistant", content: "Plain" },
+      ],
+    });
+    expect(JSON.parse(String(fetch.mock.calls[0]![1].body)).messages).toEqual([
+      {
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: "image/png", data: "aGVsbG8=" } },
+          { type: "text", text: "Mark this" },
+        ],
+      },
+      { role: "assistant", content: "Plain" },
+    ]);
+  });
+
+  it("reports a rejected image as unsupported input, without the provider's text", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              type: "error",
+              error: { type: "invalid_request_error", message: "secret detail" },
+            }),
+            { status: 400, headers: { "Content-Type": "application/json" } },
+          ),
+      ),
+    );
+    const llm = new AnthropicLlm("test-key");
+    const rejected = llm.complete({ messages: [{ role: "user", content: "x", images: [photo] }] });
+    await expect(rejected).rejects.toBeInstanceOf(UnsupportedInputError);
+    await expect(
+      llm.complete({ messages: [{ role: "user", content: "x", images: [photo] }] }),
+    ).rejects.toThrow(/^The model did not accept the image\.$/);
+    // Without images, a rejected request stays an ordinary provider error.
+    await expect(
+      llm.complete({ messages: [{ role: "user", content: "x" }] }),
+    ).rejects.not.toBeInstanceOf(UnsupportedInputError);
+  });
 });
