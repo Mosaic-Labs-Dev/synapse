@@ -247,6 +247,22 @@ export class AttemptStore {
     }));
   }
 
+  /**
+   * Items a marked attempt has asked about (ADR-0038): every item with a part
+   * mark on any answer, so each item of a multi-item question counts. Lessons
+   * and answers without part marks add nothing.
+   */
+  testedItemIds(learnerId: string): string[] {
+    const rows = this.db
+      .prepare(
+        `SELECT DISTINCT r.item_id AS itemId
+         FROM answer_part_marks m JOIN rubric_parts r ON r.id = m.rubric_part_id
+         WHERE m.learner_id = ? ORDER BY r.item_id`,
+      )
+      .all(learnerId) as { itemId: string }[];
+    return rows.map((row) => row.itemId);
+  }
+
   partMarks(learnerId: string, answerId: string): StoredPartMark[] {
     return this.db
       .prepare(

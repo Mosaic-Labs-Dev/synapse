@@ -13,28 +13,69 @@ export const MIGRATIONS_DIR = fileURLToPath(new URL("../../migrations/", import.
 
 /** Opens (or creates) the store at `path`, or in memory for ":memory:", and migrates it. */
 export function openDatabase(path: string, migrationsDir: string = MIGRATIONS_DIR): DatabaseSync {
+  // Opening can create a file and WAL setup can change an existing header.
+  const files = migrationFiles(migrationsDir);
   const db = new DatabaseSync(path);
-  if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
-  db.exec("PRAGMA foreign_keys = ON");
-  migrate(db, migrationsDir);
-  return db;
+  try {
+    if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
+    db.exec("PRAGMA foreign_keys = ON");
+    migrateFiles(db, migrationsDir, files);
+    return db;
+  } catch (error) {
+    try {
+      db.close();
+    } catch {
+      // Preserve the startup failure even if SQLite also reports a close error.
+    }
+    throw error;
+  }
 }
 
 /** Applies every migration not yet recorded, in number order. Returns the numbers applied. */
 export function migrate(db: DatabaseSync, migrationsDir: string = MIGRATIONS_DIR): number[] {
+  if (db.isTransaction) throw new Error("Cannot migrate inside a transaction");
+  return migrateFiles(db, migrationsDir, migrationFiles(migrationsDir));
+}
+
+function migrateFiles(
+  db: DatabaseSync,
+  migrationsDir: string,
+  files: ReadonlyMap<number, string>,
+): number[] {
   // DROP TABLE can cascade through a parent's children. SQLite ignores changes
   // to foreign_keys inside a transaction, so suspend it before BEGIN (ADR-0076).
-  if (db.isTransaction) throw new Error("Cannot migrate inside a transaction");
   const foreignKeys = db.prepare("PRAGMA foreign_keys").get()?.foreign_keys;
   if (foreignKeys) db.exec("PRAGMA foreign_keys = OFF");
   try {
-    return applyMigrations(db, migrationsDir);
+    return applyMigrations(db, migrationsDir, files);
   } finally {
     if (foreignKeys) db.exec("PRAGMA foreign_keys = ON");
   }
 }
 
-function applyMigrations(db: DatabaseSync, migrationsDir: string): number[] {
+// A recorded number cannot distinguish two files. Check the whole directory
+// before creating the ledger or applying even the first pending migration.
+function migrationFiles(migrationsDir: string): Map<number, string> {
+  const files = readdirSync(migrationsDir)
+    .filter((f) => /^\d{4}_.+\.sql$/.test(f))
+    .sort();
+  const versions = new Map<number, string>();
+  for (const file of files) {
+    const version = Number(file.slice(0, 4));
+    const other = versions.get(version);
+    if (other !== undefined) {
+      throw new Error(`Duplicate migration version ${version}: ${other} and ${file}`);
+    }
+    versions.set(version, file);
+  }
+  return versions;
+}
+
+function applyMigrations(
+  db: DatabaseSync,
+  migrationsDir: string,
+  files: ReadonlyMap<number, string>,
+): number[] {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -45,12 +86,8 @@ function applyMigrations(db: DatabaseSync, migrationsDir: string): number[] {
       (r) => r.version,
     ),
   );
-  const files = readdirSync(migrationsDir)
-    .filter((f) => /^\d{4}_.+\.sql$/.test(f))
-    .sort();
   const applied: number[] = [];
-  for (const file of files) {
-    const version = Number(file.slice(0, 4));
+  for (const [version, file] of files) {
     if (done.has(version)) continue;
     db.exec("BEGIN");
     try {
