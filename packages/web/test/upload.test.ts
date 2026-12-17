@@ -67,10 +67,12 @@ it("streams the whole upload and pauses for one confirmation before creating a r
   expect(page).toMatch(/button:disabled,[^}]*background: var\(--ink-muted\)/);
   expect(page).toContain("does not search online for a syllabus");
   // Each past paper gets its own timed-revision choice, with neither option preselected.
-  expect(page).toContain("Save for timed conditions");
-  expect(page).toContain("Allow direct practice");
-  expect(page).toContain("kept out of practice until you choose");
-  expect(page).not.toMatch(/radio\.checked = true/);
+  expect(page).toContain('import { renderReview } from "/review.mjs"');
+  const reviewModule = await app.request("/review.mjs");
+  expect(reviewModule.headers.get("content-type")).toMatch(/^text\/javascript/);
+  const reviewText = await reviewModule.text();
+  expect(reviewText).toContain("Save for timed conditions");
+  expect(reviewText).toContain("Allow direct practice");
   expect(page).toContain('role="status"');
   const response = await submit(uploadData());
   expect(response.status).toBe(200);

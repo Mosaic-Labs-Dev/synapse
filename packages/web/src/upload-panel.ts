@@ -47,6 +47,7 @@ export function uploadPanel() {
 
 // Static script only. Show untrusted document names and model output as text.
 const client = html`<script type="module">
+  import { renderReview } from "/review.mjs";
   const get = (id) => document.getElementById(id);
   const progress = get("progress");
   const notices = get("notices");
@@ -62,107 +63,24 @@ const client = html`<script type="module">
     papers: "Checking past papers…",
     save: "Saving your course…",
   };
-  const kinds = {
-    lecture: "Lecture",
-    syllabus: "Syllabus",
-    "past-paper": "Past paper",
-    other: "Exclude",
-    supervision: "Supervision (unsupported)",
-    "mark-scheme": "Mark scheme (unsupported)",
-  };
-
   function addText(parent, tag, text) {
     const el = document.createElement(tag);
     el.textContent = text;
     parent.append(el);
     return el;
   }
-  // ADR-0044: ask about each past paper, with neither choice preselected (C30).
-  // A paper left unanswered is kept out of practice until the student chooses.
-  const reservations = {
-    timed: "Save for timed conditions",
-    practice: "Allow direct practice",
-  };
-  let rowCount = 0;
-  function reservationChoice(box, current) {
-    const group = document.createElement("fieldset");
-    group.className = "reservation";
-    addText(group, "legend", "Timed revision");
-    const name = "reservation-" + rowCount;
-    const radios = Object.entries(reservations).map(([value, label]) => {
-      const radio = document.createElement("input");
-      radio.type = "radio";
-      radio.name = name;
-      radio.value = value;
-      radio.checked = current === value;
-      addText(group, "label", "").append(radio, " " + label);
-      return radio;
-    });
-    addText(group, "p", "Not chosen yet: kept out of practice until you choose.").className =
-      "quiet";
-    box.append(group);
-    return { group, value: () => radios.find((r) => r.checked)?.value ?? null };
-  }
-  function fileRow(file) {
-    rowCount += 1;
-    const box = document.createElement("fieldset");
-    get("rows").append(box);
-    addText(box, "legend", file.fileName);
-    const kind = document.createElement("select");
-    for (const [value, label] of Object.entries(kinds)) kind.add(new Option(label, value));
-    kind.value = file.kind;
-    addText(box, "label", "File type ").append(kind);
-    const detail = addText(box, "label", "");
-    const input = document.createElement("input");
-    input.type = "number";
-    const reservation = reservationChoice(box, file.reservation ?? null);
-    function update() {
-      const paper = kind.value === "past-paper";
-      const lecture = kind.value === "lecture";
-      detail.hidden = !paper && !lecture;
-      reservation.group.hidden = !paper;
-      detail.textContent = paper ? "Exam year " : "Lecture number ";
-      detail.append(input);
-      input.required = paper;
-      input.value = paper ? (file.year ?? "") : (file.number ?? "");
-      kind.setCustomValidity(
-        ["supervision", "mark-scheme"].includes(kind.value)
-          ? "Exclude this file or correct its type."
-          : "",
-      );
-    }
-    update();
-    kind.onchange = update;
-    return () => ({
-      fileName: file.fileName,
-      kind: kind.value,
-      year: kind.value === "past-paper" ? input.valueAsNumber : null,
-      number: kind.value === "lecture" && input.value ? input.valueAsNumber : null,
-      reservation: kind.value === "past-paper" ? reservation.value() : null,
-    });
-  }
 
   async function confirmReview(event) {
-    get("rows").replaceChildren();
-    get("review-title").textContent = event.choices
-      ? "Check how your files were sorted"
-      : "Check the inferred syllabus";
-    const edits = event.choices?.map(fileRow);
-    if (event.topics)
-      addText(
-        get("rows"),
-        "p",
-        "These topics come from your lectures. No online syllabus search was run.",
-      );
-    for (const gap of event.gaps ?? []) addText(get("rows"), "p", gap.message);
-    for (const topic of event.topics ?? []) addText(get("rows"), "p", topic);
+    // The shared review step (packages/ui/assets/review.mjs).
+    const { title, read } = renderReview(get("rows"), event);
+    get("review-title").textContent = title;
     progress.textContent = "";
     review.hidden = false;
     get("review-title").focus();
     const answer = await new Promise((resolve) => {
       review.onsubmit = (e) => {
         e.preventDefault();
-        resolve(edits ? edits.map((read) => read()) : true);
+        resolve(read());
       };
       get("cancel").onclick = () => resolve(null);
     });

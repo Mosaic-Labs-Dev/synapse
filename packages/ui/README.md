@@ -39,6 +39,17 @@ the caller ([#99](https://github.com/Mosaic-Labs-Dev/vanilla/issues/99),
 text field in its type, so its answer is never in the page. Each faded step gets a
 labelled text field (`data-step`) and a `data-action="reveal-step"` button for the
 host to handle. Lesson text is plain prose: blank lines separate paragraphs.
+## Upload review
+
+`renderReview(rows, event)` in [review.mjs](assets/review.mjs) renders the upload's
+review step for either app ([#121](https://github.com/Mosaic-Labs-Dev/vanilla/issues/121)):
+how each file was sorted, with corrections to type, exam year and lecture number,
+and a separate timed-revision choice for each past paper
+([ADR-0044](../../docs/decisions/0044-reserve-past-papers-use-isomorphs.md)). Neither
+choice is preselected ([C30](../../docs/parameters.md#c30)); an unanswered paper stays
+out of practice. It returns `{ title, read }`; the host shows the title, sends
+`read()` back to extraction and handles files, progress and cancelling.
+
 ## Answer area
 
 `mountAnswerInput(root, options)` in [study.mjs](assets/study.mjs) is the standalone
