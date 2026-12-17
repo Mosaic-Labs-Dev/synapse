@@ -42,6 +42,8 @@ Inside core:
 
 ## Getting started
 
+**Try the demo on Windows.** Extract the ZIP and double-click **Vanilla Demo.cmd**. You'll need Node.js 24 or newer with npm. The [practice walkthrough](packages/web/COURSE.md#windows) includes PowerShell commands and works without an API key.
+
 You need Node 24 (`nvm use` reads `.nvmrc`). On Windows, see the [local setup notes](CONTRIBUTING.md#local-setup-notes).
 
 ```bash
@@ -68,6 +70,17 @@ npm run dev:mcp -- --stdio  # stdio, for a local desktop client
 ```
 
 To try it in a chat client, expose the HTTP server through a tunnel and add it as a custom connector. For a quick look without a client, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector): `npx @modelcontextprotocol/inspector` and connect to `http://localhost:3001/mcp`.
+
+### Add it to Claude Code or Claude Desktop
+
+From a clone, after `npm ci`, one command builds the server and adds it to your client. It runs locally over stdio; nothing is published or hosted.
+
+```bash
+npm run mcp:install -- --client claude-code     # adds it for your user with `claude mcp add-json`
+npm run mcp:install -- --client claude-desktop  # edits claude_desktop_config.json, then quit and reopen Claude Desktop
+```
+
+Add `--dry-run` to see the change without making it, `--data-dir <path>` to keep the data elsewhere, or `--config <path>` if your Claude Desktop settings file is not in the [usual place](https://modelcontextprotocol.io/docs/develop/connect-local-servers). The command keeps the first existing settings file as `claude_desktop_config.json.bak`. On Linux the default path is `~/.config/Claude/claude_desktop_config.json`. Reinstalling leaves the original backup intact.
 
 Both apps keep student data as JSON files in `.data/` inside the package folder (git-ignored). Set `SYNAPSE_DATA_DIR` to change it.
 

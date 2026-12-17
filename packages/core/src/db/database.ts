@@ -7,53 +7,120 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
+import { DEFAULT_TUNABLES_PATH, parseTunables, Tunables } from "../tunables/tunables.js";
 import { utcNow } from "./ids.js";
 
 export const MIGRATIONS_DIR = fileURLToPath(new URL("../../migrations/", import.meta.url));
 
-/** Opens (or creates) the store at `path`, or in memory for ":memory:", and migrates it. */
+// SQLite can bypass its busy handler when two readers try to promote their
+// locks. Only retry the WAL transition, before any application writes (ADR-0083).
+function enableWal(db: DatabaseSync) {
+  const defaults = new Tunables(parseTunables(readFileSync(DEFAULT_TUNABLES_PATH, "utf8")));
+  const waitMs = defaults.number("C70");
+  const deadline = performance.now() + waitMs;
+  const sleeper = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
+  const SQLITE_BUSY = 5; // Primary result code in the low byte (A13).
+  for (;;) {
+    try {
+      const row = db.prepare("PRAGMA journal_mode = WAL").get();
+      if (row?.journal_mode !== "wal") throw new Error("Could not enable SQLite WAL mode");
+      break;
+    } catch (error) {
+      const code = (error as { errcode?: number }).errcode;
+      if (code === undefined || (code & 0xff) !== SQLITE_BUSY || performance.now() >= deadline) {
+        throw error;
+      }
+      // Yield for SQLite's initial busy-handler delay (C70), without spinning.
+      Atomics.wait(sleeper, 0, 0, 1);
+    }
+  }
+  // Install the native handler after the WAL switch so the waits cannot stack.
+  db.exec(`PRAGMA busy_timeout = ${waitMs}`);
+}
+
+/** Open and migrate a named store, a private temporary store ("") or ":memory:". */
 export function openDatabase(path: string, migrationsDir: string = MIGRATIONS_DIR): DatabaseSync {
+  // Opening can create a file and WAL setup can change an existing header.
+  const files = migrationFiles(migrationsDir);
   const db = new DatabaseSync(path);
-  if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
-  db.exec("PRAGMA foreign_keys = ON");
-  migrate(db, migrationsDir);
-  return db;
+  try {
+    if (path !== "" && path !== ":memory:") enableWal(db);
+    db.exec("PRAGMA foreign_keys = ON");
+    // Clear deleted content, including tables dropped during migration (#252).
+    db.exec("PRAGMA secure_delete = ON");
+    migrateFiles(db, migrationsDir, files);
+    return db;
+  } catch (error) {
+    try {
+      db.close();
+    } catch {
+      // Preserve the startup failure even if SQLite also reports a close error.
+    }
+    throw error;
+  }
 }
 
 /** Applies every migration not yet recorded, in number order. Returns the numbers applied. */
 export function migrate(db: DatabaseSync, migrationsDir: string = MIGRATIONS_DIR): number[] {
+  if (db.isTransaction) throw new Error("Cannot migrate inside a transaction");
+  return migrateFiles(db, migrationsDir, migrationFiles(migrationsDir));
+}
+
+function migrateFiles(
+  db: DatabaseSync,
+  migrationsDir: string,
+  files: ReadonlyMap<number, string>,
+): number[] {
   // DROP TABLE can cascade through a parent's children. SQLite ignores changes
   // to foreign_keys inside a transaction, so suspend it before BEGIN (ADR-0076).
-  if (db.isTransaction) throw new Error("Cannot migrate inside a transaction");
   const foreignKeys = db.prepare("PRAGMA foreign_keys").get()?.foreign_keys;
   if (foreignKeys) db.exec("PRAGMA foreign_keys = OFF");
   try {
-    return applyMigrations(db, migrationsDir);
+    return applyMigrations(db, migrationsDir, files);
   } finally {
     if (foreignKeys) db.exec("PRAGMA foreign_keys = ON");
   }
 }
 
-function applyMigrations(db: DatabaseSync, migrationsDir: string): number[] {
+// A recorded number cannot distinguish two files. Check the whole directory
+// before creating the ledger or applying even the first pending migration.
+function migrationFiles(migrationsDir: string): Map<number, string> {
+  const files = readdirSync(migrationsDir)
+    .filter((f) => /^\d{4}_.+\.sql$/.test(f))
+    .sort();
+  const versions = new Map<number, string>();
+  for (const file of files) {
+    const version = Number(file.slice(0, 4));
+    const other = versions.get(version);
+    if (other !== undefined) {
+      throw new Error(`Duplicate migration version ${version}: ${other} and ${file}`);
+    }
+    versions.set(version, file);
+  }
+  return versions;
+}
+
+function applyMigrations(
+  db: DatabaseSync,
+  migrationsDir: string,
+  files: ReadonlyMap<number, string>,
+): number[] {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     applied_at TEXT NOT NULL
   ) STRICT`);
-  const done = new Set(
-    (db.prepare("SELECT version FROM schema_migrations").all() as { version: number }[]).map(
-      (r) => r.version,
-    ),
-  );
-  const files = readdirSync(migrationsDir)
-    .filter((f) => /^\d{4}_.+\.sql$/.test(f))
-    .sort();
+  const recorded = db.prepare("SELECT version FROM schema_migrations WHERE version = ?");
   const applied: number[] = [];
-  for (const file of files) {
-    const version = Number(file.slice(0, 4));
-    if (done.has(version)) continue;
-    db.exec("BEGIN");
+  for (const [version, file] of files) {
+    if (recorded.get(version)) continue;
+    db.exec("BEGIN IMMEDIATE");
     try {
+      // A competing opener may have committed while this connection waited.
+      if (recorded.get(version)) {
+        db.exec("COMMIT");
+        continue;
+      }
       db.exec(readFileSync(`${migrationsDir}/${file}`, "utf8"));
       db.prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)").run(
         version,

@@ -357,6 +357,59 @@ describe("section coverage at SQLite publication", () => {
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
   }
 
+  it.each<[string, (map: MapData["map"]) => void, RegExp]>([
+    [
+      "a prerequisite cycle",
+      ({ edges }) => {
+        const edge = edges[0]!;
+        edges.push({ ...edge, from: edge.to, to: edge.from });
+      },
+      /prerequisite cycle/,
+    ],
+    ["a self-link", ({ edges }) => (edges[0]!.from = edges[0]!.to), /prerequisite cycle/],
+    ["a missing pointer", ({ items }) => delete items[1]!.source, /source/],
+    ["a missing quote", ({ items }) => delete items[1]!.sourceQuote, /source/],
+    ["an empty quote", ({ items }) => (items[1]!.sourceQuote = ""), /source/],
+    ["a blank quote", ({ items }) => (items[1]!.sourceQuote = " \n\t "), /source/],
+  ])("rejects %s before writing a new or existing course", async (_, change, error) => {
+    const course = await geometryWithGaps([]);
+    change(course.map);
+    const before = changes();
+    await expect(store.save(course)).rejects.toThrow(error);
+    expect(changes()).toEqual(before);
+    expect(store.read()).toBeNull();
+
+    const original = sample();
+    await store.save(original);
+    const saved = changes();
+    await expect(store.save(course)).rejects.toThrow(error);
+    expect(changes()).toEqual(saved);
+    reopen();
+    expect(store.read()).toStrictEqual(original);
+    expect(store.readMap()).toStrictEqual(original.map);
+  });
+
+  it("accepts a standalone item with a source and preserves the quote verbatim", async () => {
+    const course = sample();
+    const item = { ...course.map.items[0]!, sourceQuote: " A passage from the notes. " };
+    course.map = { items: [item], edges: [], learnTogether: [] };
+    await store.save({ ...course, uncoveredSections: [] });
+    reopen();
+    expect(store.read()).toStrictEqual(course);
+  });
+
+  it("reads older cyclic maps without permitting a new cyclic write, even without coverage", async () => {
+    const course = sample();
+    await store.save(course);
+    // Simulate a map written before the publication guard. The schema allows this pair.
+    db.exec("UPDATE item_links SET from_key = 'c', to_key = 'a' WHERE position = 1");
+    Object.assign(course.map.edges[1]!, { from: "c", to: "a" });
+    reopen();
+    expect(store.read()).toStrictEqual(course);
+    expect(store.readMap()).toStrictEqual(course.map);
+    await expect(store.save(course)).rejects.toThrow(/prerequisite cycle/);
+  });
+
   it("accepts an explicitly empty gap list without inventing coverage on read", async () => {
     const course = await geometryWithGaps([]);
     await store.save(course);

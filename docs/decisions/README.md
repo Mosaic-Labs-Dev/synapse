@@ -83,6 +83,11 @@ Read these in order to see how the design got to where it is.
 | [0031](0031-rich-formats.md) | Rich formats beyond plain text | Accepted |
 | [0032](0032-heavy-formats-prepared-ahead.md) | Heavy formats are prepared in the background, ahead of time | Accepted |
 | [0033](0033-onboarding-lesson-richness.md) | Onboarding asks how rich lessons should be | Accepted |
+| [0132](0132-minimal-first-run.md) | End the first run when the learner drops their material | Proposed (pending human review) |
+| [0133](0133-marked-practice.md) | Offer voluntary practice on saved course material | Proposed (pending human review) |
+| [0142](0142-marked-practice-uses-the-selector.md) | Marked practice picks items with the exam selector | Proposed (pending human review) |
+| [0143](0143-chat-study-one-call-per-question.md) | The chat study loop takes one tool call per question | Proposed (pending human review) |
+| [0144](0144-build-the-course-in-chat-by-replay.md) | Build the course in chat by replaying extraction with stored replies | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |
@@ -90,12 +95,14 @@ Read these in order to see how the design got to where it is.
 | [0038](0038-untested-items-stay-uncertain.md) | Untested items stay uncertain until they are asked about | Accepted |
 | [0039](0039-per-item-marking.md) | Mark each item within an answer separately | Accepted |
 | [0040](0040-show-share-of-items-tested.md) | Show the share of items actually tested | Proposed |
+| [0099](0099-numerical-criteria.md) | Specify numerical credit, precision and units per rubric part | Proposed (pending human review) |
 | [0041](0041-multi-item-to-confirm-single-to-diagnose.md) | Multi-item questions to confirm, single-item questions to diagnose | Proposed |
 | [0042](0042-misconception-distractors.md) | Design each multiple-choice distractor around a misconception | Proposed |
 | [0043](0043-scale-updates-by-marking-confidence.md) | Scale each update by how confident the marking is | Proposed |
 | [0044](0044-reserve-past-papers-use-isomorphs.md) | Reserve past papers for timed practice; drill with isomorphs | Proposed |
 | [0045](0045-exam-date-optional.md) | The exam date is optional | Accepted |
 | [0046](0046-no-exam-date-long-term-retention.md) | Without an exam date, find a rough one, or maximise average recall over a rolling window | Accepted |
+| [0112](0112-exam-windows.md) | Compare approximate dates without revealing the exam day | Proposed |
 | [0047](0047-tunables-file-and-mcp-tool.md) | Tunables live in one file, adjustable through an MCP tool | Accepted |
 | [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
 | [0049](0049-typescript-monorepo-shared-core.md) | One TypeScript core with a web front end and an MCP front end | Proposed |
@@ -133,6 +140,7 @@ Read these in order to see how the design got to where it is.
 | [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Accepted |
 | [0074](0074-marking-result.md) | Validate marking results against the rubric in [ADR-0039](0039-per-item-marking.md) | Proposed (pending human review) |
 | [0115](0115-expression-equivalence.md) | Require domain evidence before accepting equivalent expressions | Proposed |
+| [0130](0130-dark-theme.md) | Follow the system preference for dark paper | Proposed |
 | [0084](0084-choice-marking.md) | Mark a choice only when the key identifies the item score | Proposed (pending human review) |
 | [0075](0075-desktop-shell.md) | Prototype the standalone desktop app with Electron under [ADR-0064](0064-share-everything-thin-platform-adapters.md) | Proposed (pending human review) |
 | [0076](0076-attempt-ownership.md) | Check learner ownership when storing attempts | Proposed (pending human review) |
@@ -140,10 +148,12 @@ Read these in order to see how the design got to where it is.
 | [0078](0078-shared-status-summary.md) | Start the shared UI package with a text summary | Proposed (pending human review) |
 | [0079](0079-evaluate-question-difficulty.md) | Test a learner-specific correction to generated question difficulty | Proposed (pending human review) |
 | [0081](0081-stated-link-evidence.md) | Cite the target passage for stated prerequisites | Proposed (pending human review) |
+| [0083](0083-sqlite-contention.md) | Bound SQLite lock waits and check each pending version under the write lock | Proposed (pending human review) |
 | [0101](0101-simulator-intervals.md) | Compare selector rules with paired intervals over complete paper rotations | Proposed (pending human review) |
 | [0103](0103-text-lesson.md) | Draft a text lesson and its worded check together | Proposed (pending human review) |
 | [0118](0118-lesson-prose.md) | Check decoded prose in generated text lessons | Proposed (pending human review) |
 | [0122](0122-section-gap-coverage.md) | Refuse courses with section gaps and name the gaps, without storing coverage state yet | Proposed (pending human review) |
+| [0125](0125-mcp-llm-seam.md) | Split LLM steps into prompt and parse so the MCP app never awaits the model | Proposed (pending human review) |
 
 ## Statuses
 
