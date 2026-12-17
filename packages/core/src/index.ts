@@ -25,6 +25,14 @@ export {
   prepareTextLesson,
   generateTextLesson,
 } from "./questions/text-lesson.js";
+export {
+  LessonReview,
+  prepareLessonReview,
+  reviewTextLesson,
+  generateCheckedTextLesson,
+  type CheckedLesson,
+} from "./questions/lesson-review.js";
+export { LessonReviews, type StoredLessonReview } from "./db/lesson-reviews.js";
 export { completeJson, extractJson, LlmOutputError } from "./llm/json.js";
 export { markFreeText } from "./marking/free-text.js";
 

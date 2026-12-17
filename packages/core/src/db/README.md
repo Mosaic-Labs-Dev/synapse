@@ -28,6 +28,14 @@ Use `AttemptStore` from `@synapse/core` with the same `openDatabase` connection 
 
 On the answer, supply only observed `responseTimeMs`, `marks` (awarded points), `markingConfidence` and `guessing`. Missing fields read back as null. The store does not calculate totals, infer timings or apply a confidence weight. See [A11](../../../../docs/parameters.md#a11) for units and [ADR-0076](../../../../docs/decisions/0076-attempt-ownership.md) for migration and rollback.
 
+## Recording lesson reviews
+
+`LessonReviews` keeps each review of a generated text lesson
+([#404](https://github.com/Mosaic-Labs-Dev/vanilla/issues/404)) in
+`lesson_reviews`: learner, item, verdict, the problems as JSON and the time.
+A dropped lesson is never shown, so its row is the only record of why. See
+[Reviewing a lesson](../questions/README.md#reviewing-a-lesson-against-its-source).
+
 ## Resuming an extraction
 
 Pass `new ExtractionCheckpoints(db, learnerId)` as the `checkpoints` option of `extractMap` ([#137](https://github.com/Mosaic-Labs-Dev/vanilla/issues/137)). Each model-backed step (classify, syllabus, lecture items, merge, links, inferred syllabus, past papers) stores its checked output under a SHA-256 of the step name and everything it read: the file's name and page text, upstream results, the tunable values, and the step's system prompts and reply schemas. A rerun with the same inputs skips the step; changed content under the same file name, or a changed upstream result, recomputes that step and everything after it.

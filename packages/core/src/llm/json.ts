@@ -64,6 +64,10 @@ export async function completeJson<T>(
   throw new LlmOutputError(lastProblem, lastReply, failure);
 }
 
+export function extractWholeJson(reply: string): unknown {
+  return extractJson(unwrapWholeReply(reply));
+}
+
 function unwrapWholeReply(reply: string): string {
   const text = reply.trim();
   // Remove only an outer wrapper. Multiple blocks leave invalid JSON between the fences.
