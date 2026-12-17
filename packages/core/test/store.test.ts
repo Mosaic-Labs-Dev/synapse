@@ -88,6 +88,14 @@ describe.each(stores)("%s", (_name, makeStore) => {
     await expect(store.save(bad)).rejects.toThrow();
   });
 
+  it("lists saved records, sorted", async () => {
+    const store = await makeStore();
+    expect(await store.list!()).toEqual([]);
+    await store.save(sampleData());
+    await store.save(emptyStudentData("a-course"));
+    expect(await store.list!()).toEqual(["a-course", "student-1"]);
+  });
+
   it("starts new students with an empty record", async () => {
     const data = await loadOrCreate(await makeStore(), "new-student");
     expect(data).toEqual(emptyStudentData("new-student"));

@@ -5,6 +5,29 @@ The default entry point stays host-independent. Its `statusSummary` takes counts
 map items, links, queued questions and tunables. The development page and MCP status
 tool show the same text.
 
+## Course sound
+
+The [sound switch](assets/course.html) keeps the accessible name **Sound**.
+Its visible text and `aria-checked` reflect actual playback, including when the
+browser blocks audio. This follows the [W3C switch pattern](https://github.com/w3c/aria-practices/blob/58ad8278dcda846ba4c47781a0886cab6392ddad/content/patterns/switch/switch-pattern.html#L37).
+
+## Empty, working and error states
+
+`stateText` and `stateHtml` render the three shared states for both apps
+([#182](https://github.com/Mosaic-Labs-Dev/vanilla/issues/182)):
+
+- `{ kind: "empty" }`: no course yet, pointing to the upload.
+- `{ kind: "working", step }`: work in progress, announced politely (`role="status"`). The fragment does not set
+  `aria-busy`, since a busy region may not be announced; a host can set it on a region it is rebuilding.
+- `{ kind: "error", reason, retry? }`: a fixed message per reason (`model`, `storage`, `files`,
+  `connection`), announced at once (`role="alert"`). There is no field for a raw error, because
+  provider and storage errors can echo request details such as the student's key. A retry button
+  carries `data-action="retry"` for the host to handle.
+
+Use the HTML only in element content. It has classes (`synapse-state`, `synapse-state-<kind>`,
+`synapse-state-title`, `synapse-state-detail`) and no inline style, so it takes the host's tokens.
+Nothing animates, so the states look the same with reduced motion.
+
 ## Maths
 
 Import the renderer and its small [stylesheet](assets/maths.css) in the screen bundle.
@@ -47,17 +70,20 @@ example, with other dialects and target screen readers still to verify.
 
 From the repository root, generate the [browser regression check](test/maths-browser.mjs)
 with `node --conditions=development packages/ui/test/maths-browser.mjs > /tmp/maths.html`.
-Open the file offline in Chromium. It reports **PASS** after checking stacked
+Open the file offline in Chromium in both colour schemes. It reports **PASS** after checking inherited ink, stacked
 fractions, vertical overflow, both sides of the equality column, horizontal
 scrolling and visible source fallbacks. See [proposed ADR-0104](../../docs/decisions/0104-shared-maths.md).
 
 ## Light theme
 
+The shared stylesheet starts with light paper. The [dark theme](#dark-theme)
+uses the same property names and responds to the system preference.
+
 Run `npm run dev:web` and visit [the token preview](http://localhost:3000/design).
 The [stylesheet](assets/tokens.css) defines seven custom properties. Import
 `@synapse/ui/tokens.css` in a CSS build that packages relative assets. Use
 `inlineTokenCss()` from `@synapse/ui/inline` in Node to get the same stylesheet
-with font notices, local WOFF2 faces and paper grain embedded. This helper reads
+with font notices, local OpenType faces and paper grain embedded. This helper reads
 only the package assets on first use. Restart the dev server after editing them.
 
 ```css
@@ -72,11 +98,16 @@ h1 {
 }
 ```
 
-Use `<em>` within a heading for italic. Use `--ink-soft` or `--ink-muted` at full
-opacity for lighter text. If images or fonts are blocked, the paper colour and
+Both roles use Latin Modern Roman. Use `<em>` for italic and `<strong>` for bold.
+Inherit the page font on native controls, including `input::file-selector-button`.
+The [web app](../web/src/page-theme.ts) uses `"Latin Modern Mono", monospace`
+for raw diagnostics and code. The shared CSS embeds the face and leaves
+selection to the host. Keep native MathML fonts available for operators and
+stretchy symbols.
+ Use `--ink-soft` or `--ink-muted` at full
+opacity for secondary text. If images or fonts are blocked, the paper colour and
 system font stacks remain. The [sampling and licence notes](assets/README.md)
-cover the assets. The [dark theme](https://github.com/Mosaic-Labs-Dev/vanilla/issues/184)
-can override the same property names, including the grain tile.
+cover the assets.
 
 MCP clients can request `synapse://ui/tokens.css` through `resources/read`.
 This static resource has no student data and no tool references. Rendering in
@@ -84,8 +115,66 @@ a [widget](https://github.com/Mosaic-Labs-Dev/vanilla/issues/129) and a
 [desktop shell](https://github.com/Mosaic-Labs-Dev/vanilla/issues/87) remains open.
 See [proposed ADR-0100](../../docs/decisions/0100-light-theme.md).
 
+## Standalone expression input
+
+Load `@synapse/ui/expression` only on the browser screen that needs it.
+Serve the files in MathLive's `fonts/` at the same origin's `/fonts/`.
+The field uses that directory and disables sounds for all MathLive instances on the page.
+
+```ts
+import { createExpressionInput } from "@synapse/ui/expression";
+
+const { field, read } = createExpressionInput("Your answer");
+form.append(field);
+// On submit, call read() and let the student edit again if it throws.
+```
+
+A successful read returns the field's current LaTeX and raw MathJSON.
+Use `parseExpressionAnswer` from `@synapse/core/expression` for literal chat LaTeX.
+Write percentages as `50\%` and decimals as `1.5`. The parser rejects unescaped
+`%` and common braced decimal commas such as `1{,}5` and `1\relax{,}5`.
+These checks do not cover arbitrary TeX macros.
+Keep the original message if conversion fails. The input accepts no marking key.
+See [proposed ADR-0107](../../docs/decisions/0107-expression-input.md).
+
+The Node tests cover conversion and field errors. To test the custom element and
+keyboard in Chromium, run this local smoke test from the repository root after
+`npm ci` (esbuild comes with the development tools).
+
+```sh
+site=$(mktemp -d)
+ln -s "$PWD/node_modules/mathlive/fonts" "$site/fonts"
+node_modules/.bin/esbuild packages/ui/test/expression.browser.mjs --bundle --conditions=development --platform=browser --format=esm --outfile="$site/field.js"
+printf '%s\n' '<script type="module" src="/field.js"></script>' > "$site/index.html"
+python3 -m http.server --bind 127.0.0.1 --directory "$site"
+```
+
+Open the local page. Expect “Passed” after the label, fraction, placeholder and edit
+checks. Select all inside the field and type `6/`. Expect “Incomplete”. Type `4`.
+The result must contain `["Divide",6,4]`. The smoke page shows the current value
+for inspection. In an app, convert on submission.
+
+## Build and test
+
 Run `npm ci` at the repository root to link the workspace. Run `npm run build -w @synapse/ui`
 to compile the package and `npm test -- packages/ui/test` to test it.
+
+## Dark theme
+
+When [`prefers-color-scheme: dark`](https://www.w3.org/TR/mediaqueries-5/#prefers-color-scheme)
+matches, the shared stylesheet changes the paper, grain and three inks.
+The [`color-scheme` property](https://www.w3.org/TR/css-color-adjust-1/#color-scheme-prop)
+lets native controls follow the page. The [dark palette](assets/README.md#dark-paper)
+reuses the light samples. The fonts and motion preferences stay the same.
+See [proposed ADR-0130](../../docs/decisions/0130-dark-theme.md).
+
+To check both schemes, change the browser's emulated colour preference on
+`/design`. The heading label and both paper samples should switch without a
+reload. On `/`, inspect status, open the diagnostics and check the upload
+form when available. Check that file inputs, disabled buttons and review
+fields remain legible. Use the [offline maths check](#maths) for MathML and
+source fallbacks. Block images and fonts to check the solid paper and system
+faces. Display inside third-party hosts remains unverified.
 
 ## Optional ink transitions
 
@@ -104,3 +193,7 @@ no preference, pause the transition in browser developer tools. Enter must
 still follow the link. Switch to reduced motion during the effect and check
 that the final colours appear without an active animation. See
 [proposed ADR-0108](../../docs/decisions/0108-ink-transitions.md).
+
+## Learner screens
+
+See [the learner screen guide](STUDY.md) for the shared frame, corner controls, local web example and offline browser check.

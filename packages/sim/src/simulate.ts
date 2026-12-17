@@ -9,6 +9,7 @@ import {
   focusAfterWork,
   focusEffects,
   hopsFrom,
+  PRACTICE_FORMATS,
   scoreCandidates,
   stopSuggestion,
   updateAbilityWith,
@@ -18,6 +19,7 @@ import {
   type FocusSettings,
   type ItemBelief,
   type PickContext,
+  type PracticeFormat,
   type SelectorSettings,
   type StudyTimeForecast,
 } from "@synapse/core";
@@ -29,6 +31,56 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
 
 export type BreakRule = "fixed" | "focus-model" | "none";
+
+/** Chance that marking flips an answer, by direction. */
+export interface MarkingErrorRates {
+  /** Chance a wrong answer is marked right. */
+  falsePositive: number;
+  /** Chance a right answer is marked wrong. */
+  falseNegative: number;
+}
+
+/**
+ * Marking errors per practice format (#178). A format left out is marked
+ * without error. No rates are built in: research is open (#164, #243), so
+ * runs sweep them.
+ */
+export type MarkingError = Partial<Record<PracticeFormat, MarkingErrorRates>>;
+
+/** Reads the CLI's --marking-error: per-format rates, each a chance from 0 to 1. */
+export function parseMarkingError(text: string): MarkingError {
+  const parsed: unknown = JSON.parse(text);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("--marking-error must be a JSON object keyed by practice format");
+  }
+  const result: MarkingError = {};
+  for (const [format, rates] of Object.entries(parsed)) {
+    if (!(PRACTICE_FORMATS as readonly string[]).includes(format)) {
+      throw new Error(
+        `--marking-error: unknown format ${format}; use ${PRACTICE_FORMATS.join(", ")}`,
+      );
+    }
+    const { falsePositive, falseNegative, ...rest } = (rates ?? {}) as Record<string, unknown>;
+    if (Object.keys(rest).length > 0) {
+      throw new Error(
+        `--marking-error: unknown fields for ${format}: ${Object.keys(rest).join(", ")}`,
+      );
+    }
+    for (const [name, value] of [
+      ["falsePositive", falsePositive],
+      ["falseNegative", falseNegative],
+    ] as const) {
+      if (typeof value !== "number" || !(value >= 0 && value <= 1)) {
+        throw new Error(`--marking-error: ${format}.${name} must be a number from 0 to 1`);
+      }
+    }
+    result[format as keyof MarkingError] = {
+      falsePositive: falsePositive as number,
+      falseNegative: falseNegative as number,
+    };
+  }
+  return result;
+}
 
 export interface RunConfig {
   policy: Policy;
@@ -56,6 +108,12 @@ export interface RunConfig {
   seed: number;
   /** Mark totals to report minutes-to-reach for. */
   targets: readonly number[];
+  /**
+   * Model marking errors. Wrong answers earn practice gain only with feedback.
+   * The app sees only the mark: the selector's update, reteaching and ending
+   * on a win all follow it.
+   */
+  markingError?: MarkingError;
 }
 
 export interface RunResult {
@@ -76,6 +134,8 @@ export interface RunResult {
   stopsSuggested: number;
   /** Mean |predicted − true| chance right, a calibration check. */
   calibrationError: number;
+  /** Answers whose mark disagreed with the true answer. */
+  misMarked: number;
 }
 
 /** Runs one student under one rule. The student object is copied, not changed. */
@@ -97,6 +157,8 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   const dayRandom = seeded(mixSeed(config.seed, 1));
   const answerRandom = seeded(mixSeed(config.seed, 2));
   const pickRandom = seeded(mixSeed(config.seed, 3));
+  // Its own stream, so runs without marking errors are unchanged.
+  const markRandom = seeded(mixSeed(config.seed, 4));
 
   const result: RunResult = {
     examMarks: 0,
@@ -112,6 +174,7 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     breaksTaken: 0,
     stopsSuggested: 0,
     calibrationError: 0,
+    misMarked: 0,
   };
   let hopCount = 0;
   let hopTotal = 0;
@@ -182,7 +245,7 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
       believedFocus = focusAfterWork(believedFocus, outcome.minutes, config.focus);
       learnFromAnswer(pick, outcome, now);
       previous = pick.itemId;
-      lastCorrect = outcome.correct;
+      lastCorrect = outcome.marked;
       asked++;
       result.questions++;
       if (pick.lessonFormat) result.lessons++;
@@ -199,7 +262,7 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
         calibrationTotal += Math.abs(easiest.chanceRightNow - outcome.trueChance);
         used += outcome.minutes;
         learnFromAnswer(easiest, outcome, now);
-        lastCorrect = outcome.correct;
+        lastCorrect = outcome.marked;
         result.questions++;
         if (beliefs.get(easiest.itemId)!.memory) result.reviews++;
       }
@@ -292,6 +355,8 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     const prereq = practicePrerequisiteFactor(id, now);
     const trueChance = ability(student.theta.get(id)!) * recall * prereq * effects.accuracy;
     const correct = answerRandom() < trueChance;
+    const marked = mark(pick.questionFormat, correct);
+    if (marked !== correct) result.misMarked++;
 
     // Learning (ADR-0051): a learned item's memory changes; otherwise ability grows.
     if (memory) {
@@ -302,7 +367,11 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
         const gain =
           p.delta *
           p.questionGainMultiplier[pick.questionFormat] *
-          (trueChance + (1 - trueChance) * p.wrongAnswerShare) *
+          expectedPracticeGain(
+            trueChance,
+            p.wrongAnswerShare,
+            config.markingError?.[pick.questionFormat]?.falsePositive ?? 0,
+          ) *
           effects.gain;
         student.theta.set(id, student.theta.get(id)! + gain);
       }
@@ -316,7 +385,7 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
       p.speed *
       Math.exp(normal(answerRandom, 0, p.timeNoise));
     minutes += answerMinutes;
-    if (!correct) minutes += s.reteachMinutes[pick.questionFormat] * p.speed;
+    if (!marked) minutes += s.reteachMinutes[pick.questionFormat] * p.speed;
     if (previous !== undefined) {
       const hops = Math.min(
         hopsFrom(previous, student.items, s.hopCap).get(id) ?? s.hopCap,
@@ -324,7 +393,15 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
       );
       minutes += hops * p.minutesPerHop;
     }
-    return { correct, minutes, answerMinutes, trueChance };
+    return { correct, marked, minutes, answerMinutes, trueChance };
+  }
+
+  /** The mark the app records for an answer. */
+  function mark(format: PracticeFormat, correct: boolean): boolean {
+    const rates = config.markingError?.[format];
+    if (!rates) return correct;
+    const flip = markRandom() < (correct ? rates.falseNegative : rates.falsePositive);
+    return flip ? !correct : correct;
   }
 
   /** Practice needs prerequisites too, but an unlearned one counts by ability alone. */
@@ -350,7 +427,7 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   /** The selector updates its beliefs from the answer alone (ADR-0071, ADR-0051, ADR-0058). */
   function learnFromAnswer(
     pick: Candidate,
-    outcome: { correct: boolean; answerMinutes: number },
+    outcome: { marked: boolean; answerMinutes: number },
     now: Date,
   ) {
     const item = items.get(pick.itemId)!;
@@ -359,17 +436,17 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
       belief.ability,
       item.difficulty,
       pick,
-      outcome.correct,
+      outcome.marked,
       belief.memory !== undefined,
       s,
       options.formatGains,
     );
     let memory = belief.memory;
     if (memory) {
-      memory = s.fsrs.review(memory, outcome.correct ? "good" : "again", now, 0.9);
+      memory = s.fsrs.review(memory, outcome.marked ? "good" : "again", now, 0.9);
     } else {
       // C43 (guess): an item counts as learned on its first correct answer.
-      if (outcome.correct) memory = s.fsrs.review(undefined, "good", now, 0.9);
+      if (outcome.marked) memory = s.fsrs.review(undefined, "good", now, 0.9);
     }
     beliefs.set(pick.itemId, {
       ability,
@@ -436,4 +513,14 @@ function cloneStudent(student: TrueStudent): TrueStudent {
     memories: new Map(student.memories),
     taught: new Set(student.taught),
   };
+}
+
+/** Expected share of practice gain before memory onset. */
+export function expectedPracticeGain(
+  chance: number,
+  wrongAnswerShare: number,
+  falsePositive: number,
+) {
+  // False positives skip reteaching, so they lack the feedback behind C62.
+  return chance + (1 - chance) * wrongAnswerShare * (1 - falsePositive);
 }

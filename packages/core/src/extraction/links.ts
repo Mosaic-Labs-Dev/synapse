@@ -45,7 +45,7 @@ const ModelLink = z.object({
   ambiguous: z.boolean(),
   reason: z.string(),
 });
-const LinkReply = z.object({ links: z.array(ModelLink) });
+export const LinkReply = z.object({ links: z.array(ModelLink) });
 
 // Only code can attach this record. The model's reply schema strips it.
 const DowngradeReason = z.enum([
@@ -74,7 +74,7 @@ export const ProposedLink = ModelLink.extend({
 });
 export type ProposedLink = z.infer<typeof ProposedLink>;
 
-const SYSTEM = `You find prerequisite links between the testable items of a course.
+export const LINKS_SYSTEM = `You find prerequisite links between the testable items of a course.
 A link from A to B means a student needs A to do B: they cannot answer a question on B without A.
 Give direct prerequisites only. If A is needed for B only because A is needed for C and C for B,
 link A to C and C to B, not A to B. Do not link items that are merely related or similar.
@@ -158,7 +158,7 @@ export async function proposeLinks(
       ].join("\n");
       const reply = await completeJson(
         llm,
-        { system: SYSTEM, messages: [{ role: "user", content }], maxTokens: 64000 },
+        { system: LINKS_SYSTEM, messages: [{ role: "user", content }], maxTokens: 64000 },
         LinkReply,
       );
       return reply.links.map((link) => {
