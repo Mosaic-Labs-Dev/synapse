@@ -32,11 +32,21 @@ export class TutorLog {
 
   /** Students eligible for local practice, excluding even revoked keys. */
   localLearners(): string[] {
+    // A pre-key database can be opened with only its original migrations.
+    // Once the migration is recorded, a missing table must fail closed.
+    const hasKeys = this.db
+      .prepare(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'access_keys' " +
+          "UNION ALL SELECT 1 FROM schema_migrations WHERE name = '0020_access_keys.sql'",
+      )
+      .get();
     return this.db
       .prepare(
-        `SELECT id FROM learners
+        hasKeys
+          ? `SELECT id FROM learners
        WHERE NOT EXISTS (SELECT 1 FROM access_keys WHERE learner_id = learners.id)
-       ORDER BY id`,
+       ORDER BY id`
+          : "SELECT id FROM learners ORDER BY id",
       )
       .all()
       .map((row) => String(row.id));

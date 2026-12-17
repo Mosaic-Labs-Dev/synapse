@@ -315,6 +315,16 @@ describe("HTTP access", () => {
 });
 
 describe("AccessKeys", () => {
+  it("refuses local access if rollback removed the key table after migration", () => {
+    const db = openDatabase(":memory:");
+    const remote = new AccessKeys(db).issue();
+    const log = new TutorLog(db);
+    log.addNote(remote.learnerId, "private");
+    db.exec("DROP TABLE access_keys");
+    expect(() => log.localLearner()).toThrow(/access_keys/);
+    db.close();
+  });
+
   it("retires HTTP access without making the students local or losing their records", () => {
     const db = openDatabase(":memory:");
     const keys = new AccessKeys(db);

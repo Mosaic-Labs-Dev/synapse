@@ -513,13 +513,7 @@ it("adds the map tables to a populated 0002 database without changing chat histo
     const db = openDatabase(":memory:", dir);
     try {
       const log = new TutorLog(db);
-      const learner = uuidv7();
-      // The learner an older install made, before access keys (0020) existed.
-      db.prepare("INSERT INTO learners (id, created_at, updated_at) VALUES (?, ?, ?)").run(
-        learner,
-        utcNow(),
-        utcNow(),
-      );
+      const learner = log.localLearner();
       log.addAnswer(learner, "Area?", "3");
       const history = log.answers(learner);
       expect(migrate(db)).toContain(4);
