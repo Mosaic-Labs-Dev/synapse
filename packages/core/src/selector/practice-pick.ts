@@ -4,6 +4,7 @@
 
 import type { Edge, Item, ItemId } from "../map/types.js";
 import { chanceCorrect, startingAbility, updateAbility, type IrtQuestion } from "../model/irt.js";
+import { sharedAbilities } from "../model/topic-layer.js";
 import type { Tunables } from "../tunables/tunables.js";
 import {
   DEFAULT_OPTIONS,
@@ -33,7 +34,8 @@ export interface PracticeTurn {
 }
 
 export interface PracticePickInput {
-  items: readonly Pick<Item, "id">[];
+  /** The topic, when set, lets items in it share evidence (B2, ADR-0057). */
+  items: readonly Pick<Item, "id" | "topicId">[];
   edges: readonly Pick<Edge, "from" | "to" | "anyOfGroup">[];
   history: readonly PracticeTurn[];
   tunables: Tunables;
@@ -140,6 +142,35 @@ export function practiceBeliefs(
 }
 
 /**
+ * Replaces each item's replayed ability with its estimate from the topic
+ * layer (ADR-0010, ADR-0057): items in a topic share evidence (B2) and tested
+ * prerequisites shift an untested item's start (C1). The replay of each
+ * tested item is its direct evidence. While B2 and C1 are unset every
+ * estimate is the replayed one, so the beliefs come back unchanged.
+ */
+export function withTopicLayer(
+  beliefs: ReadonlyMap<ItemId, ItemBelief>,
+  items: readonly Pick<Item, "id" | "topicId">[],
+  edges: readonly Pick<Edge, "from" | "to">[],
+  history: readonly PracticeTurn[],
+  tunables: Tunables,
+): Map<ItemId, ItemBelief> {
+  const tested = new Set(history.map((turn) => turn.itemId));
+  const direct = Object.fromEntries(
+    [...tested].map((id) => [id, beliefs.get(id)!.ability] as const),
+  );
+  const shared = sharedAbilities(
+    items.filter((item) => beliefs.has(item.id)),
+    edges,
+    direct,
+    tunables,
+  ).items;
+  return new Map(
+    [...beliefs].map(([id, belief]) => [id, { ...belief, ability: shared[id] ?? belief.ability }]),
+  );
+}
+
+/**
  * The best next item by expected exam marks per minute, or undefined when
  * nothing can be asked. Without an exam date, the end of the C44 window
  * stands in for one until the rolling-window objective of ADR-0046 is built.
@@ -152,7 +183,13 @@ export function pickPracticeItem(input: PracticePickInput): Candidate | undefine
     input.tunables.number("B11"),
   );
   if (course.size === 0) return undefined;
-  const beliefs = practiceBeliefs(course, input.history, input.tunables);
+  const beliefs = withTopicLayer(
+    practiceBeliefs(course, input.history, input.tunables),
+    input.items,
+    input.edges,
+    input.history,
+    input.tunables,
+  );
   const examDate =
     input.examDate ?? new Date(input.now.getTime() + input.tunables.number("C44") * MS_PER_DAY);
   const ctx = {

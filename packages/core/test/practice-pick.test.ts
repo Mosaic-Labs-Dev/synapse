@@ -5,6 +5,9 @@ import {
   practiceBeliefs,
   practiceCourse,
   type PracticeTurn,
+  type SelectionLogEntry,
+  type Tunables,
+  withTopicLayer,
 } from "../src/index.js";
 
 // cos(2π · 0.75) = 0, so every Thompson draw sits at the mean.
@@ -90,4 +93,60 @@ it("weights items by tagged past papers on top of the even prior", () => {
   expect(weighted.get("volume")!.marks).toBeCloseTo(0.25);
   // Shares for items outside the course are ignored.
   expect(practiceCourse(items, [], [{ other: 1 }], 1).get("area")!.marks).toBeCloseTo(0.5);
+});
+
+// B2 and C1 are unset in tunables.yaml (#306). The values below are synthetic
+// test inputs that switch the topic layer on, not proposed settings.
+function withValues(tunables: Tunables, values: Record<string, number>) {
+  let overrides = {};
+  for (const [id, value] of Object.entries(values))
+    overrides = tunables.withOverride(overrides, id, "manual", value);
+  return tunables.forStudent(overrides);
+}
+
+it("leaves replayed beliefs unchanged while B2 and C1 are unset", async () => {
+  const tunables = await loadTunables();
+  const topical = [
+    { id: "area", topicId: "shapes" },
+    { id: "volume", topicId: "shapes" },
+  ];
+  const edges = [{ from: "area", to: "volume" }];
+  const history = [turn("area", 1), turn("volume", 0.5), turn("area", 0)];
+  const beliefs = practiceBeliefs(practiceCourse(topical, edges), history, tunables);
+  expect(withTopicLayer(beliefs, topical, edges, history, tunables)).toEqual(beliefs);
+});
+
+it("shifts an untested item's estimate from a tested prerequisite once C1 is set", async () => {
+  const defaults = await loadTunables();
+  const tunables = withValues(defaults, { B2: 0.5, C1: 0.5 });
+  const topical = [
+    { id: "area", topicId: "rectangles" },
+    { id: "volume", topicId: "cuboids" },
+  ];
+  const edges = [{ from: "area", to: "volume" }];
+  const history = [turn("area", 1)];
+  const beliefs = practiceBeliefs(practiceCourse(topical, edges), history, tunables);
+  const shared = withTopicLayer(beliefs, topical, edges, history, tunables);
+  const shift = beliefs.get("area")!.ability.mean - beliefs.get("volume")!.ability.mean;
+  expect(shift).toBeGreaterThan(0);
+  expect(shared.get("volume")!.ability.mean).toBeCloseTo(
+    beliefs.get("volume")!.ability.mean + 0.5 * shift,
+  );
+  expect(shared.get("volume")!.taught).toBe(false);
+
+  // The pick sees the shifted estimate: volume looks likelier to be right.
+  const chance = (t: Tunables) => {
+    const entries: SelectionLogEntry[] = [];
+    pickPracticeItem({
+      items: topical,
+      edges,
+      history,
+      tunables: t,
+      now,
+      random: atMean,
+      log: (e) => entries.push(e),
+    });
+    return entries[0]!.candidates.find((c) => c.itemId === "volume")!.chanceRightNow;
+  };
+  expect(chance(tunables)).toBeGreaterThan(chance(defaults));
 });
