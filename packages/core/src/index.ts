@@ -18,7 +18,8 @@ export * from "./tunables/tunables.js";
 
 export type { LlmClient, LlmMessage, LlmRequest, LlmResponse } from "./llm/llm.js";
 export { FakeLlm } from "./llm/fake-llm.js";
-export { generateShortAnswer } from "./questions/short-answer.js";
+export { generateShortAnswer, SHORT_ANSWER_PROMPTS } from "./questions/short-answer.js";
+export { PromptRef, PromptRefs, type Prompt } from "./prompts/prompts.js";
 export {
   QuestionDropReason,
   type CheckedQuestion,
@@ -32,6 +33,7 @@ export {
   lessonSpecSchema,
   prepareTextLesson,
   generateTextLesson,
+  TEXT_LESSON_PROMPTS,
 } from "./questions/text-lesson.js";
 export {
   LessonReview,

@@ -1,5 +1,11 @@
 import type { IrtQuestion } from "../model/irt.js";
-import { generatedQuestion, questionForModel, type QuestionRow } from "./stored-question.js";
+import type { PromptRefs } from "../prompts/prompts.js";
+import {
+  generatedQuestion,
+  questionForModel,
+  storedPrompts,
+  type QuestionRow,
+} from "./stored-question.js";
 
 // Shared study history (ADR-0069, ADR-0076). TutorLog retains its separate
 // chat retry policy. Here every submission is a distinct attempt.
@@ -129,7 +135,7 @@ export class AttemptStore {
 
   /** Record a generated question when shown, together with all its rubric parts. */
   addGeneratedQuestion(learnerId: string, input: NewGeneratedQuestion): string {
-    const { format, prompt, difficulty, options, rubric } = generatedQuestion.parse(input);
+    const { format, prompt, difficulty, options, rubric, prompts } = generatedQuestion.parse(input);
     const id = uuidv7();
     const now = utcNow();
     this.db.exec("SAVEPOINT add_question");
@@ -137,10 +143,11 @@ export class AttemptStore {
       this.db
         .prepare(
           `INSERT INTO questions
-             (id, learner_id, format, prompt, source, difficulty, options, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 'generated', ?, ?, ?, ?)`,
+             (id, learner_id, format, prompt, source, difficulty, options, prompts,
+              created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'generated', ?, ?, ?, ?, ?)`,
         )
-        .run(id, learnerId, format, prompt, difficulty, options, now, now);
+        .run(id, learnerId, format, prompt, difficulty, options, prompts, now, now);
       for (const part of rubric) this.addRubricPart(learnerId, id, part);
       this.db.exec("RELEASE add_question");
       return id;
@@ -148,6 +155,18 @@ export class AttemptStore {
       this.db.exec("ROLLBACK TO add_question; RELEASE add_question");
       throw error;
     }
+  }
+
+  /**
+   * The prompt files that wrote a stored question, or null when it did not come
+   * from one (chat questions, and rows stored before #595).
+   */
+  questionPrompts(learnerId: string, questionId: string): PromptRefs | null {
+    const row = this.db
+      .prepare("SELECT prompts FROM questions WHERE learner_id = ? AND id = ?")
+      .get(learnerId, questionId) as { prompts: string | null } | undefined;
+    if (!row) throw new Error("No question with this ID for this learner");
+    return storedPrompts(row.prompts);
   }
 
   addRubricPart(learnerId: string, questionId: string, part: RubricPart): string {
