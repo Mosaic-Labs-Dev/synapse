@@ -125,3 +125,15 @@ The reviewer is a model and can be wrong in both directions. How often is
 **unverified**. A pass means only that the model found no conflict with the
 quote; the quote is a short extract, not the full pages. See
 [proposed ADR-0103](../../../../docs/decisions/0103-text-lesson.md#review-before-display).
+
+## Past papers in practice
+
+Practice (`openPractice`) asks [`planPastPaperQuestion`](past-paper-questions.ts)
+how to write each question before any model call: an isomorph of a past-paper part
+(#100), a question with past-paper parts as style examples (#158), or the plain
+generator. Only papers the student allowed for direct practice are used. A route
+runs only when every check it needs is available, and its question is dropped for
+the plain generator when a check fails or the paper's choice changed meanwhile.
+While C31, C107 and C115 are TBD and the tag and difficulty checks aren't built,
+the plain generator is used. See the
+[research note](../../../../docs/research/100-past-paper-questions.md).

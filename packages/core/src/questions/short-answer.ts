@@ -24,6 +24,9 @@ export const SHORT_ANSWER_PROMPTS: readonly PromptRef[] = [promptRef(PROMPT)];
 // Added after the main prompt when style examples are given (#158).
 const STYLE_PROMPT = loadPrompt("style-examples", 1);
 
+/** The style-example instructions, for generators with their own main prompt. */
+export const STYLE_EXAMPLES_INSTRUCTIONS: string = STYLE_PROMPT.text;
+
 export interface ShortAnswerOptions {
   /**
    * Past-paper parts to match in style. Choose them with pickStyleExamples,

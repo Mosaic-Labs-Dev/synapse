@@ -61,7 +61,7 @@ function paragraphs(text: string): string {
 function stepHtml(step: WorkedStep, index: number): string {
   const n = index + 1;
   if (step.kind === "shown") {
-    return `<li class="vanilla-step vanilla-step-shown"><p class="vanilla-step-text">${escape(step.text)}</p></li>`;
+    return `<li class="vanilla-step vanilla-step-shown"><p class="vanilla-step-text">${prose(step.text)}</p></li>`;
   }
   const id = `vanilla-step-${n}`;
   const hint = step.hint?.trim()
@@ -75,6 +75,29 @@ function stepHtml(step: WorkedStep, index: number): string {
     </li>`;
 }
 
+/**
+ * Turns what the core shows a student (`visibleFadedExample`) into a lesson view.
+ * Hidden steps become faded steps; the screen still decides nothing about fading.
+ */
+export function workedExampleView(
+  topic: string,
+  example: {
+    problem: string;
+    steps: ({ hidden: true } | { hidden: false; explanation: string; result: string })[];
+  },
+): LessonView {
+  return {
+    kind: "worked-example",
+    topic,
+    problem: example.problem,
+    steps: example.steps.map((step): WorkedStep =>
+      step.hidden
+        ? { kind: "faded" }
+        : { kind: "shown", text: `${step.explanation}\n${step.result}` },
+    ),
+  };
+}
+
 /** An HTML fragment for element content. Only learner-facing fields belong here. */
 export function lessonHtml(view: LessonView): string {
   if (view.kind === "text") {
@@ -86,7 +109,7 @@ export function lessonHtml(view: LessonView): string {
   if (view.steps.length === 0) throw new Error("A worked example needs at least one step");
   return `<article class="vanilla-lesson vanilla-lesson-worked">
     <h2>${escape(view.topic)}</h2>
-    <p class="vanilla-lesson-problem">${escape(view.problem)}</p>
+    <p class="vanilla-lesson-problem">${prose(view.problem)}</p>
     <ol class="vanilla-steps">${view.steps.map(stepHtml).join("")}</ol>
   </article>`;
 }

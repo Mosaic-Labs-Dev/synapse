@@ -297,6 +297,24 @@ C107:
   min: 0
   value: null
 
+C115:
+  name: Wording-overlap bound between a style example and a generated question
+  description: Strict upper bound, from 0 to 1, on the share of a style example's tokens found in a question generated with it (source-token coverage, as in the C31 note). Full coverage is always rejected. While unset, practice uses no style examples. No source sets it; TBD (#825).
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C31:
+  name: Isomorph wording-overlap bound
+  description: Strict upper bound, from 0 to 1, on the share of a past-paper part's tokens found in an isomorph of it (source-token coverage, docs/research/400-isomorph-wording-overlap.md). Full coverage is always rejected. No validated cut-off; while unset every isomorph is withheld (#400, #415).
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
 C67:
   name: Topic clustering resolution
   description: Louvain resolution when building a syllabus from the items (ADR-0050 step 1, no syllabus uploaded). Higher gives more, smaller topics; lower gives fewer, larger ones. 1 is the standard modularity setting.

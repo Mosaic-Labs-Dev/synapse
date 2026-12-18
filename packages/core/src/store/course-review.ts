@@ -121,3 +121,39 @@ export function applyCourseReview(raw: unknown, answers: CourseReviewAnswers): u
   }
   return record;
 }
+
+/**
+ * Off-syllabus parts that may be offered as stretch questions (ADR-0157).
+ * Parts from uploaded past papers are Tier A. A paper is used only when the
+ * learner chose "practice" for it, so one kept for timed use (ADR-0044) is
+ * never shown early. A part's secondary topics are what it builds on.
+ */
+export function stretchParts(raw: unknown): StretchPartRecord[] {
+  const record = SavedRecord.safeParse(raw);
+  if (!record.success || !record.data.extraction) return [];
+  const { files, papers } = record.data.extraction;
+  const known = new Set(record.data.map.items.map((i) => i.id));
+  return papers.flatMap(({ fileName, parts, tags, unmapped }) => {
+    const file = files.find((f) => f.fileName === fileName && f.kind === "past-paper");
+    if (file?.reservation !== "practice") return [];
+    return parts
+      .filter((p) => unmapped.includes(p.id) && p.text.trim())
+      .map((p) => ({
+        fileName,
+        partId: p.id,
+        text: p.text,
+        tier: "A" as const,
+        prerequisites: (tags.find((t) => t.partId === p.id)?.secondary ?? []).filter((id) =>
+          known.has(id),
+        ),
+      }));
+  });
+}
+
+export interface StretchPartRecord {
+  fileName: string;
+  partId: string;
+  text: string;
+  tier: "A";
+  prerequisites: string[];
+}

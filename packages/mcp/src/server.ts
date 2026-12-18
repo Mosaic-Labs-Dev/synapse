@@ -43,6 +43,9 @@ function httpCourse(store: Store, learnerId: string, log: TutorLog): Store {
     async paperShares(course) {
       return course === DEFAULT_COURSE ? ((await store.paperShares?.(learnerId)) ?? []) : [];
     },
+    async stretchParts(course) {
+      return course === DEFAULT_COURSE ? ((await store.stretchParts?.(learnerId)) ?? []) : [];
+    },
     async list() {
       return (await this.load(DEFAULT_COURSE)) ? [DEFAULT_COURSE] : [];
     },

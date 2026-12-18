@@ -132,7 +132,12 @@ export * from "./extraction/run-cost.js";
 
 export { openDatabase, migrate, MigrationOrderError, MIGRATIONS_DIR } from "./db/database.js";
 export { uuidv7, utcNow } from "./db/ids.js";
-export { MapStore } from "./db/map-store.js";
+export {
+  MapStore,
+  type PaperReservation,
+  type StoredPaper,
+  type StoredPaperPart,
+} from "./db/map-store.js";
 export { ExtractionCheckpoints } from "./db/extraction-checkpoints.js";
 export { SourcePages, type SourceFilePages } from "./db/source-pages.js";
 export type { MapData } from "./db/map-data.js";
@@ -166,10 +171,39 @@ export * from "./selector/stop-rule.js";
 export * from "./selector/planner.js";
 export * from "./selector/exams.js";
 
-export { openPractice, PHOTO_RESPONSE, practiceSnapshot } from "./practice.js";
+export {
+  openPractice,
+  PHOTO_RESPONSE,
+  practiceSnapshot,
+  type PracticeOptions,
+} from "./practice.js";
+export {
+  generateWithPastPapers,
+  isomorphCandidates,
+  isomorphWordingCheck,
+  NO_PAST_PAPERS,
+  planPastPaperQuestion,
+  readPastPapers,
+  type IsomorphCandidate,
+  type IsomorphHooks,
+  type PastPaperFallback,
+  type PastPaperPlan,
+  type PastPaperResult,
+  type PastPaperSnapshot,
+  type PastPaperSteps,
+  type SkippedRoute,
+} from "./questions/past-paper-questions.js";
+export {
+  checkWordingOverlap,
+  sourceCoverage,
+  wordingTokens,
+  type OverlapVerdict,
+} from "./questions/wording-overlap.js";
 export { PracticeConflict } from "./db/practice-store.js";
 export {
   openChatStudy,
+  STRETCH_NOTE,
+  type StretchCandidate,
   type ChatBrief,
   type ChatMark,
   type ChatOutcome,
@@ -185,3 +219,12 @@ export {
   type PendingRequest,
 } from "./extraction/chat-build.js";
 export { answerTimeOrNull, AnswerTimer } from "./answer-time.js";
+export {
+  DEFAULT_LESSON_RICHNESS,
+  LESSON_RICHNESS,
+  LessonPreferences,
+  isLessonRichness,
+  type LessonPreference,
+  type LessonRichness,
+} from "./db/lesson-preferences.js";
+export { saveFirstOpen, isIsoDate, type FirstOpenAnswers } from "./first-open.js";
