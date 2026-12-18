@@ -40,6 +40,17 @@ describe("tunables file", () => {
     expect(tunables.get<number[]>("B6")).toHaveLength(21);
   });
 
+  it("leaves the generated option count unset and enforces the A12 minimum", async () => {
+    const defaults = await loadTunables();
+    expect(defaults.sourceOf("C74")).toBe("unset");
+    expect(() => defaults.number("C74")).toThrow(TunableNotSetError);
+    expect(() => defaults.withOverride({}, "C74", "manual", 1)).toThrow(/below 2/);
+    expect(() => defaults.withOverride({}, "C74", "manual", 2.5)).toThrow(/whole number/);
+
+    const overrides = defaults.withOverride({}, "C74", "manual", 2);
+    expect(defaults.forStudent(overrides).number("C74")).toBe(2);
+  });
+
   it("rejects IDs that don't look like register IDs", () => {
     expect(() => parseTunables(sample.replace("B7:", "retention:"))).toThrow(InvalidTunablesError);
   });
