@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ContestedMarks,
   emptyStudentData,
   loadTunables,
   openChatStudy,
@@ -91,7 +92,7 @@ it("saves the exam date for the course and reports progress weakest first", asyn
   const progress = (await study.progress())!;
   expect(progress).toMatchObject({ examDate: "2027-06-01", answered: 1 });
   expect(progress.topics).toHaveLength(2);
-  expect(progress.topics.at(-1)).toMatchObject({ attempts: 1, learned: true });
+  expect(progress.topics.at(-1)).toMatchObject({ attempts: 1, learned: false });
   expect(progress.topics[0]!.chanceNow).toBeLessThan(progress.topics[1]!.chanceNow);
 });
 
@@ -387,4 +388,16 @@ it("reports progress through the topic layer", async () => {
   const shifted = await progressWith({ B2: 0.5, C1: 0.5 });
   // A right answer on the prerequisite raises the untested item's estimate.
   expect(shifted).toBeGreaterThan(unset);
+});
+
+it("reads a contested answer as contested evidence and a missing difficulty as null", async () => {
+  const { study, history, db } = await setup();
+  await study.next();
+  await study.next(mark(1));
+  expect(history()[0]!.evidence).toBeUndefined();
+  const answer = db.prepare("SELECT id FROM answers").get() as { id: string };
+  new ContestedMarks(db).contest(new TutorLog(db).localLearner(), answer.id);
+  expect(history()[0]!.evidence).toEqual({ contested: true });
+  db.exec("UPDATE questions SET difficulty = NULL");
+  expect(history()[0]!.question.difficulty).toBeNull();
 });

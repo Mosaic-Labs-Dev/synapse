@@ -1,4 +1,4 @@
-# ADR-0155: Retire ask_question and record_answer; study_next is the one way to study in chat
+# ADR-0156: Retire ask_question and record_answer; study_next is the one way to study in chat
 
 - **Status:** Proposed
 - **Date:** 2026-12-18

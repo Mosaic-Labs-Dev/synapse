@@ -449,7 +449,7 @@ describe("list_topics and record_past_attempt", () => {
     expect((await tool("record_past_attempt", attempt)).content[0].text).toBe("Recorded.");
     const unknown = await tool("record_past_attempt", { ...attempt, itemId: "volume" });
     expect(unknown.isError).toBe(true);
-    expect((await tool("study_progress")).content[0].text).toContain("1 attempt, learned");
+    expect((await tool("study_progress")).content[0].text).toContain("1 attempt");
   });
 });
 

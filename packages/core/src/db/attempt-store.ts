@@ -120,10 +120,16 @@ export class AttemptStore {
     const result = this.db
       .prepare(
         `UPDATE sessions SET ended_at = ?, updated_at = ?
-         WHERE learner_id = ? AND id = ? AND ended_at IS NULL`,
+         WHERE learner_id = ? AND id = ? AND ended_at IS NULL AND started_at <= ?`,
       )
-      .run(now, now, learnerId, sessionId);
-    if (!result.changes) throw new Error("No matching open session");
+      .run(now, now, learnerId, sessionId, now);
+    if (!result.changes) {
+      const open = this.db
+        .prepare("SELECT 1 FROM sessions WHERE learner_id = ? AND id = ? AND ended_at IS NULL")
+        .get(learnerId, sessionId);
+      if (open) throw new Error("Clock precedes session start. Retry when the clock catches up.");
+      throw new Error("No matching open session");
+    }
   }
 
   sessions(learnerId: string): StudySession[] {
@@ -174,19 +180,35 @@ export class AttemptStore {
   /** A numerical part keeps its marking rule (ADR-0099). */
   addRubricPart(learnerId: string, questionId: string, part: NumericalRubricPart): string {
     const { itemId, marks, criteria, numerical } = NumericalRubricPart.parse(part);
+    if (itemId !== itemId.trim()) throw new Error("Rubric item ID has surrounding whitespace");
     const id = uuidv7();
     const now = utcNow();
     // Name the rule column only for a part that has one, so a part without a rule
     // writes the same row as before migration 0073.
     const [column, value] =
       numerical === undefined ? ["", []] : [", numerical", [JSON.stringify(numerical)]];
-    this.db
+    // The rubric is frozen once the question has an answer (ADR-0135).
+    const result = this.db
       .prepare(
         `INSERT INTO rubric_parts
            (id, learner_id, question_id, item_id, marks, criteria, created_at, updated_at${column})
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?${value.length ? ", ?" : ""})`,
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?${value.length ? ", ?" : ""}
+         WHERE NOT EXISTS (SELECT 1 FROM answers WHERE learner_id = ? AND question_id = ?)`,
       )
-      .run(id, learnerId, questionId, itemId, marks, criteria, now, now, ...value);
+      .run(
+        id,
+        learnerId,
+        questionId,
+        itemId,
+        marks,
+        criteria,
+        now,
+        now,
+        ...value,
+        learnerId,
+        questionId,
+      );
+    if (!result.changes) throw new Error("Cannot extend a rubric after an answer");
     return id;
   }
 
@@ -227,6 +249,36 @@ export class AttemptStore {
       )
       .run(Math.round(feedbackTimeMs), utcNow(), learnerId, answerId);
     return changed.changes > 0;
+  }
+
+  // Run after the inserts in the same savepoint. Foreign keys and uniqueness
+  // already guarantee distinct parts belonging to this question (ADR-0135).
+  private checkSubmission(learnerId: string, data: NewAttempt): void {
+    const ended = this.db
+      .prepare("SELECT 1 FROM sessions WHERE learner_id = ? AND id = ? AND ended_at IS NOT NULL")
+      .get(learnerId, data.sessionId);
+    if (ended) throw new Error("The study session has ended");
+
+    const parts = data.partMarks ?? [];
+    if (!parts.length && data.marks === undefined && data.markingConfidence === undefined) return;
+    // Read only the columns the check needs: the store may still run on a
+    // schema from before the numerical-rule column.
+    const rubric = this.db
+      .prepare("SELECT id, marks FROM rubric_parts WHERE learner_id = ? AND question_id = ?")
+      .all(learnerId, data.questionId) as { id: string; marks: number }[];
+    if (!rubric.length) return;
+    if (parts.length !== rubric.length) throw new Error("Incomplete rubric marks");
+    if (data.marks === undefined) return;
+
+    const available = new Map(rubric.map((part) => [part.id, part.marks]));
+    const total = parts.reduce(
+      (sum, part) => sum + part.score * available.get(part.rubricPartId)!,
+      0,
+    );
+    // Allow binary rounding in nonnegative products and their sum (e.g. 0.1 + 0.2).
+    const rounding = Number.EPSILON * parts.length * total;
+    if (!Number.isFinite(total) || Math.abs(data.marks - total) > rounding)
+      throw new Error("Total does not match rubric marks");
   }
 
   /** Save the answer and all supplied parts together, also inside an outer transaction. */
@@ -279,6 +331,7 @@ export class AttemptStore {
           );
         }
       }
+      this.checkSubmission(learnerId, data);
       this.db.exec("RELEASE add_attempt");
       return id;
     } catch (error) {

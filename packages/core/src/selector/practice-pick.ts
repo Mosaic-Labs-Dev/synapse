@@ -4,6 +4,7 @@
 
 import type { Edge, Item, ItemId } from "../map/types.js";
 import { chanceCorrect, startingAbility, updateAbility, type IrtQuestion } from "../model/irt.js";
+import { gradeReview, type DeferralReason, type ReviewEvidence } from "../model/review-grade.js";
 import { sharedAbilities } from "../model/topic-layer.js";
 import type { Tunables } from "../tunables/tunables.js";
 import {
@@ -23,9 +24,12 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 /** One completed practice turn, in the order it was presented. */
 export interface PracticeTurn {
   itemId: ItemId;
-  /** Share of the marks awarded, 0 to 1. */
-  score: number;
-  question: IrtQuestion;
+  /** Share of the marks awarded, 0 to 1. Null when the answer has no part mark: skipped, never 0. */
+  score: number | null;
+  /** Its difficulty may be null until estimated (C4): such a turn is skipped and logged. */
+  question: Omit<IrtQuestion, "difficulty"> & { difficulty: number | null };
+  /** What the marking says about retrieval. Without it the FSRS review is deferred (ADR-0077). */
+  evidence?: ReviewEvidence;
   answeredAt: Date;
   /**
    * Set when no lesson came before the answer: work imported from before the
@@ -94,35 +98,73 @@ export function practiceCourse(
   return course;
 }
 
+/** A turn the replay left out of the ability update, and why. */
+export interface SkippedTurn {
+  turn: number;
+  itemId: ItemId;
+  reason: "no-part-mark" | "no-difficulty";
+}
+
+/** An FSRS review the replay deferred: the memory was left unchanged. */
+export interface DeferredReview {
+  turn: number;
+  itemId: ItemId;
+  reason: DeferralReason;
+}
+
+export interface PracticeReplay {
+  beliefs: Map<ItemId, ItemBelief>;
+  skipped: SkippedTurn[];
+  deferred: DeferredReview[];
+}
+
 /**
  * Replays stored turns into beliefs: the ability update from each mark
  * (ADR-0071), the learning step for items not yet learned (ADR-0051, B9),
- * and FSRS memory once an item is answered fully right (C43). The first turn
- * on an item opens with a short lesson from its passage, so an attempted item
- * counts as taught and its first turn gains the lesson gain (ADR-0065).
+ * and FSRS reviews graded by ADR-0077 (B24). The first turn on an item opens
+ * with a short lesson from its passage, so an attempted item counts as taught
+ * and its first turn gains the lesson gain (ADR-0065).
+ *
+ * A turn with no part mark, or on a question with no difficulty estimate
+ * (C4), is skipped and reported. A review without clear evidence is deferred
+ * and reported. Both leave the item's belief as it was (ADR-0155).
  */
-export function practiceBeliefs(
+export function replayPractice(
   course: ReadonlyMap<ItemId, CourseItem>,
   history: readonly PracticeTurn[],
   tunables: Tunables,
-): Map<ItemId, ItemBelief> {
+): PracticeReplay {
   const s = settingsFromTunables(tunables);
   const retention = tunables.number("B7");
   const initial = startingAbility(tunables);
   const beliefs = new Map<ItemId, ItemBelief>(
     [...course.keys()].map((id) => [id, { ability: initial, taught: false }]),
   );
-  for (const turn of history) {
+  const skipped: SkippedTurn[] = [];
+  const deferred: DeferredReview[] = [];
+  history.forEach((turn, index) => {
     const belief = beliefs.get(turn.itemId);
     if (!belief) throw new Error(`Practice history names an item not in the course`);
-    const correct = turn.score >= 1;
-    let ability = updateAbility(belief.ability, turn.question, turn.score, tunables);
+    if (turn.score === null) {
+      skipped.push({ turn: index, itemId: turn.itemId, reason: "no-part-mark" });
+      return;
+    }
+    const { difficulty } = turn.question;
+    if (difficulty === null) {
+      skipped.push({ turn: index, itemId: turn.itemId, reason: "no-difficulty" });
+      return;
+    }
+    const question = { ...turn.question, difficulty };
+    let ability = updateAbility(belief.ability, question, turn.score, tunables);
     let memory = belief.memory;
+    const graded = gradeReview(turn.evidence);
+    if (graded.deferred)
+      deferred.push({ turn: index, itemId: turn.itemId, reason: graded.deferred });
     if (memory) {
-      memory = s.fsrs.review(memory, correct ? "good" : "again", turn.answeredAt, retention);
+      if (graded.grade) memory = s.fsrs.review(memory, graded.grade, turn.answeredAt, retention);
     } else {
       const chance = chanceCorrect(belief.ability.mean, {
-        difficulty: turn.question.difficulty ?? course.get(turn.itemId)!.difficulty,
+        difficulty,
         discrimination: s.discrimination,
         guessing: 0,
       });
@@ -137,12 +179,23 @@ export function practiceBeliefs(
             s.lessonGainMultiplier.text *
             Math.exp(s.assistance.intercept - s.assistance.slope * chance);
       ability = { ...ability, mean: ability.mean + gain };
-      if (correct) memory = s.fsrs.review(undefined, "good", turn.answeredAt, retention);
+      // A memory starts on the first clear unaided recall (C43, still TBD).
+      if (graded.grade === "good")
+        memory = s.fsrs.review(undefined, "good", turn.answeredAt, retention);
     }
     const taught = belief.taught || !turn.kind;
     beliefs.set(turn.itemId, { ability, taught, ...(memory ? { memory } : {}) });
-  }
-  return beliefs;
+  });
+  return { beliefs, skipped, deferred };
+}
+
+/** The beliefs of {@link replayPractice}, for callers that need no report. */
+export function practiceBeliefs(
+  course: ReadonlyMap<ItemId, CourseItem>,
+  history: readonly PracticeTurn[],
+  tunables: Tunables,
+): Map<ItemId, ItemBelief> {
+  return replayPractice(course, history, tunables).beliefs;
 }
 
 /**
@@ -159,7 +212,11 @@ export function withTopicLayer(
   history: readonly PracticeTurn[],
   tunables: Tunables,
 ): Map<ItemId, ItemBelief> {
-  const tested = new Set(history.map((turn) => turn.itemId));
+  const tested = new Set(
+    history
+      .filter((turn) => turn.score !== null && turn.question.difficulty !== null)
+      .map((turn) => turn.itemId),
+  );
   const direct = Object.fromEntries(
     [...tested].map((id) => [id, beliefs.get(id)!.ability] as const),
   );

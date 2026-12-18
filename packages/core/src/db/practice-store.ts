@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { markingResultSchema, type MarkingResult } from "../marking/result.js";
 import type { IrtQuestion } from "../model/irt.js";
+import type { ReviewEvidence } from "../model/review-grade.js";
 import { QuestionSpec } from "../queue/types.js";
 import { AttemptStore } from "./attempt-store.js";
 import { utcNow, uuidv7 } from "./ids.js";
@@ -54,7 +55,9 @@ export class PracticeStore {
   history(): {
     itemId: string;
     score: number;
-    question: IrtQuestion;
+    question: Omit<IrtQuestion, "difficulty"> & { difficulty: number | null };
+    /** Only an explicit contest is recorded here. Retrieval, help and guess flags are not stored yet (#244). */
+    evidence?: ReviewEvidence;
     answeredAt: Date;
     /** Set when no lesson came before the answer: imported work or a placement question. */
     kind?: TurnKind;
@@ -62,7 +65,9 @@ export class PracticeStore {
     const rows = this.db
       .prepare(
         `SELECT r.item_id AS itemId, m.score, q.id, q.format, q.difficulty,
-           COALESCE(p.answered_at, a.created_at) AS answeredAt, p.kind
+           COALESCE(p.answered_at, a.created_at) AS answeredAt, p.kind,
+           EXISTS (SELECT 1 FROM contested_marks c
+             WHERE c.learner_id = p.learner_id AND c.answer_id = p.answer_id) AS contested
          ${completed}
          JOIN questions q ON q.learner_id = p.learner_id AND q.id = p.question_id
          JOIN answers a ON a.learner_id = p.learner_id AND a.id = p.answer_id
@@ -70,14 +75,13 @@ export class PracticeStore {
          ORDER BY COALESCE(p.answered_at, a.created_at), p.position`,
       )
       .all(this.learnerId, this.course);
-    return rows.map(({ itemId, score, id, format, difficulty, answeredAt, kind }) => {
+    return rows.map(({ itemId, score, id, format, difficulty, answeredAt, kind, contested }) => {
       if (
         typeof itemId !== "string" ||
         typeof score !== "number" ||
         typeof id !== "string" ||
         format !== "free-text" ||
-        typeof difficulty !== "number" ||
-        !Number.isFinite(difficulty) ||
+        (difficulty !== null && (typeof difficulty !== "number" || !Number.isFinite(difficulty))) ||
         typeof answeredAt !== "string" ||
         Number.isNaN(Date.parse(answeredAt)) ||
         (kind !== null && kind !== "import" && kind !== "placement")
@@ -88,6 +92,7 @@ export class PracticeStore {
         itemId,
         score,
         question: { id, format, difficulty },
+        ...(contested ? { evidence: { contested: true } } : {}),
         answeredAt: new Date(answeredAt),
         ...(kind ? { kind } : {}),
       };
@@ -308,7 +313,7 @@ export class PracticeStore {
     return this.attempts.setFeedbackTime(this.learnerId, row.answer_id, feedbackTimeMs);
   }
 
-  save(token: string, answer: string, responseTimeMs: number, mark: MarkingResult): Result {
+  save(token: string, answer: string, responseTimeMs: number | null, mark: MarkingResult): Result {
     return this.write(() => {
       const saved = this.result(token);
       if (saved) {
@@ -330,8 +335,7 @@ export class PracticeStore {
       if (
         typeof answer !== "string" ||
         !answer.trim() ||
-        !Number.isFinite(responseTimeMs) ||
-        responseTimeMs < 0
+        (responseTimeMs !== null && !(Number.isFinite(responseTimeMs) && responseTimeMs >= 0))
       ) {
         throw new Error("Invalid practice response");
       }
@@ -342,7 +346,7 @@ export class PracticeStore {
         sessionId,
         questionId,
         response: answer,
-        responseTimeMs,
+        ...(responseTimeMs === null ? {} : { responseTimeMs }),
         marks: part.score * spec.rubric[0]!.marks,
         markingConfidence: part.markingConfidence,
         partMarks: [{ rubricPartId, ...part }],

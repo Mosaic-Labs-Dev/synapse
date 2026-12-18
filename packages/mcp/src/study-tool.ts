@@ -103,6 +103,13 @@ export function registerStudyTool(
             spec: QuestionSpec.optional().describe(
               "For a multiple-choice or numerical question: its question object, sent only now, after the answer",
             ),
+            responseTimeMs: z
+              .number()
+              .nonnegative()
+              .optional()
+              .describe(
+                "Only if a widget measured it: milliseconds from the question first shown to the answer sent. Never estimate it",
+              ),
             selectedOption: z
               .number()
               .int()
