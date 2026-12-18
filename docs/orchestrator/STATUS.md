@@ -4,6 +4,10 @@
 
 The [decision index](../decisions/README.md) records accepted and proposed choices. An implementation can exist while its design is still under review. Check the linked proposal and the deployed migration version before changing a stored record.
 
+## Scan evidence
+
+[Research #660](https://github.com/Mosaic-Labs-Dev/vanilla/pull/660) for #360 compares [eight known raster strings](../research/360-scanned-page-input.md). Two rendering paths shared the same OCR error. The existing checker can also accept altered signs on perfect text. Keep [numeric repair #554](https://github.com/Mosaic-Labs-Dev/vanilla/pull/554) separate. [Review #661](https://github.com/Mosaic-Labs-Dev/vanilla/issues/661) considers typed page origins for #44. The importer can reject a flagged item before saving the course. A successful match alone cannot verify a diagram. Withhold ADR-0141 or remove its index link and proposal. No runtime change or learner rollback.
+
 ## What a learner can do
 
 [Import recovery #665](https://github.com/Mosaic-Labs-Dev/vanilla/pull/665) identifies the affected file in import order and separates unreadable replies, invalid item structure, missing passage evidence and invalid sections. [Retry instructions](../../packages/web/UPLOAD.md#if-finding-key-ideas-stops) apply to the development importer. The [guided study draft](https://github.com/Mosaic-Labs-Dev/vanilla/pull/636) checks evidence inside the model correction as well. Preserve those checks and test its automatic path separately during [the split](https://github.com/Mosaic-Labs-Dev/vanilla/issues/663). To withdraw, revert the diagnostic and its tests together. Keep existing checkpoints and course data.

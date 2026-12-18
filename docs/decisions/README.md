@@ -172,6 +172,7 @@ Read these in order to see how the design got to where it is.
 | [0126](0126-self-hosted-access-keys.md) | One private access key per student on a self-hosted server | Proposed (pending human review) |
 | [0128](0128-score-after-lesson.md) | Score the first answer after a lesson at the taught ability | Proposed (pending human review) |
 | [0131](0131-question-review.md) | Review generated questions before display and record rejected drafts | Proposed (pending human review) |
+| [0141](0141-scan-evidence.md) | Preserve the origin of scanned page evidence | Proposed ([#661](https://github.com/Mosaic-Labs-Dev/vanilla/issues/661)) |
 
 ## Statuses
 
