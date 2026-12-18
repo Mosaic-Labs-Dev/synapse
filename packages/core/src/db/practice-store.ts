@@ -3,6 +3,11 @@ import type { DatabaseSync } from "node:sqlite";
 import { markingResultSchema, type MarkingResult } from "../marking/result.js";
 import type { IrtQuestion } from "../model/irt.js";
 import type { ReviewEvidence } from "../model/review-grade.js";
+import {
+  reviewEvidenceOf,
+  type StepEvidence,
+  type StepEvidenceInput,
+} from "../model/step-evidence.js";
 import { QuestionSpec } from "../queue/types.js";
 import { AttemptStore } from "./attempt-store.js";
 import { utcNow, uuidv7 } from "./ids.js";
@@ -10,9 +15,49 @@ import { utcNow, uuidv7 } from "./ids.js";
 type ShortAnswer = Extract<QuestionSpec, { answerType: "text" }>;
 type Pending = { token: string; spec: ShortAnswer; difficulty: number; placement?: true };
 export type TurnKind = "import" | "placement";
+/** What the app knows about a step that the marker cannot (ADR-0158). Absent: not known. */
+export type StepSignals = Pick<
+  StepEvidenceInput,
+  "helped" | "helpOrigin" | "guessed" | "guessOrigin"
+>;
 type Result = { answer: string; score: number; feedback: string; itemId: string };
 
 export class PracticeConflict extends Error {}
+
+// Stored evidence and any contest, left out when it says nothing, so an answer
+// without evidence has none (ADR-0158).
+function evidenceOf(
+  row: Record<string, unknown>,
+  contested: boolean,
+): { evidence?: ReviewEvidence } {
+  const step = row.verdict
+    ? {
+        verdict: row.verdict as StepEvidence["verdict"],
+        helped: row.helped === null ? null : Boolean(row.helped),
+        guessed: row.guessed === null ? null : Boolean(row.guessed),
+        carriedFromRubricPartId: (row.carriedFrom as string | null) ?? null,
+      }
+    : undefined;
+  const evidence = reviewEvidenceOf(step, contested);
+  return Object.keys(evidence).length ? { evidence } : {};
+}
+
+type MarkedPart = MarkingResult["parts"][number];
+
+// The part mark keeps its own columns. Retrieval evidence goes to its own table.
+function markFields({ retrieval: _r, carriedFrom: _c, ...fields }: Omit<MarkedPart, "itemId">) {
+  return fields;
+}
+
+// A single-step question has nothing to follow through from, so carriedFrom is
+// dropped here. A marker that names a step to follow on one step is not stored.
+function stepEvidenceOf(
+  rubricPartId: string,
+  part: Omit<MarkedPart, "itemId">,
+  signals: StepSignals,
+): StepEvidenceInput {
+  return { rubricPartId, verdict: part.retrieval ?? "unknown", source: "marker", ...signals };
+}
 
 function checkedSpec(input: unknown, difficulty: number): ShortAnswer {
   const parsed = QuestionSpec.safeParse(input);
@@ -56,7 +101,11 @@ export class PracticeStore {
     itemId: string;
     score: number;
     question: Omit<IrtQuestion, "difficulty"> & { difficulty: number | null };
-    /** Only an explicit contest is recorded here. Retrieval, help and guess flags are not stored yet (#244). */
+    /**
+     * The step's stored retrieval evidence and any contest (ADR-0158). An
+     * answer stored before #244 has none: it reads as unknown, so its review
+     * is deferred.
+     */
     evidence?: ReviewEvidence;
     answeredAt: Date;
     /** Set when no lesson came before the answer: imported work or a placement question. */
@@ -66,16 +115,21 @@ export class PracticeStore {
       .prepare(
         `SELECT r.item_id AS itemId, m.score, q.id, q.format, q.difficulty,
            COALESCE(p.answered_at, a.created_at) AS answeredAt, p.kind,
+           e.retrieval_verdict AS verdict, e.helped, e.guessed,
+           e.carried_from_rubric_part_id AS carriedFrom,
            EXISTS (SELECT 1 FROM contested_marks c
              WHERE c.learner_id = p.learner_id AND c.answer_id = p.answer_id) AS contested
          ${completed}
          JOIN questions q ON q.learner_id = p.learner_id AND q.id = p.question_id
          JOIN answers a ON a.learner_id = p.learner_id AND a.id = p.answer_id
+         LEFT JOIN answer_step_evidence e ON e.learner_id = p.learner_id
+           AND e.answer_id = p.answer_id AND e.rubric_part_id = r.id
          WHERE p.learner_id = ? AND p.course_digest = ?
-         ORDER BY COALESCE(p.answered_at, a.created_at), p.position`,
+         ORDER BY COALESCE(p.answered_at, a.created_at), p.position, r.item_id`,
       )
       .all(this.learnerId, this.course);
-    return rows.map(({ itemId, score, id, format, difficulty, answeredAt, kind, contested }) => {
+    return rows.map((row) => {
+      const { itemId, score, id, format, difficulty, answeredAt, kind, contested } = row;
       if (
         typeof itemId !== "string" ||
         typeof score !== "number" ||
@@ -92,7 +146,7 @@ export class PracticeStore {
         itemId,
         score,
         question: { id, format, difficulty },
-        ...(contested ? { evidence: { contested: true } } : {}),
+        ...evidenceOf(row, Boolean(contested)),
         answeredAt: new Date(answeredAt),
         ...(kind ? { kind } : {}),
       };
@@ -229,7 +283,8 @@ export class PracticeStore {
         response: answer,
         marks: part.score * spec.rubric[0]!.marks,
         markingConfidence: part.markingConfidence,
-        partMarks: [{ rubricPartId: rubricPart!.id, ...part }],
+        partMarks: [{ rubricPartId: rubricPart!.id, ...markFields(part) }],
+        stepEvidence: [stepEvidenceOf(rubricPart!.id, part, {})],
       });
       this.attempts.endSession(this.learnerId, sessionId);
       const { position } = this.db
@@ -313,7 +368,13 @@ export class PracticeStore {
     return this.attempts.setFeedbackTime(this.learnerId, row.answer_id, feedbackTimeMs);
   }
 
-  save(token: string, answer: string, responseTimeMs: number | null, mark: MarkingResult): Result {
+  save(
+    token: string,
+    answer: string,
+    responseTimeMs: number | null,
+    mark: MarkingResult,
+    signals: StepSignals = {},
+  ): Result {
     return this.write(() => {
       const saved = this.result(token);
       if (saved) {
@@ -349,7 +410,8 @@ export class PracticeStore {
         ...(responseTimeMs === null ? {} : { responseTimeMs }),
         marks: part.score * spec.rubric[0]!.marks,
         markingConfidence: part.markingConfidence,
-        partMarks: [{ rubricPartId, ...part }],
+        partMarks: [{ rubricPartId, ...markFields(part) }],
+        stepEvidence: [stepEvidenceOf(rubricPartId, part, signals)],
       });
       const linked = this.db
         .prepare(

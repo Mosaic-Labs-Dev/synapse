@@ -5,6 +5,7 @@
 import type { Edge, Item, ItemId } from "../map/types.js";
 import { chanceCorrect, startingAbility, updateAbility, type IrtQuestion } from "../model/irt.js";
 import { gradeReview, type DeferralReason, type ReviewEvidence } from "../model/review-grade.js";
+import { evidenceScore } from "../model/step-evidence.js";
 import { sharedAbilities } from "../model/topic-layer.js";
 import type { Tunables } from "../tunables/tunables.js";
 import {
@@ -112,10 +113,17 @@ export interface DeferredReview {
   reason: DeferralReason;
 }
 
+/** A step counted as correct evidence because it followed an earlier wrong value (ADR-0158). */
+export interface FollowedThroughTurn {
+  turn: number;
+  itemId: ItemId;
+}
+
 export interface PracticeReplay {
   beliefs: Map<ItemId, ItemBelief>;
   skipped: SkippedTurn[];
   deferred: DeferredReview[];
+  followedThrough: FollowedThroughTurn[];
 }
 
 /**
@@ -124,6 +132,10 @@ export interface PracticeReplay {
  * and FSRS reviews graded by ADR-0077 (B24). The first turn on an item opens
  * with a short lesson from its passage, so an attempted item counts as taught
  * and its first turn gains the lesson gain (ADR-0065).
+ *
+ * Each turn is one marked step, so the steps of one answer are separate turns:
+ * a wrong step moves only its own item, and a step done correctly after an
+ * earlier error still gains (ADR-0158).
  *
  * A turn with no part mark, or on a question with no difficulty estimate
  * (C4), is skipped and reported. A review without clear evidence is deferred
@@ -142,6 +154,7 @@ export function replayPractice(
   );
   const skipped: SkippedTurn[] = [];
   const deferred: DeferredReview[] = [];
+  const followedThrough: FollowedThroughTurn[] = [];
   history.forEach((turn, index) => {
     const belief = beliefs.get(turn.itemId);
     if (!belief) throw new Error(`Practice history names an item not in the course`);
@@ -155,7 +168,11 @@ export function replayPractice(
       return;
     }
     const question = { ...turn.question, difficulty };
-    let ability = updateAbility(belief.ability, question, turn.score, tunables);
+    // A step done correctly with an earlier wrong value counts as correct, so
+    // only the step and topic of the original error are docked (ADR-0158).
+    const score = evidenceScore(turn.score, turn.evidence);
+    if (score !== turn.score) followedThrough.push({ turn: index, itemId: turn.itemId });
+    let ability = updateAbility(belief.ability, question, score, tunables);
     let memory = belief.memory;
     const graded = gradeReview(turn.evidence);
     if (graded.deferred)
@@ -186,7 +203,7 @@ export function replayPractice(
     const taught = belief.taught || !turn.kind;
     beliefs.set(turn.itemId, { ability, taught, ...(memory ? { memory } : {}) });
   });
-  return { beliefs, skipped, deferred };
+  return { beliefs, skipped, deferred, followedThrough };
 }
 
 /** The beliefs of {@link replayPractice}, for callers that need no report. */

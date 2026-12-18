@@ -11,6 +11,13 @@ import {
 // chat retry policy. Here every submission is a distinct attempt.
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import {
+  deferralOf,
+  followThroughFault,
+  StepEvidenceInput,
+  STEP_RULE_VERSION,
+  type StepEvidence,
+} from "../model/step-evidence.js";
 import { NumericalRule } from "../queue/numerical.js";
 import { NumericalRubricPart } from "../queue/types.js";
 import { historyOrder } from "./history-order.js";
@@ -43,8 +50,13 @@ const attempt = z.strictObject({
   markingConfidence: fraction.optional(),
   guessing: z.boolean().optional(),
   partMarks: z.array(partMark).optional(),
+  /**
+   * What each marked step showed about retrieval (ADR-0158). Optional: an
+   * answer without it reads as unknown. A step needs a part mark here.
+   */
+  stepEvidence: z.array(StepEvidenceInput).optional(),
 });
-export type NewAttempt = z.infer<typeof attempt>;
+export type NewAttempt = z.input<typeof attempt>;
 
 export type StoredAttempt = {
   id: string;
@@ -331,6 +343,7 @@ export class AttemptStore {
           );
         }
       }
+      this.addStepEvidence(learnerId, data, id, now);
       this.checkSubmission(learnerId, data);
       this.db.exec("RELEASE add_attempt");
       return id;
@@ -338,6 +351,89 @@ export class AttemptStore {
       this.db.exec("ROLLBACK TO add_attempt; RELEASE add_attempt");
       throw error;
     }
+  }
+
+  // Each step's evidence needs the part mark it describes in this attempt. The
+  // deferral reason is what the review rule decides now, kept with its version.
+  private addStepEvidence(
+    learnerId: string,
+    data: z.output<typeof attempt>,
+    answerId: string,
+    now: string,
+  ): void {
+    const steps = data.stepEvidence ?? [];
+    if (!steps.length) return;
+    const marked = new Set((data.partMarks ?? []).map((p) => p.rubricPartId));
+    if (steps.some((s) => !marked.has(s.rubricPartId)))
+      throw new Error("Step evidence needs a part mark for the same step");
+    const fault = followThroughFault(
+      steps.map((s) => ({
+        id: s.rubricPartId,
+        verdict: s.verdict,
+        carriedFrom: s.carriedFromRubricPartId,
+      })),
+    );
+    if (fault) throw new Error(fault);
+    const insert = this.db.prepare(
+      `INSERT INTO answer_step_evidence
+         (id, learner_id, question_id, answer_id, rubric_part_id, retrieval_verdict,
+          verdict_source, helped, help_origin, guessed, guess_origin,
+          carried_from_rubric_part_id, deferral_reason, rule_version, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const flag = (value: boolean | undefined) => (value === undefined ? null : Number(value));
+    for (const step of steps) {
+      insert.run(
+        uuidv7(),
+        learnerId,
+        data.questionId,
+        answerId,
+        step.rubricPartId,
+        step.verdict,
+        step.source,
+        flag(step.helped),
+        step.helpOrigin ?? null,
+        flag(step.guessed),
+        step.guessOrigin ?? null,
+        step.carriedFromRubricPartId ?? null,
+        deferralOf({
+          verdict: step.verdict,
+          helped: step.helped ?? null,
+          guessed: step.guessed ?? null,
+          carriedFromRubricPartId: step.carriedFromRubricPartId ?? null,
+        }),
+        STEP_RULE_VERSION,
+        now,
+        now,
+      );
+    }
+  }
+
+  /**
+   * The stored evidence for each step of one answer. A step with no row (a
+   * legacy answer, or one stored without evidence) is not listed: read it as
+   * unknown, never as a failure.
+   */
+  stepEvidence(learnerId: string, answerId: string): StepEvidence[] {
+    const rows = this.db
+      .prepare(
+        `SELECT e.rubric_part_id AS rubricPartId, r.item_id AS itemId,
+           e.retrieval_verdict AS verdict, e.verdict_source AS source, e.helped,
+           e.help_origin AS helpOrigin, e.guessed, e.guess_origin AS guessOrigin,
+           e.carried_from_rubric_part_id AS carriedFromRubricPartId,
+           e.deferral_reason AS deferralReason, e.rule_version AS ruleVersion
+         FROM answer_step_evidence e JOIN rubric_parts r ON r.id = e.rubric_part_id
+         WHERE e.learner_id = ? AND e.answer_id = ? ORDER BY r.item_id`,
+      )
+      .all(learnerId, answerId) as unknown as (Omit<StepEvidence, "helped" | "guessed"> & {
+      helped: 0 | 1 | null;
+      guessed: 0 | 1 | null;
+    })[];
+    return rows.map((row) => ({
+      ...row,
+      helped: row.helped === null ? null : Boolean(row.helped),
+      guessed: row.guessed === null ? null : Boolean(row.guessed),
+    }));
   }
 
   /** Includes chat history. Missing observations stay null, including unknown guessing flags. */

@@ -82,10 +82,21 @@ export function recordChatMark(
     }
 
     const byItem = new Map(parts.map((part) => [part.itemId, part]));
-    const marks = outcome.result.parts.map(({ itemId, ...mark }) => {
-      const part = byItem.get(itemId)!;
-      return { rubricPartId: part.id, available: part.marks, ...mark };
-    });
+    const marks = outcome.result.parts.map(
+      ({ itemId, retrieval: _r, carriedFrom: _c, ...mark }) => {
+        const part = byItem.get(itemId)!;
+        return { rubricPartId: part.id, available: part.marks, ...mark };
+      },
+    );
+    // Code marked this answer. Its verdict, if it has one, is stored per step (ADR-0158).
+    const stepEvidence = outcome.result.parts.map(({ itemId, retrieval, carriedFrom }) => ({
+      rubricPartId: byItem.get(itemId)!.id,
+      verdict: retrieval ?? ("unknown" as const),
+      source: "code" as const,
+      ...(carriedFrom === undefined
+        ? {}
+        : { carriedFromRubricPartId: byItem.get(carriedFrom)!.id }),
+    }));
     const sessionId = attempts.startSession(learnerId);
     attempts.addAttempt(learnerId, {
       sessionId,
@@ -93,6 +104,7 @@ export function recordChatMark(
       response: answer.response,
       marks: marks.reduce((sum, mark) => sum + mark.score * mark.available, 0),
       partMarks: marks.map(({ available: _, ...mark }) => mark),
+      stepEvidence,
     });
     attempts.endSession(learnerId, sessionId);
     finish();

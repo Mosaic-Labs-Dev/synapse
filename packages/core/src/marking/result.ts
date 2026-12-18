@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ItemId } from "../map/types.js";
+import { RetrievalVerdict } from "../model/step-evidence.js";
 import { Question } from "../queue/types.js";
 
 const fraction = z.number().min(0).max(1);
@@ -15,11 +16,23 @@ const ItemMark = z
     /** A short verdict is sufficient for a programmatic marker (ADR-0074). */
     feedback: text,
     misconception: text.nullish(),
+    /**
+     * What this step shows about retrieval (ADR-0158). Absent reads as unknown.
+     * `slip`: knew it and made an error. Never inferred from the feedback text.
+     */
+    retrieval: RetrievalVerdict.nullish(),
+    /**
+     * The item of an earlier step whose wrong value this step used correctly.
+     * Set only when this step is right given that value (ADR-0158).
+     */
+    carriedFrom: ItemId.nullish(),
   })
-  .transform(({ misconception, ...mark }) => ({
+  .transform(({ misconception, retrieval, carriedFrom, ...mark }) => ({
     ...mark,
     // Model replies may use null for no diagnosis. Keep one representation in core.
     ...(misconception == null ? {} : { misconception }),
+    ...(retrieval == null ? {} : { retrieval }),
+    ...(carriedFrom == null ? {} : { carriedFrom }),
   }));
 
 // A full question can have cross-field refinements that cannot be projected with pick().
@@ -50,8 +63,30 @@ export function markingResultSchema(question: Pick<Question, "itemIds" | "rubric
     throw new Error("Expected distinct question items and one rubric part per item");
   }
 
+  // A followed-through step is right given an earlier wrong value. It must say
+  // so with a recalled verdict, and the step it follows must be a slip or a
+  // recall failure of another item, so only that step is faulty (ADR-0158).
+  function followsFaultyStep(parts: z.infer<typeof ItemMark>[]) {
+    const verdicts = new Map(parts.map((p) => [p.itemId, p.retrieval]));
+    return parts.every(({ itemId, retrieval, carriedFrom }) => {
+      if (carriedFrom === undefined) return true;
+      const origin = verdicts.get(carriedFrom);
+      return (
+        retrieval === "recalled" &&
+        carriedFrom !== itemId &&
+        (origin === "slip" || origin === "recall-failure")
+      );
+    });
+  }
+
   return z.strictObject({
-    parts: z.array(ItemMark).refine(coversItemsOnce, "Expected one mark per rubric item"),
+    parts: z
+      .array(ItemMark)
+      .refine(coversItemsOnce, "Expected one mark per rubric item")
+      .refine(
+        followsFaultyStep,
+        "A carriedFrom step must be recalled and name another item that is a slip or recall-failure",
+      ),
   });
 }
 
