@@ -57,6 +57,7 @@ describe("session and marking migration", () => {
       marks: null,
       marking_confidence: null,
       guessing: null,
+      feedback_time_ms: null,
     };
     expect(db.prepare("SELECT * FROM answers ORDER BY id").all()).toEqual(
       history.map((row) => ({ ...row, ...missing })),

@@ -388,3 +388,26 @@ it("refuses a malformed photo, or a photo sent with typed text", async () => {
   }
   expect(llm.requests).toHaveLength(1);
 });
+
+it("records time on feedback once per answer, and leaves it empty when not reported", async () => {
+  const llm = new FakeLlm([draft("First"), mark(0), draft("Second"), mark(1), draft("Third")]);
+  const s = await setup(llm);
+  const times = () =>
+    s.db.prepare("SELECT feedback_time_ms AS ms FROM answers ORDER BY id").all() as {
+      ms: number | null;
+    }[];
+  const first = (await (await s.post()).json()) as { token: string };
+  expect(
+    (await s.post({ consent: true, token: first.token, feedbackTimeMs: 5 }, "feedback-time"))
+      .status,
+  ).toBe(409);
+  await s.post(reply(first.token), "mark");
+  const time = (ms: number) => ({ consent: true, token: first.token, feedbackTimeMs: ms });
+  expect(await (await s.post(time(8123.6), "feedback-time")).json()).toEqual({ saved: true });
+  // A second report, such as after a re-render, does not restart the timing.
+  expect(await (await s.post(time(10), "feedback-time")).json()).toEqual({ saved: false });
+  expect((await s.post(time(-1), "feedback-time")).status).toBe(400);
+  const second = (await (await s.post()).json()) as { token: string };
+  await s.post(reply(second.token), "mark");
+  expect(times()).toEqual([{ ms: 8124 }, { ms: null }]);
+});

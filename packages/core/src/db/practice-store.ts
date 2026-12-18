@@ -293,6 +293,21 @@ export class PracticeStore {
     return row && { ...row };
   }
 
+  /**
+   * Record the time on feedback for an answered practice question (B18). The
+   * first value counts. Throws when the question has no answer.
+   */
+  feedbackTime(token: string, feedbackTimeMs: number): boolean {
+    const row = this.db
+      .prepare(
+        `SELECT answer_id FROM practice_questions
+         WHERE learner_id = ? AND course_digest = ? AND id = ? AND answer_id IS NOT NULL`,
+      )
+      .get(this.learnerId, this.course, token) as { answer_id: string } | undefined;
+    if (!row) throw new PracticeConflict("No answered practice question");
+    return this.attempts.setFeedbackTime(this.learnerId, row.answer_id, feedbackTimeMs);
+  }
+
   save(token: string, answer: string, responseTimeMs: number, mark: MarkingResult): Result {
     return this.write(() => {
       const saved = this.result(token);

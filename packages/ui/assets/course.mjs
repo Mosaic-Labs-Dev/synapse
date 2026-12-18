@@ -446,6 +446,12 @@ export function mountCourse(root, host) {
           ? await host.markPhoto(token, await photoData(photo), session.submitted.elapsed)
           : await host.mark(token, draft, session.submitted.elapsed);
       } else if (grading) {
+        // Time on feedback (B18): from the mark first shown until the learner continues.
+        if (session.feedbackShownAt !== undefined && token && host.feedbackTime) {
+          const feedbackTimeMs = win.performance.now() - session.feedbackShownAt;
+          session.feedbackShownAt = undefined;
+          await host.feedbackTime(token, feedbackTimeMs).catch(() => undefined);
+        }
         result = await host.practice();
       } else {
         result = await (submitting ? host.compare(token, draft) : host.next(token));
@@ -463,6 +469,8 @@ export function mountCourse(root, host) {
         session.submitted = undefined;
         session.status = result.unsupported;
       } else if (submitting) {
+        // Set once when the mark arrives; re-rendering doesn't restart it.
+        if (grading) session.feedbackShownAt = win.performance.now();
         session.result = result;
         session.answeredWithPhoto = !!photo;
         session.photo = undefined;
