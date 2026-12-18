@@ -1,16 +1,8 @@
 // Starts the web app: npm run dev:web, then open http://localhost:3000.
 
 import { serve } from "@hono/node-server";
-import {
-  JsonFileStore,
-  loadTunables,
-  localDatabasePath,
-  localDataDirectory,
-  openDatabase,
-} from "@vanilla/core";
-import { createApp } from "./app.js";
 import { llmFromEnv } from "./llm-provider.js";
-import { localUpload } from "./upload.js";
+import { createLocalApp } from "./local-app.js";
 
 const { provider, llm, missingKey } = llmFromEnv();
 if (!llm) {
@@ -19,15 +11,7 @@ if (!llm) {
   console.log(`LLM provider: ${provider}`);
 }
 
-const dir = localDataDirectory();
-let db: ReturnType<typeof openDatabase> | undefined;
-const app = createApp({
-  practiceDb: () => (db ??= openDatabase(localDatabasePath(dir))),
-  store: new JsonFileStore(dir),
-  tunables: await loadTunables(),
-  llm,
-  upload: localUpload(dir),
-});
+const app = await createLocalApp({ llm });
 
 const port = Number(process.env.WEB_PORT ?? 3000);
 serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, () => {

@@ -31,6 +31,7 @@ One shared core with two front ends ([ADR-0049](docs/decisions/0049-typescript-m
 | [`packages/ui`](packages/ui) | Shared presentation components. The web page and the MCP status tool use the same text summary ([ADR-0064](docs/decisions/0064-share-everything-thin-platform-adapters.md), [proposed ADR-0078](docs/decisions/0078-shared-status-summary.md)). |
 | [`packages/web`](packages/web) | A minimal web app for development and playtesting. Uses your own OpenAI or Anthropic API key. |
 | [`packages/mcp`](packages/mcp) | The MCP server and its MCP Apps widget, for Claude and ChatGPT. |
+| [`packages/desktop`](packages/desktop) | The standalone desktop app: an Electron shell around the web app's screens and the shared core ([ADR-0075](docs/decisions/0075-desktop-shell.md)). A first prototype. |
 
 Inside core:
 
@@ -65,6 +66,15 @@ npm run dev:web
 Open http://localhost:3000. It restarts when you change a file. Without an API key it still runs, without LLM features.
 
 The web app talks to OpenAI by default. Set `VANILLA_LLM_PROVIDER=anthropic` to use Anthropic instead, and `VANILLA_MODEL` to pick a model. To check your key and model work, run `npm run smoke:llm`. It sends one tiny request and prints the reply, never the key.
+
+### Run the desktop app
+
+```bash
+node node_modules/electron/install.js   # once, after npm install: downloads the Electron binary
+npm run dev:desktop
+```
+
+It builds the workspace and opens the same screens as the web app in a desktop window. See [`packages/desktop`](packages/desktop/README.md) for what it does and doesn't do yet.
 
 ### Run the MCP server
 
