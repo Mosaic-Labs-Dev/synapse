@@ -4,17 +4,19 @@ import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import type { MapData } from "./map-data.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
-export function writeMap(db: DatabaseSync, learner: string, data: MapData): void {
+/** Writes a new course and returns its id. */
+export function writeMap(db: DatabaseSync, learner: string, data: MapData, name = ""): string {
   const { syllabus, map } = data;
   const course = uuidv7();
   const now = utcNow();
   db.prepare(
     `INSERT INTO courses
-    (id, learner_id, title, academic_year, exam_format, syllabus_source, syllabus_file, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    (id, learner_id, name, title, academic_year, exam_format, syllabus_source, syllabus_file, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     course,
     learner,
+    name,
     syllabus.courseTitle,
     syllabus.academicYear,
     syllabus.examFormat,
@@ -121,4 +123,5 @@ export function writeMap(db: DatabaseSync, learner: string, data: MapData): void
       t.secondary.forEach((id, j) => tag(p.fileName, t.partId, id, 0, j));
     }
   });
+  return course;
 }

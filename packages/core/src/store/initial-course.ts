@@ -6,8 +6,14 @@ import { CourseInputError, type ExtractedCourse } from "../extraction/extract.js
 import { emptyStudentData, StudentData } from "./store.js";
 
 /** First local development upload only. Existing course and learner files
- * are read-only. SQLite map storage is #148. See ADR-0085. */
-export function initialCourse(dir: string, studentId: string) {
+ * are read-only. See ADR-0085. The course file stays the source the apps read;
+ * `copy`, when given, also saves the course into the SQLite map store after the
+ * file is written (ADR-0154). A failed copy is reported and never undoes the file. */
+export function initialCourse(
+  dir: string,
+  studentId: string,
+  copy?: (course: ExtractedCourse) => Promise<void>,
+) {
   if (!/^[A-Za-z0-9_-]+$/.test(studentId)) throw new Error("Invalid student ID");
   const path = join(dir, studentId + ".json");
   const exists = new CourseInputError("A local record already exists. No course was replaced.");
@@ -40,6 +46,12 @@ export function initialCourse(dir: string, studentId: string) {
         throw error;
       } finally {
         await unlink(temp);
+      }
+      if (!copy) return;
+      try {
+        await copy({ map, sourcePages: _pages, ...extraction });
+      } catch (error) {
+        console.warn("The course was saved, but its database copy was not.", error);
       }
     },
   };

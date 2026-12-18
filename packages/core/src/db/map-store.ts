@@ -49,9 +49,11 @@ function isSection(value: unknown): value is UncoveredSection {
 /** Each operation reads a single learner's course under one snapshot.
  * The unique initial_course index also arbitrates concurrent uploads. */
 export class MapStore {
+  /** `name` picks one of the learner's courses; the empty name is the default course (ADR-0154). */
   constructor(
     private readonly db: DatabaseSync,
     private readonly learnerId: string,
+    private readonly name = "",
   ) {}
 
   /** Pass this directly as extraction's save callback. No legacy imports. */
@@ -70,11 +72,11 @@ export class MapStore {
       throw new Error(`uncoveredSections names a file not in the course: ${unknown.fileName}`);
     const pages = course.sourcePages ?? [];
     this.transaction(() => {
-      writeMap(this.db, this.learnerId, data);
-      if (supplied) this.writeGaps(gaps);
+      const courseId = writeMap(this.db, this.learnerId, data, this.name);
+      if (supplied) this.writeGaps(courseId, gaps);
       // Page text for the lesson review (#707), in the same savepoint as the map.
       const store = new SourcePages(this.db);
-      for (const file of pages) store.write(this.learnerId, file);
+      for (const file of pages) store.write(this.learnerId, file, courseId);
     });
   };
 
@@ -86,8 +88,10 @@ export class MapStore {
   uncoveredSections(): UncoveredSection[] | null {
     return this.transaction(() => {
       const course = this.db
-        .prepare("SELECT id, coverage_checked AS checked FROM courses WHERE learner_id = ?")
-        .get(this.learnerId) as { id: string; checked: number } | undefined;
+        .prepare(
+          "SELECT id, coverage_checked AS checked FROM courses WHERE learner_id = ? AND name = ?",
+        )
+        .get(this.learnerId, this.name) as { id: string; checked: number } | undefined;
       if (!course?.checked) return null;
       return this.db
         .prepare(
@@ -99,10 +103,7 @@ export class MapStore {
     });
   }
 
-  private writeGaps(gaps: readonly UncoveredSection[]): void {
-    const { id: course } = this.db
-      .prepare("SELECT id FROM courses WHERE learner_id = ?")
-      .get(this.learnerId) as { id: string };
+  private writeGaps(course: string, gaps: readonly UncoveredSection[]): void {
     this.db
       .prepare("UPDATE courses SET coverage_checked = 1 WHERE learner_id = ? AND id = ?")
       .run(this.learnerId, course);
@@ -261,9 +262,9 @@ export class MapStore {
       .prepare(
         `SELECT id, title AS courseTitle, academic_year AS academicYear,
          exam_format AS examFormat, syllabus_source AS source, syllabus_file AS fileName
-         FROM courses WHERE learner_id = ?`,
+         FROM courses WHERE learner_id = ? AND name = ?`,
       )
-      .get(this.learnerId) as { id: string } | undefined;
+      .get(this.learnerId, this.name) as { id: string } | undefined;
   }
 
   // Only the fixed table, column and order expressions below enter SQL.

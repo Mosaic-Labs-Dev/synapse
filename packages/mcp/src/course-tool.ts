@@ -9,6 +9,7 @@ import {
   buildCoursePass,
   CourseBuildReplies,
   CourseInputError,
+  courseCopy,
   initialCourse,
   JsonFileStore,
   TutorLog,
@@ -123,7 +124,11 @@ export function registerCourseTool(
       const store = new CourseBuildReplies(db, new TutorLog(db).localLearner());
       for (const r of replies ?? []) store.put(r.id, r.text);
       const name = course ?? DEFAULT_COURSE;
-      const writer = initialCourse(dataDir, name);
+      const writer = initialCourse(
+        dataDir,
+        name,
+        courseCopy(() => db, name),
+      );
       const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
       try {
         try {
