@@ -158,6 +158,7 @@ Read these in order to see how the design got to where it is.
 | [0075](0075-desktop-shell.md) | Prototype the standalone desktop app with Electron under [ADR-0064](0064-share-everything-thin-platform-adapters.md) | Proposed (pending human review) |
 | [0076](0076-attempt-ownership.md) | Check learner ownership when storing attempts | Proposed (pending human review) |
 | [0077](0077-fsrs-review-grades.md) | Test binary FSRS grades for marked reviews | Proposed (pending human review) |
+| [0116](0116-contested-marks.md) | Test blind review of contested rubric parts | Proposed (pending human review) |
 | [0078](0078-shared-status-summary.md) | Start the shared UI package with a text summary | Proposed (pending human review) |
 | [0079](0079-evaluate-question-difficulty.md) | Test a learner-specific correction to generated question difficulty | Proposed (pending human review) |
 | [0081](0081-stated-link-evidence.md) | Cite the target passage for stated prerequisites | Proposed (pending human review) |
