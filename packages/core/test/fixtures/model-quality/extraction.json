@@ -1,0 +1,133 @@
+{
+  "cases": [
+    {
+      "id": "straight-line-motion",
+      "documents": [
+        {
+          "name": "Lecture 2.pdf",
+          "pages": [
+            "Lecture 2 — Acceleration",
+            "Acceleration\nAcceleration is the rate of change of velocity. Average acceleration is the change in velocity divided by the time taken for that change. Its unit is metres per second per second (m/s²). An object that slows down while moving in the positive direction has a negative acceleration. In this course we consider only constant (uniform) acceleration, so the average acceleration equals the acceleration at every moment.",
+            "Equations for constant acceleration\nLet u be the initial velocity, v the final velocity, a the constant acceleration and t the time taken. Rearranging the definition of acceleration gives v = u + at. When the acceleration is constant, the average velocity is halfway between the initial and final velocities, so the displacement is s = (u + v)t / 2. Substituting v = u + at into this equation gives s = ut + at²/2. Use the equation that contains the quantities you know and the one you want."
+          ]
+        },
+        {
+          "name": "Course outline.pdf",
+          "pages": [
+            "Motion in a straight line — Course outline\nLecture 1 — Describing motion: position, displacement, distance, speed and velocity.\nLecture 2 — Acceleration: its definition and the equations for constant acceleration.\nAssessment: one written paper of short calculation questions."
+          ]
+        },
+        {
+          "name": "Lecture 1.pdf",
+          "pages": [
+            "Lecture 1 — Describing motion in a straight line",
+            "Position and displacement\nTo describe where an object is, we choose a reference point and a positive direction along the line. The position of an object is its distance from the reference point, with a sign that shows which side of the point it is on. Displacement is the change in position: final position minus initial position. Displacement has a size and a direction, so it is a vector. Distance travelled is the total length of path covered, whatever the direction. Distance is a scalar and is never negative. A walker who goes 5 m east and then 5 m west has travelled a distance of 10 m but has a displacement of zero.",
+            "Speed and velocity\nAverage speed is the total distance travelled divided by the time taken. Average velocity is the displacement divided by the time taken. Because displacement has a direction, average velocity also has a direction. Both are measured in metres per second (m/s). For the walker above, if the walk took 10 s, the average speed is 1 m/s but the average velocity is zero. Instantaneous velocity is the velocity at one moment; on a car it is the speedometer reading together with the direction of travel."
+          ]
+        }
+      ],
+      "reference": {
+        "items": [
+          {
+            "id": "displacement",
+            "label": "Displacement as change in position",
+            "anchors": [
+              "Displacement is the change in position: final position minus initial position.",
+              "Displacement has a size and a direction, so it is a vector."
+            ]
+          },
+          {
+            "id": "distance",
+            "label": "Distance travelled",
+            "anchors": [
+              "Distance travelled is the total length of path covered, whatever the direction.",
+              "Distance is a scalar and is never negative."
+            ]
+          },
+          {
+            "id": "average-speed",
+            "label": "Average speed",
+            "anchors": ["Average speed is the total distance travelled divided by the time taken."]
+          },
+          {
+            "id": "average-velocity",
+            "label": "Average velocity",
+            "anchors": [
+              "Average velocity is the displacement divided by the time taken.",
+              "Because displacement has a direction, average velocity also has a direction."
+            ]
+          },
+          {
+            "id": "acceleration",
+            "label": "Average acceleration",
+            "anchors": [
+              "Acceleration is the rate of change of velocity.",
+              "Average acceleration is the change in velocity divided by the time taken for that change."
+            ]
+          },
+          {
+            "id": "v-u-at",
+            "label": "v = u + at",
+            "anchors": ["Rearranging the definition of acceleration gives v = u + at."]
+          },
+          {
+            "id": "s-average",
+            "label": "s = (u + v)t / 2",
+            "anchors": [
+              "When the acceleration is constant, the average velocity is halfway between the initial and final velocities, so the displacement is s = (u + v)t / 2."
+            ]
+          },
+          {
+            "id": "s-ut",
+            "label": "s = ut + at²/2",
+            "anchors": ["Substituting v = u + at into this equation gives s = ut + at²/2."]
+          }
+        ],
+        "edges": [
+          {
+            "from": "displacement",
+            "to": "average-velocity",
+            "why": "Lecture 1 defines average velocity as displacement divided by time."
+          },
+          {
+            "from": "distance",
+            "to": "average-speed",
+            "why": "Lecture 1 defines average speed as distance divided by time."
+          },
+          {
+            "from": "acceleration",
+            "to": "v-u-at",
+            "why": "Lecture 2 gets v = u + at by rearranging the definition of acceleration."
+          },
+          {
+            "from": "average-velocity",
+            "to": "s-average",
+            "why": "Lecture 2 gets s = (u + v)t / 2 from the average velocity under constant acceleration."
+          },
+          {
+            "from": "v-u-at",
+            "to": "s-ut",
+            "why": "Lecture 2 substitutes v = u + at to get s = ut + at²/2."
+          },
+          {
+            "from": "s-average",
+            "to": "s-ut",
+            "why": "Lecture 2 substitutes into s = (u + v)t / 2 to get s = ut + at²/2."
+          }
+        ],
+        "nonEdges": [
+          {
+            "a": "distance",
+            "b": "acceleration",
+            "why": "Neither lecture uses one to define or derive the other."
+          },
+          {
+            "a": "average-speed",
+            "b": "v-u-at",
+            "why": "The velocity equation uses velocities, not speed or distance."
+          }
+        ]
+      }
+    }
+  ]
+}

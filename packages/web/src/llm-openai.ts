@@ -4,6 +4,7 @@
 import OpenAI from "openai";
 import {
   DEFAULT_MODELS,
+  TruncatedReplyError,
   UnsupportedInputError,
   type LlmClient,
   type LlmRequest,
@@ -70,10 +71,15 @@ export class OpenAiLlm implements LlmClient {
     }
     if (response.status === "incomplete") {
       const reason = response.incomplete_details?.reason ?? "unknown reason";
-      throw new Error(`The model stopped before finishing (${reason}).`);
+      throw new TruncatedReplyError(`The model stopped before finishing (${reason}).`);
     }
+    const reasoningTokens = response.usage?.output_tokens_details?.reasoning_tokens;
     const usage = response.usage
-      ? { inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens }
+      ? {
+          inputTokens: response.usage.input_tokens,
+          outputTokens: response.usage.output_tokens,
+          ...(typeof reasoningTokens === "number" && { reasoningTokens }),
+        }
       : undefined;
     return {
       text: response.output_text,

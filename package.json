@@ -34,6 +34,8 @@
     "mcp:install": "npm run build && node packages/mcp/dist/install-main.js",
     "sim": "npm run sim -w @vanilla/sim --",
     "smoke:llm": "npm run smoke:llm -w @vanilla/web",
+    "eval:models": "npm run eval:models -w @vanilla/web --",
+    "eval:sensitivity": "npm run eval:sensitivity -w @vanilla/web --",
     "extract:classify": "npm run extract:classify -w @vanilla/web --",
     "extract:syllabus": "npm run extract:syllabus -w @vanilla/web --",
     "extract:items": "npm run extract:items -w @vanilla/web --",

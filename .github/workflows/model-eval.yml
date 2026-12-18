@@ -1,0 +1,65 @@
+# Runs the model quality evaluation (ADR-0158, #831) for the given model IDs.
+# Manual only: it spends money on the provider key, so it never runs on a push
+# or pull request. Results are uploaded as an artifact; nothing is committed
+# and EVALUATED_MODELS is not edited.
+name: Model evaluation
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: Provider of the models
+        type: choice
+        options: [anthropic, openai]
+        default: anthropic
+      models:
+        description: Model IDs to evaluate, separated by spaces
+        type: string
+        required: true
+      judge_model:
+        description: Optional judge model for question writing (defaults to each model itself)
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: model-eval
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Evaluate each model
+        env:
+          ANTHROPIC_API_KEY: ${{ inputs.provider == 'anthropic' && secrets.ANTHROPIC_API_KEY || '' }}
+          OPENAI_API_KEY: ${{ inputs.provider == 'openai' && secrets.OPENAI_API_KEY || '' }}
+          PROVIDER: ${{ inputs.provider }}
+          MODELS: ${{ inputs.models }}
+          JUDGE_MODEL: ${{ inputs.judge_model }}
+        run: |
+          status=0
+          for model in $MODELS; do
+            args=(--provider "$PROVIDER" --model "$model" --out eval-results)
+            if [ -n "$JUDGE_MODEL" ]; then args+=(--judge-model "$JUDGE_MODEL"); fi
+            npm run eval:models -- "${args[@]}" || status=1
+          done
+          exit $status
+      - name: Sensitivity report
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(eval-results/*.json)
+          if [ ${#files[@]} -gt 0 ]; then
+            npm run eval:sensitivity -- "${files[@]}" --out eval-results/sensitivity.md
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-eval-results
+          path: eval-results/
+          if-no-files-found: warn

@@ -34,7 +34,9 @@
     "extract:papers": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/papers.ts",
     "extract:embedder-compare": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/embedder-compare.ts",
     "extract:classify": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/classify.ts",
-    "smoke:llm": "tsx --conditions=development --env-file-if-exists=../../.env src/smoke-llm.ts"
+    "smoke:llm": "tsx --conditions=development --env-file-if-exists=../../.env src/smoke-llm.ts",
+    "eval:models": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/eval-models.ts",
+    "eval:sensitivity": "tsx --conditions=development src/cli/eval-sensitivity.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",

@@ -4,7 +4,8 @@
 // its pass rate met the minimum for extraction (C116), question writing (C117)
 // and marking (C118). Nothing has been evaluated yet, so every list is empty and
 // settings offer only the default model. Add an entry here, in the same PR as
-// the evaluation run that justifies it; never edit one by hand.
+// the evaluation run that justifies it; never edit one by hand. The `entry`
+// field of an `npm run eval:models` result has exactly this shape.
 
 /** Providers a student can bring a key for. */
 export const LLM_PROVIDERS = ["anthropic", "openai"] as const;

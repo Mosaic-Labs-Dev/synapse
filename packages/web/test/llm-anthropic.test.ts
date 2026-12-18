@@ -6,6 +6,7 @@ import {
   openDatabase,
   openPractice,
   practiceSnapshot,
+  TruncatedReplyError,
   UnsupportedInputError,
 } from "@vanilla/core";
 import { AnthropicLlm } from "../src/llm-anthropic.js";
@@ -79,6 +80,12 @@ it("reports the tokens the provider counted", async () => {
     model: "some-model",
     usage: { inputTokens: 12, outputTokens: 3 },
   });
+});
+
+it("throws TruncatedReplyError for a reply cut off at the token limit (#831)", async () => {
+  fakeStream("max_tokens", ['{"parts":', "[]}"]);
+  const llm = new AnthropicLlm("test-key", "some-model");
+  await expect(llm.complete({ messages: [] })).rejects.toBeInstanceOf(TruncatedReplyError);
 });
 
 it("does not return partial text when the final stream event reports a refusal", async () => {

@@ -34,7 +34,7 @@ export type {
   LlmResponse,
   LlmUsage,
 } from "./llm/llm.js";
-export { LLM_IMAGE_MEDIA_TYPES, UnsupportedInputError } from "./llm/llm.js";
+export { LLM_IMAGE_MEDIA_TYPES, TruncatedReplyError, UnsupportedInputError } from "./llm/llm.js";
 export {
   DEFAULT_MODELS,
   EVALUATED_MODELS,
@@ -247,3 +247,4 @@ export {
   type LessonRichness,
 } from "./db/lesson-preferences.js";
 export { saveFirstOpen, isIsoDate, type FirstOpenAnswers } from "./first-open.js";
+export * from "./model-eval/index.js";

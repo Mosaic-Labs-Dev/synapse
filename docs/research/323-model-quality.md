@@ -180,9 +180,23 @@ All four current Anthropic models use adaptive thinking, which is always on for 
 - Batch and prompt-caching discounts are not applied. The code does not set prompt caching, and extraction runs interactively.
 - No public course has been chosen for measurement, so the licence and size questions in #324 are still open.
 
+## Evaluation harness (#831)
+
+Added 2026-12-18. The harness that measures the quality bar now exists; **no model has been run through it yet**, so every model is still untested and C116–C118 stay TBD.
+
+- **Fixtures** ([packages/core/test/fixtures/model-quality](../../packages/core/test/fixtures/model-quality/README.md)): a short course on motion in a straight line, written for this repository under its MIT licence. Extraction: two lectures and an outline, with a hand-built reference map of 8 items, 6 stated links and 2 non-links (16 checks). Question writing: 6 cases, each with items, the source passage and a known wrong answer. Marking: 4 questions, 14 answers, 25 rubric parts, with partial credit and the follow-through cases of [ADR-0159](../decisions/0159-diagnose-the-faulty-step-only.md). All references are team-built and **unverified** ([#846](https://github.com/Mosaic-Labs-Dev/vanilla/issues/846)).
+- **Why not a public course:** the course host could not be reached from the build environment, and the obvious candidate, OpenStax *College Physics 2e*, is CC BY-NC-SA 4.0 and its pages forbid use in generative AI products without permission ([page](https://openstax.org/books/college-physics-2e/pages/2-1-displacement), checked 2026-12-18). An external course is tracked in [#845](https://github.com/Mosaic-Labs-Dev/vanilla/issues/845).
+- **Runner:** `npm run eval:models -- --provider anthropic --model <id>` reads `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` and runs every case through the same core code as the app (`extractMap`, `generateCheckedShortAnswer`, `markFreeText`), with the app's own provider clients, so at the app's effort (the provider default; the clients set none). Failed and cut-off calls fail their case and are counted. It writes a JSON result whose `entry` has the shape of an `EVALUATED_MODELS` entry, with per-task token usage (output includes thinking; OpenAI also reports reasoning tokens apart), and a markdown summary. It never edits `EVALUATED_MODELS`.
+- **Scoring rules** are in the fixtures README and are team judgement, **unverified** ([decision review #848](https://github.com/Mosaic-Labs-Dev/vanilla/issues/848)): extraction is scored per reference check; items match by overlapping source position; marks compare in whole marks; the question-writing judge defaults to the model under test.
+- **Sensitivity:** `npm run eval:sensitivity -- <result.json>...` shows which models pass each task at each observed pass rate, or at candidate minimums given with `--extraction`, `--question-writing` and `--marking`. It chooses no minimum.
+- **Runs per model:** one. How many runs to make and how to combine them is open ([#847](https://github.com/Mosaic-Labs-Dev/vanilla/issues/847)).
+- A manual-only workflow, [Model evaluation](../../.github/workflows/model-eval.yml), runs the evaluation for given model IDs with the repository's provider key and uploads the results as an artifact.
+
 ## Follow-up
 
-- [#831](https://github.com/Mosaic-Labs-Dev/vanilla/issues/831): build the fixture cases for the quality bar and set the minimums C116–C118.
+- [#831](https://github.com/Mosaic-Labs-Dev/vanilla/issues/831): the fixture cases and runner are built (above); run the candidate models and set the minimums C116–C118.
+- [#845](https://github.com/Mosaic-Labs-Dev/vanilla/issues/845), [#846](https://github.com/Mosaic-Labs-Dev/vanilla/issues/846), [#847](https://github.com/Mosaic-Labs-Dev/vanilla/issues/847): an external course, independent reference marks, and runs per model.
+- [#848](https://github.com/Mosaic-Labs-Dev/vanilla/issues/848): decision review of the scoring rules.
 - [#324](https://github.com/Mosaic-Labs-Dev/vanilla/issues/324) (already open): measure extraction and study token volumes with provider usage fields on a licensed public course (C65). [#348](https://github.com/Mosaic-Labs-Dev/vanilla/issues/348) covers whether the per-hour estimate waits for question generation.
 - [#832](https://github.com/Mosaic-Labs-Dev/vanilla/issues/832): count failed calls, reasoning tokens and cached input in run usage.
 - [#833](https://github.com/Mosaic-Labs-Dev/vanilla/issues/833): decision review of which models the dropdown shows before any has passed.

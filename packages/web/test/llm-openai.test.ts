@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { UnsupportedInputError } from "@vanilla/core";
+import { TruncatedReplyError, UnsupportedInputError } from "@vanilla/core";
 import { OpenAiLlm } from "../src/llm-openai.js";
 
 // Replace the transport so neither credentials nor a provider are needed.
@@ -39,6 +39,27 @@ it("reports the model and the tokens the provider counted", async () => {
     model: "reported-model",
     usage: { inputTokens: 20, outputTokens: 5 },
   });
+});
+
+it("reports reasoning tokens apart when the provider counts them (#831)", async () => {
+  fakeResponse({
+    usage: {
+      input_tokens: 20,
+      output_tokens: 15,
+      total_tokens: 35,
+      output_tokens_details: { reasoning_tokens: 10 },
+    },
+  });
+  const llm = new OpenAiLlm("test-key", "requested-model");
+  await expect(llm.complete({ messages: [] })).resolves.toMatchObject({
+    usage: { inputTokens: 20, outputTokens: 15, reasoningTokens: 10 },
+  });
+});
+
+it("throws TruncatedReplyError for a cut-off reply, so evaluation counts it", async () => {
+  fakeResponse({ status: "incomplete", incomplete_details: { reason: "max_output_tokens" } });
+  const llm = new OpenAiLlm("test-key", "requested-model");
+  await expect(llm.complete({ messages: [] })).rejects.toBeInstanceOf(TruncatedReplyError);
 });
 
 it("leaves usage out when the provider reports none", async () => {

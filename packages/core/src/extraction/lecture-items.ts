@@ -158,7 +158,7 @@ export function checkLectureItems(
  * differs from the page only there still matches.
  */
 export function quoteAppears(quote: string, pages: number[], lecture: UploadedDocument): boolean {
-  const needle = normalise(quote);
+  const needle = normaliseQuoteText(quote);
   // Preserve the requirement for text or a digit, even when symbols survive.
   if (!/[\p{L}\p{N}]/u.test(needle) && !needle.includes(LIGATURE)) return false;
   // A number at either end of the quote must be whole on the page: "x < 1"
@@ -167,7 +167,7 @@ export function quoteAppears(quote: string, pages: number[], lecture: UploadedDo
   const start = /^[\ue000]?[\ue001]?\p{N}/u.test(needle) ? `(?<![\\p{N}${MINUS}${POINT}])` : "";
   const end = /\p{N}$/u.test(needle) ? `(?![\\p{N}${POINT}])` : "";
   const pattern = new RegExp(start + escaped + end, "u");
-  return pages.some((p) => pattern.test(normalise(lecture.pages[p - 1] ?? "")));
+  return pages.some((p) => pattern.test(normaliseQuoteText(lecture.pages[p - 1] ?? "")));
 }
 
 // Stands in for a ligature (fi, fl, ff, ffi, ffl), however the PDF encoded it.
@@ -177,7 +177,12 @@ const MINUS = "\ue000";
 const POINT = "\ue001";
 const GAP = "\ue002";
 
-function normalise(text: string): string {
+/**
+ * The form quotes and pages are compared in: case, white space, most symbols
+ * and PDF artefacts removed. Used by the grounding check and by model
+ * evaluation to locate a quote (#831).
+ */
+export function normaliseQuoteText(text: string): string {
   return (
     text
       // Compose after joining split comparisons so <= with a combining slash
