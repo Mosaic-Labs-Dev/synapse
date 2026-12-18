@@ -4,6 +4,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import {
   DEFAULT_MODELS,
+  TruncatedReplyError,
   UnsupportedInputError,
   type LlmClient,
   type LlmRequest,
@@ -74,7 +75,7 @@ export class AnthropicLlm implements LlmClient {
     // A closed stream can contain parseable JSON even after a cutoff.
     // This client requests neither tools nor custom stop sequences.
     if (response.stop_reason !== "end_turn") {
-      throw new Error("The model stopped before finishing. Try again.");
+      throw new TruncatedReplyError("The model stopped before finishing. Try again.");
     }
     const text = response.content
       .map((block) => (block.type === "text" ? block.text : ""))

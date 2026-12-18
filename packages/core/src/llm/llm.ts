@@ -41,7 +41,13 @@ export interface LlmRequest {
 /** Tokens the provider reported for one reply. */
 export interface LlmUsage {
   inputTokens: number;
+  /** Includes any thinking or reasoning tokens: both providers bill them as output. */
   outputTokens: number;
+  /**
+   * The part of `outputTokens` spent on reasoning, when the provider reports it
+   * apart (OpenAI does; Anthropic includes thinking in output without a split).
+   */
+  reasoningTokens?: number;
 }
 
 export interface LlmResponse {
@@ -72,5 +78,17 @@ export class UnsupportedInputError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "UnsupportedInputError";
+  }
+}
+
+/**
+ * Thrown by a client when the model stopped before finishing its reply, such
+ * as at the token limit. The reply is unusable, and the call still counts as
+ * made: model evaluation counts it as a failed case (ADR-0158).
+ */
+export class TruncatedReplyError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TruncatedReplyError";
   }
 }

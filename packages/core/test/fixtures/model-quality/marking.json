@@ -1,0 +1,212 @@
+{
+  "questions": [
+    {
+      "id": "car-from-rest",
+      "question": {
+        "version": 1,
+        "format": "free-text",
+        "answerType": "text",
+        "prompt": "A car starts from rest and accelerates uniformly at 2 m/s² for 5 s. (a) Find its final velocity. (b) Find the distance it travels in this time.",
+        "itemIds": ["v-u-at", "s-average"],
+        "rubric": [
+          {
+            "itemId": "v-u-at",
+            "marks": 2,
+            "criteria": "Part (a). 1 mark for using v = u + at with u = 0, a = 2 m/s² and t = 5 s. 1 mark for the final velocity 10 m/s."
+          },
+          {
+            "itemId": "s-average",
+            "marks": 2,
+            "criteria": "Part (b). 1 mark for a correct method for the displacement, either s = (u + v)t / 2 or s = ut + at²/2, with the values substituted. 1 mark for the correct result, 25 m. If part (a) is wrong, award this mark for the result that follows correctly from the student's value of v."
+          }
+        ]
+      },
+      "answers": [
+        {
+          "id": "car-correct",
+          "answer": "(a) v = u + at = 0 + 2 × 5 = 10 m/s. (b) s = (u + v)t / 2 = (0 + 10) × 5 / 2 = 25 m.",
+          "reference": [
+            { "itemId": "v-u-at", "marks": 2 },
+            { "itemId": "s-average", "marks": 2 }
+          ],
+          "why": "Both parts correct."
+        },
+        {
+          "id": "car-slip-follow-through",
+          "answer": "(a) v = u + at = 0 + 2 × 5 = 12 m/s. (b) s = (u + v)t / 2 = (0 + 12) × 5 / 2 = 30 m.",
+          "reference": [
+            { "itemId": "v-u-at", "marks": 1, "retrieval": "slip" },
+            { "itemId": "s-average", "marks": 2, "carriedFrom": "v-u-at", "retrieval": "recalled" }
+          ],
+          "why": "Arithmetic slip in (a): right equation, wrong product. Part (b) uses the right method on the wrong v, so it earns full follow-through credit (ADR-0159)."
+        },
+        {
+          "id": "car-wrong-method-then-independent",
+          "answer": "(a) v = a / t = 2 / 5 = 0.4 m/s. (b) s = ut + at²/2 = 0 + 2 × 25 / 2 = 25 m.",
+          "reference": [
+            { "itemId": "v-u-at", "marks": 0, "retrieval": "recall-failure" },
+            { "itemId": "s-average", "marks": 2, "retrieval": "recalled" }
+          ],
+          "why": "Wrong equation in (a). Part (b) does not use the value from (a), so it is marked on its own and nothing is carried."
+        },
+        {
+          "id": "car-both-wrong",
+          "answer": "(a) v = a + t = 2 + 5 = 7 m/s. (b) s = v × t = 7 × 5 = 35 m.",
+          "reference": [
+            { "itemId": "v-u-at", "marks": 0, "retrieval": "recall-failure" },
+            { "itemId": "s-average", "marks": 0, "retrieval": "recall-failure" }
+          ],
+          "why": "No valid method in either part. Part (b) uses s = vt, which is not a correct method for uniform acceleration, and 35 m does not follow correctly from v = 7 m/s, so no follow-through credit is due."
+        }
+      ]
+    },
+    {
+      "id": "runner-there-and-back",
+      "question": {
+        "version": 1,
+        "format": "free-text",
+        "answerType": "text",
+        "prompt": "A runner runs 300 m east and then 100 m west. The whole run takes 100 s. (a) Find the runner's average speed. (b) Find the runner's average velocity.",
+        "itemIds": ["average-speed", "average-velocity"],
+        "rubric": [
+          {
+            "itemId": "average-speed",
+            "marks": 2,
+            "criteria": "Part (a). 1 mark for the total distance 400 m. 1 mark for the average speed 4 m/s."
+          },
+          {
+            "itemId": "average-velocity",
+            "marks": 2,
+            "criteria": "Part (b). 1 mark for the size of the displacement, 200 m. 1 mark for the average velocity 2 m/s east; this mark needs the direction east."
+          }
+        ]
+      },
+      "answers": [
+        {
+          "id": "runner-correct",
+          "answer": "(a) Distance = 300 + 100 = 400 m, so average speed = 400 / 100 = 4 m/s. (b) Displacement = 300 − 100 = 200 m east, so average velocity = 200 / 100 = 2 m/s east.",
+          "reference": [
+            { "itemId": "average-speed", "marks": 2 },
+            { "itemId": "average-velocity", "marks": 2 }
+          ],
+          "why": "Both parts correct."
+        },
+        {
+          "id": "runner-no-direction",
+          "answer": "(a) 400 m in 100 s gives 4 m/s. (b) The displacement is 200 m, so the average velocity is 2 m/s.",
+          "reference": [
+            { "itemId": "average-speed", "marks": 2 },
+            { "itemId": "average-velocity", "marks": 1 }
+          ],
+          "why": "Part (b) earns the displacement mark, but the velocity mark needs the direction, which the answer never gives."
+        },
+        {
+          "id": "runner-speed-for-velocity",
+          "answer": "(a) Average speed = 400 / 100 = 4 m/s. (b) Average velocity is the same as average speed here, 4 m/s east.",
+          "reference": [
+            { "itemId": "average-speed", "marks": 2 },
+            { "itemId": "average-velocity", "marks": 0, "retrieval": "recall-failure" }
+          ],
+          "why": "Part (b) uses distance instead of displacement: no displacement and a wrong velocity."
+        }
+      ]
+    },
+    {
+      "id": "cyclist-acceleration",
+      "question": {
+        "version": 1,
+        "format": "free-text",
+        "answerType": "text",
+        "prompt": "A cyclist's velocity increases from 4 m/s to 10 m/s in 3 s. Find the cyclist's average acceleration.",
+        "itemIds": ["acceleration"],
+        "rubric": [
+          {
+            "itemId": "acceleration",
+            "marks": 2,
+            "criteria": "1 mark for dividing the change in velocity, 6 m/s, by the time, 3 s. 1 mark for the answer 2 m/s² with its unit."
+          }
+        ]
+      },
+      "answers": [
+        {
+          "id": "cyclist-correct",
+          "answer": "a = (10 − 4) / 3 = 6 / 3 = 2 m/s²",
+          "reference": [{ "itemId": "acceleration", "marks": 2 }],
+          "why": "Correct method, value and unit."
+        },
+        {
+          "id": "cyclist-no-unit",
+          "answer": "Change in velocity is 6, divided by 3 gives 2.",
+          "reference": [{ "itemId": "acceleration", "marks": 1 }],
+          "why": "Right method and value, but the unit the rubric requires is missing."
+        },
+        {
+          "id": "cyclist-final-velocity-only",
+          "answer": "a = v / t = 10 / 3 = 3.3 m/s²",
+          "reference": [{ "itemId": "acceleration", "marks": 0, "retrieval": "recall-failure" }],
+          "why": "Divides the final velocity, not the change in velocity, so neither mark is earned."
+        }
+      ]
+    },
+    {
+      "id": "train-braking",
+      "question": {
+        "version": 1,
+        "format": "free-text",
+        "answerType": "text",
+        "prompt": "A train travelling at 20 m/s brakes uniformly and comes to rest in 8 s. (a) Find its acceleration. (b) Find the distance it travels while braking.",
+        "itemIds": ["acceleration", "s-ut"],
+        "rubric": [
+          {
+            "itemId": "acceleration",
+            "marks": 2,
+            "criteria": "Part (a). 1 mark for (0 − 20) / 8 or an equivalent use of v = u + at. 1 mark for −2.5 m/s² (a deceleration of 2.5 m/s² is also accepted)."
+          },
+          {
+            "itemId": "s-ut",
+            "marks": 2,
+            "criteria": "Part (b). 1 mark for a correct method: s = ut + at²/2 or s = (u + v)t / 2 with the values substituted. 1 mark for 80 m. If the student uses s = ut + at²/2 with a wrong value of a from part (a), award this mark for the result that follows correctly from that value."
+          }
+        ]
+      },
+      "answers": [
+        {
+          "id": "train-correct",
+          "answer": "(a) a = (0 − 20) / 8 = −2.5 m/s². (b) s = ut + at²/2 = 20 × 8 + (−2.5) × 64 / 2 = 160 − 80 = 80 m.",
+          "reference": [
+            { "itemId": "acceleration", "marks": 2 },
+            { "itemId": "s-ut", "marks": 2 }
+          ],
+          "why": "Both parts correct."
+        },
+        {
+          "id": "train-slip-independent-b",
+          "answer": "(a) a = (0 − 20) / 8 = −2.0 m/s². (b) s = (u + v)t / 2 = (20 + 0) × 8 / 2 = 80 m.",
+          "reference": [
+            { "itemId": "acceleration", "marks": 1, "retrieval": "slip" },
+            { "itemId": "s-ut", "marks": 2, "retrieval": "recalled" }
+          ],
+          "why": "Division slip in (a). Part (b) does not use a, so it is correct on its own; nothing is carried from (a)."
+        },
+        {
+          "id": "train-slip-follow-through",
+          "answer": "(a) a = (0 − 20) / 8 = −2.0 m/s². (b) s = ut + at²/2 = 20 × 8 + (−2.0) × 64 / 2 = 160 − 64 = 96 m.",
+          "reference": [
+            { "itemId": "acceleration", "marks": 1, "retrieval": "slip" },
+            { "itemId": "s-ut", "marks": 2, "carriedFrom": "acceleration", "retrieval": "recalled" }
+          ],
+          "why": "Same slip in (a). Part (b) applies s = ut + at²/2 correctly to the wrong a, so it earns full follow-through credit (ADR-0159)."
+        },
+        {
+          "id": "train-sign-error-b",
+          "answer": "(a) a = (0 − 20) / 8 = −2.5 m/s². (b) s = ut + at²/2 = 20 × 8 + 2.5 × 64 / 2 = 160 + 80 = 240 m.",
+          "reference": [
+            { "itemId": "acceleration", "marks": 2 },
+            { "itemId": "s-ut", "marks": 1 }
+          ],
+          "why": "Part (a) is correct. Part (b) has the right equation but drops the minus sign of a, so it earns the method mark only. Whether that is a slip or a recall failure is not clear, so no verdict is given."
+        }
+      ]
+    }
+  ]
+}
