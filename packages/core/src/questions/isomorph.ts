@@ -2,10 +2,10 @@
 // in a new setting, so a paper saved for timed conditions stays unseen.
 //
 // This module drafts an isomorph from the source part's own wording and runs
-// the checks that can run today. ADR-0044's wording-overlap check (C31, #400)
-// and difficulty check (C32, #401) have no method yet, so every draft is
-// withheld until both are supplied: nothing here marks an isomorph ready on
-// its own.
+// the checks against it. The tag check after generation (ADR-0027) and the
+// difficulty check (C32, #401) have no method yet, and the wording check
+// (C31, #400) has no validated bound, so every draft is withheld until all
+// three are supplied: nothing here marks an isomorph ready on its own.
 
 import { z } from "zod";
 import type { StoredPaper, StoredPaperPart } from "../db/map-store.js";
@@ -92,6 +92,11 @@ export async function generateIsomorph(
 export type IsomorphCheck = (draft: IsomorphDraft, source: IsomorphSource) => Promise<boolean>;
 
 export interface IsomorphChecks {
+  /**
+   * The draft needs the source part's primary items and nothing else: the
+   * check after generation (ADR-0027). Not built yet.
+   */
+  tags?: IsomorphCheck;
   /** No shared wording with the original (C31). Not built yet: see #400. */
   wording?: IsomorphCheck;
   /** Comparable demands to the original (C32). Not built yet: see #401. */
@@ -103,14 +108,17 @@ export type IsomorphVerdict =
   | { status: "withheld"; reasons: IsomorphWithheldReason[] };
 
 export type IsomorphWithheldReason =
+  | "tag check unavailable"
+  | "tags differ from the original"
   | "wording check unavailable"
   | "wording overlaps the original"
   | "difficulty check unavailable"
   | "difficulty differs from the original";
 
 /**
- * Runs ADR-0044's wording and difficulty checks. A missing check withholds
- * the draft, like a failed one: unresolved cases are withheld.
+ * Runs the tag check (ADR-0027) and ADR-0044's wording and difficulty checks.
+ * A missing check withholds the draft, like a failed one: unresolved cases
+ * are withheld.
  */
 export async function checkIsomorph(
   draft: IsomorphDraft,
@@ -118,6 +126,8 @@ export async function checkIsomorph(
   checks: IsomorphChecks,
 ): Promise<IsomorphVerdict> {
   const reasons: IsomorphWithheldReason[] = [];
+  if (!checks.tags) reasons.push("tag check unavailable");
+  else if (!(await checks.tags(draft, source))) reasons.push("tags differ from the original");
   if (!checks.wording) reasons.push("wording check unavailable");
   else if (!(await checks.wording(draft, source))) reasons.push("wording overlaps the original");
   if (!checks.difficulty) reasons.push("difficulty check unavailable");

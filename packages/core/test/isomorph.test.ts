@@ -72,28 +72,38 @@ describe("checkIsomorph (ADR-0044)", () => {
   const pass = async () => true;
   const fail = async () => false;
 
-  it("withholds every draft while the wording and difficulty checks are unavailable", async () => {
+  it("withholds every draft while the tag, wording and difficulty checks are unavailable", async () => {
     await expect(checkIsomorph(draft, source, {})).resolves.toEqual({
       status: "withheld",
-      reasons: ["wording check unavailable", "difficulty check unavailable"],
+      reasons: [
+        "tag check unavailable",
+        "wording check unavailable",
+        "difficulty check unavailable",
+      ],
     });
   });
 
-  it("withholds on a failed check and is ready only when both pass", async () => {
+  it("withholds on a failed check and is ready only when all three pass", async () => {
     await expect(
-      checkIsomorph(draft, source, { wording: fail, difficulty: pass }),
+      checkIsomorph(draft, source, { tags: pass, wording: fail, difficulty: pass }),
     ).resolves.toEqual({
       status: "withheld",
       reasons: ["wording overlaps the original"],
     });
     await expect(
-      checkIsomorph(draft, source, { wording: pass, difficulty: fail }),
+      checkIsomorph(draft, source, { tags: pass, wording: pass, difficulty: fail }),
     ).resolves.toEqual({
       status: "withheld",
       reasons: ["difficulty differs from the original"],
     });
     await expect(
-      checkIsomorph(draft, source, { wording: pass, difficulty: pass }),
+      checkIsomorph(draft, source, { tags: fail, wording: pass, difficulty: pass }),
+    ).resolves.toEqual({
+      status: "withheld",
+      reasons: ["tags differ from the original"],
+    });
+    await expect(
+      checkIsomorph(draft, source, { tags: pass, wording: pass, difficulty: pass }),
     ).resolves.toEqual({
       status: "ready",
       draft,
