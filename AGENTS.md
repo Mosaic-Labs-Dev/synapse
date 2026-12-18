@@ -27,6 +27,7 @@ Use **Vanilla** for the product, `@vanilla/*` for private workspace packages and
 - `packages/mcp/`: MCP server and MCP Apps widget (a thin adapter).
 - `packages/ui/`: shared presentation, such as the status summary both apps show.
 - `packages/web/`: web app for development and playtesting, and the extraction CLI.
+- `packages/desktop/`: the standalone desktop app, a thin Electron adapter ([ADR-0075](docs/decisions/0075-desktop-shell.md)).
 - `packages/sim/`: the simulator that tests selection rules on simulated students ([ADR-0055](docs/decisions/0055-simulate-before-shipping-selection-rules.md)).
 - `docs/decisions/`: one ADR per decision; `docs/parameters.md`: every value; `docs/agents/`: guides for agents.
 - `scripts/`: repo setup and agent tooling.
@@ -131,5 +132,5 @@ Issues, PRs, commits and docs are public. Write them as a normal open-source pro
 
 - `npm run check`: lint, typecheck, test and build (what CI runs). Run it before marking a PR ready.
 - `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run format`.
-- `npm run dev:web`, `npm run dev:mcp`, `npm run sim -- ...`.
+- `npm run dev:web`, `npm run dev:mcp`, `npm run dev:desktop`, `npm run sim -- ...`.
 - Line endings are LF. In WSL, keep clones under `~/code/`, not `/mnt/c/`.
