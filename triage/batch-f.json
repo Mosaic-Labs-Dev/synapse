@@ -1,0 +1,278 @@
+[
+  {
+    "number": 599,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 603,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 606,
+    "action": "keep",
+    "reason": "A research-needed issue that tracks an unverified or TBD value in docs/parameters.md.",
+    "comment": ""
+  },
+  {
+    "number": 608,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 611,
+    "action": "keep",
+    "reason": "A research-needed issue that tracks an unverified or TBD value in docs/parameters.md.",
+    "comment": ""
+  },
+  {
+    "number": 616,
+    "action": "keep",
+    "reason": "A research-needed issue that tracks an unverified or TBD value in docs/parameters.md.",
+    "comment": ""
+  },
+  {
+    "number": 617,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 618,
+    "action": "keep",
+    "reason": "A research-needed issue that tracks an unverified or TBD value in docs/parameters.md.",
+    "comment": ""
+  },
+  {
+    "number": 619,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 630,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 635,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 637,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 638,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 639,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 640,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 641,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 644,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 645,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 647,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 649,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 651,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 652,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 653,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 654,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 655,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 656,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 657,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 658,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 659,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 661,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 662,
+    "action": "keep",
+    "reason": "A research-needed issue that tracks an unverified or TBD value in docs/parameters.md.",
+    "comment": ""
+  },
+  {
+    "number": 663,
+    "action": "keep",
+    "reason": "The guided study work it concerns is on PR #636, which is still open and not merged into dev.",
+    "comment": ""
+  },
+  {
+    "number": 670,
+    "action": "close-done",
+    "reason": "The build-only mode rules are recorded in AGENTS.md (#669) and this issue was only a note for people.",
+    "comment": "The build-only mode rules are now in AGENTS.md under \"Current mode: build only\" (added in #669), so this note is no longer needed as an open issue."
+  },
+  {
+    "number": 696,
+    "action": "keep",
+    "reason": "A research-needed issue that tracks an unverified or TBD value in docs/parameters.md.",
+    "comment": ""
+  },
+  {
+    "number": 708,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 714,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 715,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 720,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 722,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 724,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 730,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 739,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 743,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 754,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 758,
+    "action": "keep",
+    "reason": "A decision-review issue that no ADR on dev records yet.",
+    "comment": ""
+  },
+  {
+    "number": 762,
+    "action": "keep",
+    "reason": "Still open: it conflicts with ADR-0054, which keeps the study plan internal, and needs a maintainer decision.",
+    "comment": ""
+  }
+]
