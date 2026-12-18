@@ -5,6 +5,8 @@ import {
   courseReview,
   type CourseReview,
   type CourseReviewAnswers,
+  stretchParts,
+  type StretchPartRecord,
 } from "./course-review.js";
 import { StudentData, type Store } from "./store.js";
 
@@ -44,6 +46,11 @@ export class JsonFileStore implements Store {
           shares !== null &&
           Object.values(shares).every((v) => typeof v === "number" && Number.isFinite(v) && v >= 0),
       );
+  }
+
+  async stretchParts(studentId: string): Promise<StretchPartRecord[]> {
+    const raw = await this.raw(studentId);
+    return raw === undefined ? [] : stretchParts(raw);
   }
 
   /** What is left to review in a saved course (#539), or null when there is none. */

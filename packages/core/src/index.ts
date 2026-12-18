@@ -168,6 +168,8 @@ export { openPractice, PHOTO_RESPONSE, practiceSnapshot } from "./practice.js";
 export { PracticeConflict } from "./db/practice-store.js";
 export {
   openChatStudy,
+  STRETCH_NOTE,
+  type StretchCandidate,
   type ChatBrief,
   type ChatMark,
   type ChatOutcome,

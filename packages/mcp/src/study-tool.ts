@@ -55,6 +55,7 @@ export function registerStudyTool(
       tunables,
       () => store.load(id),
       async () => (await store.paperShares?.(id)) ?? [],
+      async () => (await store.stretchParts?.(id)) ?? [],
     );
     return { ok: true as const, study };
   }

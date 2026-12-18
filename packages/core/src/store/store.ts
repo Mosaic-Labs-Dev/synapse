@@ -4,6 +4,7 @@ import { z } from "zod";
 import { emptyLearnerRecord, LearnerRecord } from "../learner/types.js";
 import { CourseMap, emptyMap } from "../map/types.js";
 import { QuestionQueue } from "../queue/types.js";
+import type { StretchPartRecord } from "./course-review.js";
 
 /** Everything stored for one student. */
 export const StudentData = z.object({
@@ -33,6 +34,11 @@ export interface Store {
    * store keeps extraction evidence. Used for exam weights (ADR-0059).
    */
   paperShares?(studentId: string): Promise<Record<string, number>[]>;
+  /**
+   * Off-syllabus past-paper parts that may be offered as stretch questions
+   * (ADR-0157), if the store keeps extraction evidence.
+   */
+  stretchParts?(studentId: string): Promise<StretchPartRecord[]>;
   /** The IDs of every saved record, sorted, if the store can list them. */
   list?(): Promise<string[]>;
 }
