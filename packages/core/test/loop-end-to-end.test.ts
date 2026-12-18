@@ -55,6 +55,8 @@ it("runs extract, select, ask, mark, store and update, and the update changes th
     const snapshot = practiceSnapshot(data);
     const practice = await openPractice(db, llm, tunables, async () => data, snapshot);
 
+    // Past the opening placement check (ADR-0147), so the selector picks.
+    await practice.endPlacement();
     // Select and ask.
     const question = await practice.next();
     if ("done" in question) throw new Error("Expected a question");

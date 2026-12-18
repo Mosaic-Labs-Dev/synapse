@@ -97,7 +97,12 @@ export function coursePage(
               : {}),
             ...(${practice ? "true" : "false"}
               ? {
-                  practice: () => post("practice", { consent: true }),
+                  practice: (carryOn) =>
+                    post(
+                      "practice",
+                      carryOn ? { consent: true, carryOn: true } : { consent: true },
+                    ),
+                  endPlacement: () => post("end-placement", { consent: true }),
                   mark: (token, answer, responseTimeMs) =>
                     post("mark", { consent: true, token, answer, responseTimeMs }),
                   // The photo goes to the student's own model for marking only (#705).
