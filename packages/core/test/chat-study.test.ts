@@ -395,7 +395,15 @@ it("reads a contested answer as contested evidence and a missing difficulty as n
   await study.next();
   await study.next(mark(1));
   expect(history()[0]!.evidence).toBeUndefined();
-  const answer = db.prepare("SELECT id FROM answers").get() as { id: string };
+  // Contest the answer behind the first history row. Other answers may share its millisecond.
+  const answer = db
+    .prepare(
+      `SELECT p.answer_id AS id FROM practice_questions p
+       JOIN answers a ON a.learner_id = p.learner_id AND a.id = p.answer_id
+       WHERE p.answer_id IS NOT NULL
+       ORDER BY COALESCE(p.answered_at, a.created_at), p.position LIMIT 1`,
+    )
+    .get() as { id: string };
   new ContestedMarks(db).contest(new TutorLog(db).localLearner(), answer.id);
   expect(history()[0]!.evidence).toEqual({ contested: true });
   db.exec("UPDATE questions SET difficulty = NULL");

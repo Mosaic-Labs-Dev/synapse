@@ -74,7 +74,7 @@ describe("feedback screen", () => {
     expect(feedbackScreenHtml(view)).toContain("Part 2");
   });
 
-  it("removes float noise, and rounds only when a rule is set (C110)", () => {
+  it("removes float noise, and rounds only when a rule is set (C111)", () => {
     expect(earnedMarks(0.1, 3)).toBe("0.3");
     expect(earnedMarks(1 / 3, 2)).toBe("0.666666666667");
     expect(earnedMarks(1 / 3, 2, 1)).toBe("0.7");

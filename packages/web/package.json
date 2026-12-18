@@ -5,6 +5,13 @@
   "private": true,
   "description": "Minimal Vanilla web app for development and playtesting, wrapping @vanilla/core.",
   "type": "module",
+  "exports": {
+    "./local-app": {
+      "development": "./src/local-app.ts",
+      "types": "./dist/local-app.d.ts",
+      "default": "./dist/local-app.js"
+    }
+  },
   "scripts": {
     "build": "tsc -b",
     "dev": "tsx watch --conditions=development --env-file-if-exists=../../.env src/main.ts",

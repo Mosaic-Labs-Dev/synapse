@@ -493,6 +493,15 @@ C74:
   value: null
 
 C110:
+  name: Desktop update check time limit in milliseconds
+  description: How long the standalone app waits for GitHub Releases when it checks for a newer version on launch (ADR-0075). TBD (#814). While unset the check has no time limit of its own; it runs in the background and never delays opening.
+  group: C
+  type: number
+  integer: true
+  min: 1
+  value: null
+
+C111:
   name: Decimal places shown for earned marks
   description: Display rounding of score times the part's marks on the feedback screen. Null shows the exact product. No source sets it; TBD (#819).
   group: C

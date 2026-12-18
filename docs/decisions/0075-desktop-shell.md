@@ -1,11 +1,11 @@
 # ADR-0075: Prototype the standalone desktop app with Electron
 
-- **Status:** Proposed (pending human review in [#207](https://github.com/Mosaic-Labs-Dev/vanilla/issues/207))
+- **Status:** Accepted ([#207](https://github.com/Mosaic-Labs-Dev/vanilla/issues/207))
 - **Date:** 2026-12-16
-- **Deciders:** Pending review
+- **Deciders:** maintainer, 18 Dec 2026
 - **Supersedes:** None
 - **Superseded by:** None
-- **Parameters:** None
+- **Parameters:** [C110](../parameters.md#c110)
 
 ## Context
 

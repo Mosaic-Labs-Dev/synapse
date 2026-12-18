@@ -30,7 +30,7 @@ export interface FeedbackScreenView {
   outcome: FeedbackOutcome;
   /** Display names of the items, by item id. A part without one is shown as "Part N". */
   labels?: Record<string, string>;
-  /** Decimal places for earned marks (C110). Null or absent shows the exact value. */
+  /** Decimal places for earned marks (C111). Null or absent shows the exact value. */
   markDecimals?: number | null;
   /** Text of the one primary action. */
   continueLabel?: string;
