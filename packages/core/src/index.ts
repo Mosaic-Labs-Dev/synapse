@@ -36,6 +36,8 @@ export type {
 } from "./llm/llm.js";
 export { LLM_IMAGE_MEDIA_TYPES, UnsupportedInputError } from "./llm/llm.js";
 export { FakeLlm } from "./llm/fake-llm.js";
+export { FootprintLog, requestFootprint } from "./llm/footprint.js";
+export type { FootprintEntry, StepFootprint } from "./llm/footprint.js";
 export {
   generateShortAnswer,
   SHORT_ANSWER_PROMPTS,
