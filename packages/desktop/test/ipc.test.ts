@@ -4,7 +4,9 @@ import {
   CHANNELS,
   handleRequest,
   IpcRefused,
+  hostHandlers,
   keyHandlers,
+  settingsHandlers,
   registerIpc,
   type IpcMainLike,
 } from "../src/ipc.js";
@@ -18,6 +20,30 @@ function fakeKeys(saveResult: Awaited<ReturnType<KeyStore["save"]>> = { ok: true
     status: vi.fn(async () => ({ saved: true, secureStorage: true as const })),
     save: vi.fn(async () => saveResult),
     remove: vi.fn(async () => {}),
+  };
+}
+
+function fakeSettings(
+  saved: { provider: "anthropic" | "openai"; models: Record<string, string> } = {
+    provider: "anthropic",
+    models: {},
+  },
+) {
+  const state = structuredClone(saved);
+  return {
+    settings: {
+      get: vi.fn(async () => structuredClone(state)),
+      setProvider: vi.fn(async (provider: "anthropic" | "openai") => {
+        state.provider = provider;
+      }),
+      setModel: vi.fn(async (provider: "anthropic" | "openai", model: string) => {
+        state.models[provider] = model;
+      }),
+    },
+    fetch: vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ data: [{ id: "claude-opus-5-5" }, { id: "claude-new" }] }),
+    })),
   };
 }
 
@@ -94,11 +120,11 @@ describe("handleRequest", () => {
 });
 
 describe("registerIpc", () => {
-  it("registers exactly the key channels and checks the sender frame", async () => {
+  it("registers exactly the host channels and checks the sender frame", async () => {
     const registered = new Map<string, Parameters<IpcMainLike["handle"]>[1]>();
     registerIpc(
       { handle: (channel, listener) => registered.set(channel, listener) },
-      keyHandlers(fakeKeys(), vi.fn()),
+      hostHandlers({ ...fakeKeys(), read: vi.fn(async () => null) }, vi.fn(), fakeSettings()),
     );
     expect([...registered.keys()].sort()).toEqual(Object.values(CHANNELS).sort());
     const status = registered.get(CHANNELS.keyStatus)!;
@@ -113,5 +139,82 @@ describe("preload script", () => {
     const invoked = [...source.matchAll(/invoke\("([^"]+)"/g)].map((match) => match[1]);
     expect(invoked.sort()).toEqual(Object.values(CHANNELS).sort());
     expect(source).not.toMatch(/\bsend\(|\bon\(|\bsendSync\(/);
+  });
+});
+
+describe("settings channels", () => {
+  const withKeys = (read: string | null = KEY) => ({
+    ...fakeKeys(),
+    read: vi.fn(async () => read),
+  });
+
+  it("offers only the default while no model has been evaluated, and never returns the key", async () => {
+    const fake = fakeSettings();
+    const handlers = settingsHandlers({ keys: withKeys(), ...fake });
+    const reply = await handleRequest(handlers, CHANNELS.settingsGet, PAGE, []);
+    expect(reply).toMatchObject({
+      provider: "anthropic",
+      options: [{ id: "claude-opus-5-5", isDefault: true }],
+      selected: "claude-opus-5-5",
+      keySaved: true,
+    });
+    expect(JSON.stringify(reply)).not.toContain(KEY);
+    // The key reached only the list call, in a header.
+    const [url, init] = fake.fetch.mock.calls[0] as unknown as [string, { headers: object }];
+    expect(url.startsWith("https://api.anthropic.com/v1/models")).toBe(true);
+    expect(JSON.stringify(init)).toContain(KEY);
+  });
+
+  it("makes no list call without a saved key", async () => {
+    const fake = fakeSettings();
+    const keys = {
+      ...withKeys(null),
+      status: vi.fn(async () => ({ saved: false, secureStorage: true as const })),
+    };
+    const reply = await handleRequest(
+      settingsHandlers({ keys, ...fake }),
+      CHANNELS.settingsGet,
+      PAGE,
+      [],
+    );
+    expect(fake.fetch).not.toHaveBeenCalled();
+    expect(reply).toMatchObject({ keySaved: false, listUnavailable: true });
+  });
+
+  it("saves only a model the dropdown offers, and only a known provider", async () => {
+    const fake = fakeSettings();
+    const handlers = settingsHandlers({ keys: withKeys(), ...fake });
+    expect(await handleRequest(handlers, CHANNELS.settingsModel, PAGE, ["claude-new"])).toEqual({
+      ok: false,
+    });
+    expect(await handleRequest(handlers, CHANNELS.settingsModel, PAGE, [42])).toEqual({
+      ok: false,
+    });
+    expect(fake.settings.setModel).not.toHaveBeenCalled();
+    await handleRequest(handlers, CHANNELS.settingsModel, PAGE, ["claude-opus-5-5"]);
+    expect(fake.settings.setModel).toHaveBeenCalledWith("anthropic", "claude-opus-5-5");
+    expect(await handleRequest(handlers, CHANNELS.settingsProvider, PAGE, ["other"])).toEqual({
+      ok: false,
+    });
+    await handleRequest(handlers, CHANNELS.settingsProvider, PAGE, ["openai"]);
+    expect(fake.settings.setProvider).toHaveBeenCalledWith("openai");
+  });
+
+  it("falls back to the default and says so when the saved model is no longer offered", async () => {
+    const fake = fakeSettings({ provider: "anthropic", models: { anthropic: "claude-retired" } });
+    const reply = await handleRequest(
+      settingsHandlers({ keys: withKeys(), ...fake }),
+      CHANNELS.settingsGet,
+      PAGE,
+      [],
+    );
+    expect(reply).toMatchObject({ selected: "claude-opus-5-5", fellBack: true });
+  });
+
+  it("refuses settings requests from other pages", async () => {
+    const handlers = settingsHandlers({ keys: withKeys(), ...fakeSettings() });
+    await expect(
+      handleRequest(handlers, CHANNELS.settingsGet, "https://evil.example/", []),
+    ).rejects.toBeInstanceOf(IpcRefused);
   });
 });

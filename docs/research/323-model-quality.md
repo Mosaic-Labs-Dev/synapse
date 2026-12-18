@@ -95,7 +95,7 @@ Why minimums rather than a ranking: the dropdown only needs to separate "good en
 | OpenAI | `gpt-6.2-sol` | Untested. Current code default |
 | OpenAI | `gpt-6.3-astra`, `gpt-6.1-terra`, `gpt-6-luna` and the rest | Untested |
 
-Until the evaluation runs, the app cannot claim any model is good enough. The proposal in ADR-0158 is that, while the evaluated list is empty, the dropdown shows the provider's current-generation models from the pricing pages above with a note that quality is unverified. That fallback is itself a judgement call (team judgement, **unverified**, [#833](https://github.com/Mosaic-Labs-Dev/vanilla/issues/833)).
+Until the evaluation runs, the app cannot claim any model is good enough. While the evaluated list is empty, the dropdown shows only the default model with a note that more appear once tested (maintainer decision, [#833](https://github.com/Mosaic-Labs-Dev/vanilla/issues/833)). This replaces an earlier proposal to list current-generation models as not yet checked.
 
 ## The default model
 
