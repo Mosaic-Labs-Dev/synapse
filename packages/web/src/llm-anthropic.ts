@@ -9,6 +9,7 @@ import {
   type LlmRequest,
   type LlmResponse,
 } from "@vanilla/core";
+import type { LlmTransport } from "./llm-transport.js";
 
 /** Used when VANILLA_MODEL is not set. */
 export const DEFAULT_ANTHROPIC_MODEL = DEFAULT_MODELS.anthropic;
@@ -25,8 +26,9 @@ export class AnthropicLlm implements LlmClient {
   constructor(
     apiKey: string,
     private readonly model: string = DEFAULT_ANTHROPIC_MODEL,
+    options: LlmTransport = {},
   ) {
-    this.client = new Anthropic({ apiKey });
+    this.client = new Anthropic({ apiKey, ...(options.fetch ? { fetch: options.fetch } : {}) });
   }
 
   async complete(request: LlmRequest): Promise<LlmResponse> {

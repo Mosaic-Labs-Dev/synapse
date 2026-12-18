@@ -10,6 +10,16 @@
       "development": "./src/local-app.ts",
       "types": "./dist/local-app.d.ts",
       "default": "./dist/local-app.js"
+    },
+    "./settings-page": {
+      "development": "./src/settings-page.ts",
+      "types": "./dist/settings-page.d.ts",
+      "default": "./dist/settings-page.js"
+    },
+    "./llm": {
+      "development": "./src/llm-provider.ts",
+      "types": "./dist/llm-provider.d.ts",
+      "default": "./dist/llm-provider.js"
     }
   },
   "scripts": {

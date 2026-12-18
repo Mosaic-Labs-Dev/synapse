@@ -580,3 +580,12 @@ C111:
   integer: true
   min: 0
   value: null
+
+C119:
+  name: Questions the desktop app writes ahead
+  description: How many unanswered questions the standalone app keeps written ahead with the student's own model, so the student isn't waiting on a model call between questions (#127). TBD (#464). While unset, each question is written when the student asks for it.
+  group: C
+  type: number
+  integer: true
+  min: 0
+  value: null

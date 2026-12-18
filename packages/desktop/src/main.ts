@@ -1,9 +1,10 @@
 // Electron main process for the standalone desktop app (ADR-0075, ADR-0064).
 //
-// A thin platform adapter: it owns the window, keeps the API key (#186) and
-// checks for updates on open. The shared core and screens run in a utility
-// process (core-host.ts); the window is sandboxed and reaches the host only
-// through the channels in ipc.ts.
+// A thin platform adapter: it owns the window, keeps the API key (#186), makes
+// the study loop's model calls with it (#127, model-loop.ts) and checks for
+// updates on open. The shared core and screens run in a utility process
+// (core-host.ts), which asks this process for each model call; the window is
+// sandboxed and reaches the host only through the channels in ipc.ts.
 
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +14,7 @@ import {
   BrowserWindow,
   dialog,
   ipcMain,
+  Menu,
   net,
   protocol,
   safeStorage,
@@ -21,11 +23,23 @@ import {
   utilityProcess,
 } from "electron";
 import { loadTunables } from "@vanilla/core";
-import { CoreBridge, type RequestMessage } from "./bridge.js";
-import { hostHandlers, registerIpc } from "./ipc.js";
+import { WITH_MODEL_FLAG } from "./core-service.js";
+import { CoreSupervisor } from "./core-process.js";
+import { afterChange, hostHandlers, registerIpc } from "./ipc.js";
 import { KeyStore } from "./key-store.js";
+import { menuTemplate } from "./menu.js";
+import { MainLlm, questionsAhead } from "./model-loop.js";
 import { ModelSettings, modelSettingsFile } from "./model-settings.js";
-import { APP_HOME, APP_SCHEME, externalUrl, isAppUrl } from "./navigation.js";
+import {
+  APP_FIRST_OPEN,
+  APP_HOME,
+  APP_SCHEME,
+  APP_SETTINGS,
+  externalUrl,
+  isAppUrl,
+  startUrl,
+} from "./navigation.js";
+import { answerPage } from "./pages.js";
 import { secretFile } from "./secret-file.js";
 import { checkForNewerRelease, updateCheckTimeout, updateOnLaunch } from "./update-check.js";
 
@@ -52,31 +66,50 @@ async function start(): Promise<void> {
     callback(false),
   );
 
-  const core = utilityProcess.fork(here("./core-host.js"), [], {
-    serviceName: "Vanilla core",
-    stdio: "inherit",
-  });
-  const bridge = new CoreBridge({
-    postMessage: (message: RequestMessage) => core.postMessage(message),
-  });
-  core.on("message", (data) => bridge.handleMessage(data));
-  core.on("exit", (code) => bridge.stop(`exit code ${code}`));
-  protocol.handle(APP_SCHEME, (request) => bridge.fetch(request));
-
   const keys = new KeyStore(
     safeStorage,
     secretFile(join(app.getPath("userData"), "api-key.bin")),
     process.platform,
   );
+  const settings = new ModelSettings(
+    modelSettingsFile(join(app.getPath("userData"), "model-settings.json")),
+  );
+  // Every request with the key goes to the chosen provider's host only.
+  const network: typeof fetch = (input, init) =>
+    net.fetch(input instanceof URL ? input.href : input, init);
+  const llm = new MainLlm({ keys, settings, fetch: network });
+  const tunables = await loadTunables();
+  // How far ahead questions are written is C119, TBD (#464): until it is set,
+  // each question is written when the student asks for it.
+  if (questionsAhead(tunables) !== null)
+    console.warn("C119 is set, but writing questions ahead is not built yet (#464).");
+
+  const keySaved = async () => (await keys.status()).saved;
+  const core = new CoreSupervisor(
+    (withModel) =>
+      utilityProcess.fork(here("./core-host.js"), withModel ? [WITH_MODEL_FLAG] : [], {
+        serviceName: "Vanilla core",
+        stdio: "inherit",
+      }),
+    llm,
+    await keySaved(),
+  );
+  const settingsDeps = { keys, settings, fetch: network };
+  protocol.handle(APP_SCHEME, (request) =>
+    answerPage(request, settingsDeps, (forwarded) => core.fetch(forwarded)),
+  );
+
   registerIpc(
     ipcMain,
-    hostHandlers(keys, (message) => console.warn(message), {
-      settings: new ModelSettings(
-        modelSettingsFile(join(app.getPath("userData"), "model-settings.json")),
-      ),
-      // The key goes only to the chosen provider's list endpoint.
-      fetch: (url, init) => net.fetch(url, init),
-    }),
+    afterChange(
+      hostHandlers(keys, (message) => console.warn(message), settingsDeps),
+      async () => {
+        // A new key or model choice: rebuild the client, and switch the study
+        // screens on or off when a key was saved or removed.
+        llm.invalidate();
+        core.setWithModel(await keySaved());
+      },
+    ),
   );
 
   app.on("web-contents-created", (_event, contents) => {
@@ -101,15 +134,27 @@ async function start(): Promise<void> {
       webSecurity: true,
     },
   });
-  void window.loadURL(APP_HOME);
+  const show = (url: string) => {
+    if (!window.isDestroyed()) void window.loadURL(url);
+  };
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate(
+      menuTemplate(process.platform, {
+        study: () => show(APP_HOME),
+        settings: () => show(APP_SETTINGS),
+        firstOpen: () => show(APP_FIRST_OPEN),
+      }) as Parameters<typeof Menu.buildFromTemplate>[0],
+    ),
+  );
+  // Without a key the app opens on settings, so the student can add one.
+  show(startUrl(await keySaved()));
 
   app.on("window-all-closed", () => {
-    core.kill();
+    core.stop();
     app.quit();
   });
 
   // Update on open: runs in the background once the window is up.
-  const tunables = await loadTunables();
   const ask = async (message: string, accept: string): Promise<boolean> => {
     const options = {
       type: "info" as const,

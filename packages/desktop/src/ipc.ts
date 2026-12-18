@@ -82,7 +82,12 @@ export interface SettingsDeps {
   fetch: ModelFetch;
 }
 
-async function settingsView({ keys, settings, fetch }: SettingsDeps): Promise<SettingsReply> {
+/** The settings screen's view, as the settings-get channel and the settings page show it. */
+export async function settingsView({
+  keys,
+  settings,
+  fetch,
+}: SettingsDeps): Promise<SettingsReply> {
   const [status, saved] = await Promise.all([keys.status(), settings.get()]);
   const key = status.saved ? await keys.read() : null;
   const live = key ? await listProviderModels(saved.provider, key, fetch) : null;
@@ -129,6 +134,37 @@ export function hostHandlers(
   settings: Pick<SettingsDeps, "settings" | "fetch">,
 ): Record<Channel, Handler> {
   return { ...keyHandlers(keys, log), ...settingsHandlers({ keys, ...settings }) };
+}
+
+/** Channels whose success changes the key or the model choice. */
+export const CHANGING_CHANNELS: readonly Channel[] = [
+  CHANNELS.keySave,
+  CHANNELS.keyRemove,
+  CHANNELS.settingsProvider,
+  CHANNELS.settingsModel,
+];
+
+/**
+ * Calls `listener` after any channel that changes the key or the model choice
+ * has run, so the host can rebuild its model client.
+ */
+export function afterChange(
+  handlers: Record<Channel, Handler>,
+  listener: (channel: Channel) => void | Promise<void>,
+): Record<Channel, Handler> {
+  const wrapped = { ...handlers };
+  for (const channel of CHANGING_CHANNELS) {
+    const handler = handlers[channel];
+    wrapped[channel] = {
+      arity: handler.arity,
+      async run(args) {
+        const reply = await handler.run(args);
+        await listener(channel);
+        return reply;
+      },
+    };
+  }
+  return wrapped;
 }
 
 export class IpcRefused extends Error {

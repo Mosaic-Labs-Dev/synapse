@@ -9,6 +9,7 @@ import {
   type LlmRequest,
   type LlmResponse,
 } from "@vanilla/core";
+import type { LlmTransport } from "./llm-transport.js";
 
 /**
  * Used when VANILLA_MODEL is not set. OpenAI's mid-tier model, at $2 and $10 per million
@@ -29,8 +30,9 @@ export class OpenAiLlm implements LlmClient {
   constructor(
     apiKey: string,
     private readonly model: string = DEFAULT_OPENAI_MODEL,
+    options: LlmTransport = {},
   ) {
-    this.client = new OpenAI({ apiKey });
+    this.client = new OpenAI({ apiKey, ...(options.fetch ? { fetch: options.fetch } : {}) });
   }
 
   async complete(request: LlmRequest): Promise<LlmResponse> {
