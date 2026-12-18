@@ -36,8 +36,9 @@ if (expectedSha !== undefined && (!labelled("red-teamed") || pr.head.sha !== exp
   say("review no longer applies", 1);
 
 if (pr.mergeable == null) say("GitHub is still computing mergeability", 3);
+// A conflict is only reported. It is not labelled needs-changes: that label means a
+// reviewer asked for changes, and it would block the merge after the conflict is fixed.
 if (pr.mergeable === false) {
-  gh("-X", "POST", `repos/${repo}/issues/${num}/labels`, "-f", "labels[]=needs-changes");
   gh(
     "-X",
     "POST",
