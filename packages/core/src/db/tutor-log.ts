@@ -7,6 +7,7 @@ import { recordChatMark, type ChatMarkOutcome } from "./chat-marking.js";
 import type { CodeAnswer } from "../marking/code.js";
 import type { DatabaseSync } from "node:sqlite";
 import type { QuestionFormat, QuestionSpec } from "../queue/types.js";
+import { historyOrder } from "./history-order.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
 export interface LoggedAnswer {
@@ -126,7 +127,7 @@ export class TutorLog {
     const row = this.db
       .prepare(
         `SELECT id, prompt, format FROM questions WHERE learner_id = ?
-         ${this.chatQuestionFilter(options.includeMarked)} ORDER BY id DESC LIMIT 1`,
+         ${this.chatQuestionFilter(options.includeMarked)} ORDER BY ${historyOrder(this.db, "questions", "DESC")} LIMIT 1`,
       )
       .get(learnerId) as { id: string; prompt: string; format: QuestionFormat } | undefined;
     return row ?? null;
@@ -143,15 +144,18 @@ export class TutorLog {
     response: string,
     format?: QuestionFormat,
   ): boolean {
-    // Keep the choice of question and the reply in one snapshot, including
-    // when called inside a keyed chat turn.
-    this.db.exec("SAVEPOINT chat_answer");
+    // Reserve the writer before reading. A stale WAL snapshot cannot be
+    // promoted even with a busy timeout. A caller owns its outer transaction.
+    const nested = this.db.isTransaction;
+    this.db.exec(nested ? "SAVEPOINT chat_answer" : "BEGIN IMMEDIATE");
     try {
       const saved = this.saveChatAnswer(learnerId, questionPrompt, response, format);
-      this.db.exec("RELEASE chat_answer");
+      this.db.exec(nested ? "RELEASE chat_answer" : "COMMIT");
       return saved;
     } catch (error) {
-      this.db.exec("ROLLBACK TO chat_answer; RELEASE chat_answer");
+      if (this.db.isTransaction) {
+        this.db.exec(nested ? "ROLLBACK TO chat_answer; RELEASE chat_answer" : "ROLLBACK");
+      }
       throw error;
     }
   }
@@ -176,14 +180,14 @@ export class TutorLog {
       .prepare(
         `SELECT id FROM questions
          WHERE learner_id = ? AND prompt = ? AND format = COALESCE(?, format)
-         ${chatOnly} ORDER BY id DESC LIMIT 1`,
+         ${chatOnly} ORDER BY ${historyOrder(this.db, "questions", "DESC")} LIMIT 1`,
       )
       .get(learnerId, questionPrompt, format ?? null) as { id: string } | undefined;
     const questionId = known?.id ?? this.addQuestion(learnerId, questionPrompt, format);
     const previous = this.db
       .prepare(
         `SELECT question_id, response FROM answers WHERE learner_id = ?
-         ${chatOnly ? "AND session_id IS NULL" : ""} ORDER BY id DESC LIMIT 1`,
+         ${chatOnly ? "AND session_id IS NULL" : ""} ORDER BY ${historyOrder(this.db, "answers", "DESC")} LIMIT 1`,
       )
       .get(learnerId) as { question_id: string; response: string } | undefined;
     if (previous && previous.question_id === questionId && previous.response === response)
@@ -219,16 +223,19 @@ export class TutorLog {
   answers(learnerId: string): LoggedAnswer[] {
     return this.db
       .prepare(
-        `SELECT q.prompt AS question, a.response AS answer, a.created_at AS at
-         FROM answers a JOIN questions q ON q.id = a.question_id
-         WHERE a.learner_id = ? ORDER BY a.id`,
+        `SELECT q.prompt AS question, answers.response AS answer, answers.created_at AS at
+         FROM answers JOIN questions q ON q.id = answers.question_id
+         WHERE answers.learner_id = ? ORDER BY ${historyOrder(this.db, "answers", "ASC")}`,
       )
       .all(learnerId) as unknown as LoggedAnswer[];
   }
 
   notes(learnerId: string): LoggedNote[] {
     return this.db
-      .prepare("SELECT body AS note, created_at AS at FROM notes WHERE learner_id = ? ORDER BY id")
+      .prepare(
+        `SELECT body AS note, created_at AS at FROM notes WHERE learner_id = ?
+         ORDER BY ${historyOrder(this.db, "notes", "ASC")}`,
+      )
       .all(learnerId) as unknown as LoggedNote[];
   }
 

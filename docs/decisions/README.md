@@ -64,6 +64,7 @@ Read these in order to see how the design got to where it is.
 | [0016](0016-extraction-on-students-own-model.md) | Extraction runs on the student's own model, never at our cost | Accepted |
 | [0017](0017-inferred-links-default-stated-links-boosted.md) | Prerequisite links are inferred by default; links the lecturer states get a boost | Accepted |
 | [0018](0018-merge-cautiously.md) | Merge items cautiously | Accepted |
+| [0113](0113-merge-evidence.md) | Keep identity decisions separate from error costs | Proposed |
 | [0019](0019-similar-to-edges.md) | "Similar to" edges, and merging later when items behave as one | Rejected for v1 |
 | [0020](0020-no-student-map-editing.md) | Students do not edit the map | Accepted |
 | [0021](0021-item-weight-sources-year-aware.md) | Item weights come from ranked sources and are year-aware | Accepted |
@@ -99,6 +100,8 @@ Read these in order to see how the design got to where it is.
 | [0152](0152-keep-off-syllabus-paper-parts.md) | Keep exam parts that match no topic and flag them as likely off syllabus | Proposed (pending human review) |
 | [0153](0153-keep-lecture-section-gaps.md) | Keep lecture sections with no items and flag them for review | Proposed (pending human review) |
 | [0154](0154-course-copy-in-database.md) | Copy each built course into the database under its name | Proposed (pending human review) |
+| [0136](0136-simulated-item-skips.md) | Separate a simulated pass from a wrong answer | Proposed (pending human review) |
+| [0137](0137-selector-controls.md) | Flag changes in matched simulator outcomes for review | Proposed (pending human review) |
 | [0109](0109-skipped-lesson-richness.md) | Use Quick when the learner skips the lesson choice | Proposed (pending human review) |
 | [0135](0135-attempt-consistency.md) | Keep study marks consistent with the answered rubric | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
@@ -156,11 +159,14 @@ Read these in order to see how the design got to where it is.
 | [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Accepted |
 | [0074](0074-marking-result.md) | Validate marking results against the rubric in [ADR-0039](0039-per-item-marking.md) | Proposed (pending human review) |
 | [0115](0115-expression-equivalence.md) | Require domain evidence before accepting equivalent expressions | Proposed |
+| [0129](0129-equivalence-confidence.md) | Separate expression verdicts from confidence in a mark | Proposed |
 | [0130](0130-dark-theme.md) | Follow the system preference for dark paper | Proposed |
 | [0084](0084-choice-marking.md) | Mark a choice only when the key identifies the item score | Proposed (pending human review) |
+| [0117](0117-generated-tests.md) | Separate generated test evidence from awarded credit | Proposed (pending human review) |
 | [0075](0075-desktop-shell.md) | Prototype the standalone desktop app with Electron under [ADR-0064](0064-share-everything-thin-platform-adapters.md) | Proposed (pending human review) |
 | [0076](0076-attempt-ownership.md) | Check learner ownership when storing attempts | Proposed (pending human review) |
 | [0077](0077-fsrs-review-grades.md) | Test binary FSRS grades for marked reviews | Proposed (pending human review) |
+| [0116](0116-contested-marks.md) | Test blind review of contested rubric parts | Proposed (pending human review) |
 | [0078](0078-shared-status-summary.md) | Start the shared UI package with a text summary | Proposed (pending human review) |
 | [0079](0079-evaluate-question-difficulty.md) | Test a learner-specific correction to generated question difficulty | Proposed (pending human review) |
 | [0081](0081-stated-link-evidence.md) | Cite the target passage for stated prerequisites | Proposed (pending human review) |
@@ -168,12 +174,15 @@ Read these in order to see how the design got to where it is.
 | [0101](0101-simulator-intervals.md) | Compare selector rules with paired intervals over complete paper rotations | Proposed (pending human review) |
 | [0103](0103-text-lesson.md) | Draft a text lesson and its worded check together | Proposed (pending human review) |
 | [0118](0118-lesson-prose.md) | Check decoded prose in generated text lessons | Proposed (pending human review) |
+| [0121](0121-assistance.md) | Separate requests for help from demonstrated recall | Proposed (pending human review) |
 | [0122](0122-section-gap-coverage.md) | Refuse courses with section gaps and name the gaps, without storing coverage state yet | Superseded by [0153](0153-keep-lecture-section-gaps.md) |
 | [0124](0124-content-cache-key.md) | Key the content cache by items, format, origin and a generator digest | Proposed (pending human review) |
 | [0125](0125-mcp-llm-seam.md) | Split LLM steps into prompt and parse so the MCP app never awaits the model | Proposed (pending human review) |
 | [0126](0126-self-hosted-access-keys.md) | One private access key per student on a self-hosted server | Proposed (pending human review) |
 | [0128](0128-score-after-lesson.md) | Score the first answer after a lesson at the taught ability | Proposed (pending human review) |
 | [0131](0131-question-review.md) | Review generated questions before display and record rejected drafts | Proposed (pending human review) |
+| [0141](0141-scan-evidence.md) | Preserve the origin of scanned page evidence | Proposed ([#661](https://github.com/Mosaic-Labs-Dev/vanilla/issues/661)) |
+| [0089](0089-chat-event-order.md) | Order chat history by stored position | Proposed (pending human review) |
 
 ## Statuses
 
