@@ -104,6 +104,7 @@ Read these in order to see how the design got to where it is.
 | [0136](0136-simulated-item-skips.md) | Separate a simulated pass from a wrong answer | Proposed (pending human review) |
 | [0137](0137-selector-controls.md) | Flag changes in matched simulator outcomes for review | Proposed (pending human review) |
 | [0109](0109-skipped-lesson-richness.md) | Use Quick when the learner skips the lesson choice | Proposed (pending human review) |
+| [0135](0135-attempt-consistency.md) | Keep study marks consistent with the answered rubric | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |

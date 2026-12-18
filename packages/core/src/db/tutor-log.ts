@@ -101,20 +101,41 @@ export class TutorLog {
     return id;
   }
 
-  /** The question most recently shown, if any. */
-  lastQuestion(learnerId: string): { id: string; prompt: string; format: QuestionFormat } | null {
+  // A log can stay open across migration 0002. Filter before ordering so
+  // a study question cannot displace a chat turn, even when UUID times tie.
+  // `includeMarked` also keeps chat questions that code has since marked, so a
+  // retry of a marked chat answer still finds its question (ADR-0135).
+  private chatQuestionFilter(includeMarked = false): string {
+    const hasStudy = this.db
+      .prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'rubric_parts'")
+      .get();
+    if (!hasStudy) return "";
+    if (includeMarked) return "AND source = 'chat'";
+    return `AND source = 'chat'
+      AND NOT EXISTS (SELECT 1 FROM rubric_parts r
+        WHERE r.learner_id = questions.learner_id AND r.question_id = questions.id)
+      AND NOT EXISTS (SELECT 1 FROM answers a
+        WHERE a.learner_id = questions.learner_id AND a.question_id = questions.id
+        AND a.session_id IS NOT NULL)`;
+  }
+
+  /** The chat question most recently shown, if any. */
+  lastQuestion(
+    learnerId: string,
+    options: { includeMarked?: boolean } = {},
+  ): { id: string; prompt: string; format: QuestionFormat } | null {
     const row = this.db
       .prepare(
         `SELECT id, prompt, format FROM questions WHERE learner_id = ?
-         ORDER BY ${historyOrder(this.db, "questions", "DESC")} LIMIT 1`,
+         ${this.chatQuestionFilter(options.includeMarked)} ORDER BY ${historyOrder(this.db, "questions", "DESC")} LIMIT 1`,
       )
       .get(learnerId) as { id: string; prompt: string; format: QuestionFormat } | undefined;
     return row ?? null;
   }
 
   /**
-   * Reuses the latest question with this prompt and, if supplied, format.
-   * Plain replies have no format and can refer to any displayed question.
+   * Reuses the latest matching chat question, excluding study records.
+   * Plain replies have no format and can refer to any displayed chat question.
    * Saves consecutive identical answers to one question once.
    */
   addAnswer(
@@ -128,7 +149,7 @@ export class TutorLog {
     const nested = this.db.isTransaction;
     this.db.exec(nested ? "SAVEPOINT chat_answer" : "BEGIN IMMEDIATE");
     try {
-      const saved = this.saveAnswer(learnerId, questionPrompt, response, format);
+      const saved = this.saveChatAnswer(learnerId, questionPrompt, response, format);
       this.db.exec(nested ? "RELEASE chat_answer" : "COMMIT");
       return saved;
     } catch (error) {
@@ -139,7 +160,7 @@ export class TutorLog {
     }
   }
 
-  private saveAnswer(
+  private saveChatAnswer(
     learnerId: string,
     questionPrompt: string,
     response: string,
@@ -154,18 +175,19 @@ export class TutorLog {
         questionPrompt = latest.prompt;
       }
     }
+    const chatOnly = this.chatQuestionFilter();
     const known = this.db
       .prepare(
         `SELECT id FROM questions
          WHERE learner_id = ? AND prompt = ? AND format = COALESCE(?, format)
-         ORDER BY ${historyOrder(this.db, "questions", "DESC")} LIMIT 1`,
+         ${chatOnly} ORDER BY ${historyOrder(this.db, "questions", "DESC")} LIMIT 1`,
       )
       .get(learnerId, questionPrompt, format ?? null) as { id: string } | undefined;
     const questionId = known?.id ?? this.addQuestion(learnerId, questionPrompt, format);
     const previous = this.db
       .prepare(
         `SELECT question_id, response FROM answers WHERE learner_id = ?
-         ORDER BY ${historyOrder(this.db, "answers", "DESC")} LIMIT 1`,
+         ${chatOnly ? "AND session_id IS NULL" : ""} ORDER BY ${historyOrder(this.db, "answers", "DESC")} LIMIT 1`,
       )
       .get(learnerId) as { question_id: string; response: string } | undefined;
     if (previous && previous.question_id === questionId && previous.response === response)

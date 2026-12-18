@@ -39,7 +39,7 @@ export function recordChatMark(
   db.exec(nested ? "SAVEPOINT chat_mark" : "BEGIN IMMEDIATE");
   const finish = () => db.exec(nested ? "RELEASE chat_mark" : "COMMIT");
   try {
-    const shown = log.lastQuestion(learnerId);
+    let shown = log.lastQuestion(learnerId, { includeMarked: true });
     if (shown?.prompt !== prompt) {
       finish();
       return {
@@ -62,6 +62,15 @@ export function recordChatMark(
     }
 
     if (parts.length === 0) {
+      // The rubric is frozen after a first answer (ADR-0135). An earlier ungraded
+      // chat answer leaves this question without one, so mark on a new question
+      // with the same prompt instead.
+      const answered = db
+        .prepare("SELECT 1 FROM answers WHERE learner_id = ? AND question_id = ?")
+        .get(learnerId, shown.id);
+      if (answered) {
+        shown = { ...shown, id: log.addQuestion(learnerId, shown.prompt, shown.format) };
+      }
       // A plain question with numbered choices was logged as free text (ADR-0080).
       const options = spec.format === "multiple-choice" ? JSON.stringify(spec.options) : null;
       db.prepare(
