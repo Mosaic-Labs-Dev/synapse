@@ -226,6 +226,15 @@ C88:
   min: 1
   value: 20
 
+C90:
+  name: Chance a practice pick is an off-syllabus stretch part
+  description: Chance, from 0 to 1, that a practice pick offers a past-paper part that matches no topic (ADR-0152) instead of an on-syllabus item. Null or 0 means never offered. No source sets it; TBD (#789).
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
 C107:
   name: Past-paper style examples per generated question
   description: How many past-paper parts the generator gets as style examples (#158, ADR-0044). Only parts of papers the student allowed for direct practice, with reuse permitted and links resolved, are eligible. No source sets the count; TBD.
