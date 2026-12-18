@@ -851,6 +851,34 @@ describe("study_next", () => {
     expect(kept.structuredContent).toMatchObject({ done: false, topic: "Area of a rectangle" });
   });
 
+  it("marks a multiple-choice answer in code from the question object sent after it", async () => {
+    const study = await studySetup();
+    await study({ endPlacement: true });
+    const next = await study({
+      previous: {
+        question: "Area of a 2 by 3 rectangle? (a) 5 (b) 6 (c) 10",
+        answer: "(a) 5",
+        score: 1,
+        markingConfidence: 0.9,
+        feedback: "Right.",
+        spec: {
+          version: 1,
+          format: "multiple-choice",
+          answerType: "single-choice",
+          prompt: "Area of a 2 by 3 rectangle?",
+          itemIds: ["area"],
+          rubric: [{ itemId: "area", criteria: "Multiply the sides", marks: 1 }],
+          options: ["5", "6", "10"],
+          correctOption: 1,
+          misconceptions: ["Adds the sides instead of multiplying", null, null],
+        },
+        selectedOption: 0,
+      },
+    });
+    expect(next.content[0].text).toContain("Marked in code: 0%.");
+    expect(next.content[0].text).toContain("Adds the sides instead of multiplying");
+  });
+
   it("explains a mark sent with no question waiting", async () => {
     const study = await studySetup();
     const result = await study({ skipped: true });

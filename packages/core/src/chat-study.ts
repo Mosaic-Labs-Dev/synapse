@@ -11,6 +11,9 @@ import { Fsrs } from "./model/fsrs.js";
 import { chanceCorrect } from "./model/irt.js";
 import { nextPlacementItem, recordPlacementAnswer, startPlacement } from "./model/placement.js";
 import type { Item } from "./map/types.js";
+import { markInCode } from "./marking/code.js";
+import type { MarkingResult } from "./marking/result.js";
+import { QuestionSpec } from "./queue/types.js";
 import { containsMarkingField } from "./queue/visible.js";
 import { examTerms } from "./selector/exams.js";
 import { learnerBeliefs, pickPracticeItem } from "./selector/practice-pick.js";
@@ -42,6 +45,14 @@ export interface ChatMark {
   /** The chat model's confidence in its mark, 0 to 1. */
   markingConfidence: number;
   feedback: string;
+  /**
+   * For a multiple-choice or numerical question: its question object, sent
+   * only after the learner answered (ADR-0080). Code marks it (#744) and the
+   * result replaces the score above.
+   */
+  spec?: QuestionSpec;
+  /** For multiple choice: the zero-based index of the option picked. */
+  selectedOption?: number;
 }
 
 /** What happened to the last brief, if anything. */
@@ -66,6 +77,11 @@ export type ChatBrief =
       pages: number[];
       /** Set when the session stop rule suggests stopping (ADR-0054). */
       stopSuggestion?: StopSuggestion;
+      /**
+       * Set when code marked the last answer (#744): its score replaces the
+       * chat model's, and the feedback should agree with it.
+       */
+      codeMark?: { score: number; feedback: string; misconception?: string };
     };
 
 /** An answer the learner gave before, outside the app, with its mark. */
@@ -165,6 +181,34 @@ export async function openChatStudy(
   type Course = NonNullable<Awaited<ReturnType<typeof course>>>;
 
   /**
+   * Mark a multiple-choice or numerical answer in code (#744), bound to the
+   * brief's item. Undefined when there is no question object, it tests more
+   * than one item, or code cannot mark it: the chat model's mark stands.
+   */
+  function markedInCode(mark: ChatMark, itemId: string): MarkingResult | undefined {
+    if (!mark.spec) return undefined;
+    const parsed = QuestionSpec.safeParse(mark.spec);
+    if (!parsed.success) throw new PracticeConflict("The question object is not valid");
+    const spec = parsed.data;
+    if (spec.itemIds.length !== 1 || spec.rubric.length !== 1) return undefined;
+    const bound = {
+      ...spec,
+      itemIds: [itemId],
+      rubric: [{ ...spec.rubric[0]!, itemId }],
+    } as QuestionSpec;
+    let outcome;
+    try {
+      outcome = markInCode(bound, {
+        response: mark.answer,
+        ...(mark.selectedOption === undefined ? {} : { selectedOption: mark.selectedOption }),
+      });
+    } catch (error) {
+      throw new PracticeConflict(error instanceof Error ? error.message : "Invalid answer");
+    }
+    return outcome.status === "marked" ? outcome.result : undefined;
+  }
+
+  /**
    * The selector's exam inputs. One exam keeps the single exam date; with
    * several, each is scored with its importance (ADR-0056) and the nearest
    * upcoming one is the date the stop rule reads.
@@ -238,6 +282,7 @@ export async function openChatStudy(
       let pending = c.store.pending();
       let skippedItem: string | undefined;
       let marked = false;
+      let codeMark: MarkingResult["parts"][number] | undefined;
       if (outcome && "endPlacement" in outcome) {
         if (pending?.placement) {
           c.stop.skipped(pending.token);
@@ -263,7 +308,8 @@ export async function openChatStudy(
         const publishedAt = c.store.publishedAt(pending.token)!;
         const elapsed = Math.max(0, now.getTime() - publishedAt.getTime());
         const itemId = pending.spec.itemIds[0]!;
-        c.store.save(pending.token, mark.answer, elapsed, {
+        const inCode = markedInCode(mark, itemId);
+        const result = inCode ?? {
           parts: [
             {
               itemId,
@@ -272,10 +318,18 @@ export async function openChatStudy(
               feedback: mark.feedback.trim() || "Marked in chat.",
             },
           ],
-        });
+        };
+        c.store.save(pending.token, mark.answer, elapsed, result);
         // Keep the wording the learner saw beside the brief it came from.
-        c.log.addAnswer(c.learner, mark.question, mark.answer, "free-text");
-        c.stop.answered(pending.token, mark.score, now);
+        c.log.addAnswer(
+          c.learner,
+          mark.question,
+          mark.answer,
+          mark.spec?.format === "multiple-choice" ? "multiple-choice" : "free-text",
+        );
+        const part = result.parts[0]!;
+        if (inCode) codeMark = part;
+        c.stop.answered(pending.token, part.score, now);
         marked = true;
         pending = undefined;
       }
@@ -355,6 +409,15 @@ export async function openChatStudy(
         fileName: item.source.fileName,
         pages: item.source.pages,
         ...(stopSuggestion ? { stopSuggestion } : {}),
+        ...(codeMark
+          ? {
+              codeMark: {
+                score: codeMark.score,
+                feedback: codeMark.feedback,
+                ...(codeMark.misconception ? { misconception: codeMark.misconception } : {}),
+              },
+            }
+          : {}),
       };
     },
 
