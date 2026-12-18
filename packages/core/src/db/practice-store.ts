@@ -8,7 +8,15 @@ import { AttemptStore } from "./attempt-store.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
 type ShortAnswer = Extract<QuestionSpec, { answerType: "text" }>;
-type Pending = { token: string; spec: ShortAnswer; difficulty: number; placement?: true };
+/** The past-paper part a stretch turn asks (ADR-0157). */
+export type StretchSource = { fileName: string; partId: string; tier: "A" | "B" };
+type Pending = {
+  token: string;
+  spec: ShortAnswer;
+  difficulty: number;
+  placement?: true;
+  stretch?: StretchSource;
+};
 export type TurnKind = "import" | "placement";
 type Result = { answer: string; score: number; feedback: string; itemId: string };
 
@@ -34,6 +42,10 @@ function digest(spec: ShortAnswer, difficulty: number): string {
     .update(JSON.stringify([spec, difficulty]))
     .digest("hex");
 }
+
+// A stretch turn is answered and marked like any other, but it names no topic,
+// so every replay and count below leaves it out (ADR-0157).
+const notStretch = `NOT EXISTS (SELECT 1 FROM stretch_turns st WHERE st.practice_question_id = p.id)`;
 
 // Only the explicitly bound mark counts. A chat answer can share a question.
 const completed = `FROM practice_questions p
@@ -71,7 +83,7 @@ export class PracticeStore {
          ${completed}
          JOIN questions q ON q.learner_id = p.learner_id AND q.id = p.question_id
          JOIN answers a ON a.learner_id = p.learner_id AND a.id = p.answer_id
-         WHERE p.learner_id = ? AND p.course_digest = ?
+         WHERE p.learner_id = ? AND p.course_digest = ? AND ${notStretch}
          ORDER BY COALESCE(p.answered_at, a.created_at), p.position`,
       )
       .all(this.learnerId, this.course);
@@ -120,6 +132,11 @@ export class PracticeStore {
     if (rows.length !== 1 || row.id !== row.rubric_part_id || row.source !== "generated") {
       throw new PracticeConflict("Practice rubric changed");
     }
+    const stretch = this.db
+      .prepare(
+        "SELECT file_name, part_key, source_tier FROM stretch_turns WHERE practice_question_id = ?",
+      )
+      .get(row.token as string);
     const difficulty = row.difficulty as number;
     const spec = checkedSpec(
       {
@@ -141,6 +158,15 @@ export class PracticeStore {
         spec,
         difficulty,
         ...(row.kind === "placement" ? { placement: true as const } : {}),
+        ...(stretch
+          ? {
+              stretch: {
+                fileName: stretch.file_name as string,
+                partId: stretch.part_key as string,
+                tier: stretch.source_tier as "A" | "B",
+              },
+            }
+          : {}),
       },
       sessionId: row.session_id as string,
       questionId: row.question_id as string,
@@ -153,14 +179,17 @@ export class PracticeStore {
     difficulty: number,
     expectedCount: number,
     kind?: "placement",
+    stretch?: StretchSource,
   ): Pending {
     return this.write(() => {
       const progress = this.db
         .prepare(
-          `SELECT COUNT(answer_id) AS count, COALESCE(MAX(position) + 1, 0) AS position
-           FROM practice_questions WHERE learner_id = ? AND course_digest = ?`,
+          `SELECT COUNT(answer_id) AS count,
+             (SELECT COALESCE(MAX(position) + 1, 0) FROM practice_questions
+              WHERE learner_id = ? AND course_digest = ?) AS position
+           FROM practice_questions p WHERE learner_id = ? AND course_digest = ? AND ${notStretch}`,
         )
-        .get(this.learnerId, this.course)!;
+        .get(this.learnerId, this.course, this.learnerId, this.course)!;
       if (progress.count !== expectedCount) throw new PracticeConflict("Practice history changed");
       const existing = this.pending();
       if (existing) return existing;
@@ -191,6 +220,24 @@ export class PracticeStore {
           now,
           now,
         );
+      if (stretch)
+        this.db
+          .prepare(
+            `INSERT INTO stretch_turns
+               (id, learner_id, practice_question_id, file_name, part_key, source_tier,
+                created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .run(
+            uuidv7(),
+            this.learnerId,
+            token,
+            stretch.fileName,
+            stretch.partId,
+            stretch.tier,
+            now,
+            now,
+          );
       // SQLite text round trips can change malformed Unicode. Roll back before
       // leaving an unreadable pending turn in the learner's course.
       const stored = this.pending();

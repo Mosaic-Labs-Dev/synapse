@@ -19,6 +19,13 @@ import { examTerms } from "./selector/exams.js";
 import { learnerBeliefs, pickPracticeItem } from "./selector/practice-pick.js";
 import type { Candidate } from "./selector/score.js";
 import { endPlacement, placementNext } from "./practice-placement.js";
+import {
+  loadStretchParts,
+  offerStretch,
+  stretchSource,
+  stretchSpec,
+  type StretchLoader,
+} from "./stretch-practice.js";
 import { practiceSnapshot } from "./practice.js";
 import type { StudentData } from "./store/store.js";
 import type { Tunables } from "./tunables/tunables.js";
@@ -81,6 +88,12 @@ export type ChatBrief =
       sourceQuote: string;
       fileName: string;
       pages: number[];
+      /**
+       * Set when the brief is a stretch question from a past paper (ADR-0157):
+       * `question` is its wording, to show as written with no lesson.
+       */
+      stretch?: { fileName: string; tier: "A" | "B" } | undefined;
+      question?: string;
       /** Set when the session stop rule suggests stopping (ADR-0054). */
       stopSuggestion?: StopSuggestion;
       /**
@@ -133,6 +146,8 @@ export async function openChatStudy(
   load: () => Promise<StudentData | null>,
   /** Tagged past papers' item shares, for exam weights (ADR-0059). */
   papers: () => Promise<Record<string, number>[]> = async () => [],
+  /** Off-syllabus past-paper parts for stretch practice (ADR-0157). */
+  stretchParts: StretchLoader = async () => [],
 ) {
   async function course() {
     const data = await load();
@@ -347,6 +362,26 @@ export async function openChatStudy(
         }
       }
       let stopSuggestion: StopSuggestion | undefined;
+      if (!pending && !skippedItem) {
+        // Occasionally a stretch part stands in for an on-syllabus item (ADR-0157).
+        const history = c.store.history();
+        const part = offerStretch({
+          parts: await loadStretchParts(stretchParts, c.tunables),
+          items: c.items,
+          edges: c.data.map.edges,
+          history,
+          tunables: c.tunables,
+          now,
+        });
+        if (part)
+          pending = c.store.publish(
+            stretchSpec(part),
+            0,
+            history.length,
+            undefined,
+            stretchSource(part),
+          );
+      }
       if (!pending) {
         const history = c.store.history();
         let candidates: readonly Candidate[] = [];
@@ -383,6 +418,28 @@ export async function openChatStudy(
         // After each marked answer, the session stop rule may suggest stopping.
         if (marked) stopSuggestion = c.stop.check(candidates, now, examDate);
       }
+      if (pending.stretch) {
+        return {
+          done: false,
+          lesson: false,
+          placement: false,
+          topic: "Stretch question",
+          stretch: { fileName: pending.stretch.fileName, tier: pending.stretch.tier },
+          question: pending.spec.prompt,
+          sourceQuote: "",
+          fileName: pending.stretch.fileName,
+          pages: [] as number[],
+          ...(codeMark
+            ? {
+                codeMark: {
+                  score: codeMark.score,
+                  feedback: codeMark.feedback,
+                  ...(codeMark.misconception ? { misconception: codeMark.misconception } : {}),
+                },
+              }
+            : {}),
+        };
+      }
       const item = c.items.find((i) => i.id === pending!.spec.itemIds[0])!;
       const placement = Boolean(pending.placement);
       // Taught once a turn with a lesson has been answered (ADR-0147).
@@ -391,6 +448,7 @@ export async function openChatStudy(
         done: false,
         lesson: !placement && !taught,
         placement,
+        stretch: undefined,
         topic: item.label,
         ...(item.subtopic ? { subtopic: item.subtopic } : {}),
         sourceQuote: item.sourceQuote,

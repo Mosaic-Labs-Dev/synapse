@@ -1,7 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
 import {
   LLM_IMAGE_MEDIA_TYPES,
+  MapStore,
   openPractice,
+  TutorLog,
   PracticeConflict,
   type LlmClient,
   type LlmImage,
@@ -34,6 +36,10 @@ export function mountPractice(
 ) {
   let busy = false;
   const shares = async () => (await store.paperShares?.("dev")) ?? [];
+  const stretch = async () => {
+    const db = database();
+    return new MapStore(db, new TutorLog(db).localLearner(), "dev").stretchParts();
+  };
   async function load() {
     const data = await store.load("dev");
     return data?.learner.studentId === "dev" ? data : null;
@@ -57,7 +63,15 @@ export function mountPractice(
     const snapshot = c.req.header("X-Vanilla-Course");
     if (!snapshot) return invalid();
     try {
-      const practice = await openPractice(database(), llm, tunables, load, snapshot, shares);
+      const practice = await openPractice(
+        database(),
+        llm,
+        tunables,
+        load,
+        snapshot,
+        shares,
+        stretch,
+      );
       return c.json({ saved: await practice.feedbackTime(token, feedbackTimeMs) });
     } catch (error) {
       if (error instanceof PracticeConflict) return c.text("Course or answer changed.", 409);
@@ -95,12 +109,28 @@ export function mountPractice(
       busy = true;
       try {
         if (action === "end-placement") {
-          const practice = await openPractice(database(), llm, tunables, load, snapshot, shares);
+          const practice = await openPractice(
+            database(),
+            llm,
+            tunables,
+            load,
+            snapshot,
+            shares,
+            stretch,
+          );
           await practice.endPlacement();
           return c.json({ ended: true });
         }
         if (action === "practice") {
-          const practice = await openPractice(database(), llm, tunables, load, snapshot, shares);
+          const practice = await openPractice(
+            database(),
+            llm,
+            tunables,
+            load,
+            snapshot,
+            shares,
+            stretch,
+          );
           const q = await practice.next(new Date(), carryOn === true);
           if ("done" in q) return c.json(q);
           // A first turn shows its passage on the shared lesson screen, above the question.
@@ -131,14 +161,22 @@ export function mountPractice(
           responseTimeMs < 0
         )
           return invalid();
-        const practice = await openPractice(database(), llm, tunables, load, snapshot, shares);
+        const practice = await openPractice(
+          database(),
+          llm,
+          tunables,
+          load,
+          snapshot,
+          shares,
+          stretch,
+        );
         const result = await practice.submit(token, answer, responseTimeMs, image);
         if ("unsupported" in result)
           return c.json({ unsupported: "Your model can't read photos. Type your answer instead." });
         return c.json({
           ...result,
           parts: courseParts(result.feedback),
-          quoteParts: courseParts(result.quote),
+          quoteParts: courseParts(result.quote ?? ""),
         });
       } catch (error) {
         if (error instanceof PracticeConflict) return c.text("Course or answer changed.", 409);

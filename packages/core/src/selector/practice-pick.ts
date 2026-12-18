@@ -7,6 +7,7 @@ import { chanceCorrect, startingAbility, updateAbility, type IrtQuestion } from 
 import { gradeReview, type DeferralReason, type ReviewEvidence } from "../model/review-grade.js";
 import { sharedAbilities } from "../model/topic-layer.js";
 import type { Tunables } from "../tunables/tunables.js";
+import { gateStretchParts, type TieredStretchPart } from "./stretch-gate.js";
 import {
   DEFAULT_OPTIONS,
   MARKED_PRACTICE_FORMATS,
@@ -296,7 +297,7 @@ export function pickPracticeItem(input: PracticePickInput): Candidate | undefine
 }
 
 /** A past-paper part that matches no topic (ADR-0152). It has no item, so no share (C36). */
-export interface StretchPart {
+export interface StretchPart extends TieredStretchPart {
   fileName: string;
   partId: string;
 }
@@ -319,4 +320,31 @@ export function pickStretchPart<P extends StretchPart>(input: {
   const random = input.random ?? Math.random;
   if (random() >= chance) return undefined;
   return input.parts[Math.min(input.parts.length - 1, Math.floor(random() * input.parts.length))];
+}
+
+/**
+ * A stretch part for this pick, or undefined. The source tier gate comes
+ * first (ADR-0157): only parts whose tier is open for this learner can be
+ * drawn, then C109 decides whether this pick offers one.
+ */
+export function pickGatedStretchPart<P extends StretchPart>(input: {
+  parts: readonly P[];
+  courseItemIds: readonly ItemId[];
+  beliefs: ReadonlyMap<ItemId, ItemBelief>;
+  now: Date;
+  tunables: Tunables;
+  random?: () => number;
+}): P | undefined {
+  const open = gateStretchParts(
+    input.parts,
+    input.courseItemIds,
+    input.beliefs,
+    input.now,
+    input.tunables,
+  );
+  return pickStretchPart({
+    parts: open,
+    tunables: input.tunables,
+    ...(input.random ? { random: input.random } : {}),
+  });
 }

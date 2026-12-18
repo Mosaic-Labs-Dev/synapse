@@ -23,6 +23,17 @@ export type StoredPaperPart = {
   fullText: string | null;
 };
 
+/** An off-syllabus past-paper part that may be offered as a stretch question. */
+export type StoredStretchPart = {
+  fileName: string;
+  partId: string;
+  /** The part's own wording. */
+  text: string;
+  tier: "A" | "B";
+  /** The topics the part builds on: its secondary items. */
+  prerequisiteItemIds: string[];
+};
+
 export type StoredPaper = {
   fileName: string;
   year: number | null;
@@ -230,6 +241,53 @@ export class MapStore {
             .filter((p) => p.fileName === fileName)
             .map(({ fileName: _, ...part }) => part),
         };
+      });
+    });
+  }
+
+  /**
+   * Past-paper parts that match no topic and may be asked as stretch practice
+   * (ADR-0152, ADR-0157): the paper's choice is "allow direct practice", the
+   * part's own wording was kept, and it has no primary item. Each carries its
+   * source tier and the topics it builds on (its secondary items).
+   */
+  stretchParts(): StoredStretchPart[] {
+    return this.transaction(() => {
+      const course = this.course();
+      if (!course) return [];
+      const rows = this.reader(course.id);
+      const open = new Set(
+        (
+          this.db
+            .prepare(
+              `SELECT file_name AS fileName FROM source_files
+               WHERE learner_id = ? AND course_id = ? AND kind = 'past-paper' AND timed_reserved = 0`,
+            )
+            .all(this.learnerId, course.id) as { fileName: string }[]
+        ).map((f) => f.fileName),
+      );
+      const links = rows<{ file: string; part: string; item: string; primary: number }>(
+        "file_name AS file, part_key AS part, item_key AS item, is_primary AS [primary]",
+        "paper_part_items",
+        "file_name, part_key, is_primary, position",
+      );
+      return rows<{ fileName: string; id: string; fullText: string | null; tier: string }>(
+        "file_name AS fileName, part_key AS id, full_text AS fullText, source_tier AS tier",
+        "paper_parts",
+        "file_name, position",
+      ).flatMap((part) => {
+        const own = links.filter((l) => l.file === part.fileName && l.part === part.id);
+        if (!open.has(part.fileName) || !part.fullText?.trim() || own.some((l) => l.primary))
+          return [];
+        return [
+          {
+            fileName: part.fileName,
+            partId: part.id,
+            text: part.fullText,
+            tier: part.tier as "A" | "B",
+            prerequisiteItemIds: own.map((l) => l.item),
+          },
+        ];
       });
     });
   }

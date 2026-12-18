@@ -20,6 +20,14 @@ import { learnerBeliefs, pickPracticeItem } from "./selector/practice-pick.js";
 import type { Candidate } from "./selector/score.js";
 import { ChatStopRule, type StopSuggestion } from "./chat-stop.js";
 import { endPlacement, placementNext } from "./practice-placement.js";
+import {
+  loadStretchParts,
+  offerStretch,
+  STRETCH_ID_PREFIX,
+  stretchSource,
+  stretchSpec,
+  type StretchLoader,
+} from "./stretch-practice.js";
 import { containsMarkingField } from "./queue/visible.js";
 import type { StudentData } from "./store/store.js";
 import type { Tunables } from "./tunables/tunables.js";
@@ -121,6 +129,8 @@ export async function openPractice(
   snapshot: string,
   /** Tagged past papers' item shares, for exam weights (ADR-0059). */
   papers: () => Promise<Record<string, number>[]> = async () => [],
+  /** Off-syllabus past-paper parts for stretch practice (ADR-0157). */
+  stretchParts: StretchLoader = async () => [],
 ) {
   const data = await load();
   if (!data || data.learner.studentId !== "dev") throw new PracticeConflict();
@@ -156,6 +166,7 @@ export async function openPractice(
       await verify();
       if (carryOn) stop.carryOn();
       let current = store.pending();
+      let stretch: ReturnType<typeof offerStretch>;
       if (!current) {
         stop.start(now);
         const history = store.history();
@@ -164,6 +175,25 @@ export async function openPractice(
           const { spec, difficulty } = await draft(llm, check);
           await verify();
           current = store.publish(spec, difficulty, history.length, "placement");
+        } else if (
+          (stretch = offerStretch({
+            parts: await loadStretchParts(stretchParts, tunables),
+            items,
+            edges,
+            history,
+            tunables,
+            now,
+          }))
+        ) {
+          // A stretch part is asked as written: no draft, no lesson, no topic (ADR-0157).
+          await verify();
+          current = store.publish(
+            stretchSpec(stretch),
+            0,
+            history.length,
+            undefined,
+            stretchSource(stretch),
+          );
         } else {
           const target = nextItem(data, items, history, tunables, await papers(), now);
           if (!target) return { done: true as const };
@@ -196,7 +226,13 @@ export async function openPractice(
               pages: item.source.pages,
             }
           : undefined;
-      return { token: current.token, prompt: current.spec.prompt, lesson, placement };
+      return {
+        token: current.token,
+        prompt: current.spec.prompt,
+        lesson,
+        placement,
+        stretch: current.stretch ? { fileName: current.stretch.fileName } : undefined,
+      };
     },
     /** Ends the placement check, dropping a waiting placement question. */
     async endPlacement() {
@@ -272,6 +308,15 @@ export async function openPractice(
         }
       }
       if (result.answer !== answer) throw new PracticeConflict();
+      if (result.itemId.startsWith(STRETCH_ID_PREFIX))
+        return {
+          score: result.score,
+          feedback: result.feedback,
+          quote: undefined,
+          fileName: undefined,
+          pages: undefined,
+          stopSuggestion,
+        };
       const item = items.find((i) => i.id === result.itemId);
       if (!item) throw new PracticeConflict();
       return {

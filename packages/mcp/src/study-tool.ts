@@ -5,10 +5,12 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { DatabaseSync } from "node:sqlite";
 import {
+  MapStore,
   openChatStudy,
   PracticeConflict,
   QuestionSpec,
   type Store,
+  TutorLog,
   type Tunables,
 } from "@vanilla/core";
 import { z } from "zod";
@@ -55,6 +57,7 @@ export function registerStudyTool(
       tunables,
       () => store.load(id),
       async () => (await store.paperShares?.(id)) ?? [],
+      async () => new MapStore(db, new TutorLog(db).localLearner(), id).stretchParts(),
     );
     return { ok: true as const, study };
   }
@@ -180,6 +183,24 @@ export function registerStudyTool(
       }
       if (brief.done) {
         return { content: [{ type: "text" as const, text: "Nothing is left to ask right now." }] };
+      }
+      if (brief.stretch) {
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text:
+                (brief.codeMark
+                  ? `Marked in code: ${Math.round(brief.codeMark.score * 100)}%. ${brief.codeMark.feedback}\n\n`
+                  : "") +
+                `Stretch question, from ${brief.stretch.fileName} (outside the syllabus map; say it is optional):\n` +
+                `"${brief.question}"\n\n` +
+                "Show the learner this question as written, with no lesson. When they answer, mark it as usual and send it back " +
+                "in `previous`. It does not change any topic's estimate.",
+            },
+          ],
+          structuredContent: brief,
+        };
       }
       return {
         content: [

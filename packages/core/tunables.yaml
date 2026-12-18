@@ -491,3 +491,12 @@ C74:
   integer: true
   min: 2
   value: null
+
+C110:
+  name: Mastery threshold
+  description: Chance, from 0 to 1, of a fully right answer now (ability times recall) at which a topic counts as mastered for a student. It gates stretch practice and labels progress only; it never changes how questions are scored or served. Null means no topic counts as mastered. No source sets it; TBD (#821).
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null

@@ -1,6 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import {
+  MapStore,
   openChatStudy,
+  TutorLog,
   PracticeConflict,
   type Tunables,
   practiceSnapshot,
@@ -97,6 +99,10 @@ export function mountProgress(
           tunables,
           async () => data,
           async () => (await store.paperShares?.("dev")) ?? [],
+          async () => {
+            const db = database();
+            return new MapStore(db, new TutorLog(db).localLearner(), "dev").stretchParts();
+          },
         );
         if (typeof date === "string") await study.setExamDate(date);
         return c.json(await study.progress());
