@@ -57,8 +57,9 @@ model errors or replies that might contain the student's answer.
 
 The ID and field checks reject duplicate items in a parsed array. Detecting
 duplicate keys inside a single object belongs to the shared JSON parser
-([#337](https://github.com/Mosaic-Labs-Dev/vanilla/issues/337)). A reply containing
-Markdown code fences can fail parsing ([#237](https://github.com/Mosaic-Labs-Dev/vanilla/issues/237)).
+([#337](https://github.com/Mosaic-Labs-Dev/vanilla/issues/337)). A reply wrapped in one
+JSON code fence parses, and a test covers it. An explanation that itself contains
+a code fence may still fail ([#237](https://github.com/Mosaic-Labs-Dev/vanilla/issues/237)).
 
 A valid explanation can still rely on a wrong key, repeat a mistaken diagnosis or
 follow an instruction in the answer. Accuracy, useful detail and effects on
