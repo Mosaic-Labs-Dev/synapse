@@ -3,6 +3,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import {
+  DEFAULT_MODELS,
   UnsupportedInputError,
   type LlmClient,
   type LlmRequest,
@@ -10,7 +11,7 @@ import {
 } from "@vanilla/core";
 
 /** Used when VANILLA_MODEL is not set. */
-export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
+export const DEFAULT_ANTHROPIC_MODEL = DEFAULT_MODELS.anthropic;
 
 export class AnthropicLlm implements LlmClient {
   private readonly client: Anthropic;

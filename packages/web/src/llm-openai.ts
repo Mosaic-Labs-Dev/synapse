@@ -3,6 +3,7 @@
 
 import OpenAI from "openai";
 import {
+  DEFAULT_MODELS,
   UnsupportedInputError,
   type LlmClient,
   type LlmRequest,
@@ -14,7 +15,7 @@ import {
  * input and output tokens (2026-12-15). The flagship, gpt-6.3-astra, cost too much for
  * extraction testing.
  */
-export const DEFAULT_OPENAI_MODEL = "gpt-6.2-sol";
+export const DEFAULT_OPENAI_MODEL = DEFAULT_MODELS.openai;
 
 export class OpenAiLlm implements LlmClient {
   private readonly client: OpenAI;

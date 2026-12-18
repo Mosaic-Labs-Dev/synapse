@@ -22,8 +22,9 @@ import {
 } from "electron";
 import { loadTunables } from "@vanilla/core";
 import { CoreBridge, type RequestMessage } from "./bridge.js";
-import { keyHandlers, registerIpc } from "./ipc.js";
+import { hostHandlers, registerIpc } from "./ipc.js";
 import { KeyStore } from "./key-store.js";
+import { ModelSettings, modelSettingsFile } from "./model-settings.js";
 import { APP_HOME, APP_SCHEME, externalUrl, isAppUrl } from "./navigation.js";
 import { secretFile } from "./secret-file.js";
 import { checkForNewerRelease, updateCheckTimeout, updateOnLaunch } from "./update-check.js";
@@ -69,7 +70,13 @@ async function start(): Promise<void> {
   );
   registerIpc(
     ipcMain,
-    keyHandlers(keys, (message) => console.warn(message)),
+    hostHandlers(keys, (message) => console.warn(message), {
+      settings: new ModelSettings(
+        modelSettingsFile(join(app.getPath("userData"), "model-settings.json")),
+      ),
+      // The key goes only to the chosen provider's list endpoint.
+      fetch: (url, init) => net.fetch(url, init),
+    }),
   );
 
   app.on("web-contents-created", (_event, contents) => {

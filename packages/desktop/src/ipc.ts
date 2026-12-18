@@ -1,14 +1,26 @@
-// The renderer's only way to reach the host: three key operations, each
+// The renderer's only way to reach the host: key and model-setting operations, each
 // checked for who is asking and what was sent. The preload script
 // (preload.cts) exposes exactly these channels; a test keeps the two in step.
 
 import { isAppUrl } from "./navigation.js";
+import {
+  isOfferedModel,
+  listProviderModels,
+  LLM_PROVIDERS,
+  modelChoices,
+  type LlmProvider,
+  type ModelChoices,
+} from "@vanilla/core";
 import { REASON_TEXT, type KeyStatus, type KeyStore } from "./key-store.js";
+import type { ModelSettings } from "./model-settings.js";
 
 export const CHANNELS = {
   keyStatus: "vanilla:key-status",
   keySave: "vanilla:key-save",
   keyRemove: "vanilla:key-remove",
+  settingsGet: "vanilla:settings-get",
+  settingsProvider: "vanilla:settings-provider",
+  settingsModel: "vanilla:settings-model",
 } as const;
 export type Channel = (typeof CHANNELS)[keyof typeof CHANNELS];
 
@@ -20,10 +32,13 @@ interface Handler {
   run(args: unknown[]): Promise<unknown>;
 }
 
+type KeyChannel = "vanilla:key-status" | "vanilla:key-save" | "vanilla:key-remove";
+type Handlers = Partial<Record<Channel, Handler>>;
+
 export function keyHandlers(
   keys: Pick<KeyStore, "status" | "save" | "remove">,
   log: (message: string) => void,
-): Record<Channel, Handler> {
+): Record<KeyChannel, Handler> {
   return {
     [CHANNELS.keyStatus]: {
       arity: 0,
@@ -49,6 +64,73 @@ export function keyHandlers(
   };
 }
 
+/** What the settings screen shows: the key's state and the model choices, never the key. */
+export interface SettingsReply extends ModelChoices {
+  keySaved: boolean;
+  secureStorage: boolean;
+}
+
+export type ModelFetch = (
+  url: string,
+  init: { headers: Record<string, string> },
+) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
+
+export interface SettingsDeps {
+  keys: Pick<KeyStore, "status" | "read">;
+  settings: Pick<ModelSettings, "get" | "setProvider" | "setModel">;
+  /** Reaches only the chosen provider's list endpoint, with the key in a header. */
+  fetch: ModelFetch;
+}
+
+async function settingsView({ keys, settings, fetch }: SettingsDeps): Promise<SettingsReply> {
+  const [status, saved] = await Promise.all([keys.status(), settings.get()]);
+  const key = status.saved ? await keys.read() : null;
+  const live = key ? await listProviderModels(saved.provider, key, fetch) : null;
+  return {
+    ...modelChoices({ provider: saved.provider, live, saved: saved.models[saved.provider] }),
+    keySaved: status.saved,
+    secureStorage: status.secureStorage,
+  };
+}
+
+export function settingsHandlers(
+  deps: SettingsDeps,
+): Pick<
+  Record<Channel, Handler>,
+  "vanilla:settings-get" | "vanilla:settings-provider" | "vanilla:settings-model"
+> {
+  return {
+    [CHANNELS.settingsGet]: { arity: 0, run: () => settingsView(deps) },
+    [CHANNELS.settingsProvider]: {
+      arity: 1,
+      async run([provider]): Promise<SettingsReply | { ok: false }> {
+        if (!LLM_PROVIDERS.includes(provider as LlmProvider)) return { ok: false };
+        await deps.settings.setProvider(provider as LlmProvider);
+        return settingsView(deps);
+      },
+    },
+    [CHANNELS.settingsModel]: {
+      arity: 1,
+      async run([model]): Promise<SettingsReply | { ok: false }> {
+        // Only a model the dropdown offers can be saved.
+        const current = await settingsView(deps);
+        if (!isOfferedModel(current, model)) return { ok: false };
+        await deps.settings.setModel(current.provider, model);
+        return settingsView(deps);
+      },
+    },
+  };
+}
+
+/** Every handler the window may reach. */
+export function hostHandlers(
+  keys: Pick<KeyStore, "status" | "save" | "remove" | "read">,
+  log: (message: string) => void,
+  settings: Pick<SettingsDeps, "settings" | "fetch">,
+): Record<Channel, Handler> {
+  return { ...keyHandlers(keys, log), ...settingsHandlers({ keys, ...settings }) };
+}
+
 export class IpcRefused extends Error {
   constructor(reason: string) {
     super(`Request refused: ${reason}`);
@@ -58,14 +140,14 @@ export class IpcRefused extends Error {
 
 /** Checks one request and runs it. Throws IpcRefused, without echoing arguments, if it is not allowed. */
 export async function handleRequest(
-  handlers: Record<Channel, Handler>,
+  handlers: Handlers,
   channel: string,
   senderUrl: string | undefined,
   args: unknown[],
 ): Promise<unknown> {
   if (!Object.hasOwn(handlers, channel)) throw new IpcRefused("unknown channel");
   if (!senderUrl || !isAppUrl(senderUrl)) throw new IpcRefused("not from an app page");
-  const handler = handlers[channel as Channel];
+  const handler = handlers[channel as Channel]!;
   if (args.length !== handler.arity) throw new IpcRefused("wrong number of arguments");
   return handler.run(args);
 }
@@ -78,7 +160,7 @@ export interface IpcMainLike {
   ): void;
 }
 
-export function registerIpc(ipcMain: IpcMainLike, handlers: Record<Channel, Handler>): void {
+export function registerIpc(ipcMain: IpcMainLike, handlers: Handlers): void {
   for (const channel of Object.keys(handlers)) {
     ipcMain.handle(channel, (event, ...args) =>
       handleRequest(handlers, channel, event.senderFrame?.url, args),

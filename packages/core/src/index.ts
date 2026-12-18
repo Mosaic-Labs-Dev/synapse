@@ -35,6 +35,23 @@ export type {
   LlmUsage,
 } from "./llm/llm.js";
 export { LLM_IMAGE_MEDIA_TYPES, UnsupportedInputError } from "./llm/llm.js";
+export {
+  DEFAULT_MODELS,
+  EVALUATED_MODELS,
+  LLM_PROVIDERS,
+  type EvaluatedModel,
+  type EvaluatedModels,
+  type EvaluatedPassRates,
+  type LlmProvider,
+} from "./llm/evaluated-models.js";
+export {
+  isOfferedModel,
+  listProviderModels,
+  modelChoices,
+  type ModelChoiceInput,
+  type ModelChoices,
+  type ModelOption,
+} from "./llm/model-choice.js";
 export { FakeLlm } from "./llm/fake-llm.js";
 export { FootprintLog, requestFootprint } from "./llm/footprint.js";
 export type { FootprintEntry, StepFootprint } from "./llm/footprint.js";

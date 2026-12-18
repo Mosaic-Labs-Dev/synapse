@@ -20,11 +20,15 @@ npm run dev:desktop
 | --- | --- | --- |
 | Main | [`src/main.ts`](src/main.ts) | Owns the window, keeps the API key and checks for updates. Answers every `vanilla://app/` request by passing it to the core process. |
 | Core (Electron utility process) | [`src/core-host.ts`](src/core-host.ts) | Runs the web app from [`@vanilla/web/local-app`](../web/src/local-app.ts), and through it `@vanilla/core` and the SQLite store. |
-| Renderer (sandboxed) | [`src/preload.cts`](src/preload.cts) | Shows the shared pages. No Node, `contextIsolation` on. `window.vanilla.key` is its only way to reach the host. |
+| Renderer (sandboxed) | [`src/preload.cts`](src/preload.cts) | Shows the shared pages. No Node, `contextIsolation` on. `window.vanilla.key` and `window.vanilla.settings` are its only way to reach the host. |
 
 - **No network port.** Pages are served over the private `vanilla://` scheme through [`src/bridge.ts`](src/bridge.ts), so nothing listens on localhost. Bodies travel whole: a streamed response (such as upload progress) arrives when it is complete.
 - **Locked-down window.** Navigation away from `vanilla://app/` is blocked, new windows are refused and `https` links open in the system browser ([`src/navigation.ts`](src/navigation.ts)). Permission requests (camera, notifications and so on) are denied. `<webview>` is refused.
-- **Validated IPC.** Three channels ([`src/ipc.ts`](src/ipc.ts)): `key-status`, `key-save` and `key-remove`. Each checks that the request comes from an app page and has the right number of arguments. A test keeps the preload's channels and the host's in step.
+- **Validated IPC.** Six channels ([`src/ipc.ts`](src/ipc.ts)): `key-status`, `key-save`, `key-remove`, `settings-get`, `settings-provider` and `settings-model`. Each checks that the request comes from an app page and has the right number of arguments. A test keeps the preload's channels and the host's in step.
+
+## Settings: provider and model (#126)
+
+The settings screen ([`@vanilla/ui`](../ui/src/settings-screen.ts)) lets the student choose a provider and a model. The host builds the dropdown with the shared core logic (`modelChoices`, [ADR-0158](../../docs/decisions/0158-default-model-and-quality-gated-list.md)): the shipped evaluated list intersected with the provider's live list for the saved key, plus the default. The evaluated list is empty until a model passes the quality bar, so for now the dropdown shows only the default. `settings-model` saves only a model the dropdown offers. The choice is kept in `model-settings.json` (provider and model IDs only; no key). The key is read in the main process and sent only to the provider's list-models endpoint.
 
 ## The API key (#186)
 
