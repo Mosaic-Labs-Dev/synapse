@@ -2,6 +2,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { mountPractice } from "./practice.js";
 import { coursePage, mountCourseAssets } from "./course-page.js";
+import { mountFirstOpen } from "./first-open.js";
 import { mountCourseReview, mountProgress } from "./course.js";
 
 import { mountUpload, type Upload } from "./upload.js";
@@ -75,6 +76,7 @@ export function createApp({ store, tunables, llm, upload, practiceDb }: Deps): H
 
   mountCourseReview(app, store);
   if (practiceDb) mountProgress(app, store, tunables, practiceDb);
+  if (practiceDb) mountFirstOpen(app, store, practiceDb);
   if (llm && practiceDb) mountPractice(app, store, llm, tunables, practiceDb);
   if (upload) mountUpload(app, upload, llm, tunables);
   return app;

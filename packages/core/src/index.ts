@@ -183,3 +183,12 @@ export {
   type PendingRequest,
 } from "./extraction/chat-build.js";
 export { answerTimeOrNull, AnswerTimer } from "./answer-time.js";
+export {
+  DEFAULT_LESSON_RICHNESS,
+  LESSON_RICHNESS,
+  LessonPreferences,
+  isLessonRichness,
+  type LessonPreference,
+  type LessonRichness,
+} from "./db/lesson-preferences.js";
+export { saveFirstOpen, isIsoDate, type FirstOpenAnswers } from "./first-open.js";
