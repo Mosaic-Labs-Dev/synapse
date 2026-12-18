@@ -100,6 +100,8 @@ Read these in order to see how the design got to where it is.
 | [0152](0152-keep-off-syllabus-paper-parts.md) | Keep exam parts that match no topic and flag them as likely off syllabus | Proposed (pending human review) |
 | [0153](0153-keep-lecture-section-gaps.md) | Keep lecture sections with no items and flag them for review | Proposed (pending human review) |
 | [0154](0154-course-copy-in-database.md) | Copy each built course into the database under its name | Proposed (pending human review) |
+| [0136](0136-simulated-item-skips.md) | Separate a simulated pass from a wrong answer | Proposed (pending human review) |
+| [0137](0137-selector-controls.md) | Flag changes in matched simulator outcomes for review | Proposed (pending human review) |
 | [0109](0109-skipped-lesson-richness.md) | Use Quick when the learner skips the lesson choice | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
@@ -178,6 +180,7 @@ Read these in order to see how the design got to where it is.
 | [0126](0126-self-hosted-access-keys.md) | One private access key per student on a self-hosted server | Proposed (pending human review) |
 | [0128](0128-score-after-lesson.md) | Score the first answer after a lesson at the taught ability | Proposed (pending human review) |
 | [0131](0131-question-review.md) | Review generated questions before display and record rejected drafts | Proposed (pending human review) |
+| [0141](0141-scan-evidence.md) | Preserve the origin of scanned page evidence | Proposed ([#661](https://github.com/Mosaic-Labs-Dev/vanilla/issues/661)) |
 | [0089](0089-chat-event-order.md) | Order chat history by stored position | Proposed (pending human review) |
 
 ## Statuses
