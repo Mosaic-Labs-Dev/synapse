@@ -294,29 +294,3 @@ export function pickPracticeItem(input: PracticePickInput): Candidate | undefine
   input.log?.({ at: input.now.toISOString(), picked, candidates });
   return picked;
 }
-
-/** A past-paper part that matches no topic (ADR-0152). It has no item, so no share (C36). */
-export interface StretchPart {
-  fileName: string;
-  partId: string;
-}
-
-/**
- * Occasionally offers an off-syllabus past-paper part as a stretch question.
- * Returns undefined, so the caller picks an on-syllabus item, while C109 is
- * unset or 0, when there are no parts, or when the draw misses. A stretch part
- * belongs to no item: a mark on it must never be replayed into
- * `practiceBeliefs`, so it changes no topic's estimate.
- */
-export function pickStretchPart<P extends StretchPart>(input: {
-  parts: readonly P[];
-  tunables: Tunables;
-  random?: () => number;
-}): P | undefined {
-  if (input.parts.length === 0 || input.tunables.sourceOf("C109") === "unset") return undefined;
-  const chance = input.tunables.number("C109");
-  if (chance <= 0) return undefined;
-  const random = input.random ?? Math.random;
-  if (random() >= chance) return undefined;
-  return input.parts[Math.min(input.parts.length - 1, Math.floor(random() * input.parts.length))];
-}
