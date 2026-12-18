@@ -17,13 +17,13 @@ const ItemMark = z
     feedback: text,
     misconception: text.nullish(),
     /**
-     * What this step shows about retrieval (ADR-0158). Absent reads as unknown.
+     * What this step shows about retrieval (ADR-0159). Absent reads as unknown.
      * `slip`: knew it and made an error. Never inferred from the feedback text.
      */
     retrieval: RetrievalVerdict.nullish(),
     /**
      * The item of an earlier step whose wrong value this step used correctly.
-     * Set only when this step is right given that value (ADR-0158).
+     * Set only when this step is right given that value (ADR-0159).
      */
     carriedFrom: ItemId.nullish(),
   })
@@ -65,7 +65,7 @@ export function markingResultSchema(question: Pick<Question, "itemIds" | "rubric
 
   // A followed-through step is right given an earlier wrong value. It must say
   // so with a recalled verdict, and the step it follows must be a slip or a
-  // recall failure of another item, so only that step is faulty (ADR-0158).
+  // recall failure of another item, so only that step is faulty (ADR-0159).
   function followsFaultyStep(parts: z.infer<typeof ItemMark>[]) {
     const verdicts = new Map(parts.map((p) => [p.itemId, p.retrieval]));
     return parts.every(({ itemId, retrieval, carriedFrom }) => {

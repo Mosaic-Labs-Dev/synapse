@@ -27,7 +27,7 @@ import { emptyBatchStats, validateBatching, type BatchStats, type Batching } fro
 import { choose, chooseFrom, optionsFor, type Policy } from "./policies.js";
 import { quitChance, validateQuitModel, type QuitModel } from "./quitting.js";
 import { mixSeed, normal, pick as pickFrom, seeded } from "./random.js";
-import { trueExpectedMarks, type TrueStudent } from "./students.js";
+import { DAY_MINUTES_LOG_SD, trueExpectedMarks, type TrueStudent } from "./students.js";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
@@ -149,6 +149,12 @@ export interface RunResult {
   calibrationError: number;
   /** Answers whose mark disagreed with the true answer. */
   misMarked: number;
+  /** Calendar days from start to exam, skipped days included. */
+  calendarDays: number;
+  /** Answers to an item the student had not answered before in this run. */
+  firstAnswers: number;
+  /** Of those, the answers that were truly right (before marking error). */
+  firstAnswersCorrect: number;
   /** Waiting, refills and staleness; only for batched runs (#469). */
   batchStats?: BatchStats;
   /** Sessions the student ended early; only for runs with quitting on (#572). */
@@ -205,18 +211,23 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     stopsSuggested: 0,
     calibrationError: 0,
     misMarked: 0,
+    calendarDays: 0,
+    firstAnswers: 0,
+    firstAnswersCorrect: 0,
   };
+  const answeredBefore = new Set<string>();
   let hopCount = 0;
   let hopTotal = 0;
   let calibrationTotal = 0;
 
   const totalDays = Math.round((config.examDate.getTime() - config.start.getTime()) / MS_PER_DAY);
+  result.calendarDays = totalDays;
   for (let day = 0; day < totalDays; day++) {
     const dayStart = new Date(config.start.getTime() + day * MS_PER_DAY);
     const daysToExam = totalDays - day;
     const skip = dayRandom() < p.skipChance;
     const ramp = 1 + config.forecast.ramp.size * Math.exp(-daysToExam / config.forecast.ramp.days);
-    const available = p.minutesPerDay * ramp * Math.exp(normal(dayRandom, 0, 0.3));
+    const available = p.minutesPerDay * ramp * Math.exp(normal(dayRandom, 0, DAY_MINUTES_LOG_SD));
     if (skip) continue;
 
     // Nightly: the worth of a minute for today (A7).
@@ -519,6 +530,12 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     const correct = answerRandom() < trueChance;
     const marked = mark(pick.questionFormat, correct);
     if (marked !== correct) result.misMarked++;
+    const firstAnswer = !answeredBefore.has(id);
+    answeredBefore.add(id);
+    if (firstAnswer) {
+      result.firstAnswers++;
+      if (correct) result.firstAnswersCorrect++;
+    }
 
     // Learning (ADR-0051): a learned item's memory changes; otherwise ability grows.
     if (memory) {
@@ -541,11 +558,14 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     }
 
     // Time (ADR-0058, ADR-0065), with noise.
+    // A first answer uses its own spread; the multiplier's mean exp(σ²/2) is
+    // divided out when the world holds the mean time fixed.
+    const timeSd = firstAnswer ? (p.firstTimeNoise ?? p.timeNoise) : p.timeNoise;
     const answerMinutes =
       s.questionMinutes[pick.questionFormat] *
       Math.exp(p.difficultySlope * difficulty) *
       p.speed *
-      Math.exp(normal(answerRandom, 0, p.timeNoise));
+      answerTimeMultiplier(answerRandom, timeSd, p.holdTimeMean);
     minutes += answerMinutes;
     if (!marked) minutes += s.reteachMinutes[pick.questionFormat] * p.speed;
     if (previous !== undefined) {
@@ -675,6 +695,15 @@ function cloneStudent(student: TrueStudent): TrueStudent {
     memories: new Map(student.memories),
     taught: new Set(student.taught),
   };
+}
+
+/**
+ * The random factor on an answer's expected time: exp(N(0, σ²)), whose mean is
+ * exp(σ²/2). With `holdMean` it is divided by that mean, so the mean factor is
+ * 1 at every spread. One draw either way.
+ */
+export function answerTimeMultiplier(random: () => number, sd: number, holdMean: boolean): number {
+  return Math.exp(normal(random, 0, sd) - (holdMean ? sd ** 2 / 2 : 0));
 }
 
 /** Expected share of practice gain before memory onset. */

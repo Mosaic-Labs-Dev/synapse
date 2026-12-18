@@ -113,7 +113,7 @@ export interface DeferredReview {
   reason: DeferralReason;
 }
 
-/** A step counted as correct evidence because it followed an earlier wrong value (ADR-0158). */
+/** A step counted as correct evidence because it followed an earlier wrong value (ADR-0159). */
 export interface FollowedThroughTurn {
   turn: number;
   itemId: ItemId;
@@ -135,7 +135,7 @@ export interface PracticeReplay {
  *
  * Each turn is one marked step, so the steps of one answer are separate turns:
  * a wrong step moves only its own item, and a step done correctly after an
- * earlier error still gains (ADR-0158).
+ * earlier error still gains (ADR-0159).
  *
  * A turn with no part mark, or on a question with no difficulty estimate
  * (C4), is skipped and reported. A review without clear evidence is deferred
@@ -169,7 +169,7 @@ export function replayPractice(
     }
     const question = { ...turn.question, difficulty };
     // A step done correctly with an earlier wrong value counts as correct, so
-    // only the step and topic of the original error are docked (ADR-0158).
+    // only the step and topic of the original error are docked (ADR-0159).
     const score = evidenceScore(turn.score, turn.evidence);
     if (score !== turn.score) followedThrough.push({ turn: index, itemId: turn.itemId });
     let ability = updateAbility(belief.ability, question, score, tunables);

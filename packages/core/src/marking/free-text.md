@@ -41,6 +41,6 @@ Each part may also carry `retrieval` (`recalled`, `slip`, `recall-failure` or
 `unknown`) and, for a step done correctly with an earlier wrong value,
 `carriedFrom` naming that earlier item. Store them with the attempt as
 `stepEvidence` so a replay grades each step on its own
-([ADR-0158](../../../../docs/decisions/0158-diagnose-the-faulty-step-only.md)).
+([ADR-0159](../../../../docs/decisions/0159-diagnose-the-faulty-step-only.md)).
 A reply whose `carriedFrom` does not name a slip or recall failure of another
 item is invalid and asked again. A missing `retrieval` reads as unknown.

@@ -1,4 +1,4 @@
-# ADR-0158: Diagnose precisely and target only the faulty step, never the whole question
+# ADR-0159: Diagnose precisely and target only the faulty step, never the whole question
 
 - **Status:** Proposed
 - **Date:** 2026-12-18
@@ -20,7 +20,7 @@ A question can test several topics, one per rubric part ([ADR-0039](0039-per-ite
 3. **Follow-through.** If an early slip (such as an arithmetic error) carries into later steps that were done correctly given the wrong value, the marker flags each later step with the earlier step it follows. Those later steps count as correct evidence for their topics: they are not docked, and they start or extend memory as any unaided recall would. Only the step and topic of the original error are docked. The store accepts the flag only when the later step is `recalled` and the earlier one is a `slip` or `recall-failure` of the same answer.
 4. **Help is not independent recall.** A step answered with help, or flagged as a guess, is deferred for the review grade ([ADR-0077](0077-fsrs-review-grades.md)), as before. Failure despite help still counts once as Again.
 5. **A slip is not a failure to recall.** A `slip` step keeps its mark-based ability update, because marks were lost on that topic, but it defers the memory review instead of grading Again.
-6. **Versioned and replayable.** Evidence is stored per learner, attempt and step (`answer_step_evidence`, migration 0081), with UUIDv7 IDs, `learner_id`, UTC timestamps and the rule version (`adr-0158/1`). Answers stored earlier have no row and read as `unknown`: their review is deferred and nothing is backfilled. A contest is read live from `contested_marks`, so it is not in the stored deferral reason. The replay recomputes every decision from the stored inputs; the stored reason is the decision at write time, and the two agree.
+6. **Versioned and replayable.** Evidence is stored per learner, attempt and step (`answer_step_evidence`, migration 0081), with UUIDv7 IDs, `learner_id`, UTC timestamps and the rule version (`adr-0159/1`). Answers stored earlier have no row and read as `unknown`: their review is deferred and nothing is backfilled. A contest is read live from `contested_marks`, so it is not in the stored deferral reason. The replay recomputes every decision from the stored inputs; the stored reason is the decision at write time, and the two agree.
 
 Code marking emits `recalled` for a numerical step that matches its rule and `unknown` otherwise, because code cannot tell a slip from a recall failure. A multiple-choice key comparison emits no verdict, since a correct pick can be recognition or a guess. The model markers (free-text and photo) are prompted for `retrieval` and `carriedFrom` per part.
 

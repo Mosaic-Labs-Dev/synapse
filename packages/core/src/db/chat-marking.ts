@@ -88,7 +88,7 @@ export function recordChatMark(
         return { rubricPartId: part.id, available: part.marks, ...mark };
       },
     );
-    // Code marked this answer. Its verdict, if it has one, is stored per step (ADR-0158).
+    // Code marked this answer. Its verdict, if it has one, is stored per step (ADR-0159).
     const stepEvidence = outcome.result.parts.map(({ itemId, retrieval, carriedFrom }) => ({
       rubricPartId: byItem.get(itemId)!.id,
       verdict: retrieval ?? ("unknown" as const),

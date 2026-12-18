@@ -1,4 +1,4 @@
--- Per-step retrieval evidence (#244, ADR-0158). One row says what a marked
+-- Per-step retrieval evidence (#244, ADR-0159). One row says what a marked
 -- step (one rubric part of one answer) showed about the learner's retrieval:
 -- recalled, slip (knew it, made an error), recall failure, or unknown. It also
 -- keeps whether help came before the step, any guess signal with its origin,

@@ -1,4 +1,4 @@
-// Per-step retrieval evidence (ADR-0158, #244). A question can test several
+// Per-step retrieval evidence (ADR-0159, #244). A question can test several
 // topics, one per marked step. Each step carries its own verdict, so a wrong
 // step lowers confidence in its own topic only. No value here is a tuned
 // number: the rules only choose which existing update applies to a step.
@@ -7,7 +7,7 @@ import { z } from "zod";
 import { gradeReview, type DeferralReason, type ReviewEvidence } from "./review-grade.js";
 
 /** Bump when the mapping from stored evidence to an update changes. */
-export const STEP_RULE_VERSION = "adr-0158/1";
+export const STEP_RULE_VERSION = "adr-0159/1";
 
 /**
  * What a step shows about retrieval. `slip`: the learner knew it and made an

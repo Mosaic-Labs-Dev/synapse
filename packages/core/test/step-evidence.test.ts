@@ -263,7 +263,7 @@ describe("identical partial scores with different recall evidence", () => {
     });
     expect(by.volume).toMatchObject({ verdict: "slip", deferralReason: "slip" });
     expect(by.mass).toMatchObject({ verdict: "recall-failure", deferralReason: null });
-    expect(by.mass!.ruleVersion).toMatch(/^adr-0158/);
+    expect(by.mass!.ruleVersion).toMatch(/^adr-0159/);
   });
 });
 

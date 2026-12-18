@@ -51,7 +51,7 @@ const attempt = z.strictObject({
   guessing: z.boolean().optional(),
   partMarks: z.array(partMark).optional(),
   /**
-   * What each marked step showed about retrieval (ADR-0158). Optional: an
+   * What each marked step showed about retrieval (ADR-0159). Optional: an
    * answer without it reads as unknown. A step needs a part mark here.
    */
   stepEvidence: z.array(StepEvidenceInput).optional(),

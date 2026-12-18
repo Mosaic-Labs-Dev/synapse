@@ -43,7 +43,16 @@ export interface PairedStat {
 }
 
 // Older JSONL results lack these fields. Keep unknown settings separate from explicit ones.
-type LaterFields = "world" | "endOnWin" | "markingError" | "misMarked" | "batching" | "quit";
+type LaterFields =
+  | "world"
+  | "endOnWin"
+  | "markingError"
+  | "misMarked"
+  | "batching"
+  | "quit"
+  | "calendarDays"
+  | "firstAnswers"
+  | "firstAnswersCorrect";
 export type ReportRow = Omit<Row, LaterFields> & Partial<Pick<Row, LaterFields>>;
 
 export function cellKey(row: ReportRow): string {
@@ -142,6 +151,31 @@ export function paired(
   against: string,
 ): Map<string, PairedStat> {
   return compare(groupRows(rows), rule, against).stats;
+}
+
+/**
+ * What a cell's students realised, so a reader can see which world a verdict
+ * came from: mean study minutes per calendar day (skipped days included) and
+ * the share of first answers that were truly right. "–" for older results.
+ */
+export function realisedWorld(runs: readonly ReportRow[]): {
+  minutesPerDay: number;
+  firstAnswerAccuracy: number;
+} {
+  const timed = runs.filter((r) => r.calendarDays);
+  const days = timed.reduce((a, r) => a + (r.calendarDays ?? 0), 0);
+  const minutes = timed.reduce((a, r) => a + r.minutesStudied, 0);
+  const first = runs.reduce((a, r) => a + (r.firstAnswers ?? 0), 0);
+  const right = runs.reduce((a, r) => a + (r.firstAnswersCorrect ?? 0), 0);
+  return {
+    minutesPerDay: days ? minutes / days : NaN,
+    firstAnswerAccuracy: first ? right / first : NaN,
+  };
+}
+
+function realisedLabel(runs: readonly ReportRow[]): string {
+  const { minutesPerDay, firstAnswerAccuracy } = realisedWorld(runs);
+  return `${fmt(minutesPerDay, 1)} | ${Number.isFinite(firstAnswerAccuracy) ? `${fmt(100 * firstAnswerAccuracy, 1)}%` : "–"}`;
 }
 
 function tableCell(value: string): string {
@@ -388,16 +422,24 @@ export function renderReport(rows: readonly ReportRow[], targets: readonly numbe
     lines.push(
       `### ${c.label}: ${result} (${counts.join(", ")})`,
       "",
-      "| Student model and scenario | Pairs | Difference | 95% interval | Result |",
-      "| --- | --- | --- | --- | --- |",
+      "| Student model and scenario | Pairs | Difference | 95% interval | Result | Minutes per day | First-answer accuracy |",
+      "| --- | --- | --- | --- | --- | --- | --- |",
     );
+    const realised = (k: string) => {
+      const policies = cells.get(k)!;
+      return realisedLabel(
+        [...(policies.get(c.rule) ?? []), ...(policies.get(c.against) ?? [])].map(([, r]) => r),
+      );
+    };
     for (const [k, s] of [...stats].sort()) {
       lines.push(
-        `| ${tableCell(k)} | ${s.n} | ${fmt(s.meanDifference)} | ${fmt(s.low)} to ${fmt(s.high)} | ${verdict(s)} |`,
+        `| ${tableCell(k)} | ${s.n} | ${fmt(s.meanDifference)} | ${fmt(s.low)} to ${fmt(s.high)} | ${verdict(s)} | ${realised(k)} |`,
       );
     }
     for (const [key, count] of [...insufficient].sort()) {
-      lines.push(`| ${tableCell(key)} | ${count} | – | – | insufficient pairs |`);
+      lines.push(
+        `| ${tableCell(key)} | ${count} | – | – | insufficient pairs | ${realised(key)} |`,
+      );
     }
     lines.push("");
   }
@@ -513,6 +555,8 @@ export function renderReport(rows: readonly ReportRow[], targets: readonly numbe
     "Lessons / reviews / questions",
     "Mean hops",
     "Calibration error",
+    "Minutes per day",
+    "First-answer accuracy",
   ];
   lines.push(`| ${header.join(" | ")} |`, `| ${header.map(() => "---").join(" | ")} |`);
   for (const [k, g] of [...groups].sort()) {
@@ -536,6 +580,7 @@ export function renderReport(rows: readonly ReportRow[], targets: readonly numbe
         `${fmt(mean(g.map((r) => r.lessons)), 0)} / ${fmt(mean(g.map((r) => r.reviews)), 0)} / ${fmt(mean(g.map((r) => r.questions)), 0)}`,
         fmt(mean(g.map((r) => r.meanHops))),
         fmt(mean(g.map((r) => r.calibrationError)), 3),
+        realisedLabel(g),
       ].join(" | ")} |`,
     );
   }

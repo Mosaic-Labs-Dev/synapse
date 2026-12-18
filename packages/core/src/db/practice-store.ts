@@ -15,7 +15,7 @@ import { utcNow, uuidv7 } from "./ids.js";
 type ShortAnswer = Extract<QuestionSpec, { answerType: "text" }>;
 type Pending = { token: string; spec: ShortAnswer; difficulty: number; placement?: true };
 export type TurnKind = "import" | "placement";
-/** What the app knows about a step that the marker cannot (ADR-0158). Absent: not known. */
+/** What the app knows about a step that the marker cannot (ADR-0159). Absent: not known. */
 export type StepSignals = Pick<
   StepEvidenceInput,
   "helped" | "helpOrigin" | "guessed" | "guessOrigin"
@@ -25,7 +25,7 @@ type Result = { answer: string; score: number; feedback: string; itemId: string 
 export class PracticeConflict extends Error {}
 
 // Stored evidence and any contest, left out when it says nothing, so an answer
-// without evidence has none (ADR-0158).
+// without evidence has none (ADR-0159).
 function evidenceOf(
   row: Record<string, unknown>,
   contested: boolean,
@@ -102,7 +102,7 @@ export class PracticeStore {
     score: number;
     question: Omit<IrtQuestion, "difficulty"> & { difficulty: number | null };
     /**
-     * The step's stored retrieval evidence and any contest (ADR-0158). An
+     * The step's stored retrieval evidence and any contest (ADR-0159). An
      * answer stored before #244 has none: it reads as unknown, so its review
      * is deferred.
      */

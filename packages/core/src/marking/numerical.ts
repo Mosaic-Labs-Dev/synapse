@@ -242,7 +242,7 @@ export function markNumerical(
       feedback: check.feedback,
       // A right answer to the rule shows the step was recalled. A wrong one
       // cannot tell a slip from a recall failure, so code leaves it unknown
-      // and the model marker's verdict is the only source of that split (ADR-0158).
+      // and the model marker's verdict is the only source of that split (ADR-0159).
       retrieval: check.score === 1 ? "recalled" : "unknown",
     });
   }

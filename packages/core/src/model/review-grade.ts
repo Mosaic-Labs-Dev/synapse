@@ -13,7 +13,7 @@ export interface ReviewEvidence {
   guessed?: boolean;
   /** The learner contested the mark. */
   contested?: boolean;
-  /** The step was done correctly with a wrong value from an earlier step (ADR-0158). */
+  /** The step was done correctly with a wrong value from an earlier step (ADR-0159). */
   followedThrough?: boolean;
 }
 
@@ -28,7 +28,7 @@ export type ReviewGrade =
  * Good for clear unaided recall. Again for clear failure, including failure
  * despite help or a guess (one attempt is one review, so it counts once).
  * A slip (knew it, made an error) is no failure to recall, so it is deferred
- * (ADR-0158). Defer everything else.
+ * (ADR-0159). Defer everything else.
  */
 export function gradeReview(evidence: ReviewEvidence | undefined): ReviewGrade {
   if (evidence?.retrieval === "failed") return { grade: "again" };
