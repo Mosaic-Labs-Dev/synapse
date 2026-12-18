@@ -38,6 +38,32 @@ export function mountPractice(
     const data = await store.load("dev");
     return data?.learner.studentId === "dev" ? data : null;
   }
+  // Time on feedback after a marked answer (B18), as the page measured it.
+  app.post("/api/course/feedback-time", async (c) => {
+    const input: unknown = await c.req.json().catch(() => null);
+    const invalid = () => c.text("Invalid practice request.", 400);
+    if (!input || typeof input !== "object" || Array.isArray(input)) return invalid();
+    const { consent, token, feedbackTimeMs } = input as Record<string, unknown>;
+    if (
+      consent !== true ||
+      Object.keys(input).length !== 3 ||
+      typeof token !== "string" ||
+      !token.trim() ||
+      typeof feedbackTimeMs !== "number" ||
+      !Number.isFinite(feedbackTimeMs) ||
+      feedbackTimeMs < 0
+    )
+      return invalid();
+    const snapshot = c.req.header("X-Vanilla-Course");
+    if (!snapshot) return invalid();
+    try {
+      const practice = await openPractice(database(), llm, tunables, load, snapshot, shares);
+      return c.json({ saved: await practice.feedbackTime(token, feedbackTimeMs) });
+    } catch (error) {
+      if (error instanceof PracticeConflict) return c.text("Course or answer changed.", 409);
+      return c.text("Could not save. Try again.", 503);
+    }
+  });
   for (const action of ["practice", "mark", "end-placement"] as const) {
     app.post("/api/course/" + action, async (c) => {
       const input: unknown = await c.req.json().catch(() => null);

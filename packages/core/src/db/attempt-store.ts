@@ -210,6 +210,24 @@ export class AttemptStore {
     );
   }
 
+  /**
+   * Record the time on feedback after an answer (B18), raw and in whole
+   * milliseconds. The first value counts: a re-rendered screen that reports
+   * again does not restart the timing. Returns false when one was already set.
+   */
+  setFeedbackTime(learnerId: string, answerId: string, feedbackTimeMs: number): boolean {
+    if (!Number.isFinite(feedbackTimeMs) || feedbackTimeMs < 0) {
+      throw new RangeError("Feedback time must be a number of 0 or more");
+    }
+    const changed = this.db
+      .prepare(
+        `UPDATE answers SET feedback_time_ms = ?, updated_at = ?
+         WHERE learner_id = ? AND id = ? AND feedback_time_ms IS NULL`,
+      )
+      .run(Math.round(feedbackTimeMs), utcNow(), learnerId, answerId);
+    return changed.changes > 0;
+  }
+
   /** Save the answer and all supplied parts together, also inside an outer transaction. */
   addAttempt(learnerId: string, input: NewAttempt): string {
     const data = attempt.parse(input);

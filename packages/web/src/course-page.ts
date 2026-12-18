@@ -103,6 +103,8 @@ export function coursePage(
                       carryOn ? { consent: true, carryOn: true } : { consent: true },
                     ),
                   endPlacement: () => post("end-placement", { consent: true }),
+                  feedbackTime: (token, feedbackTimeMs) =>
+                    post("feedback-time", { consent: true, token, feedbackTimeMs }),
                   mark: (token, answer, responseTimeMs) =>
                     post("mark", { consent: true, token, answer, responseTimeMs }),
                   // The photo goes to the student's own model for marking only (#705).

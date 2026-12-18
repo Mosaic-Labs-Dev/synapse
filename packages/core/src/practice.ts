@@ -209,6 +209,15 @@ export async function openPractice(
       endPlacement(scope);
     },
     /**
+     * Records the time on feedback after an answered question (B18): from the
+     * feedback first shown to the learner continuing. The first value counts.
+     */
+    async feedbackTime(token: string, feedbackTimeMs: number) {
+      await verify();
+      if (!Number.isFinite(feedbackTimeMs) || feedbackTimeMs < 0) throw new PracticeConflict();
+      return store.feedbackTime(token, feedbackTimeMs);
+    },
+    /**
      * Mark a typed answer, or a photo of working when `photo` is given. A photo
      * answer is marked from the photo alone, so `answer` must then be empty. A
      * model that can't read the photo gives `{ unsupported }` and nothing is saved.
