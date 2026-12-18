@@ -1,0 +1,284 @@
+[
+  {
+    "number": 180,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 181,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 186,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 187,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 188,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 197,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 198,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 200,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 202,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 207,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 209,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 215,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 219,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 223,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 224,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 227,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 229,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 232,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 233,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 238,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 242,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 244,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 253,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 255,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 256,
+    "action": "close-done",
+    "reason": "ADR-0149 (accepted) records what a completed local learner deletion promises and its limits.",
+    "comment": "This is now decided in ADR-0149 (docs/decisions/0149-learner-deletion-overwrites-in-place.md): deleting a learner removes their rows, overwrites the freed content, and truncates the write-ahead log, with backups and exports explicitly outside the promise. Closing as done; open a new issue if the scope needs to change."
+  },
+  {
+    "number": 258,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 259,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 260,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 263,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 264,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 265,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 267,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 271,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 275,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 276,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 282,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 283,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 285,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 288,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 289,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 294,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 296,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 298,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 300,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 303,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 304,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  },
+  {
+    "number": 305,
+    "action": "keep",
+    "reason": "Still open on dev: no accepted ADR, code change or later decision settles it, or it is a research item that is still unverified.",
+    "comment": ""
+  }
+]
