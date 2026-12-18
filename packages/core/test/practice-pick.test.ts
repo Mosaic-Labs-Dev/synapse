@@ -180,19 +180,19 @@ const stretch = [
   { fileName: "2024.pdf", partId: "q4" },
 ];
 
-it("never offers a stretch part while C90 is unset or 0", async () => {
+it("never offers a stretch part while C109 is unset or 0", async () => {
   const tunables = await loadTunables();
-  expect(tunables.sourceOf("C90")).toBe("unset");
+  expect(tunables.sourceOf("C109")).toBe("unset");
   expect(pickStretchPart({ parts: stretch, tunables, random: () => 0 })).toBeUndefined();
   const zero = tunables.forStudent({
-    C90: { manual: { value: 0, setAt: now.toISOString() } },
+    C109: { manual: { value: 0, setAt: now.toISOString() } },
   });
   expect(pickStretchPart({ parts: stretch, tunables: zero, random: () => 0 })).toBeUndefined();
 });
 
 it("offers a stretch part at the set chance and only when there are parts", async () => {
   const tunables = (await loadTunables()).forStudent({
-    C90: { manual: { value: 0.25, setAt: now.toISOString() } },
+    C109: { manual: { value: 0.25, setAt: now.toISOString() } },
   });
   const draws = [0.1, 0.99];
   expect(pickStretchPart({ parts: stretch, tunables, random: () => draws.shift()! })).toEqual(
@@ -204,7 +204,7 @@ it("offers a stretch part at the set chance and only when there are parts", asyn
 
 it("leaves every item's marks and estimate unchanged by stretch parts", async () => {
   const base = await loadTunables();
-  const on = base.forStudent({ C90: { manual: { value: 1, setAt: now.toISOString() } } });
+  const on = base.forStudent({ C109: { manual: { value: 1, setAt: now.toISOString() } } });
   const history = [turn("area", 1)];
   const before = learnerBeliefs(items, [], history, base);
   expect(pickStretchPart({ parts: stretch, tunables: on, random: () => 0 })).toBeDefined();

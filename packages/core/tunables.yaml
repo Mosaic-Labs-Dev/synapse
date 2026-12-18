@@ -226,7 +226,7 @@ C88:
   min: 1
   value: 20
 
-C90:
+C109:
   name: Chance a practice pick is an off-syllabus stretch part
   description: Chance, from 0 to 1, that a practice pick offers a past-paper part that matches no topic (ADR-0152) instead of an on-syllabus item. Null or 0 means never offered. No source sets it; TBD (#789).
   group: C

@@ -246,7 +246,7 @@ export interface StretchPart {
 
 /**
  * Occasionally offers an off-syllabus past-paper part as a stretch question.
- * Returns undefined, so the caller picks an on-syllabus item, while C90 is
+ * Returns undefined, so the caller picks an on-syllabus item, while C109 is
  * unset or 0, when there are no parts, or when the draw misses. A stretch part
  * belongs to no item: a mark on it must never be replayed into
  * `practiceBeliefs`, so it changes no topic's estimate.
@@ -256,8 +256,8 @@ export function pickStretchPart<P extends StretchPart>(input: {
   tunables: Tunables;
   random?: () => number;
 }): P | undefined {
-  if (input.parts.length === 0 || input.tunables.sourceOf("C90") === "unset") return undefined;
-  const chance = input.tunables.number("C90");
+  if (input.parts.length === 0 || input.tunables.sourceOf("C109") === "unset") return undefined;
+  const chance = input.tunables.number("C109");
   if (chance <= 0) return undefined;
   const random = input.random ?? Math.random;
   if (random() >= chance) return undefined;
