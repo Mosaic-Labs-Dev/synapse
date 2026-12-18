@@ -26,7 +26,7 @@ The paper's choice is read again after generation, so a paper switched to timed 
 
 ## Chat study
 
-In chat ([ADR-0143](../decisions/0143-chat-study-one-call-per-question.md)) the host model writes the question from the brief and shows it before Vanilla sees it. A wording check can't run before display there, so chat briefs carry no style examples or isomorph sources. This is a judgement call, easy to reverse once a check can run on the host's draft.
+In chat ([ADR-0143](../decisions/0143-chat-study-one-call-per-question.md)) the host model writes the question from the brief and shows it before Vanilla sees it. A wording check can't run before display there, so chat briefs carry no style examples or isomorph sources. This is a judgement call, easy to reverse once a check can run on the host's draft ([decision review #829](https://github.com/Mosaic-Labs-Dev/vanilla/issues/829)).
 
 ## Comparison with and without examples
 
