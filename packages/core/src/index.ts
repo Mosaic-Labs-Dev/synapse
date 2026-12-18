@@ -123,6 +123,7 @@ export * from "./extraction/merge.js";
 export * from "./extraction/emergent-syllabus.js";
 export * from "./extraction/past-papers.js";
 export * from "./extraction/extract.js";
+export * from "./extraction/validate.js";
 export * from "./extraction/checkpoints.js";
 export * from "./extraction/step-contracts.js";
 export * from "./extraction/run-cost.js";

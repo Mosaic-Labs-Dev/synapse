@@ -3,6 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import {
+  CourseValidationError,
+  memoryCheckpoints,
+  validateExtractedMap,
   emptyMap,
   extractMap,
   FakeLlm,
@@ -12,7 +15,10 @@ import {
   undoMerge,
   type ExtractedCourse,
   type LlmClient,
+  type LectureItems,
+  type MergeResult,
 } from "../src/index.js";
+import * as links from "../src/extraction/links.js";
 import { geometryCourse } from "./fixtures/geometry/course.js";
 
 it("publishes a completed map with reversible merges and the actual tagged paper", async () => {
@@ -130,6 +136,244 @@ it.each([
   const save = vi.fn<(result: ExtractedCourse) => Promise<void>>();
   await expect(extractMap(client, documents, emptyMap(), { save })).rejects.toThrow(problem);
   expect(save).not.toHaveBeenCalled();
+});
+
+it("rejects an orphan and a wrong-page quote even on an item later merged away", async () => {
+  const { llm, documents } = geometryCourse();
+  const save = vi.fn();
+  const client: LlmClient = {
+    async complete(request) {
+      const reply = await llm.complete(request);
+      const data = JSON.parse(reply.text);
+      if (data.items?.[0].slug === "base") {
+        data.items[0].section = data.sections.length;
+        data.items[0].pages = [1];
+      }
+      return { text: JSON.stringify(data) };
+    },
+  };
+  await expect(extractMap(client, documents, emptyMap(), { save })).rejects.toMatchObject({
+    problems: [
+      { kind: "orphan", itemId: "l2-base" },
+      { kind: "passage", itemId: "l2-base" },
+    ],
+  });
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("checks directed cycles separately from independent items and learn-together groups", async () => {
+  const { llm, documents } = geometryCourse();
+  const map = await extractMap(llm, documents, emptyMap());
+  const edge = map.edges[0]!;
+  const learnTogether = [{ itemIds: [edge.from, edge.to] }];
+  expect(validateExtractedMap({ ...map, edges: [], learnTogether }, [])).toEqual([]);
+  const reverse = { ...edge, from: edge.to, to: edge.from };
+  for (const edges of [[edge, reverse], [{ ...edge, to: edge.from }]]) {
+    expect(validateExtractedMap({ ...map, edges }, [])).toEqual([{ kind: "cycle" }]);
+  }
+  delete map.items[0]!.source;
+  expect(validateExtractedMap(map, [])).toEqual([{ kind: "passage", itemId: "l1-area" }]);
+});
+
+it("checks every supplied part and both tag lists against surviving items", async () => {
+  const { llm, documents } = geometryCourse();
+  const save = vi.fn<(course: ExtractedCourse) => Promise<void>>();
+  const map = await extractMap(llm, documents, emptyMap(), { save });
+  const { papers } = save.mock.calls[0]![0];
+  const paper = papers[0]!;
+  const conflict = { partId: "Q1(a)", primary: ["l2-volume"], secondary: [] };
+  expect(validateExtractedMap(map, [{ ...paper, tags: [...paper.tags, conflict] }])).toEqual([
+    { kind: "unmapped", fileName: "Exam.pdf", partId: "Q1(a)" },
+  ]);
+  paper.tags.shift();
+  const tag = paper.tags[0]!;
+  tag.primary.push("l2-base");
+  tag.secondary.push("absent");
+  expect(validateExtractedMap(map, papers)).toEqual([
+    { kind: "tag", fileName: "Exam.pdf", partId: "Q1(b)", itemId: "l2-base" },
+    { kind: "tag", fileName: "Exam.pdf", partId: "Q1(b)", itemId: "absent" },
+    { kind: "unmapped", fileName: "Exam.pdf", partId: "Q1(a)" },
+  ]);
+  tag.primary = [];
+  tag.secondary = ["l1-area"];
+  expect(validateExtractedMap(map, papers)).toContainEqual({
+    kind: "unmapped",
+    fileName: "Exam.pdf",
+    partId: "Q1(b)",
+  });
+});
+
+it.each([
+  { primary: ["l2-base"], secondary: ["absent"], rejected: ["l2-base", "absent"] },
+  { primary: ["l2-volume"], secondary: [], rejected: [] },
+  { primary: ["l1-area"], secondary: ["l2-volume"], rejected: [] },
+])(
+  "sends conflicting rows through guess review ($primary, $secondary)",
+  async ({ primary, secondary, rejected }) => {
+    const { llm, documents } = geometryCourse();
+    const guess = vi.fn(async () => ({
+      text: JSON.stringify({ parts: [{ partId: "Q1(a)", itemId: "l1-area" }] }),
+    }));
+    const client: LlmClient = {
+      async complete(request) {
+        if (request.system === PAPER_GUESS_SYSTEM) return guess();
+        const reply = JSON.parse((await llm.complete(request)).text);
+        reply.parts?.push({ partId: "Q1(a)", primary, secondary });
+        return { text: JSON.stringify(reply) };
+      },
+    };
+    const save = vi.fn();
+    const confirmGuesses = vi.fn(async () => {
+      expect(save).not.toHaveBeenCalled();
+      return [null];
+    });
+    await extractMap(client, documents, emptyMap(), { save, confirmGuesses });
+    expect(guess).toHaveBeenCalledOnce();
+    expect(confirmGuesses).toHaveBeenCalledWith(
+      [
+        {
+          fileName: "Exam.pdf",
+          partId: "Q1(a)",
+          itemId: "l1-area",
+          text: "Find the area of its base.",
+        },
+      ],
+      expect.any(Array),
+    );
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0]![0]).toMatchObject({
+      papers: [
+        {
+          unmapped: ["Q1(a)"],
+          rejectedTags: rejected.map((itemId) => ({ partId: "Q1(a)", itemId })),
+          itemShares: { "l2-volume": 2 / 3 },
+        },
+      ],
+    });
+    expect(save.mock.calls[0]![0].papers[0].tags[0]).toEqual({
+      partId: "Q1(a)",
+      primary: [],
+      secondary: [],
+    });
+  },
+);
+
+it("retains paper diagnostics without publishing or changing a saved course", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "vanilla-validation-"));
+  const writer = initialCourse(dir, "dev");
+  const prior = geometryCourse();
+  await extractMap(prior.llm, prior.documents, emptyMap(), { save: writer.save });
+  const saved = await readFile(join(dir, "dev.json"));
+  // Simulate a prerequisite cycle surviving link repair. Only the cycle
+  // blocks saving. Paper diagnostics must still be available on failure.
+  const check = links.checkLinks;
+  vi.spyOn(links, "checkLinks").mockImplementationOnce((...args) => {
+    const result = check(...args);
+    const edge = result.edges[0]!;
+    result.edges.push({ ...edge, from: edge.to, to: edge.from });
+    return result;
+  });
+
+  const { llm, documents } = geometryCourse();
+  const client: LlmClient = {
+    async complete(request) {
+      if (request.system === PAPER_GUESS_SYSTEM) return { text: JSON.stringify({ parts: [] }) };
+      const reply = await llm.complete(request);
+      const data = JSON.parse(reply.text);
+      if (data.parts) {
+        data.parts[0].primary = ["unknown"];
+        data.parts[1].secondary.push("private-id");
+      }
+      return { text: JSON.stringify(data) };
+    },
+  };
+  const save = vi.fn(writer.save);
+  const checkpoints = memoryCheckpoints();
+  const failure = await extractMap(client, documents, emptyMap(), { save, checkpoints }).catch(
+    (error: unknown) => error,
+  );
+  vi.restoreAllMocks();
+  expect(checkpoints.size).toBe(0);
+  expect(failure).toBeInstanceOf(CourseValidationError);
+  if (!(failure instanceof CourseValidationError)) throw failure;
+  expect(failure.message).toMatch(/prerequisite cycle/);
+  expect(failure.problems).toContainEqual({ kind: "cycle" });
+  expect(failure.message).not.toMatch(/private-id|unknown|Exam.pdf/);
+  expect(save).not.toHaveBeenCalled();
+  expect(await readFile(join(dir, "dev.json"))).toEqual(saved);
+  const paper = failure.papers[0]!;
+  expect(paper.unmapped).toEqual(["Q1(a)"]);
+  expect(paper.rejectedTags).toEqual([
+    { partId: "Q1(a)", itemId: "unknown" },
+    { partId: "Q1(b)", itemId: "private-id" },
+  ]);
+  expect(paper.tags[0]).toEqual({ partId: "Q1(a)", primary: [], secondary: [] });
+  expect(paper.tags[1]?.secondary).toEqual(["l1-area"]);
+  expect(paper.itemShares).toEqual({ "l2-volume": 2 / 3 });
+});
+
+it("refuses orphaned lecture items from a checkpoint and forgets the bad step", async () => {
+  const { llm, documents } = geometryCourse();
+  const checkpoints = memoryCheckpoints();
+  await extractMap(llm, documents, emptyMap(), { checkpoints });
+  const before = checkpoints.size;
+  const get = checkpoints.get;
+  checkpoints.get = async (key) => {
+    const value = await get(key);
+    if (value && typeof value === "object" && "ungrounded" in value && "sections" in value) {
+      const lecture = value as LectureItems;
+      if (lecture.fileName === "L2.pdf") lecture.sections[0]!.itemIds = [];
+    }
+    return value;
+  };
+  const save = vi.fn();
+  await expect(
+    extractMap(new FakeLlm(), documents, emptyMap(), { checkpoints, save }),
+  ).rejects.toMatchObject({
+    problems: [{ kind: "orphan", itemId: "l2-base" }],
+  });
+  expect(save).not.toHaveBeenCalled();
+  expect(checkpoints.size).toBe(before - 1);
+});
+
+it("refuses a resumed merge whose source quote no longer matches its cited page", async () => {
+  const { llm, documents } = geometryCourse();
+  const checkpoints = memoryCheckpoints();
+  await expect(
+    extractMap(llm, documents, emptyMap(), {
+      checkpoints,
+      progress(step) {
+        if (step === "links") throw new Error("Interrupted after merge");
+      },
+    }),
+  ).rejects.toThrow("Interrupted after merge");
+  expect(checkpoints.size).toBeGreaterThan(0);
+  const get = checkpoints.get;
+  checkpoints.get = async (key) => {
+    const value = await get(key);
+    if (value && typeof value === "object" && "merges" in value) {
+      (value as MergeResult).lectures[0]!.items[0]!.sourceQuote = "Unrelated passage";
+    }
+    return value;
+  };
+  // Resume at the link and paper steps with the edited merge.
+  const client = new FakeLlm([
+    JSON.stringify({ links: [] }),
+    JSON.stringify({ links: [] }),
+    JSON.stringify({
+      sections: [],
+      questions: [{ number: "1", share: 1, parts: [{ label: "", text: "Area?", marks: 1 }] }],
+    }),
+    JSON.stringify({ parts: [{ partId: "Q1", primary: ["l1-area"], secondary: [] }] }),
+  ]);
+  const save = vi.fn();
+  await expect(
+    extractMap(client, documents, emptyMap(), { checkpoints, save }),
+  ).rejects.toMatchObject({
+    problems: [{ kind: "passage", itemId: "l1-area" }],
+  });
+  expect(save).not.toHaveBeenCalled();
+  expect(checkpoints.size).toBe(0);
 });
 
 it("keeps unknown tags out of shares and records the part for re-extraction", async () => {

@@ -21,7 +21,9 @@ The development adapter has no web search. Disclose this before upload. Without 
 
 See [running the development upload](../../packages/web/UPLOAD.md) for supported file types, limitations and offline checks.
 
-Follow the [coverage checks](0050-extraction-pipeline.md) in [A5](../parameters.md#a5) and [A6](../parameters.md#a6). Save the location of each empty section and keep the [paper reader's flags](../../packages/core/src/extraction/past-papers.ts) for unmatched parts and rejected tags. Show counts by filename after saving. A map can have gaps even after every stage finishes. Preserve the [checks](../../packages/core/test/extract.test.ts) against an empty map, ungrounded quotations, invalid section references and ambiguous IDs.
+Before merging items, [check each lecture](../../packages/core/src/extraction/validate.ts) for invalid sections, items outside a section and unverified quotations. Before saving, check the surviving items for source evidence and the directed prerequisites for cycles ([#138](https://github.com/Mosaic-Labs-Dev/vanilla/issues/138), [A2](../parameters.md#a2)). An empty section remains a coverage warning in the development app ([A5](../parameters.md#a5)).
+
+Follow [ADR-0151](0151-guess-missing-paper-tags.md) for incomplete paper tags. Equivalent rows count once. Conflicting assignments enter the same guess and review step as missing tags. Save remaining gaps and rejected tags with the course and show counts by filename ([A6](../parameters.md#a6)). If a separate map error prevents saving, the [local app](../../packages/web/src/upload.ts) retains paper diagnostics in a private report. See the [upload tests](../../packages/web/test/upload.test.ts) for both paths.
 
 ## Alternatives considered
 
@@ -30,7 +32,7 @@ Follow the [coverage checks](0050-extraction-pipeline.md) in [A5](../parameters.
 
 ## Consequences
 
-The web action is for a fresh local development directory. Derived text including passages and paper parts stays there. Protect it like the original course. Rerunning after an interruption starts over until [#137](https://github.com/Mosaic-Labs-Dev/vanilla/issues/137). Disable the action by removing the upload route and its page controls. Keep any completed files for inspection or explicit import.
+The web action is for a fresh local development directory. Derived text including passages and paper parts stays there. Protect it like the original course. The [extractor](../../packages/core/src/extraction/extract.ts) reuses completed steps on retry and discards checkpoints implicated in a failed check. Disable the action by removing the upload route and its page controls. Keep any completed files for inspection or explicit import.
 
 ## Sources
 

@@ -325,6 +325,14 @@ function reachableWithout(out: Map<string, string[]>, from: string, to: string):
   return false;
 }
 
+/** Verify the final prerequisite graph without repairing it or adding group links. */
+export function hasPrerequisiteCycle(edges: Edge[]): boolean {
+  return (
+    edges.some((edge) => edge.from === edge.to) ||
+    stronglyConnected(edges).some((group) => group.length > 1)
+  );
+}
+
 /** Tarjan's algorithm: groups of items that can all reach each other. */
 function stronglyConnected(edges: Edge[]): string[][] {
   const out = adjacency(edges);

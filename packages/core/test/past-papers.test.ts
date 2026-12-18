@@ -5,6 +5,7 @@ import {
   PAPER_GUESS_SYSTEM,
   partsFrom,
   readPastPaper,
+  tagsForPart,
   type Item,
 } from "../src/index.js";
 
@@ -60,6 +61,25 @@ describe("partsFrom", () => {
   });
 });
 
+describe("tagsForPart", () => {
+  it("compares primary sets in either order even when one row repeats an ID", () => {
+    const pair = { partId: "Q1", primary: ["a", "b"], secondary: [] };
+    const single = { partId: "Q1", primary: ["a", "a"], secondary: [] };
+    for (const rows of [
+      [pair, single],
+      [single, pair],
+    ]) {
+      expect(tagsForPart("Q1", rows)).toEqual({ partId: "Q1", primary: [], secondary: [] });
+    }
+  });
+
+  it("deduplicates both lists and gives primary precedence before comparison", () => {
+    const clean = { partId: "Q1", primary: ["a"], secondary: ["b"] };
+    const repeated = { partId: "Q1", primary: ["a", "a"], secondary: ["a", "b", "b"] };
+    expect(tagsForPart("Q1", [repeated, clean])).toEqual(clean);
+  });
+});
+
 describe("itemSharesFrom", () => {
   it.each(Object.getOwnPropertyNames(Object.prototype))(
     "keeps %s as a numeric primary share across parts and a JSON round trip",
@@ -112,6 +132,27 @@ describe("readPastPaper", () => {
     { id: "rms", label: "RMS" },
   ];
 
+  it("counts equivalent tag sets once and ignores rows for parts never supplied", async () => {
+    const llm = new FakeLlm([
+      JSON.stringify({
+        sections: [],
+        questions: [question("1", 1, [{ label: "a", marks: 1 }])],
+      }),
+      JSON.stringify({
+        parts: [
+          { partId: "Q1(a)", primary: ["diode", "rms"], secondary: [] },
+          { partId: "Q1(a)", primary: ["rms", "diode", "diode"], secondary: ["rms"] },
+          { partId: "Q2", primary: ["unknown"], secondary: [] },
+        ],
+      }),
+    ]);
+    const result = await readPastPaper(llm, { name: "Exam.pdf", pages: ["Q1"] }, null, items);
+    expect(result.tags).toEqual([{ partId: "Q1(a)", primary: ["diode", "rms"], secondary: [] }]);
+    expect(result.itemShares).toEqual({ diode: 0.5, rms: 0.5 });
+    expect(result.rejectedTags).toEqual([]);
+    expect(result.unmapped).toEqual([]);
+  });
+
   const twoParts = () =>
     JSON.stringify({
       sections: [{ name: "A", choose: null, questionNumbers: ["1"] }],
@@ -148,6 +189,30 @@ describe("readPastPaper", () => {
     expect(result.unmapped).toEqual([]);
     expect(result.rejectedTags).toEqual([{ partId: "Q1(b)", itemId: "nope" }]);
     expect(result.itemShares).toEqual({ rms: 0.5, diode: 0.5 });
+  });
+
+  it("leaves contradictory guesses unmapped and records every rejected ID", async () => {
+    const llm = new FakeLlm([
+      twoParts(),
+      JSON.stringify({ parts: [] }),
+      JSON.stringify({
+        parts: [
+          { partId: "Q1(a)", itemId: "diode" },
+          { partId: "Q1(a)", itemId: "rms" },
+          { partId: "Q1(a)", itemId: "unknown" },
+          { partId: "Q1(b)", itemId: "rms" },
+          { partId: "Q1(b)", itemId: "rms" },
+        ],
+      }),
+    ]);
+    const result = await readPastPaper(llm, { name: "Exam.pdf", pages: ["Q1"] }, null, items);
+    expect(result.tags).toEqual([
+      { partId: "Q1(a)", primary: [], secondary: [] },
+      { partId: "Q1(b)", primary: ["rms"], secondary: [], guessed: true },
+    ]);
+    expect(result.rejectedTags).toEqual([{ partId: "Q1(a)", itemId: "unknown" }]);
+    expect(result.unmapped).toEqual(["Q1(a)"]);
+    expect(result.itemShares).toEqual({ rms: 0.5 });
   });
 
   it("asks for no guess when every part is tagged", async () => {

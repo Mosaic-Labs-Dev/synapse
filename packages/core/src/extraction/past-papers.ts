@@ -125,7 +125,7 @@ export const PaperTagging = z.object({
 });
 
 export const PAPER_TAG_SYSTEM = `You tag exam question parts with the course items they need.
-For each part, list the item IDs it mainly tests as "primary", and other items a student also needs
+Return exactly one row per part. List the item IDs it mainly tests as "primary", and other items a student also needs
 as "secondary". Use only the item IDs given. If no item fits a part, give empty lists: do not stretch.
 Reply with only a JSON object:
 {"parts": [{"partId": string, "primary": [item ids], "secondary": [item ids]}]}`;
@@ -163,6 +163,31 @@ export function partsFrom(structure: Structure): PaperPart[] {
       share: allPrinted && total > 0 ? (q.share * p.marks!) / total : q.share / q.parts.length,
     }));
   });
+}
+
+/** Equivalent rows agree regardless of list order. A conflicting assignment
+ * leaves the part without a primary so it goes through guess review (ADR-0151). */
+export function tagsForPart(partId: string, tags: PartTags[]): PartTags {
+  const [first, ...others] = tags
+    .filter((row) => row.partId === partId)
+    .map((row) => {
+      const primary = new Set(row.primary);
+      return {
+        partId,
+        ...(row.guessed ? { guessed: true } : {}),
+        primary: [...primary],
+        secondary: [...new Set(row.secondary)].filter((id) => !primary.has(id)),
+      };
+    });
+  const same = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((id) => b.includes(id));
+  if (
+    first &&
+    others.every((row) => same(row.primary, first.primary) && same(row.secondary, first.secondary))
+  ) {
+    return first;
+  }
+  return { partId, primary: [], secondary: [] };
 }
 
 /** Whitespace-collapsed text, with each character's index in the original. */
@@ -220,7 +245,7 @@ export function itemSharesFrom<P extends Pick<PaperPart, "id" | "share">>(
   // An item ID can be any nonempty string, including "constructor" and "__proto__".
   const shares: Record<string, number> = Object.create(null);
   for (const part of parts) {
-    const primary = tags.find((t) => t.partId === part.id)?.primary ?? [];
+    const { primary } = tagsForPart(part.id, tags);
     for (const id of primary) shares[id] = (shares[id] ?? 0) + part.share / primary.length;
   }
   return shares;
@@ -283,12 +308,17 @@ export async function readPastPaper(
       rejectedTags.push({ partId, itemId: id });
       return false;
     });
-  const tags: PartTags[] = parts.map((part) => {
-    const t = tagging.parts.find((x) => x.partId === part.id);
-    const primary = keep(part.id, t?.primary ?? []);
-    const secondary = keep(part.id, t?.secondary ?? []).filter((id) => !primary.includes(id));
-    return { partId: part.id, primary, secondary };
-  });
+  // Check every supplied row before resolving duplicates so a valid first
+  // assignment cannot hide rejected IDs in a later one.
+  const supplied = new Set(parts.map((part) => part.id));
+  const rows = tagging.parts
+    .filter((t) => supplied.has(t.partId))
+    .map((t) => ({
+      partId: t.partId,
+      primary: keep(t.partId, t.primary),
+      secondary: keep(t.partId, t.secondary),
+    }));
+  const tags = parts.map((part) => tagsForPart(part.id, rows));
 
   // A part with no primary item gets one guess, flagged for review (#539).
   const untagged = parts.filter((p) => tags.find((t) => t.partId === p.id)!.primary.length === 0);
@@ -309,10 +339,11 @@ export async function readPastPaper(
       PaperGuesses,
     );
     for (const part of untagged) {
-      const guess = guesses.parts.find((g) => g.partId === part.id);
-      if (!guess) continue;
-      const [id] = keep(part.id, [guess.itemId]);
-      if (!id) continue;
+      // Never award marks based on response order when guesses disagree.
+      const candidates = guesses.parts.filter((g) => g.partId === part.id).map((g) => g.itemId);
+      const knownGuesses = keep(part.id, candidates);
+      if (knownGuesses.length !== 1) continue;
+      const id = knownGuesses[0]!;
       const tag = tags.find((t) => t.partId === part.id)!;
       tag.primary = [id];
       tag.secondary = tag.secondary.filter((s) => s !== id);

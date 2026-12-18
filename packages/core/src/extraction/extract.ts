@@ -9,7 +9,7 @@ import { classifyDocument, DocumentKind, findGaps, type Gap } from "./classify.j
 import type { SourceFilePages } from "../db/source-pages.js";
 import type { UploadedDocument } from "./document.js";
 import { inferSyllabus } from "./emergent-syllabus.js";
-import { extractLectureItems } from "./lecture-items.js";
+import { extractLectureItems, type LectureItems } from "./lecture-items.js";
 import { checkLinks, proposeLinks } from "./links.js";
 import { mergeLectureItems, type Embedder, type MergeRecord } from "./merge.js";
 import {
@@ -21,6 +21,7 @@ import {
 } from "./past-papers.js";
 import { STEP_CONTRACTS, type CheckpointedStep } from "./step-contracts.js";
 import { readSyllabus, type Syllabus } from "./syllabus.js";
+import { lectureProblems, validateExtractedMap, type MapProblem } from "./validate.js";
 
 const FileChoice = z.strictObject({
   fileName: z.string(),
@@ -83,6 +84,17 @@ export interface ExtractionOptions {
 /** Only fixed guidance is safe to display. Never forward an underlying model error. */
 export class CourseInputError extends Error {}
 
+/** Display only the message. Problems and paper results can contain private upload data. */
+export class CourseValidationError extends CourseInputError {
+  constructor(
+    message: string,
+    readonly problems: MapProblem[],
+    readonly papers: PaperResult[] = [],
+  ) {
+    super(message);
+  }
+}
+
 export async function extractMap(
   llm: LlmClient,
   documents: UploadedDocument[],
@@ -114,16 +126,30 @@ export async function extractMap(
     name: CheckpointedStep,
     inputs: unknown[],
     run: () => Promise<T>,
+    validate?: (value: T) => void,
   ): Promise<T> {
     const store = options.checkpoints;
-    if (!store) return run();
+    if (!store) {
+      const value = await run();
+      validate?.(value);
+      return value;
+    }
     const key = keyFor(name, inputs);
     used.add(key);
     if (!options.force) {
       const stored = await store.get(key);
-      if (stored !== undefined) return stored as T;
+      if (stored !== undefined) {
+        try {
+          validate?.(stored as T);
+          return stored as T;
+        } catch (error) {
+          await store.delete(key);
+          throw error;
+        }
+      }
     }
     const value = JSON.parse(JSON.stringify(await run())) as T;
+    validate?.(value);
     await store.put(key, value);
     return value;
   }
@@ -192,31 +218,27 @@ export async function extractMap(
     lectures.map((lecture) => {
       const doc = byName.get(lecture.fileName)!;
       const topics = syllabus?.topics ?? [];
-      // Check before storing, so a rejected reply is asked for again.
-      return step("items", [doc, topics], async () => {
-        // Lectures may run out of order. Use the original import position only
-        // on failure, without exposing filenames, replies or validation text.
-        const problem = (reason: string) =>
-          new CourseInputError(
-            `File ${documents.indexOf(doc) + 1} of ${documents.length}. ${reason} Retry with the same files.`,
-          );
-        const lecture = await extractLectureItems(llm, doc, topics, (check) =>
-          problem(
+      // Keep the original import position even when lectures finish out of order.
+      const guidance = (reason: string) =>
+        `File ${documents.indexOf(doc) + 1} of ${documents.length}. ${reason} Retry with the same files.`;
+      const validate = (lecture: LectureItems) => {
+        const problems = lectureProblems(lecture, doc.pages.length);
+        if (problems.length) {
+          const reason = problems.some((p) => p.kind === "passage")
+            ? "The source passages could not be verified."
+            : "The section references could not be verified.";
+          throw new CourseValidationError(guidance(reason), problems);
+        }
+      };
+      const read = () =>
+        extractLectureItems(llm, doc, topics, (check) => {
+          const reason =
             check === "json"
               ? "The model’s reply could not be read."
-              : "The model returned incomplete or invalid ideas.",
-          ),
-        );
-        if (lecture.ungrounded.length) throw problem("The source passages could not be verified.");
-        const grouped = new Set(lecture.sections.flatMap((s) => s.itemIds));
-        if (
-          grouped.size !== lecture.items.length ||
-          lecture.sections.some((s) => s.firstPage > s.lastPage || s.lastPage > doc.pages.length)
-        ) {
-          throw problem("The section references could not be verified.");
-        }
-        return lecture;
-      });
+              : "The model returned incomplete or invalid ideas.";
+          return new CourseInputError(guidance(reason));
+        });
+      return step("items", [doc, topics], read, validate);
     }),
   );
   const uncoveredSections = await checked(() => {
@@ -288,9 +310,21 @@ export async function extractMap(
     papers.push(structuredClone(paper));
   }
   await reviewGuesses(papers, items, options);
-  // Any final validation of the whole course before save (#513) belongs in
-  // this check too, so a rejected course is not rebuilt from the same replies.
-  const map = await checked(() => CourseMap.parse({ items, edges, learnTogether }));
+  const map = await checked(() => {
+    const result = CourseMap.parse({ items, edges, learnTogether });
+    const sources = new Map(lectures.map(({ fileName }) => [fileName, byName.get(fileName)!]));
+    const problems = validateExtractedMap(result, papers, sources);
+    // Gaps and rejected tags remain available for review (ADR-0151).
+    const blocking = problems.find((p) => p.kind !== "unmapped" && p.kind !== "tag");
+    if (blocking) {
+      const reason =
+        blocking.kind === "cycle"
+          ? "The extracted map contains a prerequisite cycle."
+          : "The source passages in the extracted map could not be verified.";
+      throw new CourseValidationError(`${reason} Check the files and retry.`, problems, papers);
+    }
+    return result;
+  });
   await options.save?.({
     map,
     files,

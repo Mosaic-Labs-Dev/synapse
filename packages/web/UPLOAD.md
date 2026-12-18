@@ -8,7 +8,8 @@ If `VANILLA_DATA_DIR` is unset, the web app still honours the previous directory
 2. Review the staged filenames and choose **Next** to sort files. This sends filenames and excerpts from every `.pdf` and `.txt` file in the selection to your configured provider, including files in subfolders. Remove sensitive files before choosing the folder. Full page text for confirmed materials goes to that provider during extraction. Model calls may cost money, even for a cancelled run.
 3. Review file types, lecture numbers, missing files and exam years. Exclude unrelated files, mark schemes and supervision sheets. These last two file types have no dedicated reader in this workflow. Numbered lectures run first. Ties and unnumbered lectures retain their upload order.
 4. Choose **Next** to confirm and start extraction. The development app does not perform the [online syllabus search](../../docs/decisions/0023-find-missing-syllabus-online.md). If you omit the syllabus, check the inferred topics after prerequisite validation. Cancel if the outline looks wrong. The saved syllabus records its source as `inferred`.
-5. Review any coverage warnings by filename before opening **Server status**. On a clean save, **Next** opens the [ungraded course examples](COURSE.md). The app never replaces an existing `dev.json`, even if it has an empty map. Adding later lectures is [#140](https://github.com/Mosaic-Labs-Dev/vanilla/issues/140).
+5. For each [guessed paper tag](../../docs/decisions/0151-guess-missing-paper-tags.md), keep the suggested item, select another item or choose **No item fits**. The model makes a guess when a part has no known primary item or the tag assignments conflict.
+6. Review any coverage warnings by filename before opening **Server status**. On a clean save, **Next** opens the [ungraded course examples](COURSE.md). The app never replaces an existing `dev.json`, even if it has an empty map. Adding later lectures is [#140](https://github.com/Mosaic-Labs-Dev/vanilla/issues/140).
 
 For a first try, one text-based lecture PDF is enough. Classification and extraction use your configured model. Comparing items across two or more populated lectures also uses a [local model](../../docs/decisions/0073-local-embedding-model.md) that downloads on first use. A single populated lecture skips that download, even if you also include a syllabus.
 
@@ -25,6 +26,10 @@ The development page shows counts for each affected file. Inspect the evidence u
 
 - `uncoveredSections` records each section without items, including its filename, title and pages.
 - Each entry in `papers` keeps `unmapped` part IDs and `rejectedTags` for unknown items. A part with no valid primary item contributes no item shares. Other parts keep their shares.
+
+The [shared validator](../core/src/extraction/README.md) allows independent items and learn-together groups. A directed prerequisite cycle or an item without a valid lecture section stops publication. Missing or rejected paper tags alone never stop it.
+
+If the final map check fails and a paper also has gaps or rejected tags, the error names a private `paper-review.<uuid>.json` file in the local data directory or says the report could not be saved. The report lists the paper filename, part ID, problem and any rejected item ID. Keep it private because model-generated identifiers can contain copied course text.
 
 A missing exam year, an ungrounded quote, an invalid section reference, overlapping item IDs, duplicate part IDs in a paper or no lecture items at all will stop publication. Check the files before retrying. To repeat an upload after publication, keep the original course intact and start in a fresh private directory.
 
