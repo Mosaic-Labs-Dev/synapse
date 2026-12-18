@@ -50,7 +50,7 @@ function safeSrc(src: string): boolean {
   );
 }
 
-function prose(text: string): string {
+export function prose(text: string): string {
   const parts = mathsParts(text);
   if (!parts) return escape(text);
   return parts.map((part) => (typeof part === "string" ? escape(part) : part.maths)).join("");

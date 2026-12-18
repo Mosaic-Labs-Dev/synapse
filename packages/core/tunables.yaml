@@ -500,3 +500,12 @@ C110:
   integer: true
   min: 1
   value: null
+
+C111:
+  name: Decimal places shown for earned marks
+  description: Display rounding of score times the part's marks on the feedback screen. Null shows the exact product. No source sets it; TBD (#819).
+  group: C
+  type: number
+  integer: true
+  min: 0
+  value: null
