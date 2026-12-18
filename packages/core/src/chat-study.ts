@@ -13,7 +13,7 @@ import { nextPlacementItem, recordPlacementAnswer, startPlacement } from "./mode
 import type { Item } from "./map/types.js";
 import { containsMarkingField } from "./queue/visible.js";
 import { examTerms } from "./selector/exams.js";
-import { pickPracticeItem, practiceBeliefs, practiceCourse } from "./selector/practice-pick.js";
+import { learnerBeliefs, pickPracticeItem } from "./selector/practice-pick.js";
 import type { Candidate } from "./selector/score.js";
 import { practiceSnapshot } from "./practice.js";
 import type { StudentData } from "./store/store.js";
@@ -454,7 +454,7 @@ export async function openChatStudy(
       const c = await course();
       if (!c) return undefined;
       const history = c.store.history();
-      const beliefs = practiceBeliefs(practiceCourse(c.items, []), history, c.tunables);
+      const beliefs = learnerBeliefs(c.items, c.data.map.edges, history, c.tunables);
       const fsrs = Fsrs.fromTunables(c.tunables);
       const discrimination = c.tunables.number("C13");
       const topics: TopicProgress[] = c.items.map((item) => {

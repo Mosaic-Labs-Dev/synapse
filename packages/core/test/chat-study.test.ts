@@ -291,3 +291,27 @@ describe("the session stop rule in chat (ADR-0054)", () => {
     expect(next).not.toHaveProperty("stopSuggestion");
   });
 });
+
+// B2 and C1 are unset in tunables.yaml (#306). The values below are synthetic
+// test inputs that switch the topic layer on, not proposed settings.
+it("reports progress through the topic layer", async () => {
+  const tunables = await loadTunables();
+  const progressWith = async (overrides: Record<string, number>) => {
+    const data = course();
+    data.map.items[0]!.topicId = "rectangles";
+    data.map.items[1]!.topicId = "cuboids";
+    data.map.edges = [{ from: "area", to: "volume", confidence: 1, source: "stated" }];
+    let set = {};
+    for (const [id, value] of Object.entries(overrides))
+      set = tunables.withOverride(set, id, "manual", value);
+    data.learner.tunableOverrides = set;
+    const study = await openChatStudy(openDatabase(":memory:"), tunables, async () => data);
+    await study.recordPast(past("area", "2026-11-01", 1), new Date("2026-11-01T10:00:00Z"));
+    const p = (await study.progress(new Date("2026-11-02T09:00:00Z")))!;
+    return p.topics.find((t) => t.topic === "Volume of a cuboid")!.chanceNow;
+  };
+  const unset = await progressWith({});
+  const shifted = await progressWith({ B2: 0.5, C1: 0.5 });
+  // A right answer on the prerequisite raises the untested item's estimate.
+  expect(shifted).toBeGreaterThan(unset);
+});
