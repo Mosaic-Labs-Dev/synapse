@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import axe from "axe-core";
 import { JSDOM } from "jsdom";
-import { lessonHtml, lessonText, type LessonView } from "@vanilla/ui";
+import { lessonHtml, lessonText, workedExampleView, type LessonView } from "@vanilla/ui";
 
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -128,5 +128,33 @@ describe("worked example", () => {
     for (const control of controls) expect(control.getAttribute("tabindex")).toBeNull();
     expect(controls.length).toBe(4);
     window.close();
+  });
+});
+
+describe("worked example maths and core input", () => {
+  it("renders delimited maths in the problem and shown steps, and escapes the rest", () => {
+    const html = lessonHtml({
+      kind: "worked-example",
+      topic: "T",
+      problem: "Solve \\(x+1=3\\) <b>now</b>",
+      steps: [{ kind: "shown", text: "Subtract: \\(x=2\\)" }],
+    });
+    expect(html.match(/vanilla-maths/g)?.length).toBe(2);
+    expect(html).toContain("&#60;b&#62;now&#60;/b&#62;");
+    expect(html).not.toContain("<b>");
+  });
+
+  it("takes the core's visible faded example without the hidden key", () => {
+    const view = workedExampleView("Perimeter", {
+      problem: "P?",
+      steps: [{ hidden: false, explanation: "Add sides", result: "8 m" }, { hidden: true }],
+    });
+    expect(view).toMatchObject({
+      kind: "worked-example",
+      steps: [{ kind: "shown" }, { kind: "faded" }],
+    });
+    const html = lessonHtml(view);
+    expect(html).toContain("Add sides");
+    expect((html.match(/<textarea/g) ?? []).length).toBe(1);
   });
 });
