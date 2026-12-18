@@ -95,6 +95,43 @@ it("saves the exam date for the course and reports progress weakest first", asyn
   expect(progress.topics[0]!.chanceNow).toBeLessThan(progress.topics[1]!.chanceNow);
 });
 
+// Rows are ordered by their save time, so let the clock move between saves.
+const tick = () => new Promise((resolve) => setTimeout(resolve, 2));
+
+it("keeps several named exams, the latest per name, and picks with all of them", async () => {
+  const { study } = await setup();
+  await expect(study.setExamDate("2027-06-01", { importance: 2 })).rejects.toBeInstanceOf(
+    PracticeConflict,
+  );
+  await expect(
+    study.setExamDate("2027-06-01", { name: "Paper 1", importance: -1 }),
+  ).rejects.toBeInstanceOf(PracticeConflict);
+  expect(await study.setExamDate("2027-05-01", { name: "Paper 1" })).toBe(true);
+  await tick();
+  expect(await study.setExamDate("2027-06-10", { name: "Paper 2", importance: 2 })).toBe(true);
+  await tick();
+  expect(await study.setExamDate("2027-05-20", { name: "Paper 1", importance: 1 })).toBe(true);
+  const progress = (await study.progress())!;
+  expect(progress.exams).toEqual([
+    { name: "Paper 1", date: "2027-05-20", importance: 1 },
+    { name: "Paper 2", date: "2027-06-10", importance: 2 },
+  ]);
+  // A past exam is kept but not scored; the pick still works.
+  expect(await study.setExamDate("2020-01-01", { name: "Mock" })).toBe(true);
+  // Without the placement test, so the selector makes the pick with the exams.
+  expect(await study.next({ endPlacement: true })).toMatchObject({ done: false, placement: false });
+});
+
+it("keeps one unnamed exam date alongside named exams", async () => {
+  const { study } = await setup();
+  await study.setExamDate("2027-06-01");
+  await tick();
+  await study.setExamDate("2027-07-01", { name: "Resit" });
+  const progress = (await study.progress())!;
+  expect(progress.examDate).toBe("2027-06-01");
+  expect(progress.exams.map((e) => e.name)).toEqual([null, "Resit"]);
+});
+
 it("marks a never-studied topic as a lesson and later turns as practice", async () => {
   const data = course();
   data.map.items = data.map.items.slice(0, 1);

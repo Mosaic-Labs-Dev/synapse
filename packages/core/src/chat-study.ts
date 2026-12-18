@@ -12,6 +12,7 @@ import { chanceCorrect } from "./model/irt.js";
 import { nextPlacementItem, recordPlacementAnswer, startPlacement } from "./model/placement.js";
 import type { Item } from "./map/types.js";
 import { containsMarkingField } from "./queue/visible.js";
+import { examTerms } from "./selector/exams.js";
 import { pickPracticeItem, practiceBeliefs, practiceCourse } from "./selector/practice-pick.js";
 import type { Candidate } from "./selector/score.js";
 import { practiceSnapshot } from "./practice.js";
@@ -74,6 +75,21 @@ export interface PastAttempt extends ChatMark {
   answeredOn: string;
 }
 
+/** One exam the course counts towards (ADR-0056). */
+export interface CourseExam {
+  /** The learner's name for it; null for a date saved without a name. */
+  name: string | null;
+  /** YYYY-MM-DD */
+  date: string;
+  /** How much it counts; null uses the default (C45). */
+  importance: number | null;
+}
+
+/** An exam's date as the selector reads it: 09:00 UTC on the day. */
+function examDay(date: string): Date {
+  return new Date(`${date}T09:00:00Z`);
+}
+
 /** One item's standing, for the learner to see. */
 export interface TopicProgress {
   topic: string;
@@ -112,10 +128,30 @@ export async function openChatStudy(
       )
       .get(learner, digest);
     const examDate = typeof row?.exam_date === "string" ? row.exam_date : data.learner.examDate;
+    // Named exams: the latest row per name counts (migration 0074).
+    const named = new Map<string, CourseExam>();
+    for (const r of db
+      .prepare(
+        `SELECT name, exam_date, importance FROM course_exams
+         WHERE learner_id = ? AND course_digest = ? ORDER BY created_at, id`,
+      )
+      .all(learner, digest)) {
+      const name = String(r.name);
+      named.set(name, {
+        name,
+        date: String(r.exam_date),
+        importance: typeof r.importance === "number" ? r.importance : null,
+      });
+    }
+    const exams: CourseExam[] = [
+      ...(examDate ? [{ name: null, date: examDate, importance: null }] : []),
+      ...named.values(),
+    ];
     const studentTunables = tunables.forStudent(data.learner.tunableOverrides);
     return {
       digest,
       examDate,
+      exams,
       data,
       items,
       log,
@@ -127,6 +163,31 @@ export async function openChatStudy(
   }
 
   type Course = NonNullable<Awaited<ReturnType<typeof course>>>;
+
+  /**
+   * The selector's exam inputs. One exam keeps the single exam date; with
+   * several, each is scored with its importance (ADR-0056) and the nearest
+   * upcoming one is the date the stop rule reads.
+   */
+  function examsFor(
+    c: Course,
+    now: Date,
+  ): { examDate?: Date; exams?: ReturnType<typeof examTerms> } {
+    if (c.exams.length === 0) return {};
+    if (c.exams.length === 1) return { examDate: examDay(c.exams[0]!.date) };
+    const terms = examTerms(
+      c.exams.map((e) => ({
+        date: examDay(e.date),
+        ...(e.importance === null ? {} : { importance: e.importance }),
+      })),
+      c.tunables,
+    );
+    const upcoming = terms
+      .map((t) => t.date)
+      .filter((d) => d.getTime() > now.getTime())
+      .sort((a, b) => a.getTime() - b.getTime());
+    return { ...(upcoming[0] ? { examDate: upcoming[0] } : {}), exams: terms };
+  }
   /**
    * The next placement item, while the placement test runs (ADR-0147): before
    * any taught turn, until it reaches its length (C6) or the learner ends it.
@@ -247,7 +308,7 @@ export async function openChatStudy(
       if (!pending) {
         const history = c.store.history();
         let candidates: readonly Candidate[] = [];
-        const examDate = c.examDate ? new Date(`${c.examDate}T09:00:00Z`) : undefined;
+        const { examDate, exams } = examsFor(c, now);
         const pick = pickPracticeItem({
           items: c.items,
           edges: c.data.map.edges,
@@ -255,6 +316,7 @@ export async function openChatStudy(
           tunables: c.tunables,
           now,
           ...(examDate ? { examDate } : {}),
+          ...(exams ? { exams } : {}),
           ...(skippedItem ? { exclude: skippedItem } : {}),
           papers: await papers(),
           log: (entry) => (candidates = entry.candidates),
@@ -350,12 +412,36 @@ export async function openChatStudy(
     },
 
     /** Records the exam date (YYYY-MM-DD) for this course. */
-    async setExamDate(date: string): Promise<boolean> {
+    /**
+     * Saves an exam date for the course. Without a name it replaces the one
+     * unnamed date; with a name it adds or updates that exam, so a course can
+     * count towards several exams with their own importance (ADR-0056).
+     */
+    async setExamDate(
+      date: string,
+      exam: { name?: string; importance?: number } = {},
+    ): Promise<boolean> {
       const c = await course();
       if (!c) return false;
       if (!/^\d{4}-\d{2}-\d{2}$/u.test(date) || Number.isNaN(Date.parse(date)))
         throw new PracticeConflict("Expected a date as YYYY-MM-DD");
+      const name = exam.name?.trim();
+      if (exam.importance !== undefined && !name)
+        throw new PracticeConflict("Give the exam a name to set how much it counts");
+      if (
+        exam.importance !== undefined &&
+        !(Number.isFinite(exam.importance) && exam.importance >= 0)
+      )
+        throw new PracticeConflict("Importance must be a number of 0 or more");
       const now = utcNow();
+      if (name) {
+        db.prepare(
+          `INSERT INTO course_exams
+             (id, learner_id, course_digest, name, exam_date, importance, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(uuidv7(), c.learner, c.digest, name, date, exam.importance ?? null, now, now);
+        return true;
+      }
       db.prepare(
         `INSERT INTO exam_dates (id, learner_id, course_digest, exam_date, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)`,
@@ -388,6 +474,7 @@ export async function openChatStudy(
       });
       return {
         examDate: c.examDate ?? null,
+        exams: c.exams,
         answered: history.length,
         topics: topics.sort((a, b) => a.chanceNow - b.chanceNow),
       };
