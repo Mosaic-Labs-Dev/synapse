@@ -98,7 +98,7 @@ If `claude` isn't installed, the Claude Code option prints the `claude mcp add` 
 
 ### Study in Claude
 
-Once the server is added, ask Claude to build a course from a folder of your lecture notes, past papers and syllabus. The main tools are:
+Once the server is added, ask Claude to build a course from a folder of your lecture notes, past papers and syllabus. Ask to be quizzed and Claude uses `study_next`; with no course yet it points you to `list_courses` and `build_course`. The main tools are:
 
 | Tool | What it does |
 | --- | --- |
@@ -108,6 +108,8 @@ Once the server is added, ask Claude to build a course from a folder of your lec
 | `study_progress` | Shows progress per topic and the time to each exam. |
 | `set_exam_date` | Sets an exam date. A course can count towards several named exams. |
 | `list_courses` | Lists the courses you've built. |
+| `get_learner_record` | Reads the notes and answers saved in earlier chats. |
+| `save_learner_note` | Saves one short note about what you've mastered or are missing. |
 | `record_past_attempt` | Records an answer you were already marked on (for example supervision work), against the topics from `list_topics`. |
 
 ### Local data and moving the database
