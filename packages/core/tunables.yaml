@@ -235,7 +235,7 @@ C109:
   max: 1
   value: null
 
-C111:
+C112:
   name: Stretch prerequisite confidence bar
   description: The confidence every prerequisite topic of a Tier A stretch question must reach before it is offered (ADR-0157). Set above the normal prerequisite bar and below mastery. No source sets it; TBD (#821). While unset, no stretch question is offered.
   group: C
@@ -244,7 +244,7 @@ C111:
   max: 1
   value: null
 
-C112:
+C113:
   name: Mastery confidence
   description: The confidence at or above which a topic counts as mastered (ADR-0157). A gating and reporting label only, it never changes selection scoring. No source sets it; TBD (#821). While unset nothing counts as mastered.
   group: C
@@ -253,7 +253,7 @@ C112:
   max: 1
   value: null
 
-C113:
+C114:
   name: Mastery stability
   description: The memory stability, in days, at or above which a topic counts as mastered and stable (ADR-0157). A gating and reporting label only. No source sets it; TBD (#821). While unset nothing counts as mastered.
   group: C
@@ -525,4 +525,13 @@ C110:
   type: number
   integer: true
   min: 1
+  value: null
+
+C111:
+  name: Decimal places shown for earned marks
+  description: Display rounding of score times the part's marks on the feedback screen. Null shows the exact product. No source sets it; TBD (#819).
+  group: C
+  type: number
+  integer: true
+  min: 0
   value: null

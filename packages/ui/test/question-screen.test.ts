@@ -210,3 +210,94 @@ describe("question screen behaviour", () => {
     expect(root.innerHTML).toBe("");
   });
 });
+
+describe("question screen with the answer component (#180)", () => {
+  async function app(view: QuestionScreenView, responseSlot = true) {
+    // @ts-expect-error The browser module ships without type declarations.
+    const { mountAnswerInput } = await import("../assets/study.mjs");
+    const dom = new JSDOM(
+      `<!doctype html><html lang="en"><head><title>Q</title></head><body><main></main></body></html>`,
+      { runScripts: "outside-only" },
+    );
+    const window = dom.window as any;
+    window.URL.createObjectURL = () => "blob:p";
+    window.URL.revokeObjectURL = () => {};
+    const root = window.document.querySelector("main");
+    const clock = { now: 1000 };
+    const sent: Submission[] = [];
+    const screen = mountQuestionScreen(
+      root,
+      { ...view, responseSlot },
+      {
+        onSubmit: (s) => sent.push(s),
+        clock: () => clock.now,
+        mountAnswer: (slot, onSubmit) =>
+          mountAnswerInput(slot, { labelledBy: "vanilla-qs-prompt", onSubmit }),
+      },
+    );
+    const field = () => root.querySelector("textarea");
+    const enter = () =>
+      field().dispatchEvent(
+        new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+      );
+    return { window, root, screen, sent, clock, field, enter };
+  }
+  const open: QuestionScreenView = { id: "q1", prompt: "Find x." };
+
+  it("mounts the answer input in the slot, labelled by the prompt, and times the answer", async () => {
+    const { field, enter, sent, clock } = await app(open);
+    expect(field().getAttribute("aria-labelledby")).toBe("vanilla-qs-prompt");
+    clock.now = 4000;
+    field().value = "x = 2";
+    enter();
+    expect(sent).toEqual([{ response: "x = 2", responseTimeMs: 3000 }]);
+  });
+
+  it("keeps typed text and the timer when the same question renders again", async () => {
+    const { screen, field, enter, sent, clock } = await app(open);
+    field().value = "half done";
+    clock.now = 2000;
+    screen.show({ ...open, prompt: "Find x again." });
+    expect(field().value).toBe("half done");
+    expect((screen.responseSlot() as any).querySelectorAll("textarea").length).toBe(1);
+    clock.now = 5000;
+    enter();
+    expect(sent[0]).toMatchObject({ response: "half done", responseTimeMs: 4000 });
+  });
+
+  it("starts a fresh, empty answer component for a different question", async () => {
+    const { screen, field } = await app(open);
+    field().value = "old";
+    screen.show({ id: "q2", prompt: "Next." });
+    expect(field().value).toBe("");
+    expect((screen.responseSlot() as any).querySelectorAll("textarea").length).toBe(1);
+  });
+
+  it("passes a photo of working on to the host", async () => {
+    const { window, root, enter, sent } = await app(open);
+    const picker = root.querySelector('input[type="file"]');
+    const file = new window.File(["x"], "w.jpg", { type: "image/jpeg" });
+    Object.defineProperty(picker, "files", { value: [file] });
+    picker.dispatchEvent(new window.Event("change"));
+    enter();
+    expect(sent[0]!.response).toBe("");
+    expect(sent[0]!.photo).toBe(file);
+  });
+
+  it("leaves the answer input out in chat", async () => {
+    const { root, screen } = await app(open, false);
+    expect(root.querySelector("textarea")).toBeNull();
+    expect(screen.responseSlot()).toBeNull();
+  });
+
+  it("removes the answer input on destroy", async () => {
+    const { root, screen } = await app(open);
+    screen.destroy();
+    expect(root.innerHTML).toBe("");
+  });
+
+  it("passes the accessibility checks with the answer input", async () => {
+    const { window } = await app(open);
+    expect(await violations(window)).toEqual([]);
+  });
+});

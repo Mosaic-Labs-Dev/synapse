@@ -59,17 +59,17 @@ const beliefs = (area: ItemBelief, volume: ItemBelief) =>
     ["area", area],
     ["volume", volume],
   ]);
-const ALL_ON = { C109: 1, C111: 0.7, C112: 0.9, C113: 10 };
+const ALL_ON = { C109: 1, C112: 0.7, C113: 0.9, C114: 10 };
 
 it("keeps every gate closed while its value is TBD", async () => {
   const base = await loadTunables();
-  for (const id of ["C109", "C111", "C112", "C113"]) expect(base.sourceOf(id)).toBe("unset");
+  for (const id of ["C109", "C112", "C113", "C114"]) expect(base.sourceOf(id)).toBe("unset");
   const b = beliefs(strong, strong);
   expect(isMastered(strong, base)).toBe(false);
   expect(allMastered(items, b, base)).toBe(false);
   expect(stretchGateOpen(part("A", ["area"]), items, b, base)).toBe(false);
   expect(stretchGateOpen(part("B"), items, b, base)).toBe(false);
-  // C109 on, but C111 and C112/C113 still TBD: nothing opens.
+  // C109 on, but C112 and C113/C114 still TBD: nothing opens.
   const onlyFrequency = await tunablesWith({ C109: 1 });
   const parts = [part("A", ["area"]), part("B")];
   expect(
@@ -80,7 +80,7 @@ it("keeps every gate closed while its value is TBD", async () => {
 it("offers nothing when C109 is unset or 0", async () => {
   const b = beliefs(strong, strong);
   const parts = [part("A", ["area"])];
-  const unset = await tunablesWith({ C111: 0.7, C112: 0.9, C113: 10 });
+  const unset = await tunablesWith({ C112: 0.7, C113: 0.9, C114: 10 });
   expect(
     pickStretchPart({ parts, items, beliefs: b, tunables: unset, random: () => 0 }),
   ).toBeUndefined();

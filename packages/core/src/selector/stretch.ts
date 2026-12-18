@@ -38,13 +38,13 @@ export function confidence(belief: ItemBelief, tunables: Tunables): number {
 }
 
 /**
- * The one mastery check (C112, C113): confident and stable. Unset thresholds,
+ * The one mastery check (C113, C114): confident and stable. Unset thresholds,
  * or an item with no memory yet, mean not mastered. A label for gating and
  * reporting only: selection never calls it, so a mastered item is still served.
  */
 export function isMastered(belief: ItemBelief | undefined, tunables: Tunables): boolean {
-  const bar = optional(tunables, "C112");
-  const days = optional(tunables, "C113");
+  const bar = optional(tunables, "C113");
+  const days = optional(tunables, "C114");
   if (!belief || bar === null || days === null || !belief.memory) return false;
   return confidence(belief, tunables) >= bar && belief.memory.stability >= days;
 }
@@ -60,7 +60,7 @@ export function allMastered(
 
 /**
  * Whether the source tier lets a part be offered now. Tier A needs every
- * prerequisite at or above C111, and no mastery. Tier B needs all main
+ * prerequisite at or above C112, and no mastery. Tier B needs all main
  * content mastered. No tier, or an unset threshold, keeps the gate closed.
  */
 export function stretchGateOpen(
@@ -70,7 +70,7 @@ export function stretchGateOpen(
   tunables: Tunables,
 ): boolean {
   if (part.tier === "A") {
-    const bar = optional(tunables, "C111");
+    const bar = optional(tunables, "C112");
     if (bar === null) return false;
     return (part.prerequisites ?? []).every((id) => {
       const belief = beliefs.get(id);

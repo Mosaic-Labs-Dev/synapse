@@ -50,7 +50,7 @@ function safeSrc(src: string): boolean {
   );
 }
 
-function prose(text: string): string {
+export function prose(text: string): string {
   const parts = mathsParts(text);
   if (!parts) return escape(text);
   return parts.map((part) => (typeof part === "string" ? escape(part) : part.maths)).join("");
@@ -105,6 +105,7 @@ interface El {
   closest(selector: string): El | null;
   getAttribute(name: string): string | null;
   querySelector(selector: string): El | null;
+  append(node: unknown): void;
   toggleAttribute(name: string, force: boolean): void;
   addEventListener(type: string, listener: (event: { target: unknown }) => void): void;
   removeEventListener(type: string, listener: (event: { target: unknown }) => void): void;
@@ -115,6 +116,22 @@ export interface Submission {
   response: number | string;
   /** Milliseconds from first display to submission (#144). */
   responseTimeMs: number | null;
+  /** A photo of working from the answer component. Stays in the host; the screen never reads it. */
+  photo?: unknown;
+}
+
+/** What the screen needs from the answer component (`mountAnswerInput` in `study.mjs`). */
+export interface AnswerComponent {
+  /** The element to keep in the response slot across re-renders. */
+  area: unknown;
+  focus(): void;
+  destroy(): void;
+}
+
+/** What the answer component sends when the student submits. */
+export interface AnswerInputSubmission {
+  text: string;
+  photo: unknown;
 }
 
 export interface QuestionScreenOptions {
@@ -123,6 +140,12 @@ export interface QuestionScreenOptions {
   onSkip?(): void;
   /** Asks for an explanation of the question. The host must not reveal the answer before an attempt. */
   onExplain?(): void;
+  /**
+   * Mounts the answer component (text, dictation, photo) into the response
+   * slot. Leave it out in chat. The screen times the answer and keeps the
+   * component, with its text and photo, across re-renders of the same question.
+   */
+  mountAnswer?(slot: El, onSubmit: (answer: AnswerInputSubmission) => void): AnswerComponent;
   /** Timer clock, for tests. */
   clock?: () => number;
 }
@@ -146,9 +169,22 @@ export function mountQuestionScreen(
   let timer = new AnswerTimer(options.clock);
   let sent: Submission | undefined;
   let chosen: number | undefined;
+  let answer: AnswerComponent | undefined;
+
+  function mountAnswer() {
+    const slot = root.querySelector('[data-slot="response"]');
+    if (!slot || !options.mountAnswer) return;
+    if (answer) slot.append(answer.area);
+    else
+      answer = options.mountAnswer(slot, ({ text, photo }) =>
+        send(text, photo === null ? undefined : photo),
+      );
+  }
 
   function render() {
+    // The old markup is replaced, but the answer component's element is reused.
     root.innerHTML = questionScreenHtml(view);
+    mountAnswer();
     const submit = root.querySelector('[data-action="submit"]');
     if (chosen !== undefined) {
       root.querySelector(`input[value="${chosen}"]`)?.toggleAttribute("checked", true);
@@ -158,10 +194,10 @@ export function mountQuestionScreen(
     timer.start();
   }
 
-  function send(response: number | string) {
+  function send(response: number | string, photo?: unknown) {
     // A repeat after a lost reply keeps its original timing.
     sent ??= { response, responseTimeMs: timer.elapsedMs() };
-    options.onSubmit({ ...sent, response });
+    options.onSubmit({ ...sent, response, ...(photo === undefined ? {} : { photo }) });
   }
 
   const onClick = (event: { target: unknown }) => {
@@ -186,6 +222,8 @@ export function mountQuestionScreen(
     show(next) {
       if (next.id !== view.id) {
         timer = new AnswerTimer(options.clock);
+        answer?.destroy();
+        answer = undefined;
         sent = undefined;
         chosen = undefined;
       }
@@ -197,6 +235,8 @@ export function mountQuestionScreen(
     destroy() {
       root.removeEventListener("click", onClick);
       root.removeEventListener("change", onChange);
+      answer?.destroy();
+      answer = undefined;
       root.innerHTML = "";
     },
   };
