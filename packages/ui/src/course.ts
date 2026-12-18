@@ -1,0 +1,24 @@
+import { readFileSync } from "node:fs";
+import { mathsParts } from "./maths.js";
+import { lessonCss } from "./lesson.js";
+
+/** Static packaged resources. The host chooses artwork, audio delivery and data access.
+ * The view and its controller have no dependency on Hono or the learner store. */
+function asset(file: string) {
+  return readFileSync(new URL("../assets/" + file, import.meta.url), "utf8");
+}
+
+export const courseView = {
+  html: asset("course.html"),
+  css: asset("course.css") + "\n" + asset("maths.css") + "\n" + lessonCss,
+  module: asset("course.mjs"),
+  /** The upload's review step, shared by both apps (#121). */
+  reviewModule: asset("review.mjs"),
+  sound: new URL("../assets/still-room.mp3", import.meta.url),
+};
+
+/** Only explicit LaTeX delimiters opt in. Keep every other character as text,
+ * including HTML in an uploaded passage. Never parse prices or guess at prose. */
+export function courseParts(text: string) {
+  return mathsParts(text);
+}

@@ -1,10 +1,10 @@
 // Picks the LLM provider for the web app from environment settings.
 //
-//   SYNAPSE_LLM_PROVIDER  openai or anthropic (default: openai)
+//   VANILLA_LLM_PROVIDER  openai or anthropic (default: openai)
 //   OPENAI_API_KEY / ANTHROPIC_API_KEY  the key for that provider
-//   SYNAPSE_MODEL         optional model override
+//   VANILLA_MODEL         optional model override
 
-import type { LlmClient } from "@synapse/core";
+import type { LlmClient } from "@vanilla/core";
 import { AnthropicLlm, DEFAULT_ANTHROPIC_MODEL } from "./llm-anthropic.js";
 import { DEFAULT_OPENAI_MODEL, OpenAiLlm } from "./llm-openai.js";
 
@@ -21,23 +21,24 @@ export interface ProviderChoice {
   model: string;
 }
 
-export function llmFromEnv(env: NodeJS.ProcessEnv = process.env): ProviderChoice {
-  const provider = (env.SYNAPSE_LLM_PROVIDER || "openai") as Provider;
+export function llmFromEnv(source: NodeJS.ProcessEnv = process.env): ProviderChoice {
+  const env = source;
+  const provider = (env.VANILLA_LLM_PROVIDER || "openai") as Provider;
   if (!PROVIDERS.includes(provider)) {
     throw new Error(
-      `SYNAPSE_LLM_PROVIDER must be one of ${PROVIDERS.join(", ")}, not "${provider}"`,
+      `VANILLA_LLM_PROVIDER must be one of ${PROVIDERS.join(", ")}, not "${provider}"`,
     );
   }
-  const model = env.SYNAPSE_MODEL || undefined;
+  const model = env.VANILLA_MODEL || undefined;
 
   if (provider === "openai") {
-    const key = env.OPENAI_API_KEY;
+    const key = source.OPENAI_API_KEY;
     const name = model ?? DEFAULT_OPENAI_MODEL;
     return key
       ? { provider, model: name, llm: new OpenAiLlm(key, name) }
       : { provider, model: name, llm: null, missingKey: "OPENAI_API_KEY" };
   }
-  const key = env.ANTHROPIC_API_KEY;
+  const key = source.ANTHROPIC_API_KEY;
   const name = model ?? DEFAULT_ANTHROPIC_MODEL;
   return key
     ? { provider, model: name, llm: new AnthropicLlm(key, name) }

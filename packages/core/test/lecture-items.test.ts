@@ -118,6 +118,40 @@ describe("quoteAppears", () => {
     expect(quoteAppears("A > B", [1, 2], page)).toBe(false);
   });
 
+  it("keeps numeric signs and decimal points in both directions", () => {
+    const page = (text: string) => ({ name: "Limits", pages: [text] });
+    expect(quoteAppears("x < 1", [1], page("x < -1"))).toBe(false);
+    expect(quoteAppears("x < -1", [1], page("x < 1"))).toBe(false);
+    expect(quoteAppears("x < 1", [1], page("x < \u22121"))).toBe(false);
+    expect(quoteAppears("x < \u22121", [1], page("x < 1"))).toBe(false);
+    expect(quoteAppears("x < 15", [1], page("x < 1.5"))).toBe(false);
+    expect(quoteAppears("x < 1.5", [1], page("x < 15"))).toBe(false);
+    expect(quoteAppears("x < .5", [1], page("x < 5"))).toBe(false);
+  });
+
+  it("does not accept a number that is only part of a longer one", () => {
+    const page = (text: string) => ({ name: "Limits", pages: [text] });
+    expect(quoteAppears("x < 1", [1], page("x < 1.5"))).toBe(false);
+    expect(quoteAppears("x < 1", [1], page("x < 10"))).toBe(false);
+    expect(quoteAppears("1 > x", [1], page("-1 > x"))).toBe(false);
+    expect(quoteAppears("5 > x", [1], page("1.5 > x"))).toBe(false);
+    expect(quoteAppears("x < 1", [1], page("so x < 1 here"))).toBe(true);
+    expect(quoteAppears("x", [1], page("x < 10"))).toBe(true);
+    expect(quoteAppears("in 2019", [1], page("in 2019 15 students"))).toBe(true);
+    expect(quoteAppears("201915", [1], page("in 2019 15 students"))).toBe(false);
+  });
+
+  it("still matches the same number however its sign or line is set", () => {
+    const page = (text: string) => ({ name: "Limits", pages: [text] });
+    expect(quoteAppears("x < -1", [1], page("x < \u22121"))).toBe(true);
+    expect(quoteAppears("x < \u2212 1", [1], page("x <\n-1"))).toBe(true);
+    expect(quoteAppears("x < 1.5", [1], page("x <\n1.5"))).toBe(true);
+    expect(quoteAppears("pages 3-5", [1], page("pages 3\u20135"))).toBe(true);
+    expect(quoteAppears("The limit is 2", [1], page("The limit is 2."))).toBe(true);
+    expect(quoteAppears("The limit is 2.", [1], page("The limit is 2"))).toBe(true);
+    expect(quoteAppears("well-known result", [1], page("well-\nknown result"))).toBe(true);
+  });
+
   it("only looks on the cited pages", () => {
     expect(quoteAppears("law of demand", [3], lecture)).toBe(false);
   });
@@ -140,6 +174,23 @@ describe("checkLectureItems", () => {
       new Set(),
     );
     expect(result.ungrounded).toEqual(["limits-reversed"]);
+  });
+
+  it("flags an item whose number lost its sign or decimal point", () => {
+    const result = checkLectureItems(
+      { name: "Limits.pdf", pages: ["x < -1", "x < 1.5"] },
+      {
+        sections: [{ title: "Bounds", firstPage: 1, lastPage: 2 }],
+        items: [
+          item("signed", 0, [1], "x < -1"),
+          item("unsigned", 0, [1], "x < 1"),
+          item("decimal", 0, [2], "x < 1.5"),
+          item("joined", 0, [2], "x < 15"),
+        ],
+      },
+      new Set(),
+    );
+    expect(result.ungrounded).toEqual(["limits-unsigned", "limits-joined"]);
   });
 
   it("requires a quote match on at least one in-range cited page", () => {
@@ -219,4 +270,19 @@ describe("extractLectureItems", () => {
     expect(sent).toContain("- demand: Demand");
     expect(sent).toContain("--- page 4 ---");
   });
+});
+
+it.each([
+  ["3 types of market", "- 3 types of market", true],
+  ["2 marks each", "Section B – 2 marks each", true],
+  ["in 2019", "in 2019, 15 students", true],
+  ["x = 1", "x = 1, 2 or 3", true],
+  ["x < 1", "x < 1. 5 students follow", true],
+  [".5 > x", "1.5 > x", false],
+  ["-.5 > x", "-1.5 > x", false],
+  [".5 > x", "-.5 > x", false],
+  ["x < 1", "x < - 1", false],
+  ["x = 15", "x = 1·5", false],
+] as const)("checks numeric boundaries for %s in %s", (quote, text, expected) => {
+  expect(quoteAppears(quote, [1], { name: "Numbers", pages: [text] })).toBe(expected);
 });

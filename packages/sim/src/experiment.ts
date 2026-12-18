@@ -5,11 +5,13 @@ import {
   settingsFromTunables,
   studyTimeFromTunables,
   type Tunables,
-} from "@synapse/core";
+} from "@vanilla/core";
+import type { Batching } from "./batching.js";
+import type { QuitModel } from "./quitting.js";
 import { courseItems, dirichletMarks, paperMarks, type Course } from "./course.js";
 import type { Policy } from "./policies.js";
 import { mixSeed, normal, seeded } from "./random.js";
-import { runStudent, type BreakRule, type RunResult } from "./simulate.js";
+import { runStudent, type BreakRule, type MarkingError, type RunResult } from "./simulate.js";
 import {
   EVIDENCE,
   makeStudent,
@@ -30,6 +32,12 @@ export interface Cell {
   endOnWin?: boolean;
   sweepName: string;
   sweep?: Sweep;
+  /** Model marking errors (#178); left out means marks are always right. */
+  markingError?: MarkingError;
+  /** Batched selection (#469); left out means one question at a time. */
+  batching?: Batching;
+  /** Early quitting (#572); left out means nobody quits early. */
+  quit?: QuitModel;
 }
 
 export interface Row extends RunResult {
@@ -41,8 +49,15 @@ export interface Row extends RunResult {
   endOnWin: boolean;
   sweepName: string;
   student: number;
+  seed?: number;
   heldOutPaper: string;
   world: World;
+  /** The marking error rates of the run, or null for none. */
+  markingError: MarkingError | null;
+  /** The batching inputs of the run, or null for one question at a time. */
+  batching: Batching | null;
+  /** The quit model of the run, or null for no early quitting. */
+  quit: QuitModel | null;
 }
 
 export interface ExperimentConfig {
@@ -123,6 +138,9 @@ export function runCells(
         startingUncertainty: tunables.number("B1"),
         seed: studentSeed,
         targets: config.targets,
+        ...(cell.markingError ? { markingError: cell.markingError } : {}),
+        ...(cell.batching ? { batching: cell.batching } : {}),
+        ...(cell.quit ? { quit: cell.quit } : {}),
       });
       const row: Row = {
         ...result,
@@ -137,8 +155,12 @@ export function runCells(
             ? cell.sweepName
             : JSON.stringify([cell.sweepName, "v1Retention", config.v1Retention]),
         student: k,
+        seed: config.seed,
         heldOutPaper: heldOut.name,
         world,
+        markingError: cell.markingError ?? null,
+        batching: cell.batching ?? null,
+        quit: cell.quit ?? null,
       };
       rows.push(row);
       onRow?.(row);

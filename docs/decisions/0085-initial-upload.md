@@ -21,24 +21,18 @@ The development adapter has no web search. Disclose this before upload. Without 
 
 See [running the development upload](../../packages/web/UPLOAD.md) for supported file types, limitations and offline checks.
 
-Follow the [coverage checks](0050-extraction-pipeline.md) in [A5](../parameters.md#a5) and [A6](../parameters.md#a6). For [#138](https://github.com/Mosaic-Labs-Dev/vanilla/issues/138), distinguish a section with no item from an item with no valid section. Save empty sections and show counts by filename after saving. An orphan item or a remaining directed prerequisite cycle blocks publication. After tagging, require a primary tag for every supplied paper part and verify all tag targets against the final items. Treat conflicting tag rows for a part as unmapped. Equivalent rows count once. Keep unmatched parts and rejected tags in the [validation error](../../packages/core/src/extraction/extract.ts) for trusted callers. Leave any saved course untouched.
+Before merging items, [check each lecture](../../packages/core/src/extraction/validate.ts) for invalid sections, items outside a section and unverified quotations. Before saving, check the surviving items for source evidence and the directed prerequisites for cycles ([#138](https://github.com/Mosaic-Labs-Dev/vanilla/issues/138), [A2](../parameters.md#a2)). An empty section remains a coverage warning in the development app ([A5](../parameters.md#a5)).
 
-For a paper tag failure, the [local development app](../../packages/web/src/upload.ts) writes a private report containing only the paper filename, part ID, a fixed problem label and any rejected item ID. The [paper reader](../../packages/core/src/extraction/past-papers.ts) derives part IDs from model-supplied question numbers and labels and accepts arbitrary strings as tag IDs. Even without separate question, answer or passage fields, identifiers can contain copied course text. Display only a generated report filename and fixed guidance in the browser error. If the report cannot be written, keep publication blocked and report the failure without a local path. This can require a repeat upload. SQLite import of older records remains a [separate decision](https://github.com/Mosaic-Labs-Dev/vanilla/issues/429). Preserve the [checks](../../packages/core/test/extract.test.ts) against an empty map, ungrounded quotations, invalid section references and ambiguous IDs.
+Follow [ADR-0151](0151-guess-missing-paper-tags.md) for incomplete paper tags. Equivalent rows count once. Conflicting assignments enter the same guess and review step as missing tags. Save remaining gaps and rejected tags with the course and show counts by filename ([A6](../parameters.md#a6)). If a separate map error prevents saving, the [local app](../../packages/web/src/upload.ts) retains paper diagnostics in a private report. See the [upload tests](../../packages/web/test/upload.test.ts) for both paths.
 
 ## Alternatives considered
 
 - Wait for SQLite map storage. This avoids a transition format but keeps the upload workflow untested.
 - Update an existing file. That would need a policy for reconciling identifiers and learner history, plus protection against concurrent writes.
 
-## Open publication decision
-
-[Review #539](https://github.com/Mosaic-Labs-Dev/vanilla/issues/539) must settle the treatment of incomplete papers before rollout. [#437](https://github.com/Mosaic-Labs-Dev/vanilla/issues/437) reports unmapped parts in all four papers across two local courses. The historical counts have not been reproduced on this revision. Blocking an entire course for a single legitimate omission could make all four papers unusable. A missing secondary item earns no share under [C36](../parameters.md#c36), but it still violates the current all-tags requirement in #138.
-
-Alternatives include treating rejected secondary tags as review warnings or keeping an incomplete draft separate from a published map. Neither permits silently allocating marks to a different item. A local diagnostic file contains private identifiers. Keep it under the same protection as the source course. It cannot restore a failed run. [#137](https://github.com/Mosaic-Labs-Dev/vanilla/issues/137) addresses resumption.
-
 ## Consequences
 
-The web action is for a fresh local development directory. Derived text including passages and paper parts stays there. Protect it like the original course. Rerunning after an interruption starts over until [#137](https://github.com/Mosaic-Labs-Dev/vanilla/issues/137). Disable the action by removing the upload route and its page controls. Keep any completed files for inspection or explicit import.
+The web action is for a fresh local development directory. Derived text including passages and paper parts stays there. Protect it like the original course. The [extractor](../../packages/core/src/extraction/extract.ts) reuses completed steps on retry and discards checkpoints implicated in a failed check. Disable the action by removing the upload route and its page controls. Keep any completed files for inspection or explicit import.
 
 ## Sources
 

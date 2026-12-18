@@ -1,9 +1,9 @@
 {
-  "name": "@synapse/ui",
+  "name": "@vanilla/ui",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
-  "description": "Host-independent presentation components for Synapse.",
+  "description": "Host-independent presentation components for Vanilla.",
   "type": "module",
   "exports": {
     ".": {
@@ -11,16 +11,29 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./study.css": "./assets/study.css",
+    "./study.mjs": "./assets/study.mjs",
+    "./review.mjs": "./assets/review.mjs",
     "./tokens.css": "./assets/tokens.css",
     "./inline": {
       "development": "./src/inline.ts",
       "types": "./dist/inline.d.ts",
       "default": "./dist/inline.js"
     },
+    "./expression": {
+      "development": "./src/expression.ts",
+      "types": "./dist/expression.d.ts",
+      "default": "./dist/expression.js"
+    },
     "./maths": {
       "development": "./src/maths.ts",
       "types": "./dist/maths.d.ts",
       "default": "./dist/maths.js"
+    },
+    "./course": {
+      "development": "./src/course.ts",
+      "types": "./dist/course.d.ts",
+      "default": "./dist/course.js"
     },
     "./maths.css": "./assets/maths.css"
   },
@@ -32,6 +45,8 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "katex": "0.19.1"
+    "@vanilla/core": "0.0.0",
+    "katex": "0.19.1",
+    "mathlive": "0.111.4"
   }
 }

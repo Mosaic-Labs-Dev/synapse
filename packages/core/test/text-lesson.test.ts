@@ -74,6 +74,17 @@ const otherCheck = {
 };
 
 describe("LessonSpec", () => {
+  it("rejects a valid expression question as a text lesson check", () => {
+    const expression = QuestionSpec.parse({
+      ...check,
+      answerType: "expression",
+      expectedLatex: "8",
+    });
+    expect(LessonSpec.safeParse({ ...expected, check: expression }).success).toBe(false);
+    const prepared = prepareTextLesson(map, target.id);
+    expect(() => prepared.parse(lessonReply, JSON.stringify(expression))).toThrow();
+  });
+
   it.each([
     { version: 2 },
     { format: "video" },

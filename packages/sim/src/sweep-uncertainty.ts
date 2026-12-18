@@ -5,7 +5,7 @@ import {
   settingsFromTunables,
   startingAbility,
   updateAbilityWith,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { history, mean, refitLosses, replay } from "./initial-uncertainty.js";
 import { mixSeed } from "./random.js";
 import { EVIDENCE } from "./students.js";

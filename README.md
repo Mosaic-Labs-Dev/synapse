@@ -4,7 +4,7 @@ An open-source AI tutor that prepares a student for a specific exam. It aims for
 
 > **Status: early development.** The project skeleton is in place, but the core algorithms (building the map, choosing questions, tracking what the student knows) are still being built. It isn't ready for studying with yet.
 
-> The project was previously called Synapse. Package names (`@synapse/*`) and environment variables (`SYNAPSE_*`) keep the old name until they are renamed in code.
+> The project was previously called Synapse. Settings from that name (`SYNAPSE_*`, `synapse.db`) are no longer read.
 
 ## How it works
 
@@ -42,6 +42,8 @@ Inside core:
 
 ## Getting started
 
+**Try the demo on Windows.** Extract the ZIP and double-click **Vanilla Demo.cmd**. You'll need Node.js 24 or newer with npm. The [practice walkthrough](packages/web/COURSE.md#windows) includes PowerShell commands and works without an API key.
+
 You need Node 24 (`nvm use` reads `.nvmrc`). On Windows, see the [local setup notes](CONTRIBUTING.md#local-setup-notes).
 
 ```bash
@@ -58,18 +60,53 @@ npm run dev:web
 
 Open http://localhost:3000. It restarts when you change a file. Without an API key it still runs, without LLM features.
 
-The web app talks to OpenAI by default. Set `SYNAPSE_LLM_PROVIDER=anthropic` to use Anthropic instead, and `SYNAPSE_MODEL` to pick a model. To check your key and model work, run `npm run smoke:llm`. It sends one tiny request and prints the reply, never the key.
+The web app talks to OpenAI by default. Set `VANILLA_LLM_PROVIDER=anthropic` to use Anthropic instead, and `VANILLA_MODEL` to pick a model. To check your key and model work, run `npm run smoke:llm`. It sends one tiny request and prints the reply, never the key.
 
 ### Run the MCP server
 
 ```bash
+npm run mcp:add-student     # issue an access key for a new student (shown once)
+npm run mcp:add-key -- --student <id>     # another key for that student, e.g. per device (shown once)
+npm run mcp:revoke-key -- --key           # revoke one key; enter it at the prompt or pipe it in
+npm run mcp:revoke-key -- --student <id>  # revoke every key that student holds
 npm run dev:mcp             # HTTP at http://localhost:3001/mcp
 npm run dev:mcp -- --stdio  # stdio, for a local desktop client
 ```
 
-To try it in a chat client, expose the HTTP server through a tunnel and add it as a custom connector. For a quick look without a client, use the [MCP Inspector](https://github.com/modelcontextprotocol/inspector): `npx @modelcontextprotocol/inspector` and connect to `http://localhost:3001/mcp`.
+Use one private key per student for HTTP. Send it as `Authorization: Bearer <key>` on each MCP request ([ADR-0126](docs/decisions/0126-self-hosted-access-keys.md)). Stdio needs no key. Keep pre-upgrade records local. `mcp:add-student` creates a new student; `mcp:add-key` gives an existing self-hosted student another key and refuses the local stdio student. `mcp:revoke-key` never takes the key as an argument, so it stays out of shell history. Revoking keeps the student and their records.
 
-Both apps keep student data as JSON files in `.data/` inside the package folder (git-ignored). Set `SYNAPSE_DATA_DIR` to change it.
+**Keep the plain HTTP listener on loopback.** For remote access put an HTTPS reverse proxy or HTTPS tunnel in front of it. Protect the connection to the listener and never expose it directly to the network. Set `VANILLA_ALLOWED_HOSTS` to the hostnames the proxy forwards, comma-separated. The listener binds to `127.0.0.1` unless you set `VANILLA_BIND_HOST`. Browser origins must match a hostname in `VANILLA_ALLOWED_ORIGINS`, which defaults to the allowed hosts. A permitted browser can preflight a POST without a key. The POST itself requires one.
+
+Use a personal connector. **Never use an organization-wide static key for individual records.** On [Claude Team and Enterprise](https://claude.com/docs/connectors/building/authentication#static-credentials-in-request-headers), the owner's static credential is shared by every member, so everyone would access the same learner.
+
+The folder reader stays local. The HTTP study tools read only the student's own record at `http/<learner-id>.json` inside the data directory. Its student ID must match the ID printed by the key issuer. This single course appears as `dev`. The server never falls back to a local course. To test locally, connect the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) to `http://localhost:3001/mcp` with the key as a bearer token.
+
+### Add it to Claude Code or Claude Desktop
+
+From a clone, after `npm ci`, one command builds the server and adds it to your client. It runs locally over stdio; nothing is published or hosted.
+
+```bash
+npm run mcp:install -- --client claude-code     # adds it for your user with `claude mcp add-json`
+npm run mcp:install -- --client claude-desktop  # edits claude_desktop_config.json, then quit and reopen Claude Desktop
+```
+
+If `claude` isn't installed, the Claude Code option prints the `claude mcp add` command to run yourself. See [packages/mcp/README.md](packages/mcp/README.md) for the details. Add `--dry-run` to see the change without making it, `--data-dir <path>` to keep the data elsewhere, or `--config <path>` if your Claude Desktop settings file is not in the [usual place](https://modelcontextprotocol.io/docs/develop/connect-local-servers). The command keeps the first existing settings file as `claude_desktop_config.json.bak`. On Linux the default path is `~/.config/Claude/claude_desktop_config.json`. Reinstalling leaves the original backup intact.
+
+### Local data and moving the database
+
+The web app, MCP server and key commands share one SQLite path. New installations use the current user's local application data folder.
+
+| System | Default database |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\Vanilla\vanilla.db` |
+| macOS | `~/Library/Application Support/Vanilla/vanilla.db` |
+| Linux | `$XDG_DATA_HOME/vanilla/vanilla.db` or `~/.local/share/vanilla/vanilla.db` |
+
+Course JSON files stay in the clone's `.data/` folder. An existing `.data/vanilla.db` stays in use until you move it. Setting `VANILLA_DATA_DIR` to another folder keeps both course files and `vanilla.db` there. An explicit `VANILLA_DB_PATH` takes precedence. Relative settings resolve from the repository root. Use absolute paths for installed clients and check any previous package-relative overrides before upgrading.
+
+To move the current database, stop every app and server using it. Leave the current settings in place and run `npm run db:move -- --app-data` for the system location or `npm run db:move -- /private/folder/vanilla.db` for another local file. The command closes SQLite to [checkpoint committed writes](https://www.sqlite.org/wal.html#the_wal_file) and refuses an occupied destination or remaining SQLite side files.
+
+After a successful move, set `VANILLA_DB_PATH` to the printed absolute path in each app before restarting. For development, edit `.env`. For an installed MCP client, set the variable in its server configuration too. Changing the setting alone selects a file without moving any data.
 
 ## Scripts
 
@@ -87,7 +124,7 @@ Both apps keep student data as JSON files in `.data/` inside the package folder 
 Every value the design depends on is in [`packages/core/tunables.yaml`](packages/core/tunables.yaml), keyed by its ID in [docs/parameters.md](docs/parameters.md) ([ADR-0047](docs/decisions/0047-tunables-file-and-mcp-tool.md)). Read them through `Tunables`, never hard-code them:
 
 ```ts
-import { loadTunables } from "@synapse/core";
+import { loadTunables } from "@vanilla/core";
 
 const tunables = await loadTunables(); // No student overrides
 console.log(tunables.sourceOf("C13")); // "default"

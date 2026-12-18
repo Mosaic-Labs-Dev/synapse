@@ -2,7 +2,7 @@
 // No API key and no cost; the model downloads once and is cached (ADR-0026).
 
 import { pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
-import type { Embedder } from "@synapse/core";
+import type { Embedder } from "@vanilla/core";
 
 /** Weight precision: q8 is the small quantised model, fp32 the full-precision one. */
 export type LocalPrecision = "q8" | "fp32";

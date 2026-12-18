@@ -34,8 +34,17 @@ export function writeMap(db: DatabaseSync, learner: string, data: MapData): void
     return (...row: SQLInputValue[]) => insert.run(uuidv7(), learner, course, now, now, ...row);
   }
 
-  const file = writer("source_files", "position, file_name, kind, number, year");
-  data.files.forEach((f, i) => file(i, f.fileName, f.kind, f.number, f.year));
+  const file = writer("source_files", "position, file_name, kind, number, year, timed_reserved");
+  data.files.forEach((f, i) =>
+    file(
+      i,
+      f.fileName,
+      f.kind,
+      f.number,
+      f.year,
+      f.reservation ? Number(f.reservation === "timed") : null,
+    ),
+  );
   const topic = writer("topics", "position, topic_key, title, summary, lectures");
   syllabus.topics.forEach((t, i) => topic(i, t.id, t.title, t.summary, JSON.stringify(t.lectures)));
 
@@ -86,11 +95,27 @@ export function writeMap(db: DatabaseSync, learner: string, data: MapData): void
   data.linkLog.forEach((message, i) => check(i, message));
 
   const paper = writer("papers", "position, file_name, sections");
-  const part = writer("paper_parts", "file_name, part_key, position, question, label, body, share");
+  const part = writer(
+    "paper_parts",
+    "file_name, part_key, position, question, label, body, share, printed_marks, full_text, primary_guessed",
+  );
   const tag = writer("paper_part_items", "file_name, part_key, item_key, is_primary, position");
   data.papers.forEach((p, i) => {
     paper(i, p.fileName, JSON.stringify(p.sections));
-    p.parts.forEach((v, j) => part(p.fileName, v.id, j, v.question, v.label, v.text, v.share));
+    p.parts.forEach((v, j) =>
+      part(
+        p.fileName,
+        v.id,
+        j,
+        v.question,
+        v.label,
+        v.text,
+        v.share,
+        v.marks ?? null,
+        v.fullText ?? null,
+        p.tags[j]!.guessed ? 1 : 0,
+      ),
+    );
     for (const t of p.tags) {
       t.primary.forEach((id, j) => tag(p.fileName, t.partId, id, 1, j));
       t.secondary.forEach((id, j) => tag(p.fileName, t.partId, id, 0, j));

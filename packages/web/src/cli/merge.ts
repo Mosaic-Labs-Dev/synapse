@@ -12,9 +12,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { loadTunables, mergeLectureItems, type LectureItems } from "@synapse/core";
+import { loadTunables, mergeLectureItems, type LectureItems } from "@vanilla/core";
 import { defaultEmbedder } from "../embedder-local.js";
 import { llmFromEnv } from "../llm-provider.js";
+import { trackUsage } from "./usage.js";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -25,11 +26,12 @@ if (!itemsPath) {
   console.error("Usage: npm run extract:merge -- <items.json> [--out <folder>] [--force]");
   process.exit(1);
 }
-const { llm, missingKey } = llmFromEnv();
-if (!llm) {
+const { llm: rawLlm, missingKey } = llmFromEnv();
+if (!rawLlm) {
   console.error(`${missingKey} is not set. Add it to .env (see .env.example).`);
   process.exit(1);
 }
+const llm = await trackUsage(rawLlm, "merge");
 const embedder = defaultEmbedder();
 
 const lectures = (JSON.parse(await readFile(resolve(itemsPath), "utf8")) as LectureItems[]).sort(

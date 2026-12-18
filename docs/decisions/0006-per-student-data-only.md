@@ -9,7 +9,7 @@
 
 ## Context
 
-Many adaptive systems learn their parameters (question difficulty, prerequisite links) by pooling answers from many students. Synapse builds a separate map from each student's own uploads, so two students rarely share the same items. Pooling would also mean processing many students' learning data together, which raises the privacy burden.
+Many adaptive systems learn their parameters (question difficulty, prerequisite links) by pooling answers from many students. Vanilla builds a separate map from each student's own uploads, so two students rarely share the same items. Pooling would also mean processing many students' learning data together, which raises the privacy burden.
 
 ## Decision
 

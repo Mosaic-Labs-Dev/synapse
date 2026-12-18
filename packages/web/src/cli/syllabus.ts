@@ -6,8 +6,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { readSyllabus } from "@synapse/core";
+import { readSyllabus } from "@vanilla/core";
 import { llmFromEnv } from "../llm-provider.js";
+import { trackUsage } from "./usage.js";
 import { readPdf } from "../pdf.js";
 
 const { positionals, values } = parseArgs({
@@ -19,11 +20,12 @@ if (!file) {
   console.error("Usage: npm run extract:syllabus -- <syllabus.pdf> [--out <folder>]");
   process.exit(1);
 }
-const { llm, missingKey } = llmFromEnv();
-if (!llm) {
+const { llm: rawLlm, missingKey } = llmFromEnv();
+if (!rawLlm) {
   console.error(`${missingKey} is not set. Add it to .env (see .env.example).`);
   process.exit(1);
 }
+const llm = await trackUsage(rawLlm, "syllabus");
 
 const path = resolve(file);
 const outDir = resolve(values.out ?? `${dirname(path)}-out`);

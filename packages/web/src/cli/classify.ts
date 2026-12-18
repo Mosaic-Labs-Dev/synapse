@@ -9,8 +9,9 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { classifyDocument, findGaps, loadTunables, type ClassifiedFile } from "@synapse/core";
+import { classifyDocument, findGaps, loadTunables, type ClassifiedFile } from "@vanilla/core";
 import { llmFromEnv } from "../llm-provider.js";
+import { trackUsage } from "./usage.js";
 import { readPdf } from "../pdf.js";
 
 const { positionals, values } = parseArgs({
@@ -23,11 +24,12 @@ if (!folder) {
   process.exit(1);
 }
 
-const { provider, llm, missingKey } = llmFromEnv();
-if (!llm) {
+const { provider, llm: rawLlm, missingKey } = llmFromEnv();
+if (!rawLlm) {
   console.error(`${missingKey} is not set. Add it to .env (see .env.example).`);
   process.exit(1);
 }
+const llm = await trackUsage(rawLlm, "classify");
 
 const dir = resolve(folder);
 const outDir = resolve(values.out ?? `${dir}-out`);

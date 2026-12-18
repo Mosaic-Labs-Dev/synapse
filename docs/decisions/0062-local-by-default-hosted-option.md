@@ -9,11 +9,11 @@
 
 ## Context
 
-[ADR-0007](0007-remote-mcp-server-with-local-option.md) made a remote, hosted MCP server the default, with a local server as a setting. Synapse is open source, so most people who get it will download the repo, and a hosted default would make them depend on our servers and sign in to them. But not every client can reach a server on the student's own machine: claude.ai on the web and mobile connects to MCP servers from Anthropic's cloud, and ChatGPT needs a publicly reachable HTTPS server.
+[ADR-0007](0007-remote-mcp-server-with-local-option.md) made a remote, hosted MCP server the default, with a local server as a setting. Vanilla is open source, so most people who get it will download the repo, and a hosted default would make them depend on our servers and sign in to them. But not every client can reach a server on the student's own machine: claude.ai on the web and mobile connects to MCP servers from Anthropic's cloud, and ChatGPT needs a publicly reachable HTTPS server.
 
 ## Decision
 
-Five ways to run Synapse. The first two are local, and local is the default: anyone who downloads Synapse gets one of them.
+Five ways to run Vanilla. The first two are local, and local is the default: anyone who downloads Vanilla gets one of them.
 
 | Who | How it runs | Sign-in | Who pays |
 |---|---|---|---|
@@ -25,7 +25,7 @@ Five ways to run Synapse. The first two are local, and local is the default: any
 
 ## Alternatives considered
 
-- **Hosted by default, local as a setting ([ADR-0007](0007-remote-mcp-server-with-local-option.md)):** easiest for students who never touch the repo, but makes everyone depend on our servers and hold an account with us, even when their client could run Synapse locally.
+- **Hosted by default, local as a setting ([ADR-0007](0007-remote-mcp-server-with-local-option.md)):** easiest for students who never touch the repo, but makes everyone depend on our servers and hold an account with us, even when their client could run Vanilla locally.
 - **Local only:** no accounts or hosting, but no web, mobile or ChatGPT, and no sync.
 - **Sync through the official hosted server for desktop users too:** one server instead of two, but desktop users would send all their study traffic to us when they only need their records synced.
 

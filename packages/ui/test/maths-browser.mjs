@@ -2,9 +2,10 @@
 import { readFileSync } from "node:fs";
 import { stdout } from "node:process";
 import { URL } from "node:url";
-import { renderMaths } from "@synapse/ui/maths";
+import { renderMaths } from "@vanilla/ui/maths";
+import { inlineTokenCss } from "../src/inline.ts";
 
-const css = readFileSync(new URL(import.meta.resolve("@synapse/ui/maths.css")), "utf8");
+const css = readFileSync(new URL(import.meta.resolve("@vanilla/ui/maths.css")), "utf8");
 const displays = [
   String.raw`\frac{1}{2}`,
   String.raw`\sum_{i=1}^n i`,
@@ -31,9 +32,13 @@ function checkLayout(sources) {
     }
   }
 
-  for (const block of document.querySelectorAll("section .synapse-maths")) {
+  for (const block of document.querySelectorAll("section .vanilla-maths")) {
     check(block.querySelector("math"), "Expected typeset display");
     check(block.scrollHeight === block.clientHeight, "Unexpected vertical scrolling");
+  }
+  const ink = globalThis.getComputedStyle(document.body).color;
+  for (const content of document.querySelectorAll("math, [mathcolor], code")) {
+    check(globalThis.getComputedStyle(content).color === ink, "Maths should use the page ink");
   }
   const [top, bottom] = document.querySelectorAll("mfrac > mn");
   check(bounds(top).bottom < bounds(bottom).top, "Fraction should stack");
@@ -58,8 +63,14 @@ function checkLayout(sources) {
 }
 
 stdout.write(`<!doctype html><meta charset="utf-8"><title>Maths rendering</title>
-<style>${css} aside { width: 10em; }</style>
+<style>${inlineTokenCss()}</style>
+<style>
+${css}
+body { color: var(--ink); background: var(--paper) var(--grain); }
+aside { width: 10em; }
+</style>
 <output>Pending</output>
+<p>${renderMaths(String.raw`\color{red}{x}`, "inline")}</p>
 <section>${displays.map((source) => renderMaths(source, "display")).join("")}</section>
 <aside>${renderMaths("x+".repeat(20) + "1", "display")}</aside>
 ${unsupported.map((source) => renderMaths(source, "display")).join("")}

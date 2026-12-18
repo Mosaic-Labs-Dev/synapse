@@ -1,9 +1,9 @@
 {
-  "name": "@synapse/core",
+  "name": "@vanilla/core",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
-  "description": "Synapse core: the map, learner record, question queue, tunables and LLM interface. Knows nothing about any front end.",
+  "description": "Vanilla core: the map, learner record, question queue, tunables and LLM interface. Knows nothing about any front end.",
   "type": "module",
   "exports": {
     ".": {
@@ -11,17 +11,26 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./tunables.yaml": "./tunables.yaml"
+    "./tunables.yaml": "./tunables.yaml",
+    "./model-prices.yaml": "./model-prices.yaml",
+    "./expression": {
+      "development": "./src/questions/expression.ts",
+      "types": "./dist/questions/expression.d.ts",
+      "default": "./dist/questions/expression.js"
+    }
   },
   "files": [
     "dist",
     "tunables.yaml",
-    "migrations"
+    "model-prices.yaml",
+    "migrations",
+    "prompts"
   ],
   "scripts": {
     "build": "tsc -b"
   },
   "dependencies": {
+    "@cortex-js/compute-engine": "0.173.0",
     "graphology": "^0.26.0",
     "graphology-communities-louvain": "^2.0.2",
     "graphology-types": "^0.24.8",

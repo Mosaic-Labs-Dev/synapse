@@ -44,7 +44,7 @@ export interface MergeResult {
   judged: number;
 }
 
-const Judgement = z.object({
+export const MergeJudgement = z.object({
   decisions: z.array(
     z.object({
       itemId: z.string(),
@@ -55,16 +55,13 @@ const Judgement = z.object({
   ),
 });
 
-const SYSTEM = `You find duplicate items in a course map. Each new item is listed with candidate
+export const MERGE_SYSTEM = `You find duplicate items in a course map. Each new item is listed with candidate
 existing items. Say which candidate, if any, is the SAME testable idea: a student who knows one
 knows the other, and one question would test both. Related, overlapping, more general or more
 specific items are NOT the same. If unsure, say not the same: a missed duplicate costs little,
 a wrong merge loses an item.
 Reply with only a JSON object:
 {"decisions": [{"itemId": new item id, "sameAs": candidate id or null, "reason": one short sentence}]}`;
-
-/** How many new items go in one judge request. */
-const JUDGE_BATCH = 20;
 
 /** Merges duplicate items across lectures, in course order. */
 export async function mergeLectureItems(
@@ -75,7 +72,11 @@ export async function mergeLectureItems(
 ): Promise<MergeResult> {
   const shortlistSize = tunables.number("C8");
   const labelThreshold = tunables.number("C48");
-  const vectors = embedder ? await embedAll(embedder, lectures) : new Map<string, number[]>();
+  const judgeBatch = tunables.number("C88");
+  // Items can only match an earlier lecture. A first lecture needs no model download.
+  const canCompare = lectures.filter((lecture) => lecture.items.length > 0).length > 1;
+  const vectors =
+    embedder && canCompare ? await embedAll(embedder, lectures) : new Map<string, number[]>();
 
   const pool: Item[] = [];
   const merges: MergeRecord[] = [];
@@ -101,17 +102,17 @@ export async function mergeLectureItems(
       else kept.push(item);
     }
 
-    for (let i = 0; i < toJudge.length; i += JUDGE_BATCH) {
-      const batch = toJudge.slice(i, i + JUDGE_BATCH);
+    for (let i = 0; i < toJudge.length; i += judgeBatch) {
+      const batch = toJudge.slice(i, i + judgeBatch);
       judged += batch.length;
       const { decisions } = await completeJson(
         llm,
         {
-          system: SYSTEM,
+          system: MERGE_SYSTEM,
           messages: [{ role: "user", content: judgePrompt(batch) }],
           maxTokens: 16000,
         },
-        Judgement,
+        MergeJudgement,
       );
       for (const { item, candidates } of batch) {
         const decision = decisions.find((d) => d.itemId === item.id);

@@ -5,12 +5,14 @@ import type { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import {
   AttemptStore,
+  markChoice,
   MIGRATIONS_DIR,
   migrate,
   openDatabase,
   TutorLog,
   utcNow,
   uuidv7,
+  type QuestionSpec,
 } from "../src/index.js";
 
 function addLearner(db: DatabaseSync) {
@@ -26,7 +28,7 @@ function addLearner(db: DatabaseSync) {
 
 // Pin the starting version even after later migrations ship.
 function legacyDatabase(...additionalFiles: string[]) {
-  const dir = mkdtempSync(join(tmpdir(), "synapse-0001-"));
+  const dir = mkdtempSync(join(tmpdir(), "vanilla-0001-"));
   try {
     for (const file of ["0001_learners_questions_answers_notes.sql", ...additionalFiles]) {
       copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
@@ -55,6 +57,7 @@ describe("session and marking migration", () => {
       marks: null,
       marking_confidence: null,
       guessing: null,
+      feedback_time_ms: null,
     };
     expect(db.prepare("SELECT * FROM answers ORDER BY id").all()).toEqual(
       history.map((row) => ({ ...row, ...missing })),
@@ -87,7 +90,7 @@ describe("session and marking migration", () => {
 
   it("keeps the answer, rubric and marks when a migration rebuilds questions", () => {
     const db = legacyDatabase("0002_sessions_attempts_marks.sql");
-    const dir = mkdtempSync(join(tmpdir(), "synapse-rebuild-"));
+    const dir = mkdtempSync(join(tmpdir(), "vanilla-rebuild-"));
     try {
       const { learner, store, input } = setup(db);
       store.addAttempt(learner, input);
@@ -327,5 +330,47 @@ describe("AttemptStore", () => {
       expect(db.prepare(`SELECT learner_id FROM ${table}`).all()).toEqual([{ learner_id: other }]);
     }
     expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  });
+});
+
+describe("a picked distractor's misconception (ADR-0042)", () => {
+  const spec = {
+    version: 1,
+    format: "multiple-choice",
+    answerType: "single-choice",
+    prompt: "What is the area of a square of side 3 m?",
+    itemIds: ["area"],
+    rubric: [{ itemId: "area", marks: 1, criteria: "Multiply the side lengths" }],
+    options: ["3 m²", "6 m²", "9 m²"],
+    correctOption: 2,
+    misconceptions: ["Gave the side length", null, null],
+  } satisfies QuestionSpec;
+
+  function answer(selected: number) {
+    const db = openDatabase(":memory:");
+    const learner = new TutorLog(db).localLearner();
+    const store = new AttemptStore(db);
+    const questionId = store.addGeneratedQuestion(learner, { spec, difficulty: 0 });
+    const [rubricPart] = store.rubricParts(learner, questionId);
+    // The marker's parts name items. The store links each mark to its rubric part.
+    const { itemId: _, ...mark } = markChoice(spec, selected).parts[0]!;
+    const answerId = store.addAttempt(learner, {
+      sessionId: store.startSession(learner),
+      questionId,
+      response: spec.options[selected]!,
+      partMarks: [{ ...mark, rubricPartId: rubricPart!.id }],
+    });
+    const stored = store.partMarks(learner, answerId).map((part) => part.misconception);
+    db.close();
+    return stored;
+  }
+
+  it("stores the label of a picked distractor with the attempt", () => {
+    expect(answer(0)).toEqual(["Gave the side length"]);
+  });
+
+  it("stores none for an unlabelled distractor or the correct option", () => {
+    expect(answer(1)).toEqual([null]);
+    expect(answer(2)).toEqual([null]);
   });
 });

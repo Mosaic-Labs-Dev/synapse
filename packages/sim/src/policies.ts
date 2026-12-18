@@ -8,7 +8,7 @@ import {
   type Candidate,
   type PickContext,
   type SelectorOptions,
-} from "@synapse/core";
+} from "@vanilla/core";
 
 export const POLICIES = [
   "random",
@@ -59,7 +59,18 @@ function plain(candidates: readonly Candidate[], itemId: string): Candidate | un
 
 /** Picks the next candidate under a rule. Undefined if nothing can be asked. */
 export function choose(policy: Policy, ctx: PickContext): Candidate | undefined {
-  const candidates = scoreCandidates(ctx);
+  return chooseFrom(policy, ctx, scoreCandidates(ctx));
+}
+
+/**
+ * Picks under a rule from candidates already scored for `ctx`, so a batch can
+ * take several picks from one scoring call (#469).
+ */
+export function chooseFrom(
+  policy: Policy,
+  ctx: PickContext,
+  candidates: readonly Candidate[],
+): Candidate | undefined {
   if (candidates.length === 0) return undefined;
 
   switch (policy) {

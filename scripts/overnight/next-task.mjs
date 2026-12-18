@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /* global process */
 // Picks the next task for an unattended agent, by role (docs/agents/overnight-run.md).
-// Prints one line "<mode> <number> <base> -" ("-" where empty; the last field is unused), or nothing
+// Prints one line "<mode> <number> <base> <reviewed-sha>" ("-" where empty), or nothing
 // when there is no work for this role right now. Read-only: it only calls `gh api`.
 //
 // Work lands in the `dev` branch; a maintainer promotes dev to main.
 //
-//   red-team: "merge <pr> dev -"            a red-teamed PR into dev with green checks
+//   red-team: "merge <pr> dev <sha>"            a red-teamed PR into dev with green checks
 //             "review-pr <pr> - -"          a ready PR not yet red-teamed
 //             "review-issue <issue> - -"    an issue not yet red-teamed (any kind)
 //   builder:  "fix-pr <pr> <branch> -"      a PR the red team sent back (needs-changes)
@@ -14,6 +14,7 @@
 //             "research <issue> dev -"      with nothing to build, an open research-needed issue
 //
 // Usage: node scripts/overnight/next-task.mjs <owner/repo> <builder|red-team> [skip-file]
+import { checkState, reviewedCommit } from "./merge-checks.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -71,9 +72,13 @@ for (const pr of pulls) for (const n of closes(pr)) prFor.set(n, pr);
 
 // Issues stay open until dev is promoted to main, so an issue whose PR is already
 // merged into dev counts as done.
-const inDev = new Set();
+const inDev = new Map();
 for (const pr of pages(`repos/${repo}/pulls?state=closed&base=dev`))
-  if (pr.merged_at) for (const n of closes(pr)) inDev.add(n);
+  if (pr.merged_at) {
+    for (const n of closes(pr)) {
+      if (!inDev.has(n) || pr.merged_at > inDev.get(n)) inDev.set(n, pr.merged_at);
+    }
+  }
 
 const blockersOf = (issue) => {
   const ids = new Set();
@@ -101,33 +106,76 @@ const order = (a, b) =>
   rank(a) - rank(b) || unblocks(b.number) - unblocks(a.number) || a.number - b.number;
 const free = (item, kind) => !has(item, "claimed") && !skipped.has(`${kind}:${item.number}`);
 
+// updated_at also changes for labels and comments, including the review itself.
+// Only consult review history for unblocked candidates, in priority order.
+let closedIssues;
+function changedSinceReview(issue) {
+  const review = pages(`repos/${repo}/issues/${issue.number}/comments`).findLast(
+    (c) =>
+      ["OWNER", "MEMBER", "COLLABORATOR"].includes(c.author_association) &&
+      c.body.split(/\r?\n/)[0].trim() === "Red team (issue)",
+  );
+  if (!review) return true;
+
+  const query = "query($id:ID!){node(id:$id){... on Issue{lastEditedAt}}}";
+  const result = execFileSync(
+    "gh",
+    ["api", "graphql", "-f", `query=${query}`, "-f", `id=${issue.node_id}`],
+    { encoding: "utf8" },
+  );
+  if (JSON.parse(result).data.node.lastEditedAt > review.created_at) return true;
+
+  // Epics can have research or decision links only in the review. An unrelated
+  // issue mentioned there isn't a blocker and shouldn't trigger another pass.
+  const dependencies = new Set(blockers.get(issue.number));
+  const body = review.body.replaceAll(`https://github.com/${repo}/issues/`, "#");
+  const linked = new Set([...body.matchAll(/#(\d+)\b/g)].map((m) => Number(m[1])));
+  if (!dependencies.size && !linked.size) return false;
+  closedIssues ??= pages(`repos/${repo}/issues?state=closed`).filter((i) => !i.pull_request);
+  return [...issues, ...closedIssues].some(
+    (i) =>
+      (dependencies.has(i.number) ||
+        (linked.has(i.number) && (has(i, "research-needed") || has(i, "type:decision-review")))) &&
+      (i.closed_at > review.created_at || inDev.get(i.number) > review.created_at),
+  );
+}
+
 if (role === "red-team") {
   // 0. PRs it has passed that can go into dev now (checks green, no conflicts known).
+  const stale = new Set();
   for (const p of pulls.filter((p) => p.base.ref === "dev" && has(p, "red-teamed"))) {
     if (p.draft || has(p, "needs-changes") || !free(p, "pr")) continue;
-    const runs = api(`repos/${repo}/commits/${p.head.sha}/check-runs`).check_runs;
-    const green =
-      runs.length > 0 &&
-      runs.every(
-        (r) => r.status === "completed" && ["success", "skipped", "neutral"].includes(r.conclusion),
-      );
-    if (green) out("merge", p.number, "dev");
+    const pr = api(`repos/${repo}/pulls/${p.number}`);
+    if (
+      pr.state !== "open" ||
+      pr.base.ref !== "dev" ||
+      pr.draft ||
+      !free(pr, "pr") ||
+      !has(pr, "red-teamed") ||
+      has(pr, "needs-changes") ||
+      pr.mergeable == null
+    )
+      continue;
+    if (!pr.mergeable) out("merge", pr.number, "dev", pr.head.sha);
+    const sha = reviewedCommit(repo, pr.number);
+    if (sha !== pr.head.sha) stale.add(pr.number);
+    else if (checkState(repo, sha) === "green") out("merge", pr.number, "dev", sha);
   }
 
   // 1. Ready PRs waiting for review: unblock merges first.
   const prs = pulls
     .filter((p) => !p.draft && free(p, "pr"))
-    .filter((p) => !has(p, "red-teamed") && !has(p, "needs-changes"))
+    .filter((p) => (!has(p, "red-teamed") || stale.has(p.number)) && !has(p, "needs-changes"))
     .sort((a, b) => a.number - b.number);
   if (prs.length) out("review-pr", prs[0].number);
 
-  // 2. Issues not yet red-teamed, of any kind. An issue sent back (needs-changes) is
-  //    reviewed again once every issue it is blocked by is closed.
+  // 2. First reviews and changed issues whose blockers have cleared.
   const todo = issues
     .filter((i) => free(i, "issue") && !has(i, "red-teamed"))
     .filter((i) => !has(i, "needs-changes") || openBlockers(i.number).length === 0)
-    .sort(order);
-  if (todo.length) out("review-issue", todo[0].number);
+    .sort(order)
+    .find((i) => !has(i, "needs-changes") || changedSinceReview(i));
+  if (todo) out("review-issue", todo.number);
 } else {
   // 1. PRs the red team sent back.
   const fixes = pulls
@@ -135,9 +183,10 @@ if (role === "red-team") {
     .sort((a, b) => a.number - b.number);
   if (fixes.length) out("fix-pr", fixes[0].number, fixes[0].head.ref);
 
-  // 2. Red-teamed issues that are ready to build: every blocker closed or merged into dev.
+  // 2. Issues that are ready to build: every blocker closed or merged into dev.
+  //    Build-only mode (AGENTS.md): no red-team pass is needed first.
   const ready = issues
-    .filter((i) => has(i, "red-teamed") && free(i, "issue"))
+    .filter((i) => free(i, "issue"))
     .filter((i) => !i.labels.some((l) => NOT_BUILT.includes(l.name)))
     .filter((i) => !prFor.has(i.number) && !inDev.has(i.number))
     .filter((i) => openBlockers(i.number).length === 0)

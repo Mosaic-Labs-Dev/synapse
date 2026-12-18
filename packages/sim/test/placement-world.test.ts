@@ -1,4 +1,4 @@
-import { loadTunables } from "@synapse/core";
+import { loadTunables } from "@vanilla/core";
 import { describe, expect, it } from "vitest";
 import { placementWorld } from "../src/placement-world.js";
 

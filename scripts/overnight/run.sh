@@ -31,7 +31,7 @@ MAX_TRIES="${MAX_TRIES:-3}"
 CLAUDE_PERMISSION_MODE="${CLAUDE_PERMISSION_MODE:-auto}"
 mkdir -p "$STATE/logs" "$STATE/worktrees"
 
-kind() { case "$MODE" in *pr) echo pr ;; *) echo issue ;; esac; }
+kind() { case "$MODE" in *pr | merge) echo pr ;; *) echo issue ;; esac; }
 log() { echo "$(date -u +%FT%TZ) [$AGENT] $*" | tee -a "$STATE/run.log"; }
 
 exec 9>"$STATE/run.lock"
@@ -54,32 +54,36 @@ finished() { # number since marker
     --jq "[.[] | select(.body | startswith(\"$3\"))] | length" 2>/dev/null | grep -qv '^0$'
 }
 
-COMMON="You are $AGENT, an unattended $ROLE agent; nobody can answer questions. Other agents work on this repository at the same time, sharing one GitHub account: touch only the item you were given, and never remove another agent's 'Claimed by' comment or the 'claimed' label from anything else. Follow AGENTS.md and docs/agents/. Everyone researches: decide how deep to go from what is at stake (docs/agents/red-team.md, 'How deep to go'), and go deep when it matters. Never merge, never close issues, never add AI attribution. Never guess a value; when you make any other judgement call that the docs don't settle, keep it easy to undo and open a type:decision-review issue with the options, your choice and why, and how to roll it back (docs/agents/issue-loop.md, 'Judgement calls')."
+COMMON="You are $AGENT, an unattended $ROLE agent; nobody can answer questions. Other agents work on this repository at the same time, sharing one GitHub account: touch only the item you were given, and never remove another agent's 'Claimed by' comment or the 'claimed' label from anything else. Follow AGENTS.md and docs/agents/. Everyone researches: decide how deep to go from what is at stake (docs/agents/red-team.md, 'How deep to go'), and go deep when it matters. Never merge except your own PR into dev through scripts/overnight/merge-to-dev.mjs once its checks are green, never close issues, never add AI attribution. Never guess a value; when you make any other judgement call that the docs don't settle, keep it easy to undo and open a type:decision-review issue with the options, your choice and why, and how to roll it back (docs/agents/issue-loop.md, 'Judgement calls')."
 
 while true; do
   [ -f "$STATE/STOP" ] && { log "STOP file found; stopping"; exit 0; }
   git -C "$REPO_DIR" fetch -q origin
 
   if [ -f "$STATE/current" ]; then
-    read -r MODE NUM BASE STACKED SINCE <"$STATE/current"
+    read -r MODE NUM BASE REVIEWED_SHA SINCE <"$STATE/current"
     RESUME=1
   else
     NEXT="$(node "$DIR/next-task.mjs" "$REPO" "$ROLE" "$STATE/skip")" || { log "picking a task failed"; exit 1; }
     [ -n "$NEXT" ] || { log "nothing to do for $ROLE; waiting"; exit 0; }
-    read -r MODE NUM BASE STACKED <<<"$NEXT"
-    if ! node "$DIR/claim.mjs" "$REPO" "$NUM" "$AGENT" claim; then
+    read -r MODE NUM BASE REVIEWED_SHA <<<"$NEXT"
+    if [ "$MODE" != merge ] && ! node "$DIR/claim.mjs" "$REPO" "$NUM" "$AGENT" claim; then
       log "#$NUM: another agent claimed it first"
       continue
     fi
     SINCE="$(date -u +%FT%TZ)"
-    echo "$MODE $NUM $BASE $STACKED $SINCE" >"$STATE/current"
+    echo "$MODE $NUM $BASE $REVIEWED_SHA $SINCE" >"$STATE/current"
     RESUME=0
   fi
 
   # Merging needs no agent: merge-to-dev.mjs checks the PR and merges it into dev.
   if [ "$MODE" = merge ]; then
-    if node "$DIR/merge-to-dev.mjs" "$REPO" "$NUM"; then log "#$NUM: merged into dev"; else log "#$NUM: not merged (see above)"; fi
-    node "$DIR/claim.mjs" "$REPO" "$NUM" "$AGENT" release
+    if node "$DIR/merge-to-dev.mjs" "$REPO" "$NUM" "$REVIEWED_SHA"; then
+      log "#$NUM: merged into dev"
+    else
+      log "#$NUM: not merged; skipping"
+      echo "$(kind):$NUM" >>"$STATE/skip"
+    fi
     rm -f "$STATE/current"
     continue
   fi
@@ -108,7 +112,7 @@ while true; do
       TASK="Red-team issue #$NUM (follow 'Red-teaming an issue' in docs/agents/red-team.md). Don't build it. You are in a worktree of dev at $WT; don't commit or push. Post one comment on #$NUM that starts with the line 'Red team (issue)', with the table and the depth you chose. If no row is unsupported, add the red-teamed label and remove needs-changes. If any is, add the needs-changes label, open research-needed issues for what needs evidence and, unless the issue is an epic, decision or question, add 'Blocked by #N' lines for them to the issue. For epics, decisions and questions, comment only." ;;
     review-pr)
       DONE="Red team (PR)"
-      TASK="Red-team pull request #$NUM (follow 'Red-teaming a pull request' in docs/agents/red-team.md). Check out its branch in $WT (gh pr checkout $NUM) to read it; don't commit or push. Post one comment on the PR that starts with the line 'Red team (PR)', with the table and the depth you chose. If no row is unsupported, add the red-teamed label; the runner then merges it into dev once its checks pass (don't merge it yourself). If any is, add the needs-changes label so a builder fixes it." ;;
+      TASK="Red-team pull request #$NUM (follow 'Red-teaming a pull request' in docs/agents/red-team.md). Check out its branch in $WT (gh pr checkout $NUM) to read it. Record git rev-parse HEAD from that checkout before reviewing. Do not commit or push. Post one comment on the PR that starts with the line 'Red team (PR)', with the table and the depth you chose. If no row is unsupported, put exactly 'Passed commit: <full SHA>' on the second line using that checkout SHA, then add the red-teamed label; the runner then merges it into dev once its checks pass (don't merge it yourself). If any is, add the needs-changes label so a builder fixes it." ;;
     fix-pr)
       DONE="Status: ready for red team"
       TASK="The red team sent back pull request #$NUM (branch $BASE). In $WT, check out that branch. If the PR has a merge conflict with dev, merge origin/dev into the branch (never rebase) and resolve it. Read the latest 'Red team (PR)' comment, and answer every unsupported row on its merits, following 'Answering the red team' in docs/agents/issue-loop.md: fix it in the PR, ticket it (a research-needed issue, linked), or reply with a short rebuttal that cites the evidence. If the same point has already gone two rounds, or it is a judgement call, open a type:decision-review issue with both sides and move on. Run npm run check, push, remove the needs-changes and red-teamed labels so the red team reviews it again, and post a PR comment that starts with the line 'Status: ready for red team' and lists what changed." ;;
@@ -117,7 +121,7 @@ while true; do
       TASK="Research issue #$NUM following 'Doing the research' in docs/agents/research-needed.md. You are in a worktree of dev at $WT. Assign the issue to yourself, branch with the naming in AGENTS.md, and put the findings in a PR against dev (gh pr create --draft --base dev) whose body says Closes #$NUM: the research note (with a quality rating for every source), the parameter rows and any ADR changes, all marked Proposed. Don't decide the value for the maintainers. When npm run check passes, mark the PR ready (not before) and post the report from AGENTS.md on issue #$NUM, starting with 'Status: '." ;;
     build)
       DONE="Status: "
-      TASK="Build issue #$NUM following docs/agents/issue-loop.md. The red team has already reviewed the issue: read its 'Red team (issue)' comment and respect it. Skip the issue loop's own red-team steps; red-team agents review your PR. You are in a worktree at $WT, detached at the latest dev. Create your branch with the naming in AGENTS.md, assign the issue to yourself, and open the draft PR against dev (gh pr create --draft --base dev) with Closes #$NUM in the body. When done and npm run check passes, mark the PR ready (not before) and post the report from AGENTS.md on issue #$NUM, starting with 'Status: '." ;;
+      TASK="Build issue #$NUM following docs/agents/issue-loop.md. Build-only mode: skip the issue loop's red-team steps; if a value or claim is unsupported, open a research-needed issue and build with the value marked TBD. You are in a worktree at $WT, detached at the latest dev. Create your branch with the naming in AGENTS.md, assign the issue to yourself, and open the draft PR against dev (gh pr create --draft --base dev) with Closes #$NUM in the body. When done and npm run check passes, mark the PR ready (not before), wait for its CI checks to go green (fix them if they fail), merge it with node scripts/overnight/merge-to-dev.mjs $REPO <your PR number>, and post the report from AGENTS.md on issue #$NUM, starting with 'Status: '." ;;
   esac
 
   LOG="$STATE/logs/$MODE-$NUM.log"

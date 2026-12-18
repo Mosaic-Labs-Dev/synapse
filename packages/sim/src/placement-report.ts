@@ -4,7 +4,7 @@ import {
   settingsFromTunables,
   startingAbility,
   updateAbilityWith,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { placementWorld } from "./placement-world.js";
 import { reductionRate, trial } from "./placement-study.js";
 import { mixSeed } from "./random.js";

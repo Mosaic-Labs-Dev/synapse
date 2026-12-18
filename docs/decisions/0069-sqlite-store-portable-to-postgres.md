@@ -11,7 +11,7 @@
 
 The skeleton keeps each student as one JSON file behind a `Store` interface ([ADR-0049](0049-typescript-monorepo-shared-core.md)). That was fine for a prototype, but the shape isn't systematic: maps, answers and model state are nested blobs with no history, no versioning and no way to query across them.
 
-For now Synapse runs locally or self-hosted only ([ADR-0068](0068-local-and-self-hosted-only-for-now.md)): the standalone app, a local MCP server for Claude Desktop and Claude Code, or a self-hosted MCP server. A hosted multi-user server may come later. If it does, its data would most likely move to a server database such as Postgres, and nothing should get mixed up in the move. The storage choice is also issue #9.
+For now Vanilla runs locally or self-hosted only ([ADR-0068](0068-local-and-self-hosted-only-for-now.md)): the standalone app, a local MCP server for Claude Desktop and Claude Code, or a self-hosted MCP server. A hosted multi-user server may come later. If it does, its data would most likely move to a server database such as Postgres, and nothing should get mixed up in the move. The storage choice is also issue #9.
 
 ## Decision
 

@@ -1,5 +1,6 @@
 import type { CourseMap } from "../map/types.js";
-import type { LectureItems } from "./lecture-items.js";
+import type { UploadedDocument } from "./document.js";
+import { quoteAppears, type LectureItems } from "./lecture-items.js";
 import { hasPrerequisiteCycle } from "./links.js";
 import { tagsForPart, type PaperResult } from "./past-papers.js";
 
@@ -34,18 +35,29 @@ export function lectureProblems(lecture: LectureItems, pageCount: number): MapPr
 
 /**
  * Check for remaining cycles, missing source pages or quotes and paper tag problems.
+ * Paper problems are advisory under ADR-0151.
  * Expects a nonempty map with unique item IDs. All edge endpoints and learn-together
  * members must exist in the map. Part IDs must be unique within each paper.
  * extractMap enforces these preconditions. It also checks quotes and section
- * membership before merging. This final check has no access to the uploads.
+ * membership before merging. With the original lectures, verify that passages
+ * still match after merging, including when resuming from a checkpoint.
  */
-export function validateExtractedMap(map: CourseMap, papers: PaperResult[]): MapProblem[] {
+export function validateExtractedMap(
+  map: CourseMap,
+  papers: PaperResult[],
+  lectures?: ReadonlyMap<string, UploadedDocument>,
+): MapProblem[] {
   const problems: MapProblem[] = [];
   if (hasPrerequisiteCycle(map.edges)) problems.push({ kind: "cycle" });
   const surviving = new Set<string>();
   for (const item of map.items) {
     surviving.add(item.id);
-    if (!item.source?.pages.length || !item.sourceQuote?.trim()) {
+    const lecture = item.source && lectures?.get(item.source.fileName);
+    if (
+      !item.source?.pages.length ||
+      !item.sourceQuote?.trim() ||
+      (lectures && (!lecture || !quoteAppears(item.sourceQuote, item.source.pages, lecture)))
+    ) {
       problems.push({ kind: "passage", itemId: item.id });
     }
   }

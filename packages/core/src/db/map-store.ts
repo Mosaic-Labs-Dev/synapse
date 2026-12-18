@@ -3,10 +3,63 @@ import type { ExtractedCourse } from "../extraction/extract.js";
 import { itemSharesFrom, type PaperResult, type PartTags } from "../extraction/past-papers.js";
 import { CourseMap } from "../map/types.js";
 import { checkedMapData, type MapData } from "./map-data.js";
+import { utcNow } from "./ids.js";
+import { SourcePages } from "./source-pages.js";
 import { writeMap } from "./write-map.js";
 
+/** The student's choice for a past paper (ADR-0044). */
+export type PaperReservation = "timed" | "practice";
+
+export type StoredPaperPart = {
+  id: string;
+  question: string;
+  label: string;
+  /** The short ask written at extraction. */
+  text: string;
+  share: number;
+  /** Marks printed on the part, or null. */
+  marks: number | null;
+  /** The part's own wording from the paper, or null when it wasn't found exactly. */
+  fullText: string | null;
+};
+
+export type StoredPaper = {
+  fileName: string;
+  year: number | null;
+  /** Null until the student chooses; such a paper is withheld like a saved one. */
+  reservation: PaperReservation | null;
+  parts: StoredPaperPart[];
+};
+
 // Earlier stage-by-stage callers supplied MapData without a coverage check.
-type MapPublication = MapData & Partial<Pick<ExtractedCourse, "uncoveredSections">>;
+type MapPublication = MapData & Partial<Pick<ExtractedCourse, "uncoveredSections" | "sourcePages">>;
+type UncoveredSection = ExtractedCourse["uncoveredSections"][number];
+
+/** Refusal of a course whose extraction reported lecture sections without items
+ * (A5, ADR-0122). Carries each gap's file, heading and pages so the upload can
+ * point the learner at what to repair. Nothing was written. */
+export class UncoveredSectionsError extends Error {
+  readonly sections: readonly UncoveredSection[];
+  constructor(sections: readonly UncoveredSection[]) {
+    const where = sections
+      .map((s) => `${s.fileName}: "${s.title}" (pages ${s.firstPage}-${s.lastPage})`)
+      .join("; ");
+    super(`Refused a course with uncoveredSections: ${where}`);
+    this.name = "UncoveredSectionsError";
+    this.sections = sections.map((s) => ({ ...s }));
+  }
+}
+
+function isSection(value: unknown): value is UncoveredSection {
+  if (typeof value !== "object" || value === null) return false;
+  const s = value as Record<string, unknown>;
+  return (
+    typeof s.fileName === "string" &&
+    typeof s.title === "string" &&
+    Number.isInteger(s.firstPage) &&
+    Number.isInteger(s.lastPage)
+  );
+}
 
 /** Each operation reads a single learner's course under one snapshot.
  * The unique initial_course index also arbitrates concurrent uploads. */
@@ -21,12 +74,25 @@ export class MapStore {
     // Migration 0004 cannot retain A5 gaps. Check before MapData strips this field.
     if ("uncoveredSections" in course) {
       const gaps = course.uncoveredSections;
-      if (!Array.isArray(gaps) || gaps.length !== 0) {
+      if (!Array.isArray(gaps)) {
         throw new Error("Expected an empty uncoveredSections array when supplied.");
+      }
+      if (gaps.length !== 0) {
+        if (!gaps.every(isSection)) {
+          throw new Error("Expected an empty uncoveredSections array when supplied.");
+        }
+        throw new UncoveredSectionsError(gaps);
       }
     }
     const data = checkedMapData(course);
-    this.transaction(() => writeMap(this.db, this.learnerId, data));
+    checkPublication(data.map, "uncoveredSections" in course);
+    const pages = course.sourcePages ?? [];
+    this.transaction(() => {
+      writeMap(this.db, this.learnerId, data);
+      // Page text for the lesson review (#707), in the same savepoint as the map.
+      const store = new SourcePages(this.db);
+      for (const file of pages) store.write(this.learnerId, file);
+    });
   };
 
   /** Selector reads do not load paper text or extraction diagnostics. */
@@ -42,9 +108,14 @@ export class MapStore {
       const course = this.course();
       if (!course) return null;
       const rows = this.reader(course.id);
-      const files = rows<MapData["files"][number]>(
-        "file_name AS fileName, kind, number, year",
+      const files = rows<MapData["files"][number] & { reserved?: number | null }>(
+        "file_name AS fileName, kind, number, year, timed_reserved AS reserved",
         "source_files",
+      ).map(({ reserved, ...file }) =>
+        // A choice not made yet stays absent, as it was supplied.
+        reserved === null || reserved === undefined
+          ? file
+          : { ...file, reservation: reserved ? ("timed" as const) : ("practice" as const) },
       );
       const topics = rows<{ lectures: string }>(
         "topic_key AS id, title, summary, lectures",
@@ -64,6 +135,80 @@ export class MapStore {
         papers: this.papers(course.id, files),
       });
     });
+  }
+
+  /**
+   * Record the student's choice for one past paper (ADR-0044): "timed" saves it
+   * for timed conditions, "practice" allows direct practice, null clears the
+   * choice. Only the student makes this choice; nothing else calls it.
+   */
+  setPaperReservation(fileName: string, choice: PaperReservation | null): void {
+    if (choice !== null && choice !== "timed" && choice !== "practice") {
+      throw new Error("Expected timed, practice or null");
+    }
+    this.transaction(() => {
+      const course = this.course();
+      if (!course) throw new Error("No course for this learner");
+      const result = this.db
+        .prepare(
+          `UPDATE source_files SET timed_reserved = ?, updated_at = ?
+           WHERE learner_id = ? AND course_id = ? AND file_name = ? AND kind = 'past-paper'`,
+        )
+        .run(
+          choice === null ? null : Number(choice === "timed"),
+          utcNow(),
+          this.learnerId,
+          course.id,
+          fileName,
+        );
+      if (result.changes !== 1) throw new Error("No past paper with this file name");
+    });
+  }
+
+  /** Every past paper's parts, with its full wording, printed marks and the student's choice. */
+  paperParts(): StoredPaper[] {
+    return this.transaction(() => {
+      const course = this.course();
+      if (!course) return [];
+      const files = this.reader(course.id)<{
+        fileName: string;
+        year: number | null;
+        reserved: number | null;
+      }>("file_name AS fileName, year, timed_reserved AS reserved", "source_files");
+      const choices = new Map(files.map((f) => [f.fileName, f.reserved]));
+      const parts = this.reader(course.id)<StoredPaperPart & { fileName: string }>(
+        `file_name AS fileName, part_key AS id, question, label, body AS text, share,
+         printed_marks AS marks, full_text AS fullText`,
+        "paper_parts",
+        "file_name, position",
+      );
+      const papers = this.reader(course.id)<{ fileName: string }>(
+        "file_name AS fileName",
+        "papers",
+      );
+      return papers.map(({ fileName }) => {
+        const reserved = choices.get(fileName) ?? null;
+        return {
+          fileName,
+          year: files.find((f) => f.fileName === fileName)?.year ?? null,
+          reservation: reserved === null ? null : reserved ? "timed" : "practice",
+          parts: parts
+            .filter((p) => p.fileName === fileName)
+            .map(({ fileName: _, ...part }) => part),
+        };
+      });
+    });
+  }
+
+  /**
+   * Parts that must not be shown or used as style examples: those of papers
+   * saved for timed conditions and of papers with no choice yet (ADR-0044
+   * withholds unresolved papers). Only "practice" papers are left out.
+   */
+  reservedPaperParts(): (StoredPaperPart & { fileName: string })[] {
+    return this.paperParts()
+      .filter((paper) => paper.reservation !== "practice")
+      .flatMap((paper) => paper.parts.map((part) => ({ fileName: paper.fileName, ...part })));
   }
 
   private transaction<T>(work: () => T): T {
@@ -151,14 +296,19 @@ export class MapStore {
       });
       tags.set(fileName, new Map());
     }
-    for (const { fileName, ...part } of rows<PaperResult["parts"][number] & { fileName: string }>(
-      "file_name AS fileName, part_key AS id, question, label, body AS text, share",
+    for (const { fileName, guessed, ...part } of rows<
+      PaperResult["parts"][number] & { fileName: string; guessed: number }
+    >(
+      `file_name AS fileName, part_key AS id, question, label, body AS text, share,
+       printed_marks AS marks, full_text AS fullText, primary_guessed AS guessed`,
       "paper_parts",
       "file_name, position",
     )) {
       const paper = papers.get(fileName)!;
-      paper.parts.push(part);
-      const tag = { partId: part.id, primary: [], secondary: [] };
+      // Rows from before migration 0070 have neither field.
+      paper.parts.push(present(part) as PaperResult["parts"][number]);
+      const tag: PartTags = { partId: part.id, primary: [], secondary: [] };
+      if (guessed) tag.guessed = true;
       paper.tags.push(tag);
       tags.get(fileName)!.set(part.id, tag);
     }
@@ -175,7 +325,10 @@ export class MapStore {
       const tag = tags.get(row.file_name)!.get(row.part_key)!;
       (row.is_primary ? tag.primary : tag.secondary).push(row.item_key);
     }
-    for (const paper of papers.values()) paper.itemShares = itemSharesFrom(paper.parts, paper.tags);
+    for (const paper of papers.values()) {
+      paper.itemShares = itemSharesFrom(paper.parts, paper.tags);
+      paper.unmapped = paper.tags.filter((t) => t.primary.length === 0).map((t) => t.partId);
+    }
     return [...papers.values()];
   }
 }
@@ -183,4 +336,36 @@ export class MapStore {
 /** A missing optional field stays absent. Preserve zero confidence and false flags. */
 function present(fields: object) {
   return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null));
+}
+
+/** Check new publications only. Older rows can lack evidence or contain cycles. */
+function checkPublication(map: CourseMap, requireEvidence: boolean): void {
+  type Vertex = { incoming: number; next: Vertex[] };
+  const vertices = new Map<string, Vertex>();
+  for (const item of map.items) {
+    // SourcePointer already checks page numbers. Only extraction has the original text.
+    if (requireEvidence && (!item.source || !item.sourceQuote?.trim())) {
+      throw new Error("Each extracted item needs a source pointer and a nonblank quote.");
+    }
+    vertices.set(item.id, { incoming: 0, next: [] });
+  }
+  // A2 applies to directed prerequisites only. Leave unknown endpoints to the foreign keys.
+  for (const edge of map.edges) {
+    const from = vertices.get(edge.from);
+    const to = vertices.get(edge.to);
+    if (!from || !to) continue;
+    from.next.push(to);
+    to.incoming++;
+  }
+  // Kahn's algorithm avoids recursion even for a long prerequisite chain.
+  const ready = [...vertices.values()].filter((vertex) => vertex.incoming === 0);
+  let remaining = vertices.size;
+  while (ready.length) {
+    remaining--;
+    for (const next of ready.pop()!.next) {
+      next.incoming--;
+      if (next.incoming === 0) ready.push(next);
+    }
+  }
+  if (remaining) throw new Error("Cannot publish a map with a prerequisite cycle.");
 }

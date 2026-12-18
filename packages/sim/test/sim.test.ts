@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Fsrs, loadTunables } from "@synapse/core";
+import { Fsrs, loadTunables } from "@vanilla/core";
 import {
   courseItems,
   dirichletMarks,
@@ -10,7 +10,7 @@ import {
 import { runCells } from "../src/experiment.js";
 import { optionsFor, POLICIES } from "../src/policies.js";
 import { paired, renderReport } from "../src/report.js";
-import { PowerLawMemory, STUDENT_MODELS } from "../src/students.js";
+import { ActivationMemory, EVIDENCE, PowerLawMemory, STUDENT_MODELS } from "../src/students.js";
 
 // A tiny made-up course in the extraction's review format.
 const MAP = `
@@ -88,6 +88,26 @@ describe("true students", () => {
     const twice = memory.review(once, "good", day(5));
     expect(memory.recall(twice, day(10))).toBeGreaterThan(memory.recall(once, day(10)));
   });
+
+  it("activation memory rewards spacing over massing and counts no trace twice", () => {
+    const origin = Date.UTC(2027, 0, 1);
+    const memory = new ActivationMemory(EVIDENCE.activationMemory, origin);
+    const at = (day: number, minute = 0) => new Date(origin + day * 86400000 + minute * 60000);
+    const once = memory.start(at(0));
+    // A trace made at this instant is not yet in memory.
+    expect(memory.recall(once, at(0))).toBe(0);
+    expect(memory.recall(once, at(0, 1))).toBeGreaterThan(memory.recall(once, at(1)));
+    let massed = once;
+    let spaced = once;
+    for (let i = 1; i < 3; i++) {
+      massed = memory.review(massed, "good", at(0, i));
+      spaced = memory.review(spaced, "good", at(i));
+    }
+    // Massed practice raises activation, so later traces decay faster.
+    const decays = (massed as { decays: number[] }).decays;
+    expect(decays[2]!).toBeGreaterThan(decays[0]!);
+    expect(memory.recall(spaced, at(9))).toBeGreaterThan(memory.recall(massed, at(7)));
+  });
 });
 
 describe("runner", () => {
@@ -124,31 +144,35 @@ describe("runner", () => {
     }
   });
 
-  it("runs every rule and student model, reproducibly", async () => {
-    const tunables = await loadTunables();
-    const config = { course, tunables, students: 2, seed: 3, kappa: 1, targets: [5] };
-    const cells = STUDENT_MODELS.flatMap((model) =>
-      POLICIES.map((policy) => ({
+  // One test per student model, so each stays well inside the default timeout
+  // when checks run side by side (#208). A model's rows don't depend on which
+  // other models run.
+  it.each(STUDENT_MODELS)(
+    "runs every rule for the %s student model, reproducibly",
+    async (model) => {
+      const tunables = await loadTunables();
+      const config = { course, tunables, students: 2, seed: 3, kappa: 1, targets: [5] };
+      const cells = POLICIES.map((policy) => ({
         model,
         daysToExam: 4,
         policy,
         breaks: "fixed" as const,
         followStopRule: false,
         sweepName: "none",
-      })),
-    );
-    const rows = runCells(config, cells);
-    expect(rows).toHaveLength(2 * STUDENT_MODELS.length * POLICIES.length);
-    for (const row of rows) {
-      expect(row.examMarks).toBeGreaterThanOrEqual(0);
-      expect(row.examMarks).toBeLessThanOrEqual(100);
-    }
-    expect(runCells(config, cells.slice(0, 3))).toEqual(
-      rows.filter((r, i) => i % cells.length < 3),
-    );
-    expect(paired(rows, "full-v1", "random").size).toBe(STUDENT_MODELS.length);
-    expect(renderReport(rows, [5])).toContain("ADR-0051 beats random");
-  });
+      }));
+      const rows = runCells(config, cells);
+      expect(rows).toHaveLength(2 * POLICIES.length);
+      for (const row of rows) {
+        expect(row.examMarks).toBeGreaterThanOrEqual(0);
+        expect(row.examMarks).toBeLessThanOrEqual(100);
+      }
+      expect(runCells(config, cells.slice(0, 3))).toEqual(
+        rows.filter((r, i) => i % cells.length < 3),
+      );
+      expect(paired(rows, "full-v1", "random").size).toBe(1);
+      expect(renderReport(rows, [5])).toContain("ADR-0051 beats random");
+    },
+  );
 });
 
 describe("worlds and session rules", () => {

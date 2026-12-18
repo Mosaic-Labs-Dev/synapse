@@ -6,7 +6,7 @@
 
 ## Reconstructing the update
 
-[Synapse, revision 3aae6e5](https://github.com/Mosaic-Labs-Dev/vanilla/tree/3aae6e5), inspected 2026-12-16. These primary technical sources give **strong** evidence of simulator behaviour and **none** for calibration in tutoring.
+[Revision 3aae6e5](https://github.com/Mosaic-Labs-Dev/vanilla/tree/3aae6e5), inspected 2026-12-16. These primary technical sources give **strong** evidence of simulator behaviour and **none** for calibration in tutoring.
 
 - [Simulation](../../packages/sim/src/simulate.ts), functions `answer` and `learnFromAnswer`. Let `b = B3[format] × exp(C59 × estimated difficulty)`. The observation is `y = ln(answerMinutes / b)`. Lesson, feedback and switching minutes are separate. Neither the existing speed factor nor total time enters this denominator. The selector multiplies `b` by `exp(m)`, where `m` is the estimated log factor.
 - [Original implementation](https://github.com/Mosaic-Labs-Dev/vanilla/commit/00de6da). The initial log mean is zero. Its variance `V₀ = 0.25` is **unverified**. The comment calls the observation SD 0.3 a guess, hence variance `R = 0.09`. With a stationary mean and independent normal errors the code is equivalent to `Vₙ = 1 / (1/V₀ + n/R)` and `mₙ = Vₙ × sum(y) / R`. The next observation moves the mean by `Vₙ / (Vₙ + R) × (y − mₙ)`. The variance shrinks even when the response is an outlier.

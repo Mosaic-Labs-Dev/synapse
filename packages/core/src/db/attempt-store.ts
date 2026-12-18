@@ -1,11 +1,18 @@
 import type { IrtQuestion } from "../model/irt.js";
-import { generatedQuestion, questionForModel, type QuestionRow } from "./stored-question.js";
+import type { PromptRefs } from "../prompts/prompts.js";
+import {
+  generatedQuestion,
+  questionForModel,
+  storedPrompts,
+  type QuestionRow,
+} from "./stored-question.js";
 
 // Shared study history (ADR-0069, ADR-0076). TutorLog retains its separate
 // chat retry policy. Here every submission is a distinct attempt.
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { RubricPart } from "../queue/types.js";
+import { NumericalRule } from "../queue/numerical.js";
+import { NumericalRubricPart } from "../queue/types.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
 export type StudySession = {
@@ -129,7 +136,7 @@ export class AttemptStore {
 
   /** Record a generated question when shown, together with all its rubric parts. */
   addGeneratedQuestion(learnerId: string, input: NewGeneratedQuestion): string {
-    const { format, prompt, difficulty, options, rubric } = generatedQuestion.parse(input);
+    const { format, prompt, difficulty, options, rubric, prompts } = generatedQuestion.parse(input);
     const id = uuidv7();
     const now = utcNow();
     this.db.exec("SAVEPOINT add_question");
@@ -137,10 +144,11 @@ export class AttemptStore {
       this.db
         .prepare(
           `INSERT INTO questions
-             (id, learner_id, format, prompt, source, difficulty, options, created_at, updated_at)
-           VALUES (?, ?, ?, ?, 'generated', ?, ?, ?, ?)`,
+             (id, learner_id, format, prompt, source, difficulty, options, prompts,
+              created_at, updated_at)
+           VALUES (?, ?, ?, ?, 'generated', ?, ?, ?, ?, ?)`,
         )
-        .run(id, learnerId, format, prompt, difficulty, options, now, now);
+        .run(id, learnerId, format, prompt, difficulty, options, prompts, now, now);
       for (const part of rubric) this.addRubricPart(learnerId, id, part);
       this.db.exec("RELEASE add_question");
       return id;
@@ -150,27 +158,74 @@ export class AttemptStore {
     }
   }
 
-  addRubricPart(learnerId: string, questionId: string, part: RubricPart): string {
-    const { itemId, marks, criteria } = RubricPart.parse(part);
+  /**
+   * The prompt files that wrote a stored question, or null when it did not come
+   * from one (chat questions, and rows stored before #595).
+   */
+  questionPrompts(learnerId: string, questionId: string): PromptRefs | null {
+    const row = this.db
+      .prepare("SELECT prompts FROM questions WHERE learner_id = ? AND id = ?")
+      .get(learnerId, questionId) as { prompts: string | null } | undefined;
+    if (!row) throw new Error("No question with this ID for this learner");
+    return storedPrompts(row.prompts);
+  }
+
+  /** A numerical part keeps its marking rule (ADR-0099). */
+  addRubricPart(learnerId: string, questionId: string, part: NumericalRubricPart): string {
+    const { itemId, marks, criteria, numerical } = NumericalRubricPart.parse(part);
     const id = uuidv7();
     const now = utcNow();
+    // Name the rule column only for a part that has one, so a part without a rule
+    // writes the same row as before migration 0073.
+    const [column, value] =
+      numerical === undefined ? ["", []] : [", numerical", [JSON.stringify(numerical)]];
     this.db
       .prepare(
         `INSERT INTO rubric_parts
-           (id, learner_id, question_id, item_id, marks, criteria, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, learner_id, question_id, item_id, marks, criteria, created_at, updated_at${column})
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?${value.length ? ", ?" : ""})`,
       )
-      .run(id, learnerId, questionId, itemId, marks, criteria, now, now);
+      .run(id, learnerId, questionId, itemId, marks, criteria, now, now, ...value);
     return id;
   }
 
-  rubricParts(learnerId: string, questionId: string): (RubricPart & { id: string })[] {
-    return this.db
+  /** Each part of a stored question, with its numerical rule when it has one. */
+  rubricParts(learnerId: string, questionId: string): (NumericalRubricPart & { id: string })[] {
+    const rows = this.db
       .prepare(
-        `SELECT id, item_id AS itemId, marks, criteria FROM rubric_parts
+        `SELECT id, item_id AS itemId, marks, criteria, numerical FROM rubric_parts
          WHERE learner_id = ? AND question_id = ? ORDER BY item_id`,
       )
-      .all(learnerId, questionId) as (RubricPart & { id: string })[];
+      .all(learnerId, questionId) as {
+      id: string;
+      itemId: string;
+      marks: number;
+      criteria: string;
+      numerical: string | null;
+    }[];
+    return rows.map(({ numerical, ...part }) =>
+      numerical === null
+        ? part
+        : { ...part, numerical: NumericalRule.parse(JSON.parse(numerical)) },
+    );
+  }
+
+  /**
+   * Record the time on feedback after an answer (B18), raw and in whole
+   * milliseconds. The first value counts: a re-rendered screen that reports
+   * again does not restart the timing. Returns false when one was already set.
+   */
+  setFeedbackTime(learnerId: string, answerId: string, feedbackTimeMs: number): boolean {
+    if (!Number.isFinite(feedbackTimeMs) || feedbackTimeMs < 0) {
+      throw new RangeError("Feedback time must be a number of 0 or more");
+    }
+    const changed = this.db
+      .prepare(
+        `UPDATE answers SET feedback_time_ms = ?, updated_at = ?
+         WHERE learner_id = ? AND id = ? AND feedback_time_ms IS NULL`,
+      )
+      .run(Math.round(feedbackTimeMs), utcNow(), learnerId, answerId);
+    return changed.changes > 0;
   }
 
   /** Save the answer and all supplied parts together, also inside an outer transaction. */
@@ -245,6 +300,22 @@ export class AttemptStore {
       ...row,
       guessing: row.guessing === null ? null : Boolean(row.guessing),
     }));
+  }
+
+  /**
+   * Items a marked attempt has asked about (ADR-0038): every item with a part
+   * mark on any answer, so each item of a multi-item question counts. Lessons
+   * and answers without part marks add nothing.
+   */
+  testedItemIds(learnerId: string): string[] {
+    const rows = this.db
+      .prepare(
+        `SELECT DISTINCT r.item_id AS itemId
+         FROM answer_part_marks m JOIN rubric_parts r ON r.id = m.rubric_part_id
+         WHERE m.learner_id = ? ORDER BY r.item_id`,
+      )
+      .all(learnerId) as { itemId: string }[];
+    return rows.map((row) => row.itemId);
   }
 
   partMarks(learnerId: string, answerId: string): StoredPartMark[] {

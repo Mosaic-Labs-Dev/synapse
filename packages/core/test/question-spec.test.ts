@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   completeJson,
+  containsMarkingField,
   emptyStudentData,
   FakeLlm,
   MemoryStore,
@@ -22,6 +23,14 @@ const written = {
   rubric: [unit, working],
 } satisfies QuestionSpec;
 
+const expression = {
+  ...written,
+  answerType: "expression",
+  prompt: "Write the area of a square of side x as a power of x.",
+  itemIds: ["area"],
+  rubric: [working],
+  expectedLatex: "x^{2}",
+} satisfies QuestionSpec;
 const choice = {
   ...written,
   format: "multiple-choice",
@@ -38,6 +47,30 @@ describe("QuestionSpec", () => {
     const first = { ...choice, options: ["9 m²", "3 m"], correctOption: 0 };
     expect(QuestionSpec.parse(first)).toStrictEqual(first);
     expect(Question.parse({ ...metadata, ...choice })).toStrictEqual({ ...metadata, ...choice });
+  });
+
+  it("retains the LaTeX key in an expression spec and its queue record only", () => {
+    expect(QuestionSpec.parse(expression)).toStrictEqual(expression);
+    const record = { ...metadata, ...expression };
+    expect(QuestionQueue.parse([record])).toStrictEqual([record]);
+    expect(questionForChat(expression)).toStrictEqual({
+      format: "free-text",
+      prompt: expression.prompt,
+    });
+  });
+
+  it.each([
+    { ...expression, expectedLatex: undefined },
+    { ...expression, expectedLatex: "  " },
+    { ...expression, expectedLatex: 2 },
+    { ...expression, version: undefined },
+    { ...expression, options: ["x", "x²"], correctOption: 1 },
+    { ...written, expectedLatex: "9" },
+    { ...choice, expectedLatex: "9" },
+    { ...choice, answerType: "expression", expectedLatex: "9" },
+  ])("rejects a missing or misplaced expression key %o", (invalid) => {
+    expect(QuestionSpec.safeParse(invalid).success).toBe(false);
+    expect(QuestionQueue.safeParse([{ ...metadata, ...invalid }]).success).toBe(false);
   });
 
   it.each([
@@ -113,7 +146,7 @@ describe("QuestionSpec", () => {
 
   it("preserves untagged legacy entries but rejects a partially tagged record", () => {
     const { version, answerType, ...legacy } = choice;
-    const old = { ...metadata, ...legacy, rubric: [] };
+    const old = { ...metadata, ...legacy, rubric: [], expectedLatex: null };
     expect(QuestionQueue.parse([old])).toStrictEqual([old]);
     expect(Question.safeParse(old).success).toBe(false);
     expect(QuestionSpec.safeParse(legacy).success).toBe(false);
@@ -140,5 +173,12 @@ describe("QuestionSpec", () => {
       format: "multiple-choice",
       prompt: written.prompt + "\n1. 3 m\n2. 6 m²\n3. 9 m²",
     });
+  });
+});
+
+describe("containsMarkingField", () => {
+  it("treats distractor misconceptions as hidden marking data (ADR-0042)", () => {
+    expect(containsMarkingField('{"misconceptions": ["Gave the side length", null]}')).toBe(true);
+    expect(containsMarkingField("Which misconceptions are common here?")).toBe(false);
   });
 });

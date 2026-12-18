@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_OPTIONS, Fsrs, loadTunables } from "@synapse/core";
+import { DEFAULT_OPTIONS, Fsrs, loadTunables } from "@vanilla/core";
 import { comparePartialRecall, excessLoss, forecasts } from "../src/partial-recall.js";
 
 const fsrs = Fsrs.fromTunables(await loadTunables());

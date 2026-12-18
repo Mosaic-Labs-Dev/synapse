@@ -81,6 +81,7 @@ describe("generateShortAnswer", () => {
     ["blank prompt", { ...both, prompt: " " }],
     ["wrong version", { ...both, version: 2 }],
     ["extra key", { ...both, answer: "800 cm" }],
+    ["expression", { ...both, answerType: "expression", expectedLatex: "800" }],
     [
       "multiple-choice question",
       {

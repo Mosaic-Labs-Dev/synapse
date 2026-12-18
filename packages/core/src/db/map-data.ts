@@ -8,6 +8,8 @@ import { CourseMap, Item, ItemId } from "../map/types.js";
 const fileName = z.string().min(1);
 const sourceFile = Classification.pick({ kind: true, number: true, year: true }).extend({
   fileName,
+  /** Past papers only (ADR-0044). Absent or null: not chosen yet. */
+  reservation: z.enum(["timed", "practice"]).nullable().optional(),
 });
 const syllabus = SyllabusContent.extend({
   source: z.enum(["uploaded", "inferred", "found-online"]),
@@ -53,19 +55,23 @@ const paper = z.object({
         label: z.string(),
         text: z.string().min(1),
         share: z.number().min(0).max(1),
+        marks: z.number().nonnegative().nullable().optional(),
+        fullText: z.string().min(1).nullable().optional(),
       }),
     )
     .nonempty(),
   tags: z.array(
     z.object({
       partId: z.string(),
-      primary: z.array(ItemId).nonempty(),
+      primary: z.array(ItemId),
       secondary: z.array(ItemId),
+      guessed: z.boolean().optional(),
     }),
   ),
-  // Only publish complete papers (A6). Keep the existing PaperResult shape.
-  unmapped: z.array(z.string()).length(0),
-  rejectedTags: z.array(z.object({ partId: z.string(), itemId: ItemId })).length(0),
+  // Incomplete tags never block the upload (#539): a part with no primary item
+  // is saved as a gap, and dropped tags are reported, not stored.
+  unmapped: z.array(z.string()),
+  rejectedTags: z.array(z.object({ partId: z.string(), itemId: z.string() })),
   itemShares: PaperShares,
 });
 
@@ -98,6 +104,8 @@ export function checkedMapData(input: unknown): MapData {
       throw new Error("Expected the original merged item and a distinct survivor");
     }
   }
+  if (files.some((f) => f.kind !== "past-paper" && f.reservation))
+    throw new Error("Only a past paper can be saved for timed conditions");
   if (files.filter((f) => f.kind === "past-paper").length !== papers.length)
     throw new Error("Expected the selected past papers");
   for (const p of papers) {
@@ -110,6 +118,11 @@ export function checkedMapData(input: unknown): MapData {
     ) {
       throw new Error("Expected one tag list per part in extraction order");
     }
+    if (p.tags.some((t) => t.guessed && t.primary.length !== 1))
+      throw new Error("A guessed tag names exactly one primary item");
+    const gaps = p.tags.filter((t) => t.primary.length === 0).map((t) => t.partId);
+    if (gaps.length !== p.unmapped.length || gaps.some((id, i) => p.unmapped[i] !== id))
+      throw new Error("Expected the parts without a primary item as unmapped");
     // A calculator and its saved output can both omit the same key (#293).
     // Derive the required IDs independently from the primary tags.
     const primary = new Set(p.tags.flatMap((t) => t.primary));

@@ -81,8 +81,21 @@ Read these in order to see how the design got to where it is.
 | [0029](0029-iterate-from-thin-loop.md) | Build by iterating from a thin end-to-end loop | Accepted |
 | [0030](0030-marks-at-stake.md) | Marks at stake: chance of appearing × marks, with a floor for every syllabus item | Accepted; superseded in part by [0059](0059-topic-weights-bayesian-update.md) |
 | [0031](0031-rich-formats.md) | Rich formats beyond plain text | Accepted |
+| [0107](0107-expression-input.md) | Keep expression input separate from marking | Proposed (pending human review) |
 | [0032](0032-heavy-formats-prepared-ahead.md) | Heavy formats are prepared in the background, ahead of time | Accepted |
 | [0033](0033-onboarding-lesson-richness.md) | Onboarding asks how rich lessons should be | Accepted |
+| [0132](0132-minimal-first-run.md) | End the first run when the learner drops their material | Proposed (pending human review) |
+| [0133](0133-marked-practice.md) | Offer voluntary practice on saved course material | Proposed (pending human review) |
+| [0142](0142-marked-practice-uses-the-selector.md) | Marked practice picks items with the exam selector | Proposed (pending human review) |
+| [0143](0143-chat-study-one-call-per-question.md) | The chat study loop takes one tool call per question | Proposed (pending human review) |
+| [0144](0144-build-the-course-in-chat-by-replay.md) | Build the course in chat by replaying extraction with stored replies | Proposed (pending human review) |
+| [0145](0145-import-past-marked-answers.md) | Import past marked answers as completed practice turns | Proposed (pending human review) |
+| [0146](0146-several-courses-in-chat.md) | Keep several courses in the chat app, one record each | Proposed (pending human review) |
+| [0147](0147-placement-in-chat-and-untaught-turns.md) | Run the placement test in chat, and replay untaught turns as evidence only | Proposed (pending human review) |
+| [0150](0150-browser-dictation.md) | Use the browser's built-in speech recognition for dictation | Proposed (pending human review) |
+| [0148](0148-refuse-lower-migration-versions.md) | Refuse a new migration numbered below a recorded version | Accepted |
+| [0149](0149-learner-deletion-overwrites-in-place.md) | Deleting a learner overwrites their rows in place | Accepted |
+| [0151](0151-guess-missing-paper-tags.md) | Guess a missing past-paper tag and ask the student to check it | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |
@@ -90,12 +103,14 @@ Read these in order to see how the design got to where it is.
 | [0038](0038-untested-items-stay-uncertain.md) | Untested items stay uncertain until they are asked about | Accepted |
 | [0039](0039-per-item-marking.md) | Mark each item within an answer separately | Accepted |
 | [0040](0040-show-share-of-items-tested.md) | Show the share of items actually tested | Proposed |
+| [0099](0099-numerical-criteria.md) | Specify numerical credit, precision and units per rubric part | Accepted |
 | [0041](0041-multi-item-to-confirm-single-to-diagnose.md) | Multi-item questions to confirm, single-item questions to diagnose | Proposed |
 | [0042](0042-misconception-distractors.md) | Design each multiple-choice distractor around a misconception | Proposed |
 | [0043](0043-scale-updates-by-marking-confidence.md) | Scale each update by how confident the marking is | Proposed |
 | [0044](0044-reserve-past-papers-use-isomorphs.md) | Reserve past papers for timed practice; drill with isomorphs | Proposed |
 | [0045](0045-exam-date-optional.md) | The exam date is optional | Accepted |
 | [0046](0046-no-exam-date-long-term-retention.md) | Without an exam date, find a rough one, or maximise average recall over a rolling window | Accepted |
+| [0112](0112-exam-windows.md) | Compare approximate dates without revealing the exam day | Proposed |
 | [0047](0047-tunables-file-and-mcp-tool.md) | Tunables live in one file, adjustable through an MCP tool | Accepted |
 | [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
 | [0049](0049-typescript-monorepo-shared-core.md) | One TypeScript core with a web front end and an MCP front end | Proposed |
@@ -112,7 +127,7 @@ Read these in order to see how the design got to where it is.
 | [0058](0058-expected-time-per-question.md) | Expected time per question: format baseline, scaled by difficulty and the student's own speed | Accepted (first version, pending simulator validation) |
 | [0059](0059-topic-weights-bayesian-update.md) | Topic weights: a syllabus prior updated by past papers | Proposed |
 | [0060](0060-detect-fatigue-from-own-baseline.md) | A per-student focus model that detects fatigue and paces sessions with breaks | Accepted (first version, pending simulator validation) |
-| [0061](0061-student-sign-in.md) | On the official hosted server, students sign in with their own Synapse account, not their AI provider's identity | Accepted, on hold |
+| [0061](0061-student-sign-in.md) | On the official hosted server, students sign in with their own Vanilla account, not their AI provider's identity | Accepted, on hold |
 | [0062](0062-local-by-default-hosted-option.md) | Run locally by default; a hosted server for clients that can't reach a local one | Accepted, partly superseded by 0068 |
 | [0063](0063-official-hosted-server-funding.md) | The official hosted server is free in v1, with per-user cost caps; payment comes later | Proposed, on hold |
 | [0064](0064-share-everything-thin-platform-adapters.md) | The standalone app and the MCP app share everything except thin platform adapters | Accepted |
@@ -124,6 +139,7 @@ Read these in order to see how the design got to where it is.
 | [0114](0114-programming-assessment.md) | Defer executable programming answers | Proposed |
 | [0067](0067-model-quality-cost-picker.md) | In chat, use the chat's model; with an API key, the student picks a quality and cost tier | Accepted |
 | [0068](0068-local-and-self-hosted-only-for-now.md) | Local and self-hosted only for now; no official hosted server until there is demand | Accepted |
+| [0120](0120-vanilla-installation-compatibility.md) | Keep existing installations working under the Vanilla name | Proposed (pending human review) |
 | [0069](0069-sqlite-store-portable-to-postgres.md) | Store everything in one SQLite file, with conventions that port cleanly to Postgres | Accepted |
 | [0070](0070-node-sqlite-library.md) | Use Node's built-in node:sqlite for the store | Proposed |
 | [0088](0088-initial-sqlite-map.md) | Store a first course map with stable item keys | Proposed (pending human review) |
@@ -133,6 +149,7 @@ Read these in order to see how the design got to where it is.
 | [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Accepted |
 | [0074](0074-marking-result.md) | Validate marking results against the rubric in [ADR-0039](0039-per-item-marking.md) | Proposed (pending human review) |
 | [0115](0115-expression-equivalence.md) | Require domain evidence before accepting equivalent expressions | Proposed |
+| [0130](0130-dark-theme.md) | Follow the system preference for dark paper | Proposed |
 | [0084](0084-choice-marking.md) | Mark a choice only when the key identifies the item score | Proposed (pending human review) |
 | [0075](0075-desktop-shell.md) | Prototype the standalone desktop app with Electron under [ADR-0064](0064-share-everything-thin-platform-adapters.md) | Proposed (pending human review) |
 | [0076](0076-attempt-ownership.md) | Check learner ownership when storing attempts | Proposed (pending human review) |
@@ -140,9 +157,16 @@ Read these in order to see how the design got to where it is.
 | [0078](0078-shared-status-summary.md) | Start the shared UI package with a text summary | Proposed (pending human review) |
 | [0079](0079-evaluate-question-difficulty.md) | Test a learner-specific correction to generated question difficulty | Proposed (pending human review) |
 | [0081](0081-stated-link-evidence.md) | Cite the target passage for stated prerequisites | Proposed (pending human review) |
+| [0083](0083-sqlite-contention.md) | Bound SQLite lock waits and check each pending version under the write lock | Proposed (pending human review) |
 | [0101](0101-simulator-intervals.md) | Compare selector rules with paired intervals over complete paper rotations | Proposed (pending human review) |
 | [0103](0103-text-lesson.md) | Draft a text lesson and its worded check together | Proposed (pending human review) |
 | [0118](0118-lesson-prose.md) | Check decoded prose in generated text lessons | Proposed (pending human review) |
+| [0122](0122-section-gap-coverage.md) | Refuse courses with section gaps and name the gaps, without storing coverage state yet | Proposed (pending human review) |
+| [0124](0124-content-cache-key.md) | Key the content cache by items, format, origin and a generator digest | Proposed (pending human review) |
+| [0125](0125-mcp-llm-seam.md) | Split LLM steps into prompt and parse so the MCP app never awaits the model | Proposed (pending human review) |
+| [0126](0126-self-hosted-access-keys.md) | One private access key per student on a self-hosted server | Proposed (pending human review) |
+| [0128](0128-score-after-lesson.md) | Score the first answer after a lesson at the taught ability | Proposed (pending human review) |
+| [0131](0131-question-review.md) | Review generated questions before display and record rejected drafts | Proposed (pending human review) |
 
 ## Statuses
 

@@ -1,9 +1,12 @@
 // Questions, answers and notes from the chat tutor, in the SQLite store
 // (ADR-0069). Every row carries the learner's ID and UTC times.
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { askQuestion, type ChatResult, type ChatTurn } from "./chat-turn.js";
+import { recordChatMark, type ChatMarkOutcome } from "./chat-marking.js";
+import type { CodeAnswer } from "../marking/code.js";
 import type { DatabaseSync } from "node:sqlite";
-import type { QuestionFormat } from "../queue/types.js";
+import type { QuestionFormat, QuestionSpec } from "../queue/types.js";
 import { utcNow, uuidv7 } from "./ids.js";
 
 export interface LoggedAnswer {
@@ -17,14 +20,66 @@ export interface LoggedNote {
   at: string;
 }
 
+// The study loop opens its own TutorLog on the same connection. Bind its
+// identity to the request, including across awaits and concurrent requests.
+const request = new AsyncLocalStorage<{ db: DatabaseSync; learnerId: string }>();
+
 export class TutorLog {
   constructor(private readonly db: DatabaseSync) {}
 
-  /** The learner for a local install: created on first use, then reused. */
+  /** Run one authenticated request with the identity resolved by the guard. */
+  withLearner<T>(learnerId: string, run: () => T): T {
+    return request.run({ db: this.db, learnerId }, run);
+  }
+
+  /** Students eligible for local practice, excluding even revoked keys. */
+  localLearners(): string[] {
+    // A pre-key database can be opened with only its original migrations.
+    // Once the migration is recorded, a missing table must fail closed.
+    const hasKeys = this.db
+      .prepare(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'access_keys' " +
+          "UNION ALL SELECT 1 FROM schema_migrations WHERE name = '0020_access_keys.sql'",
+      )
+      .get();
+    const locals = this.db
+      .prepare(
+        hasKeys
+          ? `SELECT id FROM learners
+       WHERE NOT EXISTS (SELECT 1 FROM access_keys WHERE learner_id = learners.id)
+       ORDER BY id`
+          : "SELECT id FROM learners ORDER BY id",
+      )
+      .all()
+      .map((row) => String(row.id));
+    // Imports preserve IDs. An older ID must never silently take over a
+    // local install. Only the operator can select a record, never an MCP argument.
+    const selected = process.env.VANILLA_LOCAL_LEARNER_ID;
+    if (selected === undefined) return locals;
+    if (!locals.includes(selected)) {
+      throw new Error("VANILLA_LOCAL_LEARNER_ID must identify an existing local learner");
+    }
+    return [selected];
+  }
+
+  /**
+   * Use the authenticated learner inside an HTTP request. Outside a request,
+   * the learner for a local install is created on first use, then reused. A
+   * learner who was ever issued an access key is a self-hosted student and is
+   * never chosen, so stdio and HTTP students stay separate (ADR-0126).
+   */
   localLearner(): string {
-    const row = this.db.prepare("SELECT id FROM learners ORDER BY id LIMIT 1").get() as
-      { id: string } | undefined;
-    if (row) return row.id;
+    const active = request.getStore();
+    if (active) {
+      if (active.db !== this.db) throw new Error("Learner belongs to another store");
+      return active.learnerId;
+    }
+    const locals = this.localLearners();
+    if (locals.length > 1) {
+      throw new Error("Multiple local learners. Set VANILLA_LOCAL_LEARNER_ID to choose one.");
+    }
+    const [local] = locals;
+    if (local) return local;
     const id = uuidv7();
     const now = utcNow();
     this.db
@@ -113,6 +168,11 @@ export class TutorLog {
     return askQuestion(this.db, this, learnerId, turn);
   }
 
+  /** Mark the answer to the last question in code and save the mark (#744). */
+  recordMark(learnerId: string, question: QuestionSpec, answer: CodeAnswer): ChatMarkOutcome {
+    return recordChatMark(this.db, this, learnerId, question, answer);
+  }
+
   answers(learnerId: string): LoggedAnswer[] {
     return this.db
       .prepare(
@@ -129,8 +189,27 @@ export class TutorLog {
       .all(learnerId) as unknown as LoggedNote[];
   }
 
-  /** Deletes everything held about the learner (ADR-0006, ADR-0069). */
+  /**
+   * Deletes everything held about the learner (ADR-0006, ADR-0069, ADR-0149).
+   * Every connection runs with `secure_delete = ON`, so SQLite overwrites the
+   * deleted rows' content as it removes them; the file is not rebuilt. The
+   * write-ahead log is then checkpointed and truncated, so no older copy of the
+   * rows stays in the log (#252).
+   *
+   * Not covered: backups, exports and uploaded originals made before the delete,
+   * which stay as they are, and free pages left by a version that ran before
+   * secure deletion was turned on (#548). Can't run inside a transaction. If
+   * another connection holds a read open, the rows are still deleted but the log
+   * can't be emptied yet: this throws, and retrying with the same ID once readers
+   * have finished completes the clean-up.
+   */
   deleteLearner(learnerId: string): void {
+    if (this.db.isTransaction) throw new Error("Cannot delete a learner inside a transaction");
     this.db.prepare("DELETE FROM learners WHERE id = ?").run(learnerId);
+    const checkpoint = this.db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get();
+    if (checkpoint?.busy !== 0)
+      throw new Error(
+        "Learner deleted but log checkpoint blocked. Close readers and retry deletion.",
+      );
   }
 }
