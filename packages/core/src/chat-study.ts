@@ -5,7 +5,7 @@
 import { answerTimeOrNull } from "./answer-time.js";
 import type { DatabaseSync } from "node:sqlite";
 import { ChatStopRule, type StopSuggestion } from "./chat-stop.js";
-import { PracticeConflict, PracticeStore } from "./db/practice-store.js";
+import { helpSignals, PracticeConflict, PracticeStore } from "./db/practice-store.js";
 import { utcNow, uuidv7 } from "./db/ids.js";
 import { TutorLog } from "./db/tutor-log.js";
 import { Fsrs } from "./model/fsrs.js";
@@ -348,7 +348,12 @@ export async function openChatStudy(
             },
           ],
         };
-        c.store.save(pending.token, mark.answer, elapsed, result);
+        // A first turn on an item opens with a lesson, so the answer is helped.
+        const lessonShown =
+          !pending.placement &&
+          c.items.some((i) => i.id === itemId) &&
+          !c.store.history().some((h) => h.itemId === itemId && !h.kind);
+        c.store.save(pending.token, mark.answer, elapsed, result, helpSignals(lessonShown));
         // Keep the wording the learner saw beside the brief it came from.
         c.log.addAnswer(
           c.learner,

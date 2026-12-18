@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ContestedMarks,
   emptyStudentData,
+  gradeReview,
   loadTunables,
   openChatStudy,
   openDatabase,
@@ -139,6 +140,25 @@ it("marks a never-studied topic as a lesson and later turns as practice", async 
   const { study } = await setup(data);
   expect(await study.next({ endPlacement: true })).toMatchObject({ done: false, lesson: true });
   expect(await study.next(mark(0))).toMatchObject({ done: false, lesson: false });
+});
+
+it("stores a correct answer after a lesson as helped, so it is not graded as unaided recall", async () => {
+  const data = course();
+  data.map.items = data.map.items.slice(0, 1);
+  const { study, history } = await setup(data);
+  const t0 = new Date("2027-01-10T09:00:00Z");
+  expect(await study.next({ endPlacement: true }, t0)).toMatchObject({ lesson: true });
+  // The model marker gives no verdict, so the answer is correct but unverified.
+  await study.next(mark(1), t0);
+  const [turn] = history();
+  expect(turn!.score).toBe(1);
+  expect(turn!.evidence).toEqual({ helped: true });
+  const graded = gradeReview(turn!.evidence);
+  expect(graded.grade).toBeUndefined();
+  // Even a recalled verdict after a lesson is deferred, not Good.
+  expect(gradeReview({ ...turn!.evidence, retrieval: "recalled" }).deferred).toBe(
+    "assisted-success",
+  );
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -394,7 +414,8 @@ it("reads a contested answer as contested evidence and a missing difficulty as n
   const { study, history, db } = await setup();
   await study.next();
   await study.next(mark(1));
-  expect(history()[0]!.evidence).toBeUndefined();
+  // A placement turn has no lesson before it, so it is known to be unhelped.
+  expect(history()[0]!.evidence).toEqual({ helped: false });
   // Contest the answer behind the first history row. Other answers may share its millisecond.
   const answer = db
     .prepare(
@@ -405,7 +426,7 @@ it("reads a contested answer as contested evidence and a missing difficulty as n
     )
     .get() as { id: string };
   new ContestedMarks(db).contest(new TutorLog(db).localLearner(), answer.id);
-  expect(history()[0]!.evidence).toEqual({ contested: true });
+  expect(history()[0]!.evidence).toEqual({ helped: false, contested: true });
   db.exec("UPDATE questions SET difficulty = NULL");
   expect(history()[0]!.question.difficulty).toBeNull();
 });

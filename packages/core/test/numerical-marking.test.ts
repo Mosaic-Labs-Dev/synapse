@@ -112,6 +112,7 @@ describe("markNumerical", () => {
             score: 0,
             markingConfidence: 1,
             feedback: "Incorrect: a unit is required.",
+            retrieval: "unknown",
           },
         ],
       },
