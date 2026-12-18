@@ -38,7 +38,7 @@ The numeric scheme deferred three uncredited variants. The polynomial check defe
 
 ## Direct engine check
 
-CortexJS contributors, [Compute Engine 0.224.0](https://www.npmjs.com/package/@cortex-js/compute-engine/v/0.224.0), 15 December 2026. We ran the release's ESM code with default parsing, no supplied seed and a fresh engine for each pair. **Node 24.22.3 was below the [declared minimum of 26.13.0](https://github.com/cortex-js/compute-engine/blob/f47da3a078a8c3d789289ef58e8b78ff909d434a/package.json#L167-L170).** These are exploratory observations. Repeat on a supported host and record runtime, package, settings and witnesses before relying on them. The engine received the key and answer only, without the exam's domain restrictions or ranges.
+CortexJS contributors, [Compute Engine 0.224.0](https://www.npmjs.com/package/@cortex-js/compute-engine/v/0.224.0), 15 December 2026. We ran the release's ESM code with default parsing, no supplied seed and a fresh engine for each pair. **Node 24.22.3 was below the [declared minimum of 26.13.0](https://github.com/cortex-js/compute-engine/blob/f47da3a078a8c3d789289ef58e8b78ff909d434a/package.json#L167-L170).** The repository pins [`@cortex-js/compute-engine` 0.173.0](../../packages/core/package.json), so these observations may not hold for the version it runs. These are exploratory observations. Repeat on a supported host and record runtime, package, settings and witnesses before relying on them. The engine received the key and answer only, without the exam's domain restrictions or ranges.
 
 | #444 subset | Credited / `identical` | Uncredited / `different` | Undecided or invalid |
 | --- | ---: | ---: | ---: |
