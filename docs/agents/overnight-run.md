@@ -10,7 +10,7 @@ Each agent has one role. **Every agent is a builder unless it is told to be a re
 
 | Role | Picks up, in this order | Leaves behind |
 |---|---|---|
-| **red-team** | 1. Ready PRs not yet reviewed. 2. Issues not yet reviewed, of every kind (epics, decisions and questions included), by priority. An issue sent back is reviewed again once the research issues blocking it are closed | A `Red team (issue)` or `Red team (PR)` comment with the table and the depth chosen; the `red-teamed` label if nothing is unsupported, otherwise `needs-changes` plus `research-needed` issues for the gaps |
+| **red-team** | 1. Ready PRs not yet reviewed. 2. Issues not yet reviewed, of every kind (epics, decisions and questions included), by priority. An issue sent back waits for the changes described under Order and dependencies | A `Red team (issue)` or `Red team (PR)` comment with the table and the depth chosen; the `red-teamed` label if nothing is unsupported, otherwise `needs-changes` plus `research-needed` issues for the gaps |
 | **builder** | 1. PRs the red team sent back (`needs-changes`). 2. Issues labelled `red-teamed` that are ready to build (below), by priority. 3. With nothing to build, open `research-needed` issues, reviewed or not | A PR (draft while working, ready when `npm run check` passes) and the report on the issue; for a sent-back PR, the fixes or rebuttals and a `Status: ready for red team` comment; a `type:decision-review` issue with rollback steps for each judgement call |
 
 Everyone researches. How deep to go is each agent's call, scaled to what is at stake ([how deep to go](red-team.md#how-deep-to-go)): deep, with primary sources and our own data, when the work changes what students are taught or how they are marked, or when a person will decide from it.
@@ -42,6 +42,8 @@ Epics (`type:epic`), decisions (`type:decision-review`), questions (`type:questi
 ## Order and dependencies
 
 Within each role's list: `P0`, `critical-path`, `P1`, `P2`, `P3`; then the issues that unblock the most others; then the lowest number. Dependencies come from `Blocked by #N` (or `Depends on #N`) lines and GitHub's "blocked by" relationships.
+
+For a `needs-changes` issue, the review queue waits until all blockers are resolved. After a `Red team (issue)` review by a repository owner, member or collaborator, it also requires a change since that review. Editing the issue body, resolving a blocker or resolving a research or decision issue referenced in the review qualifies. Resolution includes merging a closing PR into `dev`. Comments and label changes alone do not trigger another review.
 
 ## The dev branch
 

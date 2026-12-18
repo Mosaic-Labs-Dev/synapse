@@ -27,6 +27,11 @@ beforeEach(() => {
     `#!/bin/sh
 echo "$*" >> calls
 case "$*" in
+  *'/issues?state=open'*) printf %s "$ISSUES" ;;
+  *'/issues?state=closed'*) printf %s "$CLOSED" ;;
+  *'/pulls?state=closed'*) printf %s "$MERGED" ;;
+  *'/issues/4/comments'*) printf %s "$REVIEWS" ;;
+  *graphql*) printf %s "$EDIT" ;;
   *claimed*) touch lane/STOP; exit 1 ;;
   *'/pulls/7/merge'*) test "$(grep -c /merge calls)" -eq 1 || touch lane/STOP; exit 1 ;;
   *'/pulls/7'*) echo "$PR" ;;
@@ -50,6 +55,7 @@ function run(
   pull: object = pr,
   runs: object[] = [check],
   comments: object[] = [review],
+  fixtures: NodeJS.ProcessEnv = {},
 ) {
   const result = spawnSync(
     script.endsWith(".sh") ? "bash" : process.execPath,
@@ -65,6 +71,10 @@ function run(
         PR: JSON.stringify(pull),
         RUNS: JSON.stringify(runs),
         COMMENTS: JSON.stringify(comments),
+        ISSUES: "[]",
+        CLOSED: "[]",
+        MERGED: "[]",
+        ...fixtures,
       },
     },
   );
@@ -118,4 +128,82 @@ it("pins the reviewed revision and skips a refused merge without posting claims"
   expect(result.calls).toContain(`sha=${sha}`);
   expect(result.calls).not.toContain("POST");
   expect(readFileSync(join(dir, "lane/skip"), "utf8")).toBe("pr:7\n");
+});
+
+const before = "2026-12-15T00:00:00Z";
+const after = "2026-12-17T00:00:00Z";
+const epic = {
+  node_id: "epic",
+  number: 4,
+  body: "Depends on #3",
+  updated_at: after,
+  labels: [{ name: "type:epic" }, { name: "needs-changes" }],
+};
+const issueReview = {
+  author_association: "MEMBER",
+  body: "Red team (issue)\nPending decision #294",
+  created_at: "2026-12-16T00:00:00Z",
+};
+const decision = { number: 294, labels: [{ name: "type:decision-review" }] };
+const edit = (lastEditedAt: string | null) => JSON.stringify({ data: { node: { lastEditedAt } } });
+function pickIssue(fixtures: NodeJS.ProcessEnv = {}) {
+  return run("next-task.mjs", pick, { ...pr, draft: true }, [], [], {
+    ISSUES: JSON.stringify([epic]),
+    REVIEWS: JSON.stringify([issueReview]),
+    CLOSED: JSON.stringify([{ number: 3, closed_at: before, labels: [] }]),
+    EDIT: edit(null),
+    ...fixtures,
+  });
+}
+
+it("skips an unchanged epic after its latest review, even with later comments and label changes", () => {
+  const reviews = [
+    { ...issueReview, created_at: before },
+    issueReview,
+    { body: "Still waiting", created_at: after },
+  ];
+  const next = { number: 5, labels: [] };
+  expect(
+    pickIssue({
+      ISSUES: JSON.stringify([epic, next]),
+      REVIEWS: JSON.stringify(reviews),
+      EDIT: edit(issueReview.created_at),
+    }),
+  ).toMatchObject({ status: 0, stdout: "review-issue 5 - -\n" });
+  expect(pickIssue()).toMatchObject({ status: 0, stdout: "" });
+});
+
+it("allows a first review or an edit after review, but still waits on open blockers", () => {
+  for (const fixtures of [{ REVIEWS: "[]" }, { EDIT: edit(after) }]) {
+    expect(pickIssue(fixtures)).toMatchObject({ status: 0, stdout: "review-issue 4 - -\n" });
+  }
+  expect(
+    pickIssue({
+      ISSUES: JSON.stringify([epic, { number: 3, labels: [{ name: "claimed" }] }]),
+      EDIT: edit(after),
+    }),
+  ).toMatchObject({ status: 0, stdout: "" });
+});
+
+it("revisits a resolved blocker or decision linked only in the last review", () => {
+  for (const fixtures of [
+    { CLOSED: JSON.stringify([{ ...decision, closed_at: after }]) },
+    {
+      ISSUES: JSON.stringify([
+        epic,
+        { number: 8, labels: [{ name: "research-needed" }, { name: "claimed" }] },
+      ]),
+      REVIEWS: JSON.stringify([
+        { ...issueReview, body: "Red team (issue)\nhttps://github.com/o/r/issues/8" },
+      ]),
+      MERGED: JSON.stringify([{ body: "Closes #8", merged_at: after }]),
+    },
+    { CLOSED: JSON.stringify([{ number: 3, closed_at: after, labels: [] }]) },
+    { MERGED: JSON.stringify([{ body: "Closes #3", merged_at: after }]) },
+  ]) {
+    expect(pickIssue(fixtures)).toMatchObject({ status: 0, stdout: "review-issue 4 - -\n" });
+  }
+  expect(pickIssue({ CLOSED: JSON.stringify([{ ...decision, closed_at: before }]) })).toMatchObject(
+    { status: 0, stdout: "" },
+  );
 });

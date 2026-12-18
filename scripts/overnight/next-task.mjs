@@ -72,9 +72,13 @@ for (const pr of pulls) for (const n of closes(pr)) prFor.set(n, pr);
 
 // Issues stay open until dev is promoted to main, so an issue whose PR is already
 // merged into dev counts as done.
-const inDev = new Set();
+const inDev = new Map();
 for (const pr of pages(`repos/${repo}/pulls?state=closed&base=dev`))
-  if (pr.merged_at) for (const n of closes(pr)) inDev.add(n);
+  if (pr.merged_at) {
+    for (const n of closes(pr)) {
+      if (!inDev.has(n) || pr.merged_at > inDev.get(n)) inDev.set(n, pr.merged_at);
+    }
+  }
 
 const blockersOf = (issue) => {
   const ids = new Set();
@@ -101,6 +105,40 @@ const rank = (item) => {
 const order = (a, b) =>
   rank(a) - rank(b) || unblocks(b.number) - unblocks(a.number) || a.number - b.number;
 const free = (item, kind) => !has(item, "claimed") && !skipped.has(`${kind}:${item.number}`);
+
+// updated_at also changes for labels and comments, including the review itself.
+// Only consult review history for unblocked candidates, in priority order.
+let closedIssues;
+function changedSinceReview(issue) {
+  const review = pages(`repos/${repo}/issues/${issue.number}/comments`).findLast(
+    (c) =>
+      ["OWNER", "MEMBER", "COLLABORATOR"].includes(c.author_association) &&
+      c.body.split(/\r?\n/)[0].trim() === "Red team (issue)",
+  );
+  if (!review) return true;
+
+  const query = "query($id:ID!){node(id:$id){... on Issue{lastEditedAt}}}";
+  const result = execFileSync(
+    "gh",
+    ["api", "graphql", "-f", `query=${query}`, "-f", `id=${issue.node_id}`],
+    { encoding: "utf8" },
+  );
+  if (JSON.parse(result).data.node.lastEditedAt > review.created_at) return true;
+
+  // Epics can have research or decision links only in the review. An unrelated
+  // issue mentioned there isn't a blocker and shouldn't trigger another pass.
+  const dependencies = new Set(blockers.get(issue.number));
+  const body = review.body.replaceAll(`https://github.com/${repo}/issues/`, "#");
+  const linked = new Set([...body.matchAll(/#(\d+)\b/g)].map((m) => Number(m[1])));
+  if (!dependencies.size && !linked.size) return false;
+  closedIssues ??= pages(`repos/${repo}/issues?state=closed`).filter((i) => !i.pull_request);
+  return [...issues, ...closedIssues].some(
+    (i) =>
+      (dependencies.has(i.number) ||
+        (linked.has(i.number) && (has(i, "research-needed") || has(i, "type:decision-review")))) &&
+      (i.closed_at > review.created_at || inDev.get(i.number) > review.created_at),
+  );
+}
 
 if (role === "red-team") {
   // 0. PRs it has passed that can go into dev now (checks green, no conflicts known).
@@ -131,13 +169,13 @@ if (role === "red-team") {
     .sort((a, b) => a.number - b.number);
   if (prs.length) out("review-pr", prs[0].number);
 
-  // 2. Issues not yet red-teamed, of any kind. An issue sent back (needs-changes) is
-  //    reviewed again once every issue it is blocked by is closed.
+  // 2. First reviews and changed issues whose blockers have cleared.
   const todo = issues
     .filter((i) => free(i, "issue") && !has(i, "red-teamed"))
     .filter((i) => !has(i, "needs-changes") || openBlockers(i.number).length === 0)
-    .sort(order);
-  if (todo.length) out("review-issue", todo[0].number);
+    .sort(order)
+    .find((i) => !has(i, "needs-changes") || changedSinceReview(i));
+  if (todo) out("review-issue", todo.number);
 } else {
   // 1. PRs the red team sent back.
   const fixes = pulls
