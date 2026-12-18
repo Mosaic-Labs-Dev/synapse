@@ -101,8 +101,23 @@ describe("run-001 world (#520)", () => {
       r.questions,
       r.lessons,
     ]);
-    // Same ordering as the stored values; compare every figure exactly.
-    expect(now).toEqual(RUN_001_BEFORE.map((r) => [...r]));
+    // Same ordering as the stored values. Counts and labels must match exactly;
+    // real-valued figures must match to 1e-9 relative, because Math.exp and
+    // Math.log may differ in the last bit between platforms and Node versions.
+    expect(now).toHaveLength(RUN_001_BEFORE.length);
+    now.forEach((row, i) => {
+      const before = RUN_001_BEFORE[i]!;
+      row.forEach((value, j) => {
+        const expected = before[j]!;
+        if (typeof value === "number" && !Number.isInteger(expected)) {
+          expect(Math.abs(value - (expected as number))).toBeLessThanOrEqual(
+            1e-9 * Math.max(1, Math.abs(expected as number)),
+          );
+        } else {
+          expect(value).toBe(expected);
+        }
+      });
+    });
   });
 });
 
