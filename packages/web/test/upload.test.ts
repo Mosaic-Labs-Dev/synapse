@@ -230,7 +230,7 @@ it("skips unrelated files and reports saved coverage gaps without exposing passa
   expect(notices).toEqual([
     ...extras,
     "Sections without items in L1.pdf (1)",
-    "Unmapped parts in Exam.pdf (1)",
+    "Likely off syllabus in Exam.pdf (1 parts match no topic)",
     "Rejected tags in Exam.pdf (1)",
   ]);
   expect(llm.requests).toHaveLength(replyCount);
