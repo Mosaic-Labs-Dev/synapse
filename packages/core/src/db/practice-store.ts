@@ -308,7 +308,7 @@ export class PracticeStore {
     return this.attempts.setFeedbackTime(this.learnerId, row.answer_id, feedbackTimeMs);
   }
 
-  save(token: string, answer: string, responseTimeMs: number, mark: MarkingResult): Result {
+  save(token: string, answer: string, responseTimeMs: number | null, mark: MarkingResult): Result {
     return this.write(() => {
       const saved = this.result(token);
       if (saved) {
@@ -330,8 +330,7 @@ export class PracticeStore {
       if (
         typeof answer !== "string" ||
         !answer.trim() ||
-        !Number.isFinite(responseTimeMs) ||
-        responseTimeMs < 0
+        (responseTimeMs !== null && !(Number.isFinite(responseTimeMs) && responseTimeMs >= 0))
       ) {
         throw new Error("Invalid practice response");
       }
@@ -342,7 +341,7 @@ export class PracticeStore {
         sessionId,
         questionId,
         response: answer,
-        responseTimeMs,
+        ...(responseTimeMs === null ? {} : { responseTimeMs }),
         marks: part.score * spec.rubric[0]!.marks,
         markingConfidence: part.markingConfidence,
         partMarks: [{ rubricPartId, ...part }],

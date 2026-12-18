@@ -2,6 +2,7 @@
 // (ADR-0125, ADR-0143). The chat model writes and marks each question; core
 // stores the attempt, updates the beliefs and picks the next item.
 
+import { answerTimeOrNull } from "./answer-time.js";
 import type { DatabaseSync } from "node:sqlite";
 import { ChatStopRule, type StopSuggestion } from "./chat-stop.js";
 import { PracticeConflict, PracticeStore } from "./db/practice-store.js";
@@ -53,6 +54,11 @@ export interface ChatMark {
   spec?: QuestionSpec;
   /** For multiple choice: the zero-based index of the option picked. */
   selectedOption?: number;
+  /**
+   * Milliseconds from the question first shown to the answer sent, measured by
+   * a client with a monotonic clock. Left out when no client could see it.
+   */
+  responseTimeMs?: number;
 }
 
 /** What happened to the last brief, if anything. */
@@ -287,8 +293,8 @@ export async function openChatStudy(
         const mark = outcome.marked;
         if (!pending) throw new PracticeConflict("No question is waiting for an answer");
         if (!mark.answer.trim() || !mark.question.trim()) throw new PracticeConflict();
-        const publishedAt = c.store.publishedAt(pending.token)!;
-        const elapsed = Math.max(0, now.getTime() - publishedAt.getTime());
+        // The server gap includes model latency and waiting, so it is never used.
+        const elapsed = answerTimeOrNull(mark.responseTimeMs);
         const itemId = pending.spec.itemIds[0]!;
         const inCode = markedInCode(mark, itemId);
         const result = inCode ?? {
