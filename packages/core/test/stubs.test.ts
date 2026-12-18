@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  emptyMap,
-  emptyStudentData,
-  extractMap,
-  FakeLlm,
-  loadTunables,
-  NotImplementedError,
-  selectNext,
-} from "../src/index.js";
+import { emptyMap, extractMap, FakeLlm } from "../src/index.js";
 
 describe("LLM interface", () => {
   it("FakeLlm replays scripted replies and records requests", async () => {
@@ -21,17 +13,10 @@ describe("LLM interface", () => {
   });
 });
 
-describe("algorithm stubs", () => {
+describe("extraction", () => {
   it("rejects an empty upload before calling the model", async () => {
     const llm = new FakeLlm();
     await expect(extractMap(llm, [], emptyMap())).rejects.toThrow(/readable text/);
     expect(llm.requests).toEqual([]);
-  });
-
-  it("the selector signals that it is not implemented", async () => {
-    const tunables = await loadTunables();
-    expect(() => selectNext(emptyStudentData("s"), tunables, new Date())).toThrow(
-      NotImplementedError,
-    );
   });
 });

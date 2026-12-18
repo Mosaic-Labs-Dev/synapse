@@ -113,7 +113,6 @@ export { completeJson, extractJson, LlmOutputError } from "./llm/json.js";
 export { markFreeText } from "./marking/free-text.js";
 export { markPhoto, type PhotoMarkingOutcome } from "./marking/photo.js";
 
-export { NotImplementedError } from "./not-implemented.js";
 export { pageHasText, type UploadedDocument } from "./extraction/document.js";
 export * from "./extraction/classify.js";
 export * from "./extraction/syllabus.js";
@@ -154,7 +153,6 @@ export {
 } from "./model/irt.js";
 export * from "./model/placement.js";
 export { Fsrs, InvalidFsrsWeightsError, recallOn, reviewFsrs, type Grade } from "./model/fsrs.js";
-export { selectNext, type Framing, type Selection } from "./selector/select.js";
 export * from "./selector/score.js";
 export { storedCourseItems } from "./selector/stored-items.js";
 export * from "./selector/practice-pick.js";
