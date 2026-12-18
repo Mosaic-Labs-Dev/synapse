@@ -12,7 +12,8 @@
     "packages/ui",
     "packages/web",
     "packages/mcp",
-    "packages/sim"
+    "packages/sim",
+    "packages/desktop"
   ],
   "scripts": {
     "build": "tsc -b",
@@ -26,6 +27,7 @@
     "db:move": "node --env-file-if-exists=.env --conditions=development --import tsx scripts/move-database.mjs",
     "dev:web": "npm run dev -w @vanilla/web",
     "dev:mcp": "npm run dev -w @vanilla/mcp",
+    "dev:desktop": "npm run dev -w @vanilla/desktop",
     "mcp:add-student": "npm run add-student -w @vanilla/mcp",
     "mcp:add-key": "npm run add-key -w @vanilla/mcp --",
     "mcp:revoke-key": "npm run revoke-key -w @vanilla/mcp --",

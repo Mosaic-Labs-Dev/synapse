@@ -1,10 +1,23 @@
 {
   "files": [],
   "references": [
-    { "path": "packages/core" },
-    { "path": "packages/ui" },
-    { "path": "packages/web" },
-    { "path": "packages/mcp" },
-    { "path": "packages/sim" }
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/ui"
+    },
+    {
+      "path": "packages/web"
+    },
+    {
+      "path": "packages/mcp"
+    },
+    {
+      "path": "packages/sim"
+    },
+    {
+      "path": "packages/desktop"
+    }
   ]
 }
