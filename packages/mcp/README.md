@@ -40,7 +40,7 @@ claude mcp add --scope user --env VANILLA_DATA_DIR=<clone>/.data --transport std
 | --- | --- |
 | `--client claude-desktop\|claude-code` | Which client to add the server to (required) |
 | `--name <name>` | Server name in the client (default `vanilla`) |
-| `--data-dir <path>` | Where the server keeps the student's data (default `.data` at the root of the clone, the same as `npm run dev:mcp`) |
+| `--data-dir <path>` | Course folder (default `.data` at the clone root). A custom folder also holds [the database](../../README.md#local-data-and-moving-the-database) unless overridden. |
 | `--config <path>` | Claude Desktop settings file, if it isn't in the usual place |
 | `--dry-run` | Print the change and make none |
 

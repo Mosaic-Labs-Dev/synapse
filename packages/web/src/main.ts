@@ -1,9 +1,13 @@
 // Starts the web app: npm run dev:web, then open http://localhost:3000.
 
-import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
-import { JsonFileStore, loadTunables, openDatabase } from "@vanilla/core";
+import {
+  JsonFileStore,
+  loadTunables,
+  localDatabasePath,
+  localDataDirectory,
+  openDatabase,
+} from "@vanilla/core";
 import { createApp } from "./app.js";
 import { llmFromEnv } from "./llm-provider.js";
 import { localUpload } from "./upload.js";
@@ -15,17 +19,10 @@ if (!llm) {
   console.log(`LLM provider: ${provider}`);
 }
 
-if (process.env.VANILLA_DATA_DIR === "") {
-  throw new Error("Choose a data directory or unset VANILLA_DATA_DIR.");
-}
-
-// Relative paths count from the repository root, so the web app and the MCP
-// server share one data folder whichever package directory npm runs them in.
-const root = fileURLToPath(new URL("../../../", import.meta.url));
-const dir = resolve(root, process.env.VANILLA_DATA_DIR ?? ".data");
+const dir = localDataDirectory();
 let db: ReturnType<typeof openDatabase> | undefined;
 const app = createApp({
-  practiceDb: () => (db ??= openDatabase(process.env.VANILLA_DB_PATH || join(dir, "vanilla.db"))),
+  practiceDb: () => (db ??= openDatabase(localDatabasePath(dir))),
   store: new JsonFileStore(dir),
   tunables: await loadTunables(),
   llm,
