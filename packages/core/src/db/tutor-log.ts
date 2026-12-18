@@ -102,11 +102,14 @@ export class TutorLog {
 
   // A log can stay open across migration 0002. Filter before ordering so
   // a study question cannot displace a chat turn, even when UUID times tie.
-  private chatQuestionFilter(): string {
+  // `includeMarked` also keeps chat questions that code has since marked, so a
+  // retry of a marked chat answer still finds its question (ADR-0135).
+  private chatQuestionFilter(includeMarked = false): string {
     const hasStudy = this.db
       .prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'rubric_parts'")
       .get();
     if (!hasStudy) return "";
+    if (includeMarked) return "AND source = 'chat'";
     return `AND source = 'chat'
       AND NOT EXISTS (SELECT 1 FROM rubric_parts r
         WHERE r.learner_id = questions.learner_id AND r.question_id = questions.id)
@@ -116,11 +119,14 @@ export class TutorLog {
   }
 
   /** The chat question most recently shown, if any. */
-  lastQuestion(learnerId: string): { id: string; prompt: string; format: QuestionFormat } | null {
+  lastQuestion(
+    learnerId: string,
+    options: { includeMarked?: boolean } = {},
+  ): { id: string; prompt: string; format: QuestionFormat } | null {
     const row = this.db
       .prepare(
         `SELECT id, prompt, format FROM questions WHERE learner_id = ?
-         ${this.chatQuestionFilter()} ORDER BY id DESC LIMIT 1`,
+         ${this.chatQuestionFilter(options.includeMarked)} ORDER BY id DESC LIMIT 1`,
       )
       .get(learnerId) as { id: string; prompt: string; format: QuestionFormat } | undefined;
     return row ?? null;

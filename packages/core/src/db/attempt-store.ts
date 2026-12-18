@@ -260,7 +260,11 @@ export class AttemptStore {
 
     const parts = data.partMarks ?? [];
     if (!parts.length && data.marks === undefined && data.markingConfidence === undefined) return;
-    const rubric = this.rubricParts(learnerId, data.questionId);
+    // Read only the columns the check needs: the store may still run on a
+    // schema from before the numerical-rule column.
+    const rubric = this.db
+      .prepare("SELECT id, marks FROM rubric_parts WHERE learner_id = ? AND question_id = ?")
+      .all(learnerId, data.questionId) as { id: string; marks: number }[];
     if (!rubric.length) return;
     if (parts.length !== rubric.length) throw new Error("Incomplete rubric marks");
     if (data.marks === undefined) return;
