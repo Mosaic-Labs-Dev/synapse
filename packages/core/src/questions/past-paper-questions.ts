@@ -4,7 +4,7 @@
 //
 // Only papers the student allowed for direct practice are used, for either
 // route. Every check a route needs must be available before any model call:
-// a route whose value is TBD (C31, C107, C111) or whose check isn't built yet
+// a route whose value is TBD (C31, C107, C115) or whose check isn't built yet
 // (the tag and difficulty checks) is skipped, never run unchecked. After
 // generation the paper's choice is read again, so a paper saved for timed
 // conditions in the meantime is not used.
@@ -104,7 +104,7 @@ export type SkippedRoute =
   | "isomorph: difficulty check unavailable"
   | "isomorph: difficulty estimate unavailable"
   | "style examples: count unset (C107)"
-  | "style examples: wording bound unset (C111)"
+  | "style examples: wording bound unset (C115)"
   | "style examples: none eligible";
 
 export type PastPaperPlan =
@@ -127,7 +127,7 @@ export function isomorphWordingCheck(bound: number): IsomorphCheck {
 /**
  * Chooses how to generate a question for `itemIds`, without any model call:
  * an isomorph when a source part exists and every check is available, else
- * style examples when C107 and C111 are set and an example is eligible, else
+ * style examples when C107 and C115 are set and an example is eligible, else
  * the plain generator.
  */
 export function planPastPaperQuestion(
@@ -161,9 +161,9 @@ export function planPastPaperQuestion(
   }
 
   const count = optionalNumber(tunables, "C107");
-  const bound = optionalNumber(tunables, "C111");
+  const bound = optionalNumber(tunables, "C115");
   if (count === null) skipped.push("style examples: count unset (C107)");
-  if (bound === null) skipped.push("style examples: wording bound unset (C111)");
+  if (bound === null) skipped.push("style examples: wording bound unset (C115)");
   if (count !== null && bound !== null) {
     const papers = stylePapersFromStore(snapshot.papers, snapshot.primary);
     const examples = pickStyleExamples(papers, itemIds, count);

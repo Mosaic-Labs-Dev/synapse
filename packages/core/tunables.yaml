@@ -270,7 +270,7 @@ C107:
   min: 0
   value: null
 
-C111:
+C115:
   name: Wording-overlap bound between a style example and a generated question
   description: Strict upper bound, from 0 to 1, on the share of a style example's tokens found in a question generated with it (source-token coverage, as in the C31 note). Full coverage is always rejected. While unset, practice uses no style examples. No source sets it; TBD (#825).
   group: C

@@ -52,7 +52,7 @@ async function built(): Promise<ExtractedCourse> {
 
 /**
  * Opens practice on the fixture course with the paper's choice set and the
- * given test values for C107, C111 and C31, then asks one question.
+ * given test values for C107, C115 and C31, then asks one question.
  */
 async function ask(
   replies: string[],
@@ -103,10 +103,10 @@ async function ask(
 }
 
 // Test values only, to switch the route on. The real ones are TBD (#825, #400).
-const STYLE = { C107: 1, C111: 0.5 };
+const STYLE = { C107: 1, C115: 0.5 };
 
 describe("practice with and without style examples (fixture course)", () => {
-  it("sends no examples while C107 and C111 are TBD, as before", async () => {
+  it("sends no examples while C107 and C115 are TBD, as before", async () => {
     const { question, requests, sent } = await ask([draft(FRESH)], "practice", {});
     expect(question.prompt).toBe(FRESH);
     expect(requests).toHaveLength(1);
@@ -123,9 +123,9 @@ describe("practice with and without style examples (fixture course)", () => {
     const examples: string[] = withExamples.sent[0].styleExamples;
     expect(examples).toHaveLength(1);
     expect(withExamples.parts.map((p) => p.fullText)).toContain(examples[0]);
-    // The served question shares too little wording with the example to fail C111.
+    // The served question shares too little wording with the example to fail C115.
     const coverage = sourceCoverage(examples[0]!, withExamples.question.prompt)!;
-    expect(coverage.matched / coverage.total).toBeLessThan(STYLE.C111);
+    expect(coverage.matched / coverage.total).toBeLessThan(STYLE.C115);
     // Without examples the request is the plain one, item for item.
     expect(without.sent[0]).toEqual(withExamples.sent[0].items);
   });

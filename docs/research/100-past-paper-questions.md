@@ -15,7 +15,7 @@ This note checks whether the existing evidence is enough to wire isomorphs and s
 | Route | Needs | State now |
 |---|---|---|
 | Isomorph of a past-paper part | A part with exactly the target's primary items, kept wording and an unguessed tag; C31 set; tag, difficulty and estimate hooks | Off: C31 unset and no hooks. No model call is made |
-| Style examples | C107 and C111 set; at least one eligible part | Off: both unset ([#825](https://github.com/Mosaic-Labs-Dev/vanilla/issues/825)). No examples are sent |
+| Style examples | C107 and C115 set; at least one eligible part | Off: both unset ([#825](https://github.com/Mosaic-Labs-Dev/vanilla/issues/825)). No examples are sent |
 | Plain generator | Nothing new | Used, as before |
 
 A route whose value or check is missing is skipped before any model call, so the student's key is not spent on a question that could never be served. When a route runs and its question fails a check, the question is dropped and the plain generator runs.
@@ -30,4 +30,4 @@ In chat ([ADR-0143](../decisions/0143-chat-study-one-call-per-question.md)) the 
 
 ## Comparison with and without examples
 
-`packages/core/test/practice-past-papers.test.ts` runs practice on the geometry fixture course with a fake model, with and without style examples (test values for C107 and C111 only). It checks what is sent, that the served question's coverage of its example is below the bound, and that a draft restating the example is dropped. A fake model can't show whether examples improve questions. That comparison needs a real model and is part of [#825](https://github.com/Mosaic-Labs-Dev/vanilla/issues/825).
+`packages/core/test/practice-past-papers.test.ts` runs practice on the geometry fixture course with a fake model, with and without style examples (test values for C107 and C115 only). It checks what is sent, that the served question's coverage of its example is below the bound, and that a draft restating the example is dropped. A fake model can't show whether examples improve questions. That comparison needs a real model and is part of [#825](https://github.com/Mosaic-Labs-Dev/vanilla/issues/825).

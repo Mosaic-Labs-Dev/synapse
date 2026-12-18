@@ -175,7 +175,7 @@ describe("isomorphCandidates (ADR-0044)", () => {
 });
 
 describe("planPastPaperQuestion", () => {
-  it("falls back to the plain generator while C31, C107 and C111 are TBD", async () => {
+  it("falls back to the plain generator while C31, C107 and C115 are TBD", async () => {
     const plan = planPastPaperQuestion(
       snapshot([practicePaper]),
       ["volume"],
@@ -187,7 +187,7 @@ describe("planPastPaperQuestion", () => {
       skipped: [
         "isomorph: wording bound unset (C31)",
         "style examples: count unset (C107)",
-        "style examples: wording bound unset (C111)",
+        "style examples: wording bound unset (C115)",
       ],
     });
   });
@@ -214,7 +214,7 @@ describe("planPastPaperQuestion", () => {
   });
 
   it("never picks style examples from timed or unchosen papers", async () => {
-    const tunables = await withValues({ C107: 3, C111: 0.5 });
+    const tunables = await withValues({ C107: 3, C115: 0.5 });
     const plan = planPastPaperQuestion(snapshot([timedPaper, unchosenPaper]), ["volume"], tunables);
     expect(plan).toEqual({
       kind: "plain",
@@ -233,7 +233,7 @@ describe("planPastPaperQuestion", () => {
   });
 
   it("uses no style examples when C107 is zero", async () => {
-    const tunables = await withValues({ C107: 0, C111: 0.5 });
+    const tunables = await withValues({ C107: 0, C115: 0.5 });
     expect(planPastPaperQuestion(snapshot([practicePaper]), ["area"], tunables).kind).toBe("plain");
   });
 });
@@ -305,7 +305,7 @@ describe("generateWithPastPapers", () => {
   });
 
   async function stylePlan() {
-    const tunables = await withValues({ C107: 1, C111: 0.5 });
+    const tunables = await withValues({ C107: 1, C115: 0.5 });
     return planPastPaperQuestion(snapshot([practicePaper]), ["area"], tunables);
   }
 

@@ -4,7 +4,7 @@
 // tokens, counted with repeats, that also appear in the candidate.
 //
 // A full copy is always rejected. Anything else needs a bound, and no bound
-// is validated yet (C31, C111), so a missing bound gives "unavailable" and
+// is validated yet (C31, C115), so a missing bound gives "unavailable" and
 // the caller withholds the question rather than serving it unchecked.
 
 import { TunableNotSetError, type Tunables } from "../tunables/tunables.js";

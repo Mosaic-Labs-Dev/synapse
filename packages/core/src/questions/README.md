@@ -134,6 +134,6 @@ how to write each question before any model call: an isomorph of a past-paper pa
 generator. Only papers the student allowed for direct practice are used. A route
 runs only when every check it needs is available, and its question is dropped for
 the plain generator when a check fails or the paper's choice changed meanwhile.
-While C31, C107 and C111 are TBD and the tag and difficulty checks aren't built,
+While C31, C107 and C115 are TBD and the tag and difficulty checks aren't built,
 the plain generator is used. See the
 [research note](../../../../docs/research/100-past-paper-questions.md).
