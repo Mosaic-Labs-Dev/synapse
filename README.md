@@ -2,7 +2,7 @@
 
 An open-source AI tutor that prepares a student for a specific exam. It aims for the most exam-day marks per minute of study, and runs inside AI chat clients (Claude and ChatGPT) as an MCP app, with a standalone web app for development and playtesting.
 
-> **Status: early development.** The project skeleton is in place, but the core algorithms (building the map, choosing questions, tracking what the student knows) are still being built. It isn't ready for studying with yet.
+> **Status: early, usable for testing.** You can build a course from your own files and study it in Claude or in the web app: a short placement check, lessons for new topics, marked practice with feedback from your notes, progress and exam dates. Expect rough edges. Values still waiting on research are marked `TBD` in [docs/parameters.md](docs/parameters.md) and switched off until they have a source.
 
 > The project was previously called Synapse. Settings from that name (`SYNAPSE_*`, `synapse.db`) are no longer read.
 
@@ -35,10 +35,14 @@ One shared core with two front ends ([ADR-0049](docs/decisions/0049-typescript-m
 Inside core:
 
 - `src/map/`, `src/learner/`, `src/queue/`: the data shapes, as [zod](https://zod.dev) schemas.
-- `src/store/`: where student data is kept. `MemoryStore` for tests, `JsonFileStore` for local development.
+- `src/store/` and `src/db/`: where student data is kept. Course files (`JsonFileStore`), and one SQLite database for the learner record, answers and a copy of each course's map ([ADR-0069](docs/decisions/0069-sqlite-store-portable-to-postgres.md), [ADR-0154](docs/decisions/0154-course-copy-in-database.md)). `MemoryStore` is for tests.
 - `src/tunables/` and [`tunables.yaml`](packages/core/tunables.yaml): every tunable value, keyed by its ID in the parameter register.
 - `src/llm/`: the `LlmClient` interface and `FakeLlm` for tests. [`completeJson`](packages/core/src/llm/json.ts) rejects repeated keys within a JSON object before schema validation, even when the spellings differ only by JSON escapes. It asks for one correction and raises `LlmOutputError` if the reply still fails validation.
-- `src/extraction/`, `src/model/`, `src/selector/`: the algorithms. Stubs for now, each linked to its issue.
+- `src/extraction/`: building the course map from uploaded files.
+- `src/model/` and `src/learner/`: what the student knows, how sure we are, and forgetting.
+- `src/selector/`: choosing the next item by expected exam marks per minute.
+- `src/questions/` and `src/marking/`: writing lessons and questions, and marking answers.
+- `src/practice.ts` and `src/chat-study.ts`: the study loop used by the web app and the chat tools.
 
 ## Getting started
 
@@ -91,6 +95,20 @@ npm run mcp:install -- --client claude-desktop  # edits claude_desktop_config.js
 ```
 
 If `claude` isn't installed, the Claude Code option prints the `claude mcp add` command to run yourself. See [packages/mcp/README.md](packages/mcp/README.md) for the details. Add `--dry-run` to see the change without making it, `--data-dir <path>` to keep the data elsewhere, or `--config <path>` if your Claude Desktop settings file is not in the [usual place](https://modelcontextprotocol.io/docs/develop/connect-local-servers). The command keeps the first existing settings file as `claude_desktop_config.json.bak`. On Linux the default path is `~/.config/Claude/claude_desktop_config.json`. Reinstalling leaves the original backup intact.
+
+### Study in Claude
+
+Once the server is added, ask Claude to build a course from a folder of your lecture notes, past papers and syllabus. The main tools are:
+
+| Tool | What it does |
+| --- | --- |
+| `build_course` | Builds the course map from a local folder, using the chat's own model. Long builds can carry on in a new chat. |
+| `review_course` | Lists what to check after a build: guessed topics for exam parts, past papers to keep for timed conditions, and exam parts that look off syllabus. |
+| `study_next` | One call per question: marks the previous answer and gives the next question, with a lesson first for a new topic. |
+| `study_progress` | Shows progress per topic and the time to each exam. |
+| `set_exam_date` | Sets an exam date. A course can count towards several named exams. |
+| `list_courses` | Lists the courses you've built. |
+| `record_past_attempt` | Records an answer you were already marked on (for example supervision work), against the topics from `list_topics`. |
 
 ### Local data and moving the database
 
