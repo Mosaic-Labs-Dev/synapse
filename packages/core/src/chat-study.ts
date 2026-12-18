@@ -9,7 +9,6 @@ import { utcNow, uuidv7 } from "./db/ids.js";
 import { TutorLog } from "./db/tutor-log.js";
 import { Fsrs } from "./model/fsrs.js";
 import { chanceCorrect } from "./model/irt.js";
-import { nextPlacementItem, recordPlacementAnswer, startPlacement } from "./model/placement.js";
 import type { Item } from "./map/types.js";
 import { markInCode } from "./marking/code.js";
 import type { MarkingResult } from "./marking/result.js";
@@ -18,6 +17,7 @@ import { containsMarkingField } from "./queue/visible.js";
 import { examTerms } from "./selector/exams.js";
 import { learnerBeliefs, pickPracticeItem } from "./selector/practice-pick.js";
 import type { Candidate } from "./selector/score.js";
+import { endPlacement, placementNext } from "./practice-placement.js";
 import { practiceSnapshot } from "./practice.js";
 import type { StudentData } from "./store/store.js";
 import type { Tunables } from "./tunables/tunables.js";
@@ -232,34 +232,20 @@ export async function openChatStudy(
       .sort((a, b) => a.getTime() - b.getTime());
     return { ...(upcoming[0] ? { examDate: upcoming[0] } : {}), exams: terms };
   }
-  /**
-   * The next placement item, while the placement test runs (ADR-0147): before
-   * any taught turn, until it reaches its length (C6) or the learner ends it.
-   * Imported work counts as answers already given.
-   */
-  function placementNext(c: Course, history: ReturnType<PracticeStore["history"]>, skip?: string) {
-    if (history.some((h) => !h.kind)) return undefined;
-    const ended = db
-      .prepare("SELECT 1 FROM placement_ends WHERE learner_id = ? AND course_digest = ? LIMIT 1")
-      .get(c.learner, c.digest);
-    if (ended) return undefined;
-    const map = {
-      items: c.items.filter((i) => i.id !== skip),
-      edges: c.data.map.edges,
-    };
-    const discrimination = c.tunables.number("C13");
-    let state = startPlacement(map, c.tunables);
-    for (const turn of history) {
-      if (!state.abilities.has(turn.itemId)) continue;
-      state = recordPlacementAnswer(
-        state,
-        turn.itemId,
-        { difficulty: turn.question.difficulty ?? 0, discrimination, guessing: 0 },
-        turn.score,
-      );
-    }
-    const id = nextPlacementItem(map, state, c.tunables);
-    return id ? c.items.find((i) => i.id === id) : undefined;
+  /** The next placement item, while the placement test runs (ADR-0147). */
+  function placementNextFor(
+    c: Course,
+    history: ReturnType<PracticeStore["history"]>,
+    skip?: string,
+  ) {
+    return placementNext(
+      { db, learner: c.learner, digest: c.digest },
+      c.items,
+      c.data.map.edges,
+      history,
+      c.tunables,
+      skip,
+    );
   }
 
   return {
@@ -289,11 +275,7 @@ export async function openChatStudy(
           c.store.skip(pending.token);
           pending = undefined;
         }
-        const now = utcNow();
-        db.prepare(
-          `INSERT INTO placement_ends (id, learner_id, course_digest, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?)`,
-        ).run(uuidv7(), c.learner, c.digest, now, now);
+        endPlacement({ db, learner: c.learner, digest: c.digest });
       } else if (outcome && "skipped" in outcome) {
         if (!pending) throw new PracticeConflict("No question is waiting to be skipped");
         skippedItem = pending.spec.itemIds[0]!;
@@ -335,7 +317,7 @@ export async function openChatStudy(
       }
       if (!pending) {
         const history = c.store.history();
-        const placementItem = placementNext(c, history, skippedItem);
+        const placementItem = placementNextFor(c, history, skippedItem);
         if (placementItem) {
           pending = c.store.publish(
             {
