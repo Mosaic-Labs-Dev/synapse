@@ -110,7 +110,7 @@ function turn(itemId: string, score: number, over: Partial<PracticeTurn> = {}): 
     ...over,
   };
 }
-const recalled = { retrieval: "recalled" } as const;
+const recalled = { retrieval: "recalled", helped: false } as const;
 
 describe("a multi-topic question with one wrong step", () => {
   it("lowers only the faulty step's topic; the others rise", async () => {
@@ -136,8 +136,9 @@ describe("follow-through after an early slip", () => {
   it("docks the slip's topic only and counts the later step as correct", async () => {
     const tunables = await loadTunables();
     const slip = turn("volume", 0, { evidence: { retrieval: "slipped" } });
-    // The mass step used the wrong volume correctly, so the answer's mark is wrong.
-    const followed = turn("mass", 0, { evidence: { ...recalled, followedThrough: true } });
+    // The mass step used the wrong volume correctly, and was marked in full: the
+    // verdict reports it but never rewrites the mark.
+    const followed = turn("mass", 1, { evidence: { ...recalled, followedThrough: true } });
     const plainWrong = turn("mass", 0, { evidence: recalled });
     const replay = replayPractice(practiceCourse(items, []), [slip, followed], tunables);
     const dock = replayPractice(practiceCourse(items, []), [slip, plainWrong], tunables);
@@ -206,6 +207,31 @@ describe("follow-through after an early slip", () => {
       ),
     ).toThrow();
     expect(ctx.db.prepare("SELECT count(*) AS n FROM answers").get()).toEqual({ n: 1 });
+  });
+
+  it("never rewrites a mark: a followed-through step must have a full mark", () => {
+    const ctx = setup();
+    expect(() =>
+      answer(
+        ctx,
+        { radius: 1, volume: 0, mass: 0.5 },
+        { volume: { verdict: "slip" }, mass: { verdict: "recalled", from: "volume" } },
+      ),
+    ).toThrow(/full mark/);
+    expect(ctx.db.prepare("SELECT count(*) AS n FROM answers").get()).toEqual({ n: 0 });
+  });
+
+  it("requires the step it follows to come earlier in the rubric", () => {
+    const ctx = setup();
+    // Steps come in rubric order: radius is first, so it cannot follow volume.
+    expect(() =>
+      answer(
+        ctx,
+        { radius: 1, volume: 0, mass: 1 },
+        { radius: { verdict: "recalled", from: "volume" }, volume: { verdict: "slip" } },
+      ),
+    ).toThrow(/earlier/);
+    expect(ctx.db.prepare("SELECT count(*) AS n FROM answers").get()).toEqual({ n: 0 });
   });
 });
 
@@ -288,8 +314,8 @@ describe("help, guesses and contests", () => {
       deferralReason: "assisted-success",
     });
     expect(by.volume).toMatchObject({ helped: false, helpOrigin: null, deferralReason: null });
-    // Help not recorded is unknown, not "no help".
-    expect(by.mass).toMatchObject({ helped: null, deferralReason: null });
+    // Help not recorded is unknown, not "no help", so it is not graded as unaided.
+    expect(by.mass).toMatchObject({ helped: null, deferralReason: "help-unknown" });
 
     const tunables = await loadTunables();
     const course = practiceCourse(items, []);
@@ -308,8 +334,8 @@ describe("help, guesses and contests", () => {
       ctx,
       { radius: 1, volume: 1, mass: 1 },
       {
-        radius: { verdict: "recalled", guessed: true, guessOrigin: "learner" },
-        volume: { verdict: "recalled", guessed: false, guessOrigin: "marker" },
+        radius: { verdict: "recalled", helped: false, guessed: true, guessOrigin: "learner" },
+        volume: { verdict: "recalled", helped: false, guessed: false, guessOrigin: "marker" },
         mass: { verdict: "recalled" },
       },
     );
@@ -344,12 +370,46 @@ describe("help, guesses and contests", () => {
     ).toThrow();
   });
 
+  it("copies the answer-level guess flag to a step with none, keeping its own flag otherwise", () => {
+    const ctx = setup();
+    const questionId = ctx.store.addGeneratedQuestion(ctx.learner, { spec, difficulty: 0 });
+    const parts = new Map(
+      ctx.store.rubricParts(ctx.learner, questionId).map((p) => [p.itemId, p.id]),
+    );
+    const id = ctx.store.addAttempt(ctx.learner, {
+      sessionId: ctx.store.startSession(ctx.learner),
+      questionId,
+      response: "guess",
+      guessing: true,
+      partMarks: [...parts.values()].map((rubricPartId) => ({ rubricPartId, score: 1 })),
+      stepEvidence: [
+        { rubricPartId: parts.get("radius")!, verdict: "recalled", helped: false },
+        {
+          rubricPartId: parts.get("volume")!,
+          verdict: "recalled",
+          helped: false,
+          guessed: false,
+          guessOrigin: "marker",
+        },
+      ],
+    });
+    const by = Object.fromEntries(
+      ctx.store.stepEvidence(ctx.learner, id).map((s) => [s.itemId, s]),
+    );
+    expect(by.radius).toMatchObject({
+      guessed: true,
+      guessOrigin: "answer",
+      deferralReason: "guessed-response",
+    });
+    expect(by.volume).toMatchObject({ guessed: false, guessOrigin: "marker" });
+  });
+
   it("stores evidence with no response time, and never infers a guess from it", () => {
     const ctx = setup();
     const { id } = answer(
       ctx,
       { radius: 1, volume: 1, mass: 1 },
-      { radius: { verdict: "recalled" } },
+      { radius: { verdict: "recalled", helped: false } },
     );
     expect(ctx.store.attempts(ctx.learner).find((a) => a.id === id)!.responseTimeMs).toBeNull();
     expect(ctx.store.stepEvidence(ctx.learner, id)[0]).toMatchObject({
@@ -365,7 +425,7 @@ describe("help, guesses and contests", () => {
     const { id } = answer(
       ctx,
       { radius: 1, volume: 1, mass: 1 },
-      { radius: { verdict: "recalled" } },
+      { radius: { verdict: "recalled", helped: false } },
     );
     new ContestedMarks(ctx.db).contest(ctx.learner, id);
     const [step] = ctx.store.stepEvidence(ctx.learner, id);
@@ -408,7 +468,8 @@ describe("the practice store", () => {
   it("replays the stored verdicts, and live and replayed decisions agree", () => {
     const p = practice();
     const cases = [
-      { retrieval: "recalled", signals: {}, expected: "good" },
+      { retrieval: "recalled", signals: { helped: false }, expected: "good" },
+      { retrieval: "recalled", signals: {}, expected: "help-unknown" },
       {
         retrieval: "recalled",
         signals: { helped: true, helpOrigin: "hint" },
@@ -416,7 +477,7 @@ describe("the practice store", () => {
       },
       {
         retrieval: "recalled",
-        signals: { guessed: true, guessOrigin: "learner" },
+        signals: { helped: false, guessed: true, guessOrigin: "learner" },
         expected: "guessed-response",
       },
       { retrieval: "slip", signals: {}, expected: "slip" },
@@ -524,6 +585,47 @@ describe("markers", () => {
         }),
       ).toThrow();
     }
+  });
+
+  it("refuses a follow-through that rewrites a mark or follows a later step", () => {
+    const schema = markingResultSchema(spec);
+    const part = (itemId: string, extra: object = {}) => ({
+      itemId,
+      score: 1,
+      markingConfidence: 1,
+      feedback: "ok",
+      ...extra,
+    });
+    // The followed step was marked below full: a verdict cannot raise it.
+    expect(() =>
+      schema.parse({
+        parts: [
+          part("radius", { retrieval: "recalled" }),
+          part("volume", { score: 0, retrieval: "slip" }),
+          part("mass", { score: 0.5, retrieval: "recalled", carriedFrom: "volume" }),
+        ],
+      }),
+    ).toThrow();
+    // radius comes before volume in the rubric, so it cannot follow it.
+    expect(() =>
+      schema.parse({
+        parts: [
+          part("radius", { retrieval: "recalled", carriedFrom: "volume" }),
+          part("volume", { score: 0, retrieval: "slip" }),
+          part("mass", { retrieval: "recalled" }),
+        ],
+      }),
+    ).toThrow();
+    // Part order in the reply does not matter, rubric order does.
+    expect(
+      schema.parse({
+        parts: [
+          part("mass", { retrieval: "recalled", carriedFrom: "volume" }),
+          part("volume", { score: 0, retrieval: "slip" }),
+          part("radius", { retrieval: "recalled" }),
+        ],
+      }).parts,
+    ).toHaveLength(3);
   });
 
   it("emits a verdict from code marking without guessing a slip", () => {

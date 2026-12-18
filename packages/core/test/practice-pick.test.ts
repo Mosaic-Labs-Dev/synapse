@@ -15,7 +15,7 @@ const atMean = () => 0.75;
 const now = new Date("2027-01-10T09:00:00Z");
 const items = [{ id: "area" }, { id: "volume" }];
 
-const recalled = { retrieval: "recalled" } as const;
+const recalled = { retrieval: "recalled", helped: false } as const;
 
 function turn(itemId: string, score: number, minutesAgo = 5): PracticeTurn {
   return {

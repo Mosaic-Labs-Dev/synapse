@@ -89,7 +89,12 @@ export function recordChatMark(
       },
     );
     // Code marked this answer. Its verdict, if it has one, is stored per step (ADR-0159).
-    const stepEvidence = outcome.result.parts.map(({ itemId, retrieval, carriedFrom }) => ({
+    // In rubric order, so a followed-through step comes after the step it follows.
+    const rubricOrder = new Map(spec.rubric.map((part, index) => [part.itemId, index]));
+    const inRubricOrder = [...outcome.result.parts].sort(
+      (a, b) => rubricOrder.get(a.itemId)! - rubricOrder.get(b.itemId)!,
+    );
+    const stepEvidence = inRubricOrder.map(({ itemId, retrieval, carriedFrom }) => ({
       rubricPartId: byItem.get(itemId)!.id,
       verdict: retrieval ?? ("unknown" as const),
       source: "code" as const,

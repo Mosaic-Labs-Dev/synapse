@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { PracticeConflict, PracticeStore } from "./db/practice-store.js";
+import { helpSignals, PracticeConflict, PracticeStore } from "./db/practice-store.js";
 import { TutorLog } from "./db/tutor-log.js";
 import { completeJson } from "./llm/json.js";
 import type { LlmClient, LlmImage } from "./llm/llm.js";
@@ -328,7 +328,11 @@ export async function openPractice(
         } else mark = await markFreeText(llm, target, answer);
         mark.parts[0]!.itemId = itemId;
         await verify();
-        result = store.save(token, answer, responseTimeMs, mark);
+        // The first turn on an item opens with a lesson, so its answer is helped
+        // (ADR-0065). Placement and later turns are known to have had no help.
+        const lessonShown =
+          !current.placement && !store.history().some((h) => h.itemId === itemId && !h.kind);
+        result = store.save(token, answer, responseTimeMs, mark, helpSignals(lessonShown));
         stop.answered(token, result.score, now);
         // After each marked answer the stop rule may suggest stopping (ADR-0054).
         const following = nextItem(data, items, store.history(), tunables, await papers(), now);

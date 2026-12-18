@@ -18,8 +18,11 @@ export const RetrievalVerdict = z.enum(RETRIEVAL_VERDICTS);
 export type RetrievalVerdict = z.infer<typeof RetrievalVerdict>;
 
 export const HelpOrigin = z.enum(["hint", "lesson"]);
-/** Who or what raised a guess flag. A rapid-guess threshold is #168's. */
-export const GuessOrigin = z.enum(["learner", "marker", "response-time"]);
+/**
+ * Who or what raised a guess flag. `answer` is the answer-level flag copied to
+ * a step that had none of its own. A rapid-guess threshold is #168's.
+ */
+export const GuessOrigin = z.enum(["learner", "marker", "response-time", "answer"]);
 
 /** Evidence for one marked step, as supplied when the attempt is stored. */
 export const StepEvidenceInput = z
@@ -57,7 +60,7 @@ export interface StepEvidence {
   helped: boolean | null;
   helpOrigin: "hint" | "lesson" | null;
   guessed: boolean | null;
-  guessOrigin: "learner" | "marker" | "response-time" | null;
+  guessOrigin: "learner" | "marker" | "response-time" | "answer" | null;
   carriedFromRubricPartId: string | null;
   /** Why the review grade was withheld when this step was stored. A contest is read live. */
   deferralReason: DeferralReason | null;
@@ -91,28 +94,31 @@ export function deferralOf(step: Graded): DeferralReason | null {
 }
 
 /**
- * The share of a step's marks that counts as evidence for its topic. A step
- * done correctly with an earlier wrong value counts as fully correct: only
- * the original error is docked. Anything else keeps the stored score.
+ * Whether a step is reported as done correctly with an earlier wrong value.
+ * Only a report: the step's mark is never rewritten by a verdict. A marker
+ * that finds the step right marks it in full (ADR-0159).
  */
-export function evidenceScore(score: number, evidence: ReviewEvidence | undefined): number {
-  return evidence?.followedThrough && evidence.retrieval === "recalled" ? 1 : score;
+export function isFollowedThrough(evidence: ReviewEvidence | undefined): boolean {
+  return evidence?.followedThrough === true && evidence.retrieval === "recalled";
 }
 
 /**
  * Checks the links between the steps of one answer: a followed-through step
- * must name another step of the answer whose verdict is a slip or a recall
- * failure. Returns a message for the first fault, or undefined.
+ * must name an earlier step of the answer (steps are given in rubric order)
+ * whose verdict is a slip or a recall failure. Returns a message for the
+ * first fault, or undefined.
  */
 export function followThroughFault(
   steps: readonly { id: string; verdict: RetrievalVerdict; carriedFrom?: string | undefined }[],
 ): string | undefined {
-  const verdicts = new Map(steps.map((s) => [s.id, s.verdict]));
-  for (const step of steps) {
+  const position = new Map(steps.map((s, index) => [s.id, index]));
+  for (const [index, step] of steps.entries()) {
     if (step.carriedFrom === undefined) continue;
-    const origin = verdicts.get(step.carriedFrom);
+    const at = position.get(step.carriedFrom);
+    const origin = at === undefined ? undefined : steps[at]!.verdict;
     if (origin !== "slip" && origin !== "recall-failure")
       return "A followed-through step must follow a step that was a slip or a recall failure";
+    if (at! >= index) return "A followed-through step must follow an earlier step";
   }
   return undefined;
 }

@@ -64,16 +64,20 @@ export function markingResultSchema(question: Pick<Question, "itemIds" | "rubric
   }
 
   // A followed-through step is right given an earlier wrong value. It must say
-  // so with a recalled verdict, and the step it follows must be a slip or a
-  // recall failure of another item, so only that step is faulty (ADR-0159).
+  // so with a recalled verdict and a full mark (a verdict never rewrites a
+  // mark), and the step it follows must come earlier in the rubric and be a
+  // slip or a recall failure, so only that step is faulty (ADR-0159).
+  const order = new Map(rubric.map((part, index) => [part.itemId, index]));
   function followsFaultyStep(parts: z.infer<typeof ItemMark>[]) {
     const verdicts = new Map(parts.map((p) => [p.itemId, p.retrieval]));
-    return parts.every(({ itemId, retrieval, carriedFrom }) => {
+    return parts.every(({ itemId, retrieval, score, carriedFrom }) => {
       if (carriedFrom === undefined) return true;
       const origin = verdicts.get(carriedFrom);
       return (
         retrieval === "recalled" &&
+        score === 1 &&
         carriedFrom !== itemId &&
+        order.get(carriedFrom)! < order.get(itemId)! &&
         (origin === "slip" || origin === "recall-failure")
       );
     });
@@ -85,7 +89,7 @@ export function markingResultSchema(question: Pick<Question, "itemIds" | "rubric
       .refine(coversItemsOnce, "Expected one mark per rubric item")
       .refine(
         followsFaultyStep,
-        "A carriedFrom step must be recalled and name another item that is a slip or recall-failure",
+        "A carriedFrom step must be recalled with a full mark and name an earlier item that is a slip or recall-failure",
       ),
   });
 }

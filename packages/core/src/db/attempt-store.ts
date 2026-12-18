@@ -52,7 +52,8 @@ const attempt = z.strictObject({
   partMarks: z.array(partMark).optional(),
   /**
    * What each marked step showed about retrieval (ADR-0159). Optional: an
-   * answer without it reads as unknown. A step needs a part mark here.
+   * answer without it reads as unknown. A step needs a part mark here, and the
+   * steps come in rubric order: a followed-through step names an earlier one.
    */
   stepEvidence: z.array(StepEvidenceInput).optional(),
 });
@@ -361,7 +362,13 @@ export class AttemptStore {
     answerId: string,
     now: string,
   ): void {
-    const steps = data.stepEvidence ?? [];
+    // The answer-level guess flag is copied to a step with none of its own, with
+    // its origin, so replay reads one per-step flag (ADR-0159).
+    const steps = (data.stepEvidence ?? []).map((step) =>
+      data.guessing === undefined || step.guessed !== undefined
+        ? step
+        : { ...step, guessed: data.guessing, guessOrigin: "answer" as const },
+    );
     if (!steps.length) return;
     const marked = new Set((data.partMarks ?? []).map((p) => p.rubricPartId));
     if (steps.some((s) => !marked.has(s.rubricPartId)))
@@ -374,6 +381,12 @@ export class AttemptStore {
       })),
     );
     if (fault) throw new Error(fault);
+    // A verdict never rewrites a mark: a followed-through step was marked in full.
+    const score = new Map((data.partMarks ?? []).map((p) => [p.rubricPartId, p.score]));
+    if (
+      steps.some((s) => s.carriedFromRubricPartId !== undefined && score.get(s.rubricPartId) !== 1)
+    )
+      throw new Error("A followed-through step must have a full mark");
     const insert = this.db.prepare(
       `INSERT INTO answer_step_evidence
          (id, learner_id, question_id, answer_id, rubric_part_id, retrieval_verdict,

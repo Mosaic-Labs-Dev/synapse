@@ -20,6 +20,14 @@ export type StepSignals = Pick<
   StepEvidenceInput,
   "helped" | "helpOrigin" | "guessed" | "guessOrigin"
 >;
+
+/**
+ * What is known about help for a turn. A lesson shown first is help, not
+ * independent recall; a placement or imported turn is known to have had none.
+ */
+export function helpSignals(lessonShown: boolean): StepSignals {
+  return lessonShown ? { helped: true, helpOrigin: "lesson" } : { helped: false };
+}
 type Result = { answer: string; score: number; feedback: string; itemId: string };
 
 export class PracticeConflict extends Error {}
@@ -284,7 +292,7 @@ export class PracticeStore {
         marks: part.score * spec.rubric[0]!.marks,
         markingConfidence: part.markingConfidence,
         partMarks: [{ rubricPartId: rubricPart!.id, ...markFields(part) }],
-        stepEvidence: [stepEvidenceOf(rubricPart!.id, part, {})],
+        stepEvidence: [stepEvidenceOf(rubricPart!.id, part, helpSignals(false))],
       });
       this.attempts.endSession(this.learnerId, sessionId);
       const { position } = this.db
@@ -373,7 +381,7 @@ export class PracticeStore {
     answer: string,
     responseTimeMs: number | null,
     mark: MarkingResult,
-    signals: StepSignals = {},
+    signals: StepSignals,
   ): Result {
     return this.write(() => {
       const saved = this.result(token);

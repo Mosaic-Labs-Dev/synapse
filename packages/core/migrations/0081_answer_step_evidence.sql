@@ -20,11 +20,11 @@ CREATE TABLE answer_step_evidence (
   helped INTEGER CHECK (helped IN (0, 1)),
   help_origin TEXT CHECK (help_origin IN ('hint', 'lesson')),
   guessed INTEGER CHECK (guessed IN (0, 1)),
-  guess_origin TEXT CHECK (guess_origin IN ('learner', 'marker', 'response-time')),
+  guess_origin TEXT CHECK (guess_origin IN ('learner', 'marker', 'response-time', 'answer')),
   -- The earlier step whose wrong value this step used correctly.
   carried_from_rubric_part_id TEXT,
   deferral_reason TEXT CHECK (deferral_reason IN
-    ('no-retrieval-evidence', 'assisted-success', 'guessed-response', 'slip')),
+    ('no-retrieval-evidence', 'help-unknown', 'assisted-success', 'guessed-response', 'slip')),
   rule_version TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,

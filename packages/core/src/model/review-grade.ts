@@ -18,7 +18,12 @@ export interface ReviewEvidence {
 }
 
 export type DeferralReason =
-  "no-retrieval-evidence" | "contested-mark" | "assisted-success" | "guessed-response" | "slip";
+  | "no-retrieval-evidence"
+  | "contested-mark"
+  | "help-unknown"
+  | "assisted-success"
+  | "guessed-response"
+  | "slip";
 
 export type ReviewGrade =
   | { grade: "good" | "again"; deferred?: undefined }
@@ -28,7 +33,7 @@ export type ReviewGrade =
  * Good for clear unaided recall. Again for clear failure, including failure
  * despite help or a guess (one attempt is one review, so it counts once).
  * A slip (knew it, made an error) is no failure to recall, so it is deferred
- * (ADR-0159). Defer everything else.
+ * (ADR-0159). Recalled with help not known is deferred too. Defer everything else.
  */
 export function gradeReview(evidence: ReviewEvidence | undefined): ReviewGrade {
   if (evidence?.retrieval === "failed") return { grade: "again" };
@@ -36,6 +41,8 @@ export function gradeReview(evidence: ReviewEvidence | undefined): ReviewGrade {
   if (evidence?.retrieval !== "recalled")
     return { grade: undefined, deferred: "no-retrieval-evidence" };
   if (evidence.contested) return { grade: undefined, deferred: "contested-mark" };
+  // Unaided recall must be known, not assumed: a missing flag is not "no help".
+  if (evidence.helped === undefined) return { grade: undefined, deferred: "help-unknown" };
   if (evidence.helped) return { grade: undefined, deferred: "assisted-success" };
   if (evidence.guessed) return { grade: undefined, deferred: "guessed-response" };
   return { grade: "good" };

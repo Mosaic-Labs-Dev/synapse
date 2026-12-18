@@ -5,7 +5,7 @@
 import type { Edge, Item, ItemId } from "../map/types.js";
 import { chanceCorrect, startingAbility, updateAbility, type IrtQuestion } from "../model/irt.js";
 import { gradeReview, type DeferralReason, type ReviewEvidence } from "../model/review-grade.js";
-import { evidenceScore } from "../model/step-evidence.js";
+import { isFollowedThrough } from "../model/step-evidence.js";
 import { sharedAbilities } from "../model/topic-layer.js";
 import type { Tunables } from "../tunables/tunables.js";
 import {
@@ -168,11 +168,12 @@ export function replayPractice(
       return;
     }
     const question = { ...turn.question, difficulty };
-    // A step done correctly with an earlier wrong value counts as correct, so
-    // only the step and topic of the original error are docked (ADR-0159).
-    const score = evidenceScore(turn.score, turn.evidence);
-    if (score !== turn.score) followedThrough.push({ turn: index, itemId: turn.itemId });
-    let ability = updateAbility(belief.ability, question, score, tunables);
+    // A step done correctly with an earlier wrong value is marked in full, so
+    // only the step and topic of the original error are docked. The verdict
+    // never changes the mark (ADR-0159); it is only reported here.
+    if (turn.score === 1 && isFollowedThrough(turn.evidence))
+      followedThrough.push({ turn: index, itemId: turn.itemId });
+    let ability = updateAbility(belief.ability, question, turn.score, tunables);
     let memory = belief.memory;
     const graded = gradeReview(turn.evidence);
     if (graded.deferred)

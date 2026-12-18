@@ -42,5 +42,6 @@ Each part may also carry `retrieval` (`recalled`, `slip`, `recall-failure` or
 `carriedFrom` naming that earlier item. Store them with the attempt as
 `stepEvidence` so a replay grades each step on its own
 ([ADR-0159](../../../../docs/decisions/0159-diagnose-the-faulty-step-only.md)).
-A reply whose `carriedFrom` does not name a slip or recall failure of another
-item is invalid and asked again. A missing `retrieval` reads as unknown.
+Give such a step its full mark: a verdict never changes a mark. A reply whose
+`carriedFrom` does not name an earlier item (in rubric order) that is a slip or
+recall failure, or whose step is not marked in full, is invalid and asked again. A missing `retrieval` reads as unknown.

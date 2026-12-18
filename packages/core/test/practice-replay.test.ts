@@ -22,25 +22,34 @@ function turn(over: Partial<PracticeTurn> & { itemId?: string } = {}): PracticeT
     ...over,
   };
 }
-const recalled = { retrieval: "recalled" } as const;
+const recalled = { retrieval: "recalled", helped: false } as const;
 
 it("grades only clear evidence and names every deferral", () => {
-  expect(gradeReview({ retrieval: "recalled" })).toEqual({ grade: "good" });
+  expect(gradeReview({ retrieval: "recalled", helped: false })).toEqual({ grade: "good" });
+  expect(gradeReview({ retrieval: "recalled" }).deferred).toBe("help-unknown");
   expect(gradeReview({ retrieval: "failed" })).toEqual({ grade: "again" });
   expect(gradeReview({ retrieval: "failed", helped: true })).toEqual({ grade: "again" });
   expect(gradeReview({ retrieval: "failed", guessed: true })).toEqual({ grade: "again" });
   expect(gradeReview(undefined).deferred).toBe("no-retrieval-evidence");
   expect(gradeReview({ helped: false }).deferred).toBe("no-retrieval-evidence");
   expect(gradeReview({ retrieval: "recalled", helped: true }).deferred).toBe("assisted-success");
-  expect(gradeReview({ retrieval: "recalled", guessed: true }).deferred).toBe("guessed-response");
-  expect(gradeReview({ retrieval: "recalled", contested: true }).deferred).toBe("contested-mark");
+  expect(gradeReview({ retrieval: "recalled", helped: false, guessed: true }).deferred).toBe(
+    "guessed-response",
+  );
+  expect(gradeReview({ retrieval: "recalled", helped: false, contested: true }).deferred).toBe(
+    "contested-mark",
+  );
 });
 
-it("does not read a missing help or guess flag as help or a guess", async () => {
+it("does not read a missing guess flag as a guess, nor a missing help flag as no help", async () => {
   const tunables = await loadTunables();
-  const { beliefs, deferred } = replayPractice(course, [turn({ evidence: recalled })], tunables);
-  expect(beliefs.get("area")!.memory).toBeDefined();
-  expect(deferred).toEqual([]);
+  const known = replayPractice(course, [turn({ evidence: recalled })], tunables);
+  expect(known.beliefs.get("area")!.memory).toBeDefined();
+  expect(known.deferred).toEqual([]);
+  // Recalled with help not known is not independent recall: no Good, no memory.
+  const unknown = replayPractice(course, [turn({ evidence: { retrieval: "recalled" } })], tunables);
+  expect(unknown.beliefs.get("area")!.memory).toBeUndefined();
+  expect(unknown.deferred).toEqual([{ turn: 0, itemId: "area", reason: "help-unknown" }]);
 });
 
 it("defers a review without evidence and records why, leaving memory unchanged", async () => {
@@ -51,7 +60,7 @@ it("defers a review without evidence and records why, leaving memory unchanged",
   for (const evidence of [
     undefined,
     { retrieval: "recalled", helped: true } as const,
-    { retrieval: "recalled", guessed: true } as const,
+    { retrieval: "recalled", helped: false, guessed: true } as const,
   ]) {
     const r = replayPractice(
       course,
