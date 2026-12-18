@@ -2,7 +2,7 @@
 //
 //   npm run sim -- run --map <review map .md> --papers <extraction report .md> \
 //     [--students 20] [--days 3,21,90] [--models all] [--policies all] \
-//     [--breaks fixed] [--stop-rule] [--sweep '{"lessonGain":1}'] [--sweep-name name] [--world evidence|run-001] \
+//     [--breaks fixed] [--stop-rule] [--sweep '{"lessonGain":1}'] [--difficulty-noise 0.5] [--difficulty-bias 0.5] [--starting-accuracy 0.16] [--sweep-name name] [--world evidence|run-001] \
 //     [--marking-error '{"worded":{"falsePositive":0.1,"falseNegative":0.05}}'] \
 //     [--batch-sizes 1,3 --refill-at 0,1 --batch-mode write-time,show-time \
 //      --latency '{"1":[0.2,0.3],"3":[0.4,0.6]}'] \
@@ -64,6 +64,9 @@ async function main(argv: string[]): Promise<void> {
       "quit-chance": { type: "string" },
       "quit-after-wrong": { type: "string" },
       "quit-difficulty": { type: "string" },
+      "difficulty-noise": { type: "string" },
+      "difficulty-bias": { type: "string" },
+      "starting-accuracy": { type: "string" },
       out: { type: "string" },
     },
   });
@@ -148,6 +151,21 @@ async function main(argv: string[]): Promise<void> {
       seed: Number(values.seed),
       kappa: 1,
       targets: TARGETS,
+      ...(values["difficulty-noise"] !== undefined || values["difficulty-bias"] !== undefined
+        ? {
+            difficultyEstimate: {
+              ...(values["difficulty-noise"] !== undefined
+                ? { noiseSd: Number(values["difficulty-noise"]) }
+                : {}),
+              ...(values["difficulty-bias"] !== undefined
+                ? { bias: Number(values["difficulty-bias"]) }
+                : {}),
+            },
+          }
+        : {}),
+      ...(values["starting-accuracy"] !== undefined
+        ? { startingAccuracy: Number(values["starting-accuracy"]) }
+        : {}),
       world: values.world as World,
     },
     cells,
