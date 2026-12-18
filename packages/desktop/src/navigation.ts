@@ -5,6 +5,17 @@
 export const APP_SCHEME = "vanilla";
 export const APP_HOST = "app";
 export const APP_HOME = `${APP_SCHEME}://${APP_HOST}/`;
+/** The settings page, which the main process renders itself because it keeps the key. */
+export const SETTINGS_PATH = "/settings";
+export const APP_SETTINGS = `${APP_SCHEME}://${APP_HOST}${SETTINGS_PATH}`;
+/** The shared first-open screen (#122): exam date and lesson richness. */
+export const FIRST_OPEN_PATH = "/first-open";
+export const APP_FIRST_OPEN = `${APP_SCHEME}://${APP_HOST}${FIRST_OPEN_PATH}`;
+
+/** The page the window opens on: settings first while no key is saved, else the course. */
+export function startUrl(keySaved: boolean): string {
+  return keySaved ? APP_HOME : APP_SETTINGS;
+}
 
 function parse(url: string): URL | null {
   try {

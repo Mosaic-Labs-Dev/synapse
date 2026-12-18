@@ -82,6 +82,15 @@ const LIST_ENDPOINTS: Record<LlmProvider, string> = {
   openai: "https://api.openai.com/v1/models",
 };
 
+/**
+ * The one host a provider's API is served from. A host that sends the student's
+ * key only to their provider (the desktop app's model loop) allows this host
+ * and no other.
+ */
+export function providerHost(provider: LlmProvider): string {
+  return new URL(LIST_ENDPOINTS[provider]).host;
+}
+
 function listHeaders(provider: LlmProvider, apiKey: string): Record<string, string> {
   return provider === "anthropic"
     ? { "x-api-key": apiKey, "anthropic-version": "2023-06-01" }

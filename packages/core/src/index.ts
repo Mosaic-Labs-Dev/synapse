@@ -48,6 +48,7 @@ export {
   isOfferedModel,
   listProviderModels,
   modelChoices,
+  providerHost,
   type ModelChoiceInput,
   type ModelChoices,
   type ModelOption,
