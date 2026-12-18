@@ -99,6 +99,7 @@ Read these in order to see how the design got to where it is.
 | [0152](0152-keep-off-syllabus-paper-parts.md) | Keep exam parts that match no topic and flag them as likely off syllabus | Proposed (pending human review) |
 | [0153](0153-keep-lecture-section-gaps.md) | Keep lecture sections with no items and flag them for review | Proposed (pending human review) |
 | [0154](0154-course-copy-in-database.md) | Copy each built course into the database under its name | Proposed (pending human review) |
+| [0109](0109-skipped-lesson-richness.md) | Use Quick when the learner skips the lesson choice | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |
@@ -118,6 +119,7 @@ Read these in order to see how the design got to where it is.
 | [0048](0048-tunables-guardrails.md) | Guardrails for changing tunables | Proposed |
 | [0049](0049-typescript-monorepo-shared-core.md) | One TypeScript core with a web front end and an MCP front end | Proposed |
 | [0050](0050-extraction-pipeline.md) | How extraction turns a folder of course files into the map | Proposed |
+| [0111](0111-extraction-sampling.md) | Count missed links outside extraction results | Proposed |
 | [0085](0085-initial-upload.md) | Save the first completed course from a local web upload | Proposed (pending human review) |
 | [0051](0051-score-by-change-in-exam-day-marks.md) | Score each question by the change it makes to exam-day marks | Accepted (first version, pending simulator validation) |
 | [0087](0087-memory-onset.md) | Compare when to start an item memory | Proposed (pending human review) |
@@ -138,6 +140,7 @@ Read these in order to see how the design got to where it is.
 | [0100](0100-light-theme.md) | Share the light theme as a local stylesheet | Proposed (pending human review) |
 | [0108](0108-ink-transitions.md) | Keep ink transitions optional | Proposed (pending human review) |
 | [0065](0065-teaching-and-switching-cost-time.md) | Expected time counts teaching, re-teaching and switching topic, so related questions chain | Accepted (first version, pending simulator validation) |
+| [0105](0105-fading-schedule.md) | Test when to fade worked solution steps within a lesson | Proposed (pending human review) |
 | [0066](0066-prior-learning-gain-per-format.md) | Learning gain for each question and teaching format depends on the student's current ability, with research-based starting values | Accepted (first version, pending simulator validation) |
 | [0114](0114-programming-assessment.md) | Defer executable programming answers | Proposed |
 | [0067](0067-model-quality-cost-picker.md) | In chat, use the chat's model; with an API key, the student picks a quality and cost tier | Accepted |
