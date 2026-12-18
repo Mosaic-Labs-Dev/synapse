@@ -1,0 +1,308 @@
+[
+  {
+    "number": 8,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 9,
+    "action": "keep",
+    "reason": "ADR-0069 chose SQLite, but the issue is still blocked on decision #304, which needs maintainer confirmation that remote sync is out of scope.",
+    "comment": ""
+  },
+  {
+    "number": 10,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 11,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 25,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 38,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 47,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 50,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 69,
+    "action": "keep",
+    "reason": "A research-needed issue tracking a TBD parameter row, which stays open.",
+    "comment": ""
+  },
+  {
+    "number": 70,
+    "action": "keep",
+    "reason": "A research-needed issue tracking a TBD parameter row, which stays open.",
+    "comment": ""
+  },
+  {
+    "number": 71,
+    "action": "keep",
+    "reason": "A research-needed issue tracking a TBD parameter row, which stays open.",
+    "comment": ""
+  },
+  {
+    "number": 91,
+    "action": "keep",
+    "reason": "Open research-needed issue; no evidence that it has been resolved.",
+    "comment": ""
+  },
+  {
+    "number": 93,
+    "action": "keep",
+    "reason": "Its PR #235 is still open and not merged into dev, so the work is not on dev yet.",
+    "comment": ""
+  },
+  {
+    "number": 97,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 99,
+    "action": "keep",
+    "reason": "PR #734 delivered the first part only; the rest of the issue is still open.",
+    "comment": ""
+  },
+  {
+    "number": 100,
+    "action": "keep",
+    "reason": "PR #731 delivered the first part only; the rest of the issue is still open.",
+    "comment": ""
+  },
+  {
+    "number": 102,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 105,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 106,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 108,
+    "action": "keep",
+    "reason": "Open decision-review issue; no ADR on dev records the decision.",
+    "comment": ""
+  },
+  {
+    "number": 109,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 111,
+    "action": "keep",
+    "reason": "Open decision-review issue; no ADR on dev records the decision.",
+    "comment": ""
+  },
+  {
+    "number": 112,
+    "action": "keep",
+    "reason": "Open decision-review issue; no ADR on dev records the decision.",
+    "comment": ""
+  },
+  {
+    "number": 113,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 115,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 118,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 119,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 120,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 122,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 124,
+    "action": "keep",
+    "reason": "Open decision-review issue; no ADR on dev records the decision.",
+    "comment": ""
+  },
+  {
+    "number": 126,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 127,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 128,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 130,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 131,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 132,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 134,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 139,
+    "action": "keep",
+    "reason": "Open research-needed issue; no evidence that it has been resolved.",
+    "comment": ""
+  },
+  {
+    "number": 140,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 141,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 142,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 144,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 145,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 147,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 149,
+    "action": "keep",
+    "reason": "No import command exists on dev yet and the issue is still blocked on other work.",
+    "comment": ""
+  },
+  {
+    "number": 158,
+    "action": "keep",
+    "reason": "PR #713 delivered the first part only; the overlap check and the with/without comparison remain open.",
+    "comment": ""
+  },
+  {
+    "number": 163,
+    "action": "keep",
+    "reason": "Its PR #333 is still open and not merged into dev, so the work is not on dev yet.",
+    "comment": ""
+  },
+  {
+    "number": 165,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 167,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 169,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  },
+  {
+    "number": 177,
+    "action": "keep",
+    "reason": "No merged change or ADR on dev shows this issue is done, superseded or stale, so it stays open.",
+    "comment": ""
+  }
+]
