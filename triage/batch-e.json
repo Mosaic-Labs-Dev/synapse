@@ -1,0 +1,278 @@
+[
+  {
+    "number": 471,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 472,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 473,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 474,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 477,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 478,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 480,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 482,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 484,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 485,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 487,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 488,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 489,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 491,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 493,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 494,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 495,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 497,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 498,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 500,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 501,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 503,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 504,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 505,
+    "action": "close-done",
+    "reason": "`dev` now refuses a new migration numbered below a recorded version, as recorded in ADR-0148 and merged in #745.",
+    "comment": "This is done on `dev`: ADR-0148 and #745 make `applyMigrations` refuse a migration numbered below one already recorded. Closing as done."
+  },
+  {
+    "number": 515,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 516,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 517,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 519,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 520,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 522,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 523,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 525,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 556,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 565,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 576,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 577,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 578,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 579,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 580,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 581,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 584,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 587,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 588,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 591,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  },
+  {
+    "number": 593,
+    "action": "close-done",
+    "reason": "`TutorLog.deleteLearner` now checks the checkpoint result, throws when it is blocked, and `packages/core/test/delete-residue.test.ts` covers a second connection holding a read; ADR-0149 records it.",
+    "comment": "`deleteLearner` now checks the WAL checkpoint result and throws when a reader blocks it, so it can be retried (ADR-0149, #548). A test in `packages/core/test/delete-residue.test.ts` covers a second connection holding a read. Closing as done."
+  },
+  {
+    "number": 596,
+    "action": "keep",
+    "reason": "Still open: an undecided review, research item or unbuilt work with no merged change or accepted ADR that settles it.",
+    "comment": ""
+  }
+]
