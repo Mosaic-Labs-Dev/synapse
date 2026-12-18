@@ -153,6 +153,7 @@ Read these in order to see how the design got to where it is.
 | [0073](0073-local-embedding-model.md) | Embed items with a small local model, not an API | Accepted |
 | [0074](0074-marking-result.md) | Validate marking results against the rubric in [ADR-0039](0039-per-item-marking.md) | Proposed (pending human review) |
 | [0115](0115-expression-equivalence.md) | Require domain evidence before accepting equivalent expressions | Proposed |
+| [0129](0129-equivalence-confidence.md) | Separate expression verdicts from confidence in a mark | Proposed |
 | [0130](0130-dark-theme.md) | Follow the system preference for dark paper | Proposed |
 | [0084](0084-choice-marking.md) | Mark a choice only when the key identifies the item score | Proposed (pending human review) |
 | [0117](0117-generated-tests.md) | Separate generated test evidence from awarded credit | Proposed (pending human review) |
