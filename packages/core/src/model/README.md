@@ -13,11 +13,11 @@ At large positive logits the reported probability can round to one. At large neg
 
 For [score s](../../../../docs/parameters.md#c69), use `s log(p) + (1 − s) log(1 − p)`. The term `(1 − s) log(1 − g)` is constant across the grid and cancels in normalization. Factoring out `exp(x)` in the positive half gives the following equivalent log weights before adding the log prior.
 
-| Logit | Log likelihood up to the common term |
-| --- | --- |
-| x ≥ 0 | `s log1p(g exp(−x)) − (1 − s) x − log1p(exp(−x))` |
-| x < 0, g = 0 | `s x − log1p(exp(x))` |
-| x < 0, g > 0 | `s log(g + exp(x)) − log1p(exp(x))` |
+| Logit        | Log likelihood up to the common term              |
+| ------------ | ------------------------------------------------- |
+| x ≥ 0        | `s log1p(g exp(−x)) − (1 − s) x − log1p(exp(−x))` |
+| x < 0, g = 0 | `s x − log1p(exp(x))`                             |
+| x < 0, g > 0 | `s log(g + exp(x)) − log1p(exp(x))`               |
 
 If the whole grid lies on one side of zero, the coefficient of the linear term is the same at every point. Use the logit **offset from the prior mean** in that term. This removes a second common constant before it can swamp the log prior at very large finite difficulties. Neither transformation clips probabilities or changes the grid.
 
@@ -63,10 +63,10 @@ Item ability = topic level + item effect. The topic level starts at A9 with SD B
 
 The input is each tested item's **direct** posterior N(m, s²): its own answers applied to the plain N(A9, B1²) start with `updateAbility`. Dividing that posterior by the start leaves a normal likelihood for the item's ability, the site approximation of expectation propagation ([Minka 2001](https://tminka.github.io/papers/ep/minka-thesis.pdf)). Adding the item effect's variance turns it into evidence on the topic level, which simplifies to
 
-| | Contribution to the topic level |
-| --- | --- |
-| Precision | (B1² − s²) / B1⁴ |
-| Precision × shift | (m − A9) / B1² |
+|                   | Contribution to the topic level |
+| ----------------- | ------------------------------- |
+| Precision         | (B1² − s²) / B1⁴                |
+| Precision × shift | (m − A9) / B1²                  |
 
 The topic posterior adds these to the prior precision 1/B2². An item with s ≥ B1 has no usable likelihood in this form and adds nothing.
 

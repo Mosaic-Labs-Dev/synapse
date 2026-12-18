@@ -76,7 +76,8 @@ it("runs extract, select, ask, mark, store and update, and the update changes th
     const before = practiceBeliefs(course, [], tunables).get(asked)!;
     const after = practiceBeliefs(course, history, tunables).get(asked)!;
     expect(after.ability.mean).toBeGreaterThan(before.ability.mean);
-    expect(after.memory).toBeDefined();
+    // The store has no retrieval verdict yet (#244), so the review is deferred.
+    expect(after.memory).toBeUndefined();
 
     // Same clock and draws: with the answer the pick moves on; without it the
     // asked item still wins.
