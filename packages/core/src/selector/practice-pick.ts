@@ -179,6 +179,26 @@ export function withTopicLayer(
  * nothing can be asked. Without an exam date, the end of the C44 window
  * stands in for one until the rolling-window objective of ADR-0046 is built.
  */
+/**
+ * Each item's belief as the learner's history supports it: the replay, then
+ * the topic layer (ADR-0057). Use this wherever an estimate is shown or used,
+ * so picks, abilities and progress all read the same numbers.
+ */
+export function learnerBeliefs(
+  items: readonly Pick<Item, "id" | "topicId">[],
+  edges: readonly Pick<Edge, "from" | "to">[],
+  history: readonly PracticeTurn[],
+  tunables: Tunables,
+): Map<ItemId, ItemBelief> {
+  return withTopicLayer(
+    practiceBeliefs(practiceCourse(items, []), history, tunables),
+    items,
+    edges,
+    history,
+    tunables,
+  );
+}
+
 export function pickPracticeItem(input: PracticePickInput): Candidate | undefined {
   const course = practiceCourse(
     input.items,
