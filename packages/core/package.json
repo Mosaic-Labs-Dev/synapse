@@ -13,6 +13,11 @@
     },
     "./tunables.yaml": "./tunables.yaml",
     "./model-prices.yaml": "./model-prices.yaml",
+    "./answer-time": {
+      "development": "./src/answer-time.ts",
+      "types": "./dist/answer-time.d.ts",
+      "default": "./dist/answer-time.js"
+    },
     "./expression": {
       "development": "./src/questions/expression.ts",
       "types": "./dist/questions/expression.d.ts",
