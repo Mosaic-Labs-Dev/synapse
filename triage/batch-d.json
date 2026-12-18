@@ -1,0 +1,284 @@
+[
+  {
+    "number": 381,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 382,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 383,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 384,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 385,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 386,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 390,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 391,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 392,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 397,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 399,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 400,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 403,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 406,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 407,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 408,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 415,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 416,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 418,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 420,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 423,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 424,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 427,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 431,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 432,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 436,
+    "action": "close-done",
+    "reason": "ADR-0153 records the decision to keep lecture sections with no items and flag them, and the store change merged in #790.",
+    "comment": "Decided in ADR-0153: a map with lecture sections that have no items is saved, and the empty sections are kept and flagged for review instead of refusing the course. The store change merged in #790."
+  },
+  {
+    "number": 437,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 438,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 441,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 442,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 443,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 445,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 447,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 449,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 451,
+    "action": "close-done",
+    "reason": "ADR-0043 now cites Deng et al. (2025) with the arXiv v1 link, keeping 2025 because v1 was submitted in December 2025.",
+    "comment": "ADR-0043 now cites the v1 record (arXiv:2601.08843v1), whose December 2025 submission date supports the 2025 year. The citation was corrected in the merged fix."
+  },
+  {
+    "number": 452,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 453,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 454,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 456,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 457,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 458,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 459,
+    "action": "close-done",
+    "reason": "ADR-0054 (accepted) rejects a coverage warning and the planner in #723 merged with no learner-facing warning.",
+    "comment": "ADR-0054 decides that no coverage or marks forecast is shown to the student, and the planner merged in #723 follows it with no warning. Nothing further is needed to resolve this conflict."
+  },
+  {
+    "number": 462,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 463,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 464,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 465,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  },
+  {
+    "number": 468,
+    "action": "keep",
+    "reason": "Still open work or an unrecorded decision or research item with no evidence on dev that it is resolved.",
+    "comment": ""
+  }
+]
