@@ -27,7 +27,7 @@ For [multiple choice](https://github.com/Mosaic-Labs-Dev/vanilla/issues/103), fu
 
 ## Consequences
 
-The [test protocol](../research/164-marking-agreement.md#how-to-test-confidence-in-vanilla) requires independent marks and enough data to check transfer to new questions. [Calibration measurements](https://github.com/Mosaic-Labs-Dev/vanilla/issues/255) remain outstanding. No threshold, fallback multiplier or change to the [ability update](../../packages/core/src/model/irt.ts) follows from this proposal. [#242](https://github.com/Mosaic-Labs-Dev/vanilla/issues/242) records the alternatives and rollback.
+The [test protocol](../research/164-marking-agreement.md#how-to-test-confidence-in-vanilla) requires independent marks and enough data to check transfer to new questions. The [calibration audit](../research/255-part-confidence.md) found no verified basis for estimating this learner’s chance of a matching part mark. A repeated score may still differ from an independent examiner’s score. No threshold, fallback multiplier or change to the [ability update](../../packages/core/src/model/irt.ts) follows from this proposal. [#242](https://github.com/Mosaic-Labs-Dev/vanilla/issues/242) records the alternatives and rollback.
 
 ## Sources
 
