@@ -12,6 +12,7 @@ export function mountCourse(root, host) {
   const next = get("next");
   const message = get("message");
   const notice = get("notice");
+  const skipPlacement = get("skip-placement");
   const { audio } = host;
   const events = new win.AbortController();
   const listen = (element, type, fn) =>
@@ -369,6 +370,14 @@ export function mountCourse(root, host) {
     showComparison(result);
     message.textContent = status ?? "";
     get("restart").hidden = !changed;
+    // The opening placement check (ADR-0147) can be skipped while a check question waits.
+    if (skipPlacement)
+      skipPlacement.hidden = !(
+        current === marked &&
+        writing &&
+        current.placement &&
+        host.endPlacement
+      );
     next.hidden = !!changed || mode === "end";
     next.disabled = !!busy;
     next.textContent = mode === "review" ? "Review again" : "Next";
@@ -452,7 +461,9 @@ export function mountCourse(root, host) {
           session.feedbackShownAt = undefined;
           await host.feedbackTime(token, feedbackTimeMs).catch(() => undefined);
         }
-        result = await host.practice();
+        // Keeping going after a stop suggestion means it isn't made again for the same reason.
+        result = await host.practice(!!session.carryOn);
+        session.carryOn = false;
       } else {
         result = await (submitting ? host.compare(token, draft) : host.next(token));
       }
@@ -475,6 +486,11 @@ export function mountCourse(root, host) {
         session.answeredWithPhoto = !!photo;
         session.photo = undefined;
         session.mode = "read";
+        // The session stop rule (ADR-0054): a suggestion only; Next keeps going.
+        if (grading && result.stopSuggestion?.message) {
+          session.status = result.stopSuggestion.message + " Next keeps going.";
+          session.carryOn = true;
+        }
       } else if (result.done) {
         session.mode = !grading && token ? "review" : "end";
         session.prompt = grading
@@ -503,7 +519,12 @@ export function mountCourse(root, host) {
         session.result = undefined;
         session.submitted = undefined;
         session.elapsed = 0;
-        session.status = grading ? "Marked practice" : "Ungraded self-check";
+        session.placement = grading && result.placement === true;
+        session.status = session.placement
+          ? "Quick check: answer what you already know. Nothing is taught yet."
+          : grading
+            ? "Marked practice"
+            : "Ungraded self-check";
       }
     } catch {
       session.status = grading
@@ -527,6 +548,37 @@ export function mountCourse(root, host) {
       }
     }
   }
+
+  if (skipPlacement)
+    listen(skipPlacement, "click", async () => {
+      const session = marked;
+      if (session.busy || !host.endPlacement) return;
+      stopListening();
+      session.busy = true;
+      skipPlacement.disabled = true;
+      try {
+        const ended = await host.endPlacement();
+        if (ended?.changed) {
+          session.changed = true;
+          session.status = "Course changed. Reopen to continue.";
+          session.busy = false;
+          render();
+          return;
+        }
+        session.mode = "load";
+        session.placement = false;
+        session.token = undefined;
+      } catch {
+        session.status = "Couldn’t skip the check. Try again.";
+        session.busy = false;
+        render();
+        return;
+      } finally {
+        skipPlacement.disabled = false;
+      }
+      session.busy = false;
+      advance();
+    });
 
   function study() {
     show("examples");

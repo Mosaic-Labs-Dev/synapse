@@ -97,7 +97,12 @@ export function coursePage(
               : {}),
             ...(${practice ? "true" : "false"}
               ? {
-                  practice: () => post("practice", { consent: true }),
+                  practice: (carryOn) =>
+                    post(
+                      "practice",
+                      carryOn ? { consent: true, carryOn: true } : { consent: true },
+                    ),
+                  endPlacement: () => post("end-placement", { consent: true }),
                   feedbackTime: (token, feedbackTimeMs) =>
                     post("feedback-time", { consent: true, token, feedbackTimeMs }),
                   mark: (token, answer, responseTimeMs) =>

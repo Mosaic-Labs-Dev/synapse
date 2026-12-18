@@ -64,15 +64,29 @@ export function mountPractice(
       return c.text("Could not save. Try again.", 503);
     }
   });
-  for (const action of ["practice", "mark"] as const) {
+  for (const action of ["practice", "mark", "end-placement"] as const) {
     app.post("/api/course/" + action, async (c) => {
       const input: unknown = await c.req.json().catch(() => null);
       const invalid = () => c.text("Invalid practice request.", 400);
       if (!input || typeof input !== "object" || Array.isArray(input)) return invalid();
-      const { consent, token, answer, responseTimeMs, photo } = input as Record<string, unknown>;
-      // A mark may carry a photo of working instead of typed text (#705).
-      const fields = action === "practice" ? 1 : photo === undefined ? 4 : 5;
+      const { consent, token, answer, responseTimeMs, photo, carryOn } = input as Record<
+        string,
+        unknown
+      >;
+      // A mark may carry a photo of working instead of typed text (#705). A
+      // practice request may say the learner keeps going after a stop suggestion.
+      const fields =
+        action === "end-placement"
+          ? 1
+          : action === "practice"
+            ? carryOn === undefined
+              ? 1
+              : 2
+            : photo === undefined
+              ? 4
+              : 5;
       if (consent !== true || Object.keys(input).length !== fields) return invalid();
+      if (carryOn !== undefined && carryOn !== true) return invalid();
       const image = photo === undefined ? undefined : photoInput(photo);
       if (image === null) return invalid();
       const snapshot = c.req.header("X-Vanilla-Course");
@@ -80,9 +94,14 @@ export function mountPractice(
       if (busy) return c.text("Practice in progress. Try again.", 503);
       busy = true;
       try {
+        if (action === "end-placement") {
+          const practice = await openPractice(database(), llm, tunables, load, snapshot, shares);
+          await practice.endPlacement();
+          return c.json({ ended: true });
+        }
         if (action === "practice") {
           const practice = await openPractice(database(), llm, tunables, load, snapshot, shares);
-          const q = await practice.next();
+          const q = await practice.next(new Date(), carryOn === true);
           if ("done" in q) return c.json(q);
           // A first turn shows its passage on the shared lesson screen, above the question.
           const lesson = q.lesson
@@ -93,7 +112,14 @@ export function mountPractice(
                 source: { fileName: q.lesson.fileName, pages: q.lesson.pages },
               })
             : undefined;
-          return c.json({ token: q.token, prompt: q.prompt, parts: courseParts(q.prompt), lesson });
+          return c.json({
+            token: q.token,
+            prompt: q.prompt,
+            parts: courseParts(q.prompt),
+            lesson,
+            // The opening placement check (ADR-0147): no lesson, and the learner may skip it.
+            ...(q.placement ? { placement: true } : {}),
+          });
         }
         if (
           typeof token !== "string" ||

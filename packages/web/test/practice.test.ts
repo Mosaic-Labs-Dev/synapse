@@ -47,7 +47,7 @@ const reply = (token: string, answer = "6 m²") => ({
   responseTimeMs: 2510,
   consent: true,
 });
-async function setup(llm: LlmClient, path = ":memory:") {
+async function setup(llm: LlmClient, path = ":memory:", placement = false) {
   const fixture = geometryCourse();
   const data = emptyStudentData("dev");
   data.map = await extractMap(fixture.llm, fixture.documents, emptyMap(), { embedder: null });
@@ -62,6 +62,19 @@ async function setup(llm: LlmClient, path = ":memory:") {
   });
   const snapshot = example.headers.get("X-Vanilla-Course")!;
   expect(snapshot).toBeTruthy();
+  if (!placement) {
+    // Past the opening placement check (ADR-0147), so the selector picks.
+    const ended = await app.request("/api/course/end-placement", {
+      method: "POST",
+      headers: {
+        "X-Vanilla-Course": snapshot,
+        Origin: "http://localhost",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ consent: true }),
+    });
+    expect(ended.status).toBe(200);
+  }
   return {
     store,
     data,
@@ -410,4 +423,52 @@ it("records time on feedback once per answer, and leaves it empty when not repor
   const second = (await (await s.post()).json()) as { token: string };
   await s.post(reply(second.token), "mark");
   expect(times()).toEqual([{ ms: 8124 }, { ms: null }]);
+});
+
+it("opens a new course with the placement check, without a lesson, and lets the learner skip it", async () => {
+  const llm = new FakeLlm([draft("Check"), draft("Taught")]);
+  const s = await setup(llm, ":memory:", true);
+  const check = (await (await s.post()).json()) as { lesson?: string };
+  expect(check).toMatchObject({ prompt: "Check", placement: true });
+  expect(check.lesson).toBeUndefined();
+  expect((await s.post({ consent: true }, "end-placement")).status).toBe(200);
+  const taught = await (await s.post()).json();
+  expect(taught).toMatchObject({ prompt: "Taught", lesson: expect.any(String) });
+  expect(taught).not.toHaveProperty("placement");
+  expect((await s.post({ consent: true, carryOn: false })).status).toBe(400);
+});
+
+it("suggests a break after a long answer and not again once the learner carries on", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const llm = new FakeLlm([
+      draft("First"),
+      mark(1),
+      draft("Second"),
+      mark(1),
+      draft("Third"),
+      mark(1),
+      draft("Fourth"),
+    ]);
+    const s = await setup(llm);
+    const first = (await (await s.post()).json()) as { token: string };
+    vi.setSystemTime(Date.now() + 30_000);
+    const quick = await (await s.post(reply(first.token), "mark")).json();
+    expect(quick).not.toHaveProperty("stopSuggestion");
+    const second = (await (await s.post()).json()) as { token: string };
+    // An hour on this answer: a break now gives more than carrying on.
+    vi.setSystemTime(Date.now() + 60 * 60_000);
+    const slow = (await (await s.post(reply(second.token), "mark")).json()) as {
+      stopSuggestion?: object;
+    };
+    expect(slow.stopSuggestion).toMatchObject({ reason: "break" });
+    const third = (await (await s.post({ consent: true, carryOn: true })).json()) as {
+      token: string;
+    };
+    vi.setSystemTime(Date.now() + 60_000);
+    const kept = await (await s.post(reply(third.token), "mark")).json();
+    expect(kept).not.toHaveProperty("stopSuggestion");
+  } finally {
+    vi.useRealTimers();
+  }
 });

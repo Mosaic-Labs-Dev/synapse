@@ -17,6 +17,9 @@ export const PHOTO_RESPONSE = "(photo of working)";
 import { updateAbility } from "./model/irt.js";
 import { prepareShortAnswer } from "./questions/short-answer.js";
 import { learnerBeliefs, pickPracticeItem } from "./selector/practice-pick.js";
+import type { Candidate } from "./selector/score.js";
+import { ChatStopRule, type StopSuggestion } from "./chat-stop.js";
+import { endPlacement, placementNext } from "./practice-placement.js";
 import { containsMarkingField } from "./queue/visible.js";
 import type { StudentData } from "./store/store.js";
 import type { Tunables } from "./tunables/tunables.js";
@@ -46,23 +49,26 @@ function nextItem(
   history: ReturnType<PracticeStore["history"]>,
   tunables: Tunables,
   papers: Record<string, number>[],
+  now: Date,
 ) {
   const ids = new Set(items.map((i) => i.id));
   for (const turn of history) if (!ids.has(turn.itemId)) throw new PracticeConflict();
   const edges = data.map.edges.filter((e) => ids.has(e.from) && ids.has(e.to));
+  let candidates: readonly Candidate[] = [];
   const pick = pickPracticeItem({
     items,
     edges,
     history,
     tunables,
     papers,
-    now: new Date(),
+    now,
     ...(data.learner.examDate ? { examDate: new Date(data.learner.examDate) } : {}),
+    log: (entry) => (candidates = entry.candidates),
   });
   if (!pick) return undefined;
   const item = items.find((i) => i.id === pick.itemId)!;
   const beliefs = learnerBeliefs(items, edges, history, tunables);
-  return { item, ability: beliefs.get(item.id)!.ability };
+  return { item, pick, candidates, ability: beliefs.get(item.id)!.ability };
 }
 
 async function draft(llm: LlmClient, item: Sourced) {
@@ -129,33 +135,60 @@ export async function openPractice(
   if (log.localLearners().length > 1) throw new PracticeConflict();
   const learner = log.localLearner();
   const store = new PracticeStore(db, learner, course);
+  // The session stop rule (ADR-0054), shared with chat study.
+  const stop = new ChatStopRule(db, learner, course, tunables);
+  const scope = { db, learner, digest: course };
+  const edges = data.map.edges.filter(
+    (e) => items.some((i) => i.id === e.from) && items.some((i) => i.id === e.to),
+  );
   async function verify() {
     const current = await load();
     if (!current || practiceSnapshot(current) !== course) throw new PracticeConflict();
   }
 
   return {
-    async next() {
+    /**
+     * The waiting question, or a new one. A new course opens with the
+     * placement check (ADR-0147): questions with no lesson, until it ends.
+     * `carryOn` says the learner chose to keep going after a stop suggestion.
+     */
+    async next(now = new Date(), carryOn = false) {
       await verify();
+      if (carryOn) stop.carryOn();
       let current = store.pending();
       if (!current) {
+        stop.start(now);
         const history = store.history();
-        const target = nextItem(data, items, history, tunables, await papers());
-        if (!target) return { done: true as const };
-        const { item, ability } = target;
-        const { spec, difficulty } = await draft(llm, item);
-        // Reject numerical extremes that cannot produce a finite posterior
-        // before exposing the question or accepting any learner work.
-        for (const score of [0, 1])
-          updateAbility(ability, { id: item.id, format: spec.format, difficulty }, score, tunables);
-        await verify();
-        current = store.publish(spec, difficulty, history.length);
+        const check = placementNext(scope, items, edges, history, tunables);
+        if (check) {
+          const { spec, difficulty } = await draft(llm, check);
+          await verify();
+          current = store.publish(spec, difficulty, history.length, "placement");
+        } else {
+          const target = nextItem(data, items, history, tunables, await papers(), now);
+          if (!target) return { done: true as const };
+          const { item, ability, pick } = target;
+          const { spec, difficulty } = await draft(llm, item);
+          // Reject numerical extremes that cannot produce a finite posterior
+          // before exposing the question or accepting any learner work.
+          for (const score of [0, 1])
+            updateAbility(
+              ability,
+              { id: item.id, format: spec.format, difficulty },
+              score,
+              tunables,
+            );
+          await verify();
+          current = store.publish(spec, difficulty, history.length);
+          stop.predict(current.token, pick, now);
+        }
       }
       const itemId = current.spec.itemIds[0]!;
       const item = items.find((i) => i.id === itemId);
-      // A first turn opens with the passage as a short lesson (ADR-0065).
+      const placement = Boolean(current.placement);
+      // A first taught turn opens with the passage as a short lesson (ADR-0065).
       const lesson =
-        item && !store.history().some((h) => h.itemId === itemId)
+        item && !placement && !store.history().some((h) => h.itemId === itemId && !h.kind)
           ? {
               topic: item.label,
               quote: item.sourceQuote,
@@ -163,7 +196,17 @@ export async function openPractice(
               pages: item.source.pages,
             }
           : undefined;
-      return { token: current.token, prompt: current.spec.prompt, lesson };
+      return { token: current.token, prompt: current.spec.prompt, lesson, placement };
+    },
+    /** Ends the placement check, dropping a waiting placement question. */
+    async endPlacement() {
+      await verify();
+      const current = store.pending();
+      if (current?.placement) {
+        stop.skipped(current.token);
+        store.skip(current.token);
+      }
+      endPlacement(scope);
     },
     /**
      * Records the time on feedback after an answered question (B18): from the
@@ -179,7 +222,14 @@ export async function openPractice(
      * answer is marked from the photo alone, so `answer` must then be empty. A
      * model that can't read the photo gives `{ unsupported }` and nothing is saved.
      */
-    async submit(token: string, answer: string, responseTimeMs: number, photo?: LlmImage) {
+    async submit(
+      token: string,
+      answer: string,
+      responseTimeMs: number,
+      photo?: LlmImage,
+      now = new Date(),
+    ) {
+      let stopSuggestion: StopSuggestion | undefined;
       if (photo) {
         if (answer.trim()) throw new PracticeConflict();
         answer = PHOTO_RESPONSE;
@@ -213,6 +263,13 @@ export async function openPractice(
         mark.parts[0]!.itemId = itemId;
         await verify();
         result = store.save(token, answer, responseTimeMs, mark);
+        stop.answered(token, result.score, now);
+        // After each marked answer the stop rule may suggest stopping (ADR-0054).
+        const following = nextItem(data, items, store.history(), tunables, await papers(), now);
+        if (following) {
+          const examDate = data.learner.examDate ? new Date(data.learner.examDate) : undefined;
+          stopSuggestion = stop.check(following.candidates, now, examDate);
+        }
       }
       if (result.answer !== answer) throw new PracticeConflict();
       const item = items.find((i) => i.id === result.itemId);
@@ -223,6 +280,8 @@ export async function openPractice(
         quote: item.sourceQuote,
         fileName: item.source.fileName,
         pages: item.source.pages,
+        /** Set when the session stop rule suggests stopping (ADR-0054). */
+        stopSuggestion,
       };
     },
   };
