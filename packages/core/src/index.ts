@@ -156,6 +156,7 @@ export * from "./model/placement.js";
 export { Fsrs, InvalidFsrsWeightsError, recallOn, reviewFsrs, type Grade } from "./model/fsrs.js";
 export * from "./selector/score.js";
 export { storedCourseItems } from "./selector/stored-items.js";
+export * from "./model/review-grade.js";
 export * from "./selector/practice-pick.js";
 export * from "./selector/pacing.js";
 export * from "./selector/stop-rule.js";

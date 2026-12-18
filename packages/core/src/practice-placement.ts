@@ -36,10 +36,12 @@ export function placementNext<T extends Item>(
   let state = startPlacement(map, tunables);
   for (const turn of history) {
     if (!state.abilities.has(turn.itemId)) continue;
+    // No part mark, or no difficulty estimate (C4): skipped, as in the replay.
+    if (turn.score === null || turn.question.difficulty === null) continue;
     state = recordPlacementAnswer(
       state,
       turn.itemId,
-      { difficulty: turn.question.difficulty ?? 0, discrimination, guessing: 0 },
+      { difficulty: turn.question.difficulty, discrimination, guessing: 0 },
       turn.score,
     );
   }

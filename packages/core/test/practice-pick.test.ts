@@ -17,6 +17,8 @@ const atMean = () => 0.75;
 const now = new Date("2027-01-10T09:00:00Z");
 const items = [{ id: "area" }, { id: "volume" }];
 
+const recalled = { retrieval: "recalled" } as const;
+
 function turn(itemId: string, score: number, minutesAgo = 5): PracticeTurn {
   return {
     itemId,
@@ -32,10 +34,14 @@ it("gives every item equal marks before any past paper and links prerequisites",
   expect(course.get("volume")!.prerequisites).toEqual([{ itemId: "area" }]);
 });
 
-it("starts memory only on a fully right answer and marks attempted items as taught", async () => {
+it("starts memory only on clear unaided recall and marks attempted items as taught", async () => {
   const tunables = await loadTunables();
   const course = practiceCourse(items, []);
-  const beliefs = practiceBeliefs(course, [turn("area", 1), turn("volume", 0.5)], tunables);
+  const beliefs = practiceBeliefs(
+    course,
+    [{ ...turn("area", 1), evidence: recalled }, turn("volume", 0.5)],
+    tunables,
+  );
   expect(beliefs.get("area")).toMatchObject({ taught: true, memory: expect.any(Object) });
   expect(beliefs.get("volume")!.taught).toBe(true);
   expect(beliefs.get("volume")!.memory).toBeUndefined();
