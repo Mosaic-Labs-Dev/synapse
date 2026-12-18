@@ -99,7 +99,9 @@ describe("chat insert order (ADR-0089)", () => {
 
     const db = open(file);
     const log = new TutorLog(db);
-    expect(log.lastQuestion(id)?.id).toBe(questionId);
+    // The second question now has a study attempt, so plain chat skips it (ADR-0135).
+    expect(log.lastQuestion(id, { includeMarked: true })?.id).toBe(questionId);
+    expect(log.lastQuestion(id)?.prompt).toBe("First");
     expect(log.notes(id).map((n) => n.note)).toEqual(["First note", "Second note"]);
     expect(log.notes(other).map((n) => n.note)).toEqual(["Private"]);
     expect(log.answers(id).map((a) => a.answer)).toEqual(["12", "13", "13"]);

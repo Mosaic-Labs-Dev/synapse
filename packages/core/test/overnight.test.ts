@@ -102,7 +102,9 @@ it("sends conflicts back before waiting for checks and defers unknown mergeabili
   expect(run("next-task.mjs", pick, conflict, []).stdout).toMatch(/^merge 7 /);
   const result = run("merge-to-dev.mjs", merge, conflict, []);
   expect(result.status).toBe(4);
-  expect(result.calls).toContain("labels[]=needs-changes");
+  // A conflict is reported with a comment, never labelled needs-changes.
+  expect(result.calls).not.toContain("labels[]=needs-changes");
+  expect(result.calls).toContain("conflicts with `dev`");
   expect(result.calls).not.toContain("check-runs");
 });
 it("requests a fresh review after a push and refuses a stale or untrusted pass", () => {

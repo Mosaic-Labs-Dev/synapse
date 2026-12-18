@@ -11,7 +11,7 @@ import { StudyServer } from "./question-widget.js";
 import { DEFAULT_COURSE } from "./courses.js";
 import { COURSE_INSTRUCTIONS, registerCourseTool } from "./course-tool.js";
 import { registerStudyTool, STUDY_INSTRUCTIONS } from "./study-tool.js";
-import { registerTutorTools, TUTOR_INSTRUCTIONS } from "./tutor-tools.js";
+import { registerTutorTools, tutorInstructions } from "./tutor-tools.js";
 
 /** What every request's server needs. Created once in main.ts and shared. */
 export interface Deps {
@@ -63,7 +63,7 @@ export function createServer(
       instructions: [
         db ? STUDY_INSTRUCTIONS : "",
         db && buildDir ? COURSE_INSTRUCTIONS : "",
-        TUTOR_INSTRUCTIONS,
+        tutorInstructions({ study: Boolean(db), build: Boolean(db && buildDir) }),
       ]
         .filter(Boolean)
         .join(" "),

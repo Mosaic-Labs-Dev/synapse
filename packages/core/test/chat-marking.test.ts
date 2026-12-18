@@ -166,3 +166,15 @@ describe("TutorLog.recordMark", () => {
     expect(marks()).toHaveLength(1);
   });
 });
+
+describe("TutorLog.recordMark after a plain chat answer (ADR-0135)", () => {
+  it("marks a question whose earlier chat answer was saved ungraded", () => {
+    const { log, learner, marks } = setup();
+    log.askQuestion(learner, { question: questionForChat(choice).prompt });
+    log.addAnswer(learner, questionForChat(choice).prompt, "not sure");
+    // The rubric is frozen once an answer exists, so the first mark cannot add it.
+    const outcome = log.recordMark(learner, choice, { response: "9 m²", selectedOption: 1 });
+    expect(outcome).toMatchObject({ status: "marked" });
+    expect(marks().filter((row) => (row as { score: unknown }).score !== null)).toHaveLength(1);
+  });
+});

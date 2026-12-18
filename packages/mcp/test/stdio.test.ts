@@ -52,15 +52,12 @@ it("discovers and calls every local tool through the stdio entry point", async (
 
   const status = await call("vanilla_status");
   expect(JSON.parse(status.text)).toEqual(status.data);
-  const question = "What is the unit of resistance?";
-  const answer = "Ω";
   const note = "Knows the symbol for ohms.";
-  expect((await call("ask_question", { question })).data).toEqual({ question });
-  expect((await call("record_answer", { question, answer })).text).toBe("Answer saved.");
+  expect(tools.map((tool) => tool.name)).not.toContain("ask_question");
   expect((await call("save_learner_note", { note })).text).toBe("Note saved.");
   const record = await call("get_learner_record");
   expect(JSON.parse(record.text)).toMatchObject({
-    answers: [{ question, answer }],
+    answers: [],
     notes: [{ note }],
   });
 
