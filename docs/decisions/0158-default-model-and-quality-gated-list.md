@@ -5,7 +5,7 @@
 - **Deciders:** vishnu72-dev
 - **Supersedes:** The quality and cost tiers in [ADR-0067](0067-model-quality-cost-picker.md), once accepted. The chat path in ADR-0067 is unchanged.
 - **Superseded by:** None
-- **Parameters:** [C64](../parameters.md#c64), [C65](../parameters.md#c65), [C66](../parameters.md#c66), [C115](../parameters.md#c115), [C116](../parameters.md#c116), [C117](../parameters.md#c117)
+- **Parameters:** [C64](../parameters.md#c64), [C65](../parameters.md#c65), [C66](../parameters.md#c66), [C116](../parameters.md#c116), [C117](../parameters.md#c117), [C118](../parameters.md#c118)
 
 ## Context
 
@@ -15,7 +15,7 @@
 
 With an API key, in the desktop app or on a self-hosted server:
 
-- **Quality bar.** A model is good enough when, on fixed fixture cases, its pass rate meets the minimum for each of three tasks: extraction ([C115](../parameters.md#c115)), question writing ([C116](../parameters.md#c116)) and marking ([C117](../parameters.md#c117)). Failed and cut-off calls count as failed cases. The cases and minimums are open in [#831](https://github.com/Mosaic-Labs-Dev/vanilla/issues/831); all three minimums are TBD.
+- **Quality bar.** A model is good enough when, on fixed fixture cases, its pass rate meets the minimum for each of three tasks: extraction ([C116](../parameters.md#c116)), question writing ([C117](../parameters.md#c117)) and marking ([C118](../parameters.md#c118)). Failed and cut-off calls count as failed cases. The cases and minimums are open in [#831](https://github.com/Mosaic-Labs-Dev/vanilla/issues/831); all three minimums are TBD.
 - **Evaluated list.** We will ship, as data, a list per provider of the exact model IDs that passed, each with the run date, prompt versions and pass rates ([C64](../parameters.md#c64), redefined from tiers to this list). We re-run a model when a prompt version it was tested with changes.
 - **Dropdown.** At settings time the app asks the provider which models the student's key can use and shows the models on both lists. A model the provider adds is hidden until we evaluate it. A model the provider retires drops out; if it was the student's choice, the app falls back to the default and says so.
 - **Default.** We will preselect the cheapest model that passes all three bars, by estimated cost per course plus study hour ([C65](../parameters.md#c65), [C66](../parameters.md#c66)). Until a model passes, the default stays as in code today: `claude-opus-5-5` for Anthropic and `gpt-6.2-sol` for OpenAI, both **unverified**.

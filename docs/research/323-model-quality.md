@@ -5,7 +5,7 @@ Research for [#323](https://github.com/Mosaic-Labs-Dev/vanilla/issues/323) (C64,
 ## Summary
 
 - **No model has been measured on Vanilla's tasks.** This note lists the models the two providers currently offer, with dated prices. It does not rank them on quality: no provider measurement on the fixture tasks exists, and no API key was used for this work. Provider marketing and general benchmarks do not measure extraction against a course, question writing against a rubric, or marking agreement.
-- **A testable quality bar is proposed below:** three pass rates on fixture tasks (extraction, question writing, marking), each with its minimum read from `tunables.yaml` ([C115](../parameters.md#c115), [C116](../parameters.md#c116), [C117](../parameters.md#c117)). All three minimums are TBD.
+- **A testable quality bar is proposed below:** three pass rates on fixture tasks (extraction, question writing, marking), each with its minimum read from `tunables.yaml` ([C116](../parameters.md#c116), [C117](../parameters.md#c117), [C118](../parameters.md#c118)). All three minimums are TBD.
 - **Recommended default rule:** among the models that pass all three bars, preselect the one with the lowest estimated cost per course plus study hour. Until a model has passed, keep the defaults that are already in the code (`claude-opus-5-5`, `gpt-6.2-sol`), marked **unverified**.
 - **Recommended allow-list method:** show a model only if it is both in the provider's live model list for the student's key and in a shipped list of models that passed the bar. New provider models stay hidden until they are evaluated. Retired models disappear because the provider stops listing them. [ADR-0158](../decisions/0158-default-model-and-quality-gated-list.md) records the proposal.
 - **Token volumes (C65) are estimates, not measurements.** They are derived from the code paths: fixed system prompts per step, the number of calls per step and how often each document's text is sent. The [footprint log](../../packages/core/src/llm/footprint.ts) measures the first two on the geometry replay. The course text dominates extraction input. Per-hour volume depends on questions per hour, which has no source yet.
@@ -70,9 +70,9 @@ Neither list says anything about quality, so neither can serve as the allow-list
 
 | Task | Case | Pass means | Minimum |
 | --- | --- | --- | --- |
-| Extraction | One upload set run through the full pipeline ([ADR-0050](../decisions/0050-extraction-pipeline.md)), checked against a hand-built reference map | The code checks pass (classification matches, no ungrounded quotes, no rejected links or tags), and the items and prerequisite links match the reference within the agreed matching rule | [C115](../parameters.md#c115), TBD |
-| Question writing | One item with its source passage and the question prompt | The draft passes `reviewQuestion` and an independent rubric check: it is answerable from the source, the marking rubric awards the reference answer full marks and a reference wrong answer zero | [C116](../parameters.md#c116), TBD |
-| Marking | One rubric and one student answer with an independent reference mark | The model's mark per rubric part equals the reference mark | [C117](../parameters.md#c117), TBD |
+| Extraction | One upload set run through the full pipeline ([ADR-0050](../decisions/0050-extraction-pipeline.md)), checked against a hand-built reference map | The code checks pass (classification matches, no ungrounded quotes, no rejected links or tags), and the items and prerequisite links match the reference within the agreed matching rule | [C116](../parameters.md#c116), TBD |
+| Question writing | One item with its source passage and the question prompt | The draft passes `reviewQuestion` and an independent rubric check: it is answerable from the source, the marking rubric awards the reference answer full marks and a reference wrong answer zero | [C117](../parameters.md#c117), TBD |
+| Marking | One rubric and one student answer with an independent reference mark | The model's mark per rubric part equals the reference mark | [C118](../parameters.md#c118), TBD |
 
 A model passes the bar when it meets all three minimums. Report every failure, including calls that fail JSON validation twice (`LlmOutputError`) and calls the model stops early. A failed call counts as a failed case, not a skipped one. Run the same cases at the effort or reasoning setting the app will use, since thinking depth changes both quality and output tokens ([Anthropic, effort](https://platform.claude.com/docs/en/build-with-claude/effort); [OpenAI, reasoning](https://developers.openai.com/api/docs/guides/reasoning)).
 
@@ -80,7 +80,7 @@ What the repo has for these cases now:
 
 - **Extraction:** only the [geometry fixture](../../packages/core/test/fixtures/geometry/README.md). It is a scripted miniature, and its own README says it "does not measure model accuracy". It can drive a real model through the pipeline, but a two-lecture course with three marks is too small to separate models. A public course with a known licence is needed ([#324](https://github.com/Mosaic-Labs-Dev/vanilla/issues/324) asks for the same thing).
 - **Question writing:** `generateShortAnswer` and `reviewQuestion` exist; their tests use scripted replies. No rubric-checked reference set exists.
-- **Marking:** [research note 164](https://github.com/Mosaic-Labs-Dev/vanilla/blob/3513747/docs/research/164-marking-agreement.md) found that across 510 auditing responses, commercial model pairs disagreed with the reference on 24.0–35.8% of agreed criterion scores, and human pairs on 26.6–29.4%. That suggests a marking minimum near human agreement, but the data are on another task and give no number for Vanilla. It is not used to set C117.
+- **Marking:** [research note 164](https://github.com/Mosaic-Labs-Dev/vanilla/blob/3513747/docs/research/164-marking-agreement.md) found that across 510 auditing responses, commercial model pairs disagreed with the reference on 24.0–35.8% of agreed criterion scores, and human pairs on 26.6–29.4%. That suggests a marking minimum near human agreement, but the data are on another task and give no number for Vanilla. It is not used to set C118.
 
 Why minimums rather than a ranking: the dropdown only needs to separate "good enough" from "not good enough". A ranking would also need matched cost per usable result, which the red-team comment on #323 points out can reverse the order of token prices when output length or retries differ.
 
@@ -182,7 +182,7 @@ All four current Anthropic models use adaptive thinking, which is always on for 
 
 ## Follow-up
 
-- [#831](https://github.com/Mosaic-Labs-Dev/vanilla/issues/831): build the fixture cases for the quality bar and set the minimums C115–C117.
+- [#831](https://github.com/Mosaic-Labs-Dev/vanilla/issues/831): build the fixture cases for the quality bar and set the minimums C116–C118.
 - [#324](https://github.com/Mosaic-Labs-Dev/vanilla/issues/324) (already open): measure extraction and study token volumes with provider usage fields on a licensed public course (C65). [#348](https://github.com/Mosaic-Labs-Dev/vanilla/issues/348) covers whether the per-hour estimate waits for question generation.
 - [#832](https://github.com/Mosaic-Labs-Dev/vanilla/issues/832): count failed calls, reasoning tokens and cached input in run usage.
 - [#833](https://github.com/Mosaic-Labs-Dev/vanilla/issues/833): decision review of which models the dropdown shows before any has passed.

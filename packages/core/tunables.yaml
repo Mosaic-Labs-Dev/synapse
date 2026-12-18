@@ -261,7 +261,7 @@ C114:
   min: 0
   value: null
 
-C115:
+C116:
   name: Minimum extraction pass rate
   description: Share of extraction fixture cases a model must pass before the app offers it with an API key (ADR-0158). Failed and cut-off calls count as failures. No source sets it; TBD (#831).
   group: C
@@ -270,7 +270,7 @@ C115:
   max: 1
   value: null
 
-C116:
+C117:
   name: Minimum question-writing pass rate
   description: Share of question-writing fixture cases a model must pass before the app offers it (ADR-0158). No source sets it; TBD (#831).
   group: C
@@ -279,7 +279,7 @@ C116:
   max: 1
   value: null
 
-C117:
+C118:
   name: Minimum marking agreement
   description: Share of rubric parts where a model must match an independent reference mark before the app offers it (ADR-0158). No source sets it; TBD (#831).
   group: C
