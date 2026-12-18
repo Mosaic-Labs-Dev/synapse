@@ -1,0 +1,278 @@
+[
+  {
+    "number": 309,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 310,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 311,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 312,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 314,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 319,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 322,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 323,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 324,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 327,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 329,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 330,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 331,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 332,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 336,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 343,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 344,
+    "action": "close-done",
+    "reason": "ADR-0099 is Accepted and records this decision: numerical answers are marked automatically only when every rubric part has an evidenced rule.",
+    "comment": "This decision is recorded in ADR-0099 (Accepted): a numerical answer is marked in code only when every rubric part specifies credit, precision and units (C71). Otherwise it goes to the model marker. Closing as decided."
+  },
+  {
+    "number": 347,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 348,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 352,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 354,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 355,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 356,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 357,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 358,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 359,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 360,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 361,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 362,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 363,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 364,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 365,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 366,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 367,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 368,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 369,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 370,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 371,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 372,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 373,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 374,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 375,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 377,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 378,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 379,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  },
+  {
+    "number": 380,
+    "action": "keep",
+    "reason": "Still open: no accepted ADR or merged change on dev settles it, or it tracks an unverified value or claim.",
+    "comment": ""
+  }
+]
