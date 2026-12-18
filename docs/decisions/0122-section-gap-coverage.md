@@ -4,7 +4,7 @@
 - **Date:** 2026-12-16
 - **Deciders:** Pending
 - **Supersedes:** None
-- **Superseded by:** None
+- **Superseded by:** [ADR-0153](0153-keep-lecture-section-gaps.md)
 - **Parameters:** [A5](../parameters.md#a5)
 
 ## Context

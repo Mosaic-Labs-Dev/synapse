@@ -97,6 +97,7 @@ Read these in order to see how the design got to where it is.
 | [0149](0149-learner-deletion-overwrites-in-place.md) | Deleting a learner overwrites their rows in place | Accepted |
 | [0151](0151-guess-missing-paper-tags.md) | Guess a missing past-paper tag and ask the student to check it | Proposed (pending human review) |
 | [0152](0152-keep-off-syllabus-paper-parts.md) | Keep exam parts that match no topic and flag them as likely off syllabus | Proposed (pending human review) |
+| [0153](0153-keep-lecture-section-gaps.md) | Keep lecture sections with no items and flag them for review | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |
@@ -162,7 +163,7 @@ Read these in order to see how the design got to where it is.
 | [0101](0101-simulator-intervals.md) | Compare selector rules with paired intervals over complete paper rotations | Proposed (pending human review) |
 | [0103](0103-text-lesson.md) | Draft a text lesson and its worded check together | Proposed (pending human review) |
 | [0118](0118-lesson-prose.md) | Check decoded prose in generated text lessons | Proposed (pending human review) |
-| [0122](0122-section-gap-coverage.md) | Refuse courses with section gaps and name the gaps, without storing coverage state yet | Proposed (pending human review) |
+| [0122](0122-section-gap-coverage.md) | Refuse courses with section gaps and name the gaps, without storing coverage state yet | Superseded by [0153](0153-keep-lecture-section-gaps.md) |
 | [0124](0124-content-cache-key.md) | Key the content cache by items, format, origin and a generator digest | Proposed (pending human review) |
 | [0125](0125-mcp-llm-seam.md) | Split LLM steps into prompt and parse so the MCP app never awaits the model | Proposed (pending human review) |
 | [0126](0126-self-hosted-access-keys.md) | One private access key per student on a self-hosted server | Proposed (pending human review) |

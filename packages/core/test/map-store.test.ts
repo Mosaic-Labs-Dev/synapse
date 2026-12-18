@@ -22,7 +22,6 @@ import {
   settingsFromTunables,
   storedCourseItems,
   TutorLog,
-  UncoveredSectionsError,
   utcNow,
   uuidv7,
   type ExtractedCourse,
@@ -428,30 +427,28 @@ describe("section coverage at SQLite publication", () => {
   });
 
   it.each([{ titles: ["Uncovered"] }, { titles: ["Uncovered", "Also missing"] }])(
-    "refuses $titles before writing even when the paper is fully tagged",
+    "keeps $titles as flagged gaps instead of refusing the course (ADR-0153)",
     async ({ titles }) => {
       const course = await geometryWithGaps(titles);
-      const before = changes();
-      await expect(store.save(course)).rejects.toThrow(/uncoveredSections/);
-      expect(changes()).toEqual(before);
+      await store.save(course);
       reopen();
-      expect(store.read()).toBeNull();
-      expect(store.readMap()).toBeNull();
+      expect(store.readMap()).toEqual(course.map);
+      expect(store.uncoveredSections()).toEqual(course.uncoveredSections);
+      expect(store.uncoveredSections()!.map((s) => s.title)).toEqual(titles);
     },
   );
 
-  it("names each gap's file, heading and pages in the refusal", async () => {
-    const course = await geometryWithGaps(["Uncovered", "Also missing"]);
-    const error = await store.save(course).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(UncoveredSectionsError);
-    const { sections, message } = error as UncoveredSectionsError;
-    expect(sections).toEqual(course.uncoveredSections);
-    expect(sections).not.toBe(course.uncoveredSections);
-    for (const s of course.uncoveredSections) {
-      expect(message).toContain(s.fileName);
-      expect(message).toContain(s.title);
-      expect(message).toContain(`pages ${s.firstPage}-${s.lastPage}`);
-    }
+  it("reports gaps as unknown for a course saved without a coverage check", async () => {
+    expect(store.uncoveredSections()).toBeNull();
+    await store.save(sample());
+    reopen();
+    expect(store.uncoveredSections()).toBeNull();
+  });
+
+  it("reports an explicitly empty gap list as no gaps", async () => {
+    await store.save(await geometryWithGaps([]));
+    reopen();
+    expect(store.uncoveredSections()).toEqual([]);
   });
 
   it("rejects malformed diagnostics including an explicitly undefined field", async () => {
@@ -470,8 +467,6 @@ describe("section coverage at SQLite publication", () => {
       const error = await store.save({ ...sample(), uncoveredSections }).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(Error);
       expect((error as Error).message).toMatch(/uncoveredSections/);
-      // Only well-formed gap reports carry locations (ADR-0122).
-      expect(error).not.toBeInstanceOf(UncoveredSectionsError);
     }
     expect(changes()).toEqual(before);
     reopen();

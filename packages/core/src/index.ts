@@ -130,7 +130,7 @@ export * from "./extraction/run-cost.js";
 
 export { openDatabase, migrate, MigrationOrderError, MIGRATIONS_DIR } from "./db/database.js";
 export { uuidv7, utcNow } from "./db/ids.js";
-export { MapStore, UncoveredSectionsError } from "./db/map-store.js";
+export { MapStore } from "./db/map-store.js";
 export { ExtractionCheckpoints } from "./db/extraction-checkpoints.js";
 export { SourcePages, type SourceFilePages } from "./db/source-pages.js";
 export type { MapData } from "./db/map-data.js";
