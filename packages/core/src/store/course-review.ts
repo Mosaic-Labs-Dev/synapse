@@ -1,8 +1,9 @@
 // Reviewing a saved course after it is built (#539, ADR-0151): the parts whose
 // topic the model guessed, and the timed-conditions choice for each past paper
 // (ADR-0044). The chat build has no review step during extraction, so the
-// learner answers these afterwards. Works on the saved record's raw JSON and
-// keeps every field it does not change.
+// learner answers these afterwards. Parts that match no topic are listed too,
+// flagged as likely off syllabus (ADR-0152). Works on the saved record's raw
+// JSON and keeps every field it does not change.
 
 import { z } from "zod";
 import {
@@ -53,6 +54,17 @@ export interface CourseReview {
   items: { id: string; label: string }[];
   /** Each past paper and its timed-conditions choice, or null when not chosen yet. */
   papers: { fileName: string; year: number | null; reservation: Reservation | null }[];
+  /**
+   * Exam parts that match no topic (ADR-0152). They are kept and flagged as
+   * likely off syllabus; they need no answer.
+   */
+  offSyllabus: OffSyllabusPart[];
+}
+
+export interface OffSyllabusPart {
+  fileName: string;
+  partId: string;
+  text: string;
 }
 
 export interface CourseReviewAnswers {
@@ -75,7 +87,19 @@ export function courseReview(raw: unknown): CourseReview | null {
         year: f.year ?? null,
         reservation: f.reservation ?? null,
       })),
+    offSyllabus: offSyllabusParts(extraction?.papers ?? []),
   };
+}
+
+/** Exam parts with no primary topic, in paper order (ADR-0152). */
+function offSyllabusParts(
+  papers: { fileName: string; parts: { id: string; text: string }[]; unmapped: string[] }[],
+): OffSyllabusPart[] {
+  return papers.flatMap(({ fileName, parts, unmapped }) =>
+    parts
+      .filter((p) => unmapped.includes(p.id))
+      .map((p) => ({ fileName, partId: p.id, text: p.text })),
+  );
 }
 
 /**

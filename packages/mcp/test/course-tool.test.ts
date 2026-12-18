@@ -190,6 +190,7 @@ it("reviews guessed topics and timed-paper choices after a chat build (#539)", a
       },
     ],
     papers: [{ fileName: "Exam.pdf", year: expect.any(Number), reservation: null }],
+    offSyllabus: [],
   });
   expect(review.content[0].text).toContain("Guessed: ");
   expect(review.content[0].text).toContain("l2-volume: ");
@@ -207,6 +208,10 @@ it("reviews guessed topics and timed-paper choices after a chat build (#539)", a
     reservations: [{ fileName: "Exam.pdf", reservation: "practice" }],
   });
   expect(saved.content[0].text).toContain("Nothing is left to review");
+  expect(saved.content[0].text).toContain("likely off syllabus");
+  expect(saved.structuredContent!.offSyllabus).toEqual([
+    { fileName: "Exam.pdf", partId: "Q1(a)", text: "Find the area of its base." },
+  ]);
   const { extraction, learner } = JSON.parse(readFileSync(file, "utf8"));
   expect(learner).toBeDefined();
   expect(extraction.papers[0].unmapped).toEqual(["Q1(a)"]);

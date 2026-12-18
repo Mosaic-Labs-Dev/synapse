@@ -96,6 +96,7 @@ Read these in order to see how the design got to where it is.
 | [0148](0148-refuse-lower-migration-versions.md) | Refuse a new migration numbered below a recorded version | Accepted |
 | [0149](0149-learner-deletion-overwrites-in-place.md) | Deleting a learner overwrites their rows in place | Accepted |
 | [0151](0151-guess-missing-paper-tags.md) | Guess a missing past-paper tag and ask the student to check it | Proposed (pending human review) |
+| [0152](0152-keep-off-syllabus-paper-parts.md) | Keep exam parts that match no topic and flag them as likely off syllabus | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |

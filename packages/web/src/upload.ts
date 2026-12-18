@@ -102,7 +102,9 @@ function coverageReport({ uncoveredSections, papers }: ExtractedCourse): string[
     counts.set(fileName, (counts.get(fileName) ?? 0) + 1);
   const warnings = Array.from(counts, ([name, n]) => `Sections without items in ${name} (${n})`);
   for (const { fileName, unmapped, rejectedTags } of papers) {
-    if (unmapped.length) warnings.push(`Unmapped parts in ${fileName} (${unmapped.length})`);
+    // Kept and flagged, not dropped (ADR-0152).
+    if (unmapped.length)
+      warnings.push(`Likely off syllabus in ${fileName} (${unmapped.length} parts match no topic)`);
     if (rejectedTags.length) warnings.push(`Rejected tags in ${fileName} (${rejectedTags.length})`);
   }
   return warnings;

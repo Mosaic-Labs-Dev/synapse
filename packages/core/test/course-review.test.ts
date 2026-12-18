@@ -47,7 +47,17 @@ describe("courseReview", () => {
         { id: "volume", label: "Volume" },
       ],
       papers: [{ fileName: "Exam.pdf", year: 2024, reservation: null }],
+      offSyllabus: [],
     });
+  });
+
+  it("flags parts that match no topic as likely off syllabus", () => {
+    const updated = applyCourseReview(record(), {
+      tags: [{ fileName: "Exam.pdf", partId: "Q1(a)", itemId: null }],
+    });
+    expect(courseReview(updated)!.offSyllabus).toEqual([
+      { fileName: "Exam.pdf", partId: "Q1(a)", text: "Find the area." },
+    ]);
   });
 
   it("gives null for a record that holds no course", () => {

@@ -56,9 +56,10 @@ export const COURSE_INSTRUCTIONS =
 function reviewText(name: string, review: CourseReview): string {
   const label = new Map(review.items.map((i) => [i.id, i.label]));
   const open = review.papers.filter((p) => p.reservation === null);
-  if (review.guesses.length === 0 && open.length === 0)
-    return `Nothing is left to review in the course ${name}.`;
-  const lines = [`Review for the course ${name}.`];
+  const lines =
+    review.guesses.length === 0 && open.length === 0
+      ? [`Nothing is left to review in the course ${name}.`]
+      : [`Review for the course ${name}.`];
   if (review.guesses.length) {
     lines.push(
       "",
@@ -75,6 +76,14 @@ function reviewText(name: string, review: CourseReview): string {
       "",
       "Past papers with no timed-conditions choice yet (kept out of practice until chosen; suggest neither):",
       ...open.map((p) => `- ${p.fileName}${p.year === null ? "" : ` (${p.year})`}`),
+    );
+  }
+  if (review.offSyllabus.length) {
+    lines.push(
+      "",
+      "Exam parts that match no topic, flagged as likely off syllabus (kept, no answer needed; they may " +
+        "still use course knowledge, so treat them as stretch questions):",
+      ...review.offSyllabus.map((p) => `- ${p.fileName} ${p.partId}: "${p.text}"`),
     );
   }
   return lines.join("\n");
@@ -224,6 +233,7 @@ export function registerCourseTool(
         structuredContent: {
           guesses: review.guesses,
           papers: review.papers,
+          offSyllabus: review.offSyllabus,
         },
       };
     },
