@@ -100,6 +100,7 @@ Read these in order to see how the design got to where it is.
 | [0153](0153-keep-lecture-section-gaps.md) | Keep lecture sections with no items and flag them for review | Proposed (pending human review) |
 | [0154](0154-course-copy-in-database.md) | Copy each built course into the database under its name | Proposed (pending human review) |
 | [0136](0136-simulated-item-skips.md) | Separate a simulated pass from a wrong answer | Proposed (pending human review) |
+| [0137](0137-selector-controls.md) | Flag changes in matched simulator outcomes for review | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |
