@@ -9,6 +9,10 @@ import {
   FakeLlm,
   initialCourse,
   JsonFileStore,
+  TutorLog,
+  openDatabase,
+  MapStore,
+  localDatabasePath,
   LECTURE_ITEMS_SYSTEM,
   LlmOutputError,
   loadTunables,
@@ -613,5 +617,19 @@ it("runs without checkpoints when the database can't be used, and tries again ne
   } finally {
     vi.unstubAllEnvs();
     warn.mockRestore();
+  }
+});
+
+it("copies the saved course into the local database under its name (ADR-0154)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "vanilla-web-copy-"));
+  const { llm, documents } = geometryCourse();
+  const { writer } = localUpload(dir);
+  await extractMap(llm, documents, emptyMap(), { save: writer.save });
+  const db = openDatabase(localDatabasePath(dir));
+  try {
+    const file = JSON.parse(await readFile(join(dir, "dev.json"), "utf8"));
+    expect(new MapStore(db, new TutorLog(db).localLearner(), "dev").readMap()).toEqual(file.map);
+  } finally {
+    db.close();
   }
 });

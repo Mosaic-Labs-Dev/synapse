@@ -6,6 +6,7 @@ import type { Hono } from "hono";
 import { stream } from "hono/streaming";
 import {
   CourseInputError,
+  courseCopy,
   CourseValidationError,
   emptyMap,
   extractMap,
@@ -34,11 +35,13 @@ export interface Upload {
 export function localUpload(dir: string): Upload {
   // Open the store on first use, so a status-only visit creates no file.
   let store: Promise<ExtractionCheckpoints> | undefined;
+  let db: ReturnType<typeof openDatabase> | undefined;
+  const database = () => (db ??= openDatabase(localDatabasePath(dir)));
   const open = () => {
     if (!store) {
       store = mkdir(dir, { recursive: true }).then(() => {
-        const db = openDatabase(localDatabasePath(dir));
-        return new ExtractionCheckpoints(db, new TutorLog(db).localLearner());
+        const opened = database();
+        return new ExtractionCheckpoints(opened, new TutorLog(opened).localLearner());
       });
       // Try again on the next use rather than keep a failed open until restart.
       store.catch(() => (store = undefined));
@@ -58,7 +61,7 @@ export function localUpload(dir: string): Upload {
   }
   // Avoid loading the native embedding runtime on a status-only visit.
   return {
-    writer: initialCourse(dir, "dev"),
+    writer: initialCourse(dir, "dev", courseCopy(database, "dev")),
     reviewDir: dir,
     checkpoints: {
       get: (key) => tryStore((s) => s.get(key), undefined),

@@ -20,6 +20,7 @@ export { MemoryStore } from "./store/memory-store.js";
 export { JsonFileStore } from "./store/json-file-store.js";
 export * from "./store/course-review.js";
 export { initialCourse } from "./store/initial-course.js";
+export { courseCopy } from "./store/course-copy.js";
 
 export * from "./tunables/spec.js";
 export * from "./tunables/tunables.js";

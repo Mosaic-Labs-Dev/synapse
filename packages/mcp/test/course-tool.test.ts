@@ -6,6 +6,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import {
   JsonFileStore,
   loadTunables,
+  MapStore,
   openDatabase,
   PAPER_GUESS_SYSTEM,
   TutorLog,
@@ -178,6 +179,9 @@ it("reviews guessed topics and timed-paper choices after a chat build (#539)", a
       replies.push({ id, text: await reply(request) });
   }
   expect(result.content[0].text).toContain("review_course");
+  // The built course is copied into the database under its name (ADR-0154).
+  const copy = new MapStore(db, new TutorLog(db).localLearner(), "dev");
+  expect(copy.readMap()).toEqual(JSON.parse(readFileSync(join(dataDir, "dev.json"), "utf8")).map);
 
   const review = await call(handler, "review_course", {});
   expect(review.structuredContent).toEqual({

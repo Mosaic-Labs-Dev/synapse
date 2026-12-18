@@ -20,10 +20,13 @@ export class SourcePages {
    * stored for the same pages. The file must already be one of the course's
    * source files. Returns the number of pages stored.
    */
-  write(learnerId: string, { fileName, pages }: SourceFilePages): number {
+  write(learnerId: string, { fileName, pages }: SourceFilePages, course?: string): number {
+    // With several courses, the caller names the course the file belongs to.
     const file = this.db
-      .prepare("SELECT course_id FROM source_files WHERE learner_id = ? AND file_name = ?")
-      .all(learnerId, fileName) as { course_id: string }[];
+      .prepare(
+        "SELECT course_id FROM source_files WHERE learner_id = ? AND file_name = ? AND (? IS NULL OR course_id = ?)",
+      )
+      .all(learnerId, fileName, course ?? null, course ?? null) as { course_id: string }[];
     if (file.length !== 1) {
       throw new Error(`Expected one source file named ${fileName} for this learner`);
     }
