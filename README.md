@@ -92,7 +92,21 @@ npm run mcp:install -- --client claude-desktop  # edits claude_desktop_config.js
 
 If `claude` isn't installed, the Claude Code option prints the `claude mcp add` command to run yourself. See [packages/mcp/README.md](packages/mcp/README.md) for the details. Add `--dry-run` to see the change without making it, `--data-dir <path>` to keep the data elsewhere, or `--config <path>` if your Claude Desktop settings file is not in the [usual place](https://modelcontextprotocol.io/docs/develop/connect-local-servers). The command keeps the first existing settings file as `claude_desktop_config.json.bak`. On Linux the default path is `~/.config/Claude/claude_desktop_config.json`. Reinstalling leaves the original backup intact.
 
-Both apps keep student data as JSON files in `.data/` inside the package folder (git-ignored). Set `VANILLA_DATA_DIR` to change it.
+### Local data and moving the database
+
+The web app, MCP server and key commands share one SQLite path. New installations use the current user's local application data folder.
+
+| System | Default database |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\Vanilla\vanilla.db` |
+| macOS | `~/Library/Application Support/Vanilla/vanilla.db` |
+| Linux | `$XDG_DATA_HOME/vanilla/vanilla.db` or `~/.local/share/vanilla/vanilla.db` |
+
+Course JSON files stay in the clone's `.data/` folder. An existing `.data/vanilla.db` stays in use until you move it. Setting `VANILLA_DATA_DIR` to another folder keeps both course files and `vanilla.db` there. An explicit `VANILLA_DB_PATH` takes precedence. Relative settings resolve from the repository root. Use absolute paths for installed clients and check any previous package-relative overrides before upgrading.
+
+To move the current database, stop every app and server using it. Leave the current settings in place and run `npm run db:move -- --app-data` for the system location or `npm run db:move -- /private/folder/vanilla.db` for another local file. The command closes SQLite to [checkpoint committed writes](https://www.sqlite.org/wal.html#the_wal_file) and refuses an occupied destination or remaining SQLite side files.
+
+After a successful move, set `VANILLA_DB_PATH` to the printed absolute path in each app before restarting. For development, edit `.env`. For an installed MCP client, set the variable in its server configuration too. Changing the setting alone selects a file without moving any data.
 
 ## Scripts
 

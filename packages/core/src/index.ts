@@ -1,5 +1,8 @@
 // Public API of @vanilla/core. Front ends import from here only.
 
+export { appDatabasePath, localDatabasePath, localDataDirectory } from "./data-paths.js";
+export { moveDatabase } from "./move-database.js";
+
 export * from "./map/types.js";
 export * from "./learner/types.js";
 export * from "./queue/types.js";

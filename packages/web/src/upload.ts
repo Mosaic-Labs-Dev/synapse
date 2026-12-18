@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import type { File } from "node:buffer";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
@@ -10,6 +9,7 @@ import {
   extractMap,
   ExtractionCheckpoints,
   initialCourse,
+  localDatabasePath,
   openDatabase,
   TutorLog,
   type CheckpointStore,
@@ -34,7 +34,7 @@ export function localUpload(dir: string): Upload {
   const open = () => {
     if (!store) {
       store = mkdir(dir, { recursive: true }).then(() => {
-        const db = openDatabase(process.env.VANILLA_DB_PATH || join(dir, "vanilla.db"));
+        const db = openDatabase(localDatabasePath(dir));
         return new ExtractionCheckpoints(db, new TutorLog(db).localLearner());
       });
       // Try again on the next use rather than keep a failed open until restart.
