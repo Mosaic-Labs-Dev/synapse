@@ -16,7 +16,7 @@ import { markPhoto } from "./marking/photo.js";
 export const PHOTO_RESPONSE = "(photo of working)";
 import { updateAbility } from "./model/irt.js";
 import { prepareShortAnswer } from "./questions/short-answer.js";
-import { pickPracticeItem, practiceBeliefs, practiceCourse } from "./selector/practice-pick.js";
+import { learnerBeliefs, pickPracticeItem } from "./selector/practice-pick.js";
 import { containsMarkingField } from "./queue/visible.js";
 import type { StudentData } from "./store/store.js";
 import type { Tunables } from "./tunables/tunables.js";
@@ -49,9 +49,10 @@ function nextItem(
 ) {
   const ids = new Set(items.map((i) => i.id));
   for (const turn of history) if (!ids.has(turn.itemId)) throw new PracticeConflict();
+  const edges = data.map.edges.filter((e) => ids.has(e.from) && ids.has(e.to));
   const pick = pickPracticeItem({
     items,
-    edges: data.map.edges.filter((e) => ids.has(e.from) && ids.has(e.to)),
+    edges,
     history,
     tunables,
     papers,
@@ -60,7 +61,7 @@ function nextItem(
   });
   if (!pick) return undefined;
   const item = items.find((i) => i.id === pick.itemId)!;
-  const beliefs = practiceBeliefs(practiceCourse(items, []), history, tunables);
+  const beliefs = learnerBeliefs(items, edges, history, tunables);
   return { item, ability: beliefs.get(item.id)!.ability };
 }
 
