@@ -154,8 +154,9 @@ cover the assets.
 
 MCP clients can request `vanilla://ui/tokens.css` through `resources/read`.
 This static resource has no student data and no tool references. Rendering in
-a [widget](https://github.com/Mosaic-Labs-Dev/vanilla/issues/129) and a
-[desktop shell](https://github.com/Mosaic-Labs-Dev/vanilla/issues/87) remains open.
+a [widget](https://github.com/Mosaic-Labs-Dev/vanilla/issues/129) remains open. The
+[desktop app](../desktop/README.md) exists but doesn't apply the tokens yet
+([#87](https://github.com/Mosaic-Labs-Dev/vanilla/issues/87)).
 See [proposed ADR-0100](../../docs/decisions/0100-light-theme.md).
 
 ## Standalone expression input
