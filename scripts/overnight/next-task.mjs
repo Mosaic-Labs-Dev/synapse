@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /* global process */
 // Picks the next task for an unattended agent, by role (docs/agents/overnight-run.md).
-// Prints one line "<mode> <number> <base> -" ("-" where empty; the last field is unused), or nothing
+// Prints one line "<mode> <number> <base> <reviewed-sha>" ("-" where empty), or nothing
 // when there is no work for this role right now. Read-only: it only calls `gh api`.
 //
 // Work lands in the `dev` branch; a maintainer promotes dev to main.
 //
-//   red-team: "merge <pr> dev -"            a red-teamed PR into dev with green checks
+//   red-team: "merge <pr> dev <sha>"            a red-teamed PR into dev with green checks
 //             "review-pr <pr> - -"          a ready PR not yet red-teamed
 //             "review-issue <issue> - -"    an issue not yet red-teamed (any kind)
 //   builder:  "fix-pr <pr> <branch> -"      a PR the red team sent back (needs-changes)
@@ -14,6 +14,7 @@
 //             "research <issue> dev -"      with nothing to build, an open research-needed issue
 //
 // Usage: node scripts/overnight/next-task.mjs <owner/repo> <builder|red-team> [skip-file]
+import { checkState, reviewedCommit } from "./merge-checks.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -103,21 +104,30 @@ const free = (item, kind) => !has(item, "claimed") && !skipped.has(`${kind}:${it
 
 if (role === "red-team") {
   // 0. PRs it has passed that can go into dev now (checks green, no conflicts known).
+  const stale = new Set();
   for (const p of pulls.filter((p) => p.base.ref === "dev" && has(p, "red-teamed"))) {
     if (p.draft || has(p, "needs-changes") || !free(p, "pr")) continue;
-    const runs = api(`repos/${repo}/commits/${p.head.sha}/check-runs`).check_runs;
-    const green =
-      runs.length > 0 &&
-      runs.every(
-        (r) => r.status === "completed" && ["success", "skipped", "neutral"].includes(r.conclusion),
-      );
-    if (green) out("merge", p.number, "dev");
+    const pr = api(`repos/${repo}/pulls/${p.number}`);
+    if (
+      pr.state !== "open" ||
+      pr.base.ref !== "dev" ||
+      pr.draft ||
+      !free(pr, "pr") ||
+      !has(pr, "red-teamed") ||
+      has(pr, "needs-changes") ||
+      pr.mergeable == null
+    )
+      continue;
+    if (!pr.mergeable) out("merge", pr.number, "dev", pr.head.sha);
+    const sha = reviewedCommit(repo, pr.number);
+    if (sha !== pr.head.sha) stale.add(pr.number);
+    else if (checkState(repo, sha) === "green") out("merge", pr.number, "dev", sha);
   }
 
   // 1. Ready PRs waiting for review: unblock merges first.
   const prs = pulls
     .filter((p) => !p.draft && free(p, "pr"))
-    .filter((p) => !has(p, "red-teamed") && !has(p, "needs-changes"))
+    .filter((p) => (!has(p, "red-teamed") || stale.has(p.number)) && !has(p, "needs-changes"))
     .sort((a, b) => a.number - b.number);
   if (prs.length) out("review-pr", prs[0].number);
 

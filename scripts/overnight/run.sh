@@ -31,7 +31,7 @@ MAX_TRIES="${MAX_TRIES:-3}"
 CLAUDE_PERMISSION_MODE="${CLAUDE_PERMISSION_MODE:-auto}"
 mkdir -p "$STATE/logs" "$STATE/worktrees"
 
-kind() { case "$MODE" in *pr) echo pr ;; *) echo issue ;; esac; }
+kind() { case "$MODE" in *pr | merge) echo pr ;; *) echo issue ;; esac; }
 log() { echo "$(date -u +%FT%TZ) [$AGENT] $*" | tee -a "$STATE/run.log"; }
 
 exec 9>"$STATE/run.lock"
@@ -61,25 +61,29 @@ while true; do
   git -C "$REPO_DIR" fetch -q origin
 
   if [ -f "$STATE/current" ]; then
-    read -r MODE NUM BASE STACKED SINCE <"$STATE/current"
+    read -r MODE NUM BASE REVIEWED_SHA SINCE <"$STATE/current"
     RESUME=1
   else
     NEXT="$(node "$DIR/next-task.mjs" "$REPO" "$ROLE" "$STATE/skip")" || { log "picking a task failed"; exit 1; }
     [ -n "$NEXT" ] || { log "nothing to do for $ROLE; waiting"; exit 0; }
-    read -r MODE NUM BASE STACKED <<<"$NEXT"
-    if ! node "$DIR/claim.mjs" "$REPO" "$NUM" "$AGENT" claim; then
+    read -r MODE NUM BASE REVIEWED_SHA <<<"$NEXT"
+    if [ "$MODE" != merge ] && ! node "$DIR/claim.mjs" "$REPO" "$NUM" "$AGENT" claim; then
       log "#$NUM: another agent claimed it first"
       continue
     fi
     SINCE="$(date -u +%FT%TZ)"
-    echo "$MODE $NUM $BASE $STACKED $SINCE" >"$STATE/current"
+    echo "$MODE $NUM $BASE $REVIEWED_SHA $SINCE" >"$STATE/current"
     RESUME=0
   fi
 
   # Merging needs no agent: merge-to-dev.mjs checks the PR and merges it into dev.
   if [ "$MODE" = merge ]; then
-    if node "$DIR/merge-to-dev.mjs" "$REPO" "$NUM"; then log "#$NUM: merged into dev"; else log "#$NUM: not merged (see above)"; fi
-    node "$DIR/claim.mjs" "$REPO" "$NUM" "$AGENT" release
+    if node "$DIR/merge-to-dev.mjs" "$REPO" "$NUM" "$REVIEWED_SHA"; then
+      log "#$NUM: merged into dev"
+    else
+      log "#$NUM: not merged; skipping"
+      echo "$(kind):$NUM" >>"$STATE/skip"
+    fi
     rm -f "$STATE/current"
     continue
   fi
@@ -108,7 +112,7 @@ while true; do
       TASK="Red-team issue #$NUM (follow 'Red-teaming an issue' in docs/agents/red-team.md). Don't build it. You are in a worktree of dev at $WT; don't commit or push. Post one comment on #$NUM that starts with the line 'Red team (issue)', with the table and the depth you chose. If no row is unsupported, add the red-teamed label and remove needs-changes. If any is, add the needs-changes label, open research-needed issues for what needs evidence and, unless the issue is an epic, decision or question, add 'Blocked by #N' lines for them to the issue. For epics, decisions and questions, comment only." ;;
     review-pr)
       DONE="Red team (PR)"
-      TASK="Red-team pull request #$NUM (follow 'Red-teaming a pull request' in docs/agents/red-team.md). Check out its branch in $WT (gh pr checkout $NUM) to read it; don't commit or push. Post one comment on the PR that starts with the line 'Red team (PR)', with the table and the depth you chose. If no row is unsupported, add the red-teamed label; the runner then merges it into dev once its checks pass (don't merge it yourself). If any is, add the needs-changes label so a builder fixes it." ;;
+      TASK="Red-team pull request #$NUM (follow 'Red-teaming a pull request' in docs/agents/red-team.md). Check out its branch in $WT (gh pr checkout $NUM) to read it. Record git rev-parse HEAD from that checkout before reviewing. Do not commit or push. Post one comment on the PR that starts with the line 'Red team (PR)', with the table and the depth you chose. If no row is unsupported, put exactly 'Passed commit: <full SHA>' on the second line using that checkout SHA, then add the red-teamed label; the runner then merges it into dev once its checks pass (don't merge it yourself). If any is, add the needs-changes label so a builder fixes it." ;;
     fix-pr)
       DONE="Status: ready for red team"
       TASK="The red team sent back pull request #$NUM (branch $BASE). In $WT, check out that branch. If the PR has a merge conflict with dev, merge origin/dev into the branch (never rebase) and resolve it. Read the latest 'Red team (PR)' comment, and answer every unsupported row on its merits, following 'Answering the red team' in docs/agents/issue-loop.md: fix it in the PR, ticket it (a research-needed issue, linked), or reply with a short rebuttal that cites the evidence. If the same point has already gone two rounds, or it is a judgement call, open a type:decision-review issue with both sides and move on. Run npm run check, push, remove the needs-changes and red-teamed labels so the red team reviews it again, and post a PR comment that starts with the line 'Status: ready for red team' and lists what changed." ;;
