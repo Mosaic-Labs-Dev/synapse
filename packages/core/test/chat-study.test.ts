@@ -291,3 +291,76 @@ describe("the session stop rule in chat (ADR-0054)", () => {
     expect(next).not.toHaveProperty("stopSuggestion");
   });
 });
+
+describe("marking in code in the study loop (#744)", () => {
+  // The model's question object may name its own item; it is bound to the brief.
+  const choice = {
+    version: 1,
+    format: "multiple-choice",
+    answerType: "single-choice",
+    prompt: "What is the area of a 2 by 3 rectangle?",
+    itemIds: ["whatever"],
+    rubric: [{ itemId: "whatever", criteria: "Multiply the sides", marks: 1 }],
+    options: ["5", "6", "10"],
+    correctOption: 1,
+    misconceptions: ["Adds the sides instead of multiplying", null, null],
+  } as const;
+  const numerical = {
+    version: 1,
+    format: "free-text",
+    answerType: "numerical",
+    prompt: "Find the area of a 2 by 3 rectangle.",
+    itemIds: ["whatever"],
+    rubric: [
+      {
+        itemId: "whatever",
+        criteria: "Multiply the sides",
+        marks: 1,
+        numerical: {
+          source: "Derived: 2 × 3",
+          value: { equals: "6" },
+          precision: null,
+          unit: { kind: "none" },
+        },
+      },
+    ],
+  } as const;
+  const answered = (spec: object, answer: string, selectedOption?: number) => ({
+    marked: {
+      question: "Q",
+      answer,
+      // The model's own mark, which code overrides.
+      score: 1,
+      markingConfidence: 0.5,
+      feedback: "Looks right.",
+      spec,
+      ...(selectedOption === undefined ? {} : { selectedOption }),
+    },
+  });
+
+  it("replaces the model's mark with code's for a wrong choice and keeps the misconception", async () => {
+    const { study, history } = await setup();
+    await study.next({ endPlacement: true });
+    const brief = await study.next(answered(choice, "5", 0) as never);
+    expect(brief).toMatchObject({
+      done: false,
+      codeMark: { score: 0, misconception: "Adds the sides instead of multiplying" },
+    });
+    expect(history().at(-1)).toMatchObject({ score: 0 });
+  });
+
+  it("marks a numerical answer in code", async () => {
+    const { study, history } = await setup();
+    await study.next({ endPlacement: true });
+    const brief = await study.next(answered(numerical, "6") as never);
+    expect(brief).toMatchObject({ codeMark: { score: 1 } });
+    expect(history().at(-1)).toMatchObject({ score: 1 });
+  });
+
+  it("keeps the model's mark when there is no question object", async () => {
+    const { study } = await setup();
+    await study.next({ endPlacement: true });
+    const brief = await study.next(mark(0.5));
+    expect(brief).not.toHaveProperty("codeMark");
+  });
+});

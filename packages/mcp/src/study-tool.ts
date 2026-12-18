@@ -4,7 +4,13 @@
 
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { DatabaseSync } from "node:sqlite";
-import { openChatStudy, PracticeConflict, type Store, type Tunables } from "@vanilla/core";
+import {
+  openChatStudy,
+  PracticeConflict,
+  QuestionSpec,
+  type Store,
+  type Tunables,
+} from "@vanilla/core";
 import { z } from "zod";
 import { chooseCourse, chooseText, courseName } from "./courses.js";
 
@@ -26,6 +32,11 @@ export const STUDY_INSTRUCTIONS =
   "mark as usual, and if the learner wants to skip the check, call study_next with endPlacement: true. " +
   "When a brief suggests stopping, pass the reason on to the learner in your own words, after your feedback; " +
   "it's their choice. If they keep going, add carryOn: true to the next study_next call. " +
+  "Multiple-choice and numerical questions are marked in code: when you ask one, keep its question object " +
+  "to yourself (for multiple choice: options, correctOption and a misconceptions array labelling what a " +
+  "learner who picks each wrong option probably believes, null for the right one; for numerical: each rubric " +
+  "part's numerical rule) and, after the learner answers, send it in `previous.spec` with `selectedOption` " +
+  "for a choice. The reply then gives the mark code worked out; make your feedback agree with it. " +
   "A learner can keep one course per paper: list_courses names them, and every tool takes `course`.";
 
 export function registerStudyTool(
@@ -89,6 +100,17 @@ export function registerStudyTool(
             score: fraction.describe("Share of the marks earned, 0 to 1"),
             markingConfidence: fraction.describe("How sure you are of the mark, 0 to 1"),
             feedback: z.string().describe("The feedback you gave, in one or two sentences"),
+            spec: QuestionSpec.optional().describe(
+              "For a multiple-choice or numerical question: its question object, sent only now, after the answer",
+            ),
+            selectedOption: z
+              .number()
+              .int()
+              .nonnegative()
+              .optional()
+              .describe(
+                "For multiple choice: the zero-based index of the option the learner picked",
+              ),
           })
           .optional()
           .describe("Your mark for the learner's answer to the last question"),
@@ -157,6 +179,13 @@ export function registerStudyTool(
           {
             type: "text" as const,
             text:
+              (brief.codeMark
+                ? `Marked in code: ${Math.round(brief.codeMark.score * 100)}%. ${brief.codeMark.feedback}` +
+                  (brief.codeMark.misconception
+                    ? ` Likely misconception: ${brief.codeMark.misconception}.`
+                    : "") +
+                  " If your feedback said otherwise, correct it for the learner.\n\n"
+                : "") +
               `Topic: ${brief.topic}${brief.subtopic ? ` (${brief.subtopic})` : ""}\n` +
               `From ${brief.fileName}, p. ${brief.pages.join(", ")}:\n"${brief.sourceQuote}"\n\n` +
               (brief.placement
