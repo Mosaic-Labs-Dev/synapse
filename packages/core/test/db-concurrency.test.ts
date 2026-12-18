@@ -129,6 +129,40 @@ describe("two processes sharing one database", () => {
     }
   });
 
+  it("does not mistake versions a peer commits during the order check for a gap", () => {
+    const file = fixture();
+    const db = openDatabase(file.path, file.dir);
+    const peer = openDatabase(file.path, file.dir);
+    try {
+      writeFileSync(join(file.dir, "0001_first.sql"), "CREATE TABLE first_only(x);");
+      writeFileSync(join(file.dir, "0002_second.sql"), "CREATE TABLE second_only(x);");
+      const prepare = db.prepare.bind(db);
+      let raced = false;
+      vi.spyOn(db, "prepare").mockImplementation((sql) => {
+        const statement = prepare(sql);
+        if (!sql.startsWith("SELECT version FROM schema_migrations WHERE")) return statement;
+        const get = statement.get.bind(statement);
+        // The peer applies every file right after this opener sees 0001 as pending.
+        return Object.assign(statement, {
+          get: (...args: Parameters<typeof get>) => {
+            const row = get(...args);
+            if (!raced && row === undefined) {
+              raced = true;
+              expect(migrate(peer, file.dir)).toEqual([1, 2]);
+            }
+            return row;
+          },
+        });
+      });
+      expect(migrate(db, file.dir)).toEqual([]);
+      expect(raced).toBe(true);
+    } finally {
+      peer.close();
+      db.close();
+      file.close();
+    }
+  });
+
   it("retries a busy WAL switch before applying migrations", () => {
     const file = fixture();
     const holder = new DatabaseSync(file.path);
