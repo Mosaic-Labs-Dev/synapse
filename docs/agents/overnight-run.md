@@ -55,7 +55,8 @@ dev ─▶ one PR into main ─▶ maintainer reviews and squash-merges ─▶ s
 ```
 
 - Builders branch from the latest `dev` and open their PRs against `dev`. An issue is ready to build once each of its blockers is closed or has its PR merged into `dev`, so dependent work always starts from code that already contains its blockers.
-- When the red team passes a PR (`red-teamed`), the runner merges it into `dev` with [merge-to-dev.mjs](../../scripts/overnight/merge-to-dev.mjs), once its checks are green. The script only merges PRs that target `dev`, are labelled `red-teamed` and not `needs-changes`, and have passing checks. Agents never merge anything themselves, and nothing is merged into `main` overnight.
+- In build-only mode a builder uses [merge-to-dev.mjs](../../scripts/overnight/merge-to-dev.mjs) directly. The PR must target `dev`, be ready and mergeable, and have a successful `check` job with no other failed or pending checks.
+- When review mode is active, the reviewer records the full SHA from `git rev-parse HEAD` in the checkout being reviewed. A passing `Red team (PR)` comment has `Passed commit: <full SHA>` on its second line. A new head needs a fresh review. Merge tasks pin that revision, do not post claim comments and add `pr:N` to the skip file on refusal. Clear that entry once the cause is resolved.
 - If a PR conflicts with `dev`, the script labels it `needs-changes` and a builder merges `origin/dev` into the branch (never a rebase) and resolves it.
 - Issues stay open until `dev` reaches `main`, because `Closes #N` only takes effect on the default branch. `next-task.mjs` treats an issue whose PR is merged into `dev` as done.
 
