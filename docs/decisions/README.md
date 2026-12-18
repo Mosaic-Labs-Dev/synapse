@@ -138,6 +138,7 @@ Read these in order to see how the design got to where it is.
 | [0100](0100-light-theme.md) | Share the light theme as a local stylesheet | Proposed (pending human review) |
 | [0108](0108-ink-transitions.md) | Keep ink transitions optional | Proposed (pending human review) |
 | [0065](0065-teaching-and-switching-cost-time.md) | Expected time counts teaching, re-teaching and switching topic, so related questions chain | Accepted (first version, pending simulator validation) |
+| [0105](0105-fading-schedule.md) | Test when to fade worked solution steps within a lesson | Proposed (pending human review) |
 | [0066](0066-prior-learning-gain-per-format.md) | Learning gain for each question and teaching format depends on the student's current ability, with research-based starting values | Accepted (first version, pending simulator validation) |
 | [0114](0114-programming-assessment.md) | Defer executable programming answers | Proposed |
 | [0067](0067-model-quality-cost-picker.md) | In chat, use the chat's model; with an API key, the student picks a quality and cost tier | Accepted |
