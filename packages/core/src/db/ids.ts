@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 
 /**
  * A UUIDv7: 48 bits of Unix time in milliseconds, then random bits (RFC 9562).
- * Time-ordered, so new rows sort last and indexes stay efficient (ADR-0069).
+ * The random suffix cannot order writes within a millisecond (ADR-0089).
  */
 export function uuidv7(now: number = Date.now()): string {
   const bytes = randomBytes(16);
