@@ -3,7 +3,7 @@ import type { ExtractedCourse } from "../extraction/extract.js";
 import { itemSharesFrom, type PaperResult, type PartTags } from "../extraction/past-papers.js";
 import { CourseMap } from "../map/types.js";
 import { checkedMapData, type MapData } from "./map-data.js";
-import { utcNow } from "./ids.js";
+import { utcNow, uuidv7 } from "./ids.js";
 import { SourcePages } from "./source-pages.js";
 import { writeMap } from "./write-map.js";
 
@@ -35,21 +35,6 @@ export type StoredPaper = {
 type MapPublication = MapData & Partial<Pick<ExtractedCourse, "uncoveredSections" | "sourcePages">>;
 type UncoveredSection = ExtractedCourse["uncoveredSections"][number];
 
-/** Refusal of a course whose extraction reported lecture sections without items
- * (A5, ADR-0122). Carries each gap's file, heading and pages so the upload can
- * point the learner at what to repair. Nothing was written. */
-export class UncoveredSectionsError extends Error {
-  readonly sections: readonly UncoveredSection[];
-  constructor(sections: readonly UncoveredSection[]) {
-    const where = sections
-      .map((s) => `${s.fileName}: "${s.title}" (pages ${s.firstPage}-${s.lastPage})`)
-      .join("; ");
-    super(`Refused a course with uncoveredSections: ${where}`);
-    this.name = "UncoveredSectionsError";
-    this.sections = sections.map((s) => ({ ...s }));
-  }
-}
-
 function isSection(value: unknown): value is UncoveredSection {
   if (typeof value !== "object" || value === null) return false;
   const s = value as Record<string, unknown>;
@@ -71,29 +56,77 @@ export class MapStore {
 
   /** Pass this directly as extraction's save callback. No legacy imports. */
   readonly save = async (course: MapPublication): Promise<void> => {
-    // Migration 0004 cannot retain A5 gaps. Check before MapData strips this field.
-    if ("uncoveredSections" in course) {
-      const gaps = course.uncoveredSections;
-      if (!Array.isArray(gaps)) {
-        throw new Error("Expected an empty uncoveredSections array when supplied.");
-      }
-      if (gaps.length !== 0) {
-        if (!gaps.every(isSection)) {
-          throw new Error("Expected an empty uncoveredSections array when supplied.");
-        }
-        throw new UncoveredSectionsError(gaps);
-      }
+    // A5 gaps are kept and flagged for review (ADR-0153, #436), not refused.
+    const supplied = "uncoveredSections" in course;
+    const gaps = supplied ? course.uncoveredSections : [];
+    if (!Array.isArray(gaps) || !gaps.every(isSection)) {
+      throw new Error("Expected uncoveredSections to list each gap's file, heading and pages.");
     }
     const data = checkedMapData(course);
-    checkPublication(data.map, "uncoveredSections" in course);
+    checkPublication(data.map, supplied);
+    const lectures = new Set(data.files.map((f) => f.fileName));
+    const unknown = gaps.find((g) => !lectures.has(g.fileName));
+    if (unknown)
+      throw new Error(`uncoveredSections names a file not in the course: ${unknown.fileName}`);
     const pages = course.sourcePages ?? [];
     this.transaction(() => {
       writeMap(this.db, this.learnerId, data);
+      if (supplied) this.writeGaps(gaps);
       // Page text for the lesson review (#707), in the same savepoint as the map.
       const store = new SourcePages(this.db);
       for (const file of pages) store.write(this.learnerId, file);
     });
   };
+
+  /**
+   * Lecture sections that produced no items, in extraction order (ADR-0153).
+   * Null when there is no course, or the course was saved without a coverage
+   * check, so its gaps are unknown.
+   */
+  uncoveredSections(): UncoveredSection[] | null {
+    return this.transaction(() => {
+      const course = this.db
+        .prepare("SELECT id, coverage_checked AS checked FROM courses WHERE learner_id = ?")
+        .get(this.learnerId) as { id: string; checked: number } | undefined;
+      if (!course?.checked) return null;
+      return this.db
+        .prepare(
+          `SELECT file_name AS fileName, title, first_page AS firstPage, last_page AS lastPage
+           FROM uncovered_sections WHERE learner_id = ? AND course_id = ? ORDER BY position`,
+        )
+        .all(this.learnerId, course.id)
+        .map((row) => ({ ...row }) as UncoveredSection);
+    });
+  }
+
+  private writeGaps(gaps: readonly UncoveredSection[]): void {
+    const { id: course } = this.db
+      .prepare("SELECT id FROM courses WHERE learner_id = ?")
+      .get(this.learnerId) as { id: string };
+    this.db
+      .prepare("UPDATE courses SET coverage_checked = 1 WHERE learner_id = ? AND id = ?")
+      .run(this.learnerId, course);
+    const insert = this.db.prepare(
+      `INSERT INTO uncovered_sections
+       (id, learner_id, course_id, position, file_name, title, first_page, last_page, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    const now = utcNow();
+    gaps.forEach((g, i) =>
+      insert.run(
+        uuidv7(),
+        this.learnerId,
+        course,
+        i,
+        g.fileName,
+        g.title,
+        g.firstPage,
+        g.lastPage,
+        now,
+        now,
+      ),
+    );
+  }
 
   /** Selector reads do not load paper text or extraction diagnostics. */
   readMap(): CourseMap | null {
