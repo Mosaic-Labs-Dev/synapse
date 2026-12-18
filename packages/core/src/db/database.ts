@@ -120,8 +120,13 @@ function applyMigrations(
   // Pending files sort before any later ones, so checking the lowest pending
   // file refuses the whole run before the first BEGIN (ADR-0148).
   for (const [version, file] of files) {
+    // Read the highest version first. Versions are only ever added, so if this
+    // file is still unrecorded afterwards it was also unrecorded then, and a
+    // competing opener that commits several versions meanwhile can't look like
+    // a gap.
+    const before = highest();
     if (recorded.get(version)) continue;
-    assertNotBelowRecorded(version, file, highest());
+    assertNotBelowRecorded(version, file, before);
     break;
   }
   const applied: number[] = [];
