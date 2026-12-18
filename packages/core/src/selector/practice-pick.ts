@@ -4,6 +4,8 @@
 
 import type { Edge, Item, ItemId } from "../map/types.js";
 import { chanceCorrect, startingAbility, updateAbility, type IrtQuestion } from "../model/irt.js";
+import type { FsrsState } from "../learner/types.js";
+import { applyReview, type ReviewEvidence } from "../model/review-grade.js";
 import { sharedAbilities } from "../model/topic-layer.js";
 import type { Tunables } from "../tunables/tunables.js";
 import {
@@ -33,6 +35,13 @@ export interface PracticeTurn {
    * memory from the mark but adds no lesson or practice gain.
    */
   kind?: "import" | "placement";
+  /**
+   * What the attempt shows about this item's recall (ADR-0077). When set, the
+   * FSRS memory follows the B24 grading: deferred turns leave it unchanged.
+   * When absent, the turn predates that evidence and keeps the earlier
+   * right = Good, wrong = Again replay until #244 supplies it.
+   */
+  evidence?: ReviewEvidence;
 }
 
 export interface PracticePickInput {
@@ -51,6 +60,11 @@ export interface PracticePickInput {
   log?: (entry: SelectionLogEntry) => void;
   /** Each tagged past paper's item shares (C36), for exam weights (ADR-0059). */
   papers?: readonly Record<string, number>[];
+  /**
+   * Stored per-item FSRS state (the `fsrs_states` table). Where present it
+   * replaces the replayed memory; the replay stays the way to rebuild it.
+   */
+  memory?: ReadonlyMap<ItemId, FsrsState>;
   /** Leave this item out of this pick, such as one the learner just skipped. */
   exclude?: ItemId;
 }
@@ -118,9 +132,8 @@ export function practiceBeliefs(
     const correct = turn.score >= 1;
     let ability = updateAbility(belief.ability, turn.question, turn.score, tunables);
     let memory = belief.memory;
-    if (memory) {
-      memory = s.fsrs.review(memory, correct ? "good" : "again", turn.answeredAt, retention);
-    } else {
+    // The learning step applies while the item has no memory (ADR-0051, B9).
+    const learn = () => {
       const chance = chanceCorrect(belief.ability.mean, {
         difficulty: turn.question.difficulty ?? course.get(turn.itemId)!.difficulty,
         discrimination: s.discrimination,
@@ -137,10 +150,33 @@ export function practiceBeliefs(
             s.lessonGainMultiplier.text *
             Math.exp(s.assistance.intercept - s.assistance.slope * chance);
       ability = { ...ability, mean: ability.mean + gain };
+    };
+    if (turn.evidence) {
+      // B24 grading: a deferred or no-memory turn leaves memory as it was.
+      if (!memory) learn();
+      const out = applyReview(s.fsrs, memory, turn.evidence, turn.answeredAt, retention);
+      if (out.kind === "reviewed") memory = out.state;
+    } else if (memory) {
+      memory = s.fsrs.review(memory, correct ? "good" : "again", turn.answeredAt, retention);
+    } else {
+      learn();
       if (correct) memory = s.fsrs.review(undefined, "good", turn.answeredAt, retention);
     }
     const taught = belief.taught || !turn.kind;
     beliefs.set(turn.itemId, { ability, taught, ...(memory ? { memory } : {}) });
+  }
+  return beliefs;
+}
+
+/** Beliefs with the stored FSRS state in place of the replayed one, item by item. */
+export function withStoredMemory(
+  beliefs: Map<ItemId, ItemBelief>,
+  stored: ReadonlyMap<ItemId, FsrsState> | undefined,
+): Map<ItemId, ItemBelief> {
+  if (!stored) return beliefs;
+  for (const [id, memory] of stored) {
+    const belief = beliefs.get(id);
+    if (belief) beliefs.set(id, { ...belief, memory });
   }
   return beliefs;
 }
@@ -208,7 +244,7 @@ export function pickPracticeItem(input: PracticePickInput): Candidate | undefine
   );
   if (course.size === 0) return undefined;
   const beliefs = withTopicLayer(
-    practiceBeliefs(course, input.history, input.tunables),
+    withStoredMemory(practiceBeliefs(course, input.history, input.tunables), input.memory),
     input.items,
     input.edges,
     input.history,

@@ -109,6 +109,18 @@ export {
   type LessonReviewOptions,
 } from "./questions/lesson-review.js";
 export { LessonReviews, type StoredLessonReview } from "./db/lesson-reviews.js";
+export { FsrsStates } from "./db/fsrs-states.js";
+export {
+  applyReview,
+  gradeReview,
+  replayMemory,
+  type DeferralReason,
+  type ReplayedMemory,
+  type ReviewEvidence,
+  type ReviewOutcome,
+  type ReviewTurn,
+  type ReviewVerdict,
+} from "./model/review-grade.js";
 export { ContestedMarks, type ContestedMark } from "./db/contested-marks.js";
 export { completeJson, extractJson, LlmOutputError } from "./llm/json.js";
 export { markFreeText } from "./marking/free-text.js";
