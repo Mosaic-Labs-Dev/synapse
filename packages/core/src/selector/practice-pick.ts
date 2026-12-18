@@ -13,6 +13,7 @@ import {
   settingsFromTunables,
   type Candidate,
   type CourseItem,
+  type ExamTerm,
   type ItemBelief,
   type SelectionLogEntry,
 } from "./score.js";
@@ -43,6 +44,8 @@ export interface PracticePickInput {
   now: Date;
   /** The learner's exam date, if they gave one. */
   examDate?: Date;
+  /** Several exams weighted by importance (ADR-0056); overrides `examDate` when given. */
+  exams?: readonly ExamTerm[];
   /** Uniform random numbers in [0, 1). Defaults to Math.random. */
   random?: () => number;
   log?: (entry: SelectionLogEntry) => void;
@@ -206,6 +209,7 @@ export function pickPracticeItem(input: PracticePickInput): Candidate | undefine
     // or drawing format it never gets (#171).
     formats: MARKED_PRACTICE_FORMATS,
     random: input.random ?? Math.random,
+    ...(input.exams ? { exams: input.exams } : {}),
   };
   const candidates = scoreCandidates(ctx);
   // A lone item is still asked after a skip.

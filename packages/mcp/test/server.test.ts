@@ -884,6 +884,32 @@ describe("set_exam_date and study_progress", () => {
     expect(progress.content[0].text).toContain("Exam date: 2027-06-01");
     expect(progress.content[0].text).toContain("Area of a rectangle");
   });
+
+  it("saves several named exams with their importance", async () => {
+    const db = openDatabase(":memory:");
+    const store = new MemoryStore();
+    const data = emptyStudentData("dev");
+    data.map.items = [
+      {
+        id: "area",
+        label: "Area of a rectangle",
+        sourceQuote: "The area of a rectangle is its length times its width.",
+        source: { fileName: "L1.pdf", pages: [2] },
+      },
+    ];
+    await store.save(data);
+    const deps = { store, tunables: await loadTunables(), tutorLog: new TutorLog(db), db };
+    const handler = createMcpHandler(() => createServer(deps));
+    const tool = (name: string, args: object = {}) =>
+      call(handler, "tools/call", { name, arguments: args });
+    expect(
+      (await tool("set_exam_date", { date: "2027-06-01", name: "Paper 1" })).content[0].text,
+    ).toContain("Paper 1, 2027-06-01");
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    await tool("set_exam_date", { date: "2027-06-08", name: "Paper 2", importance: 2 });
+    const text = (await tool("study_progress")).content[0].text;
+    expect(text).toContain("Exams: Paper 1 2027-06-01; Paper 2 2027-06-08 (counts 2).");
+  });
 });
 
 describe("list_topics and record_past_attempt", () => {

@@ -183,25 +183,44 @@ export function registerStudyTool(
     {
       title: "Set the exam date",
       description:
-        "Save the date of the learner's exam for this course, so questions are chosen for marks on that day.",
+        "Save the date of the learner's exam for this course, so questions are chosen for marks on that day. " +
+        "If the course counts towards several exams (say two papers), call this once per exam with a name; " +
+        "importance says how much each counts, such as its share of the final grade. Calling again with the " +
+        "same name updates that exam.",
       inputSchema: z.object({
         course: courseName,
         date: z
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/u)
           .describe("The exam date as YYYY-MM-DD"),
+        name: z
+          .string()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe("The exam's name, when the course counts towards more than one exam"),
+        importance: z
+          .number()
+          .min(0)
+          .optional()
+          .describe("How much this exam counts relative to the others; needs a name"),
       }),
     },
-    async ({ course, date }) => {
+    async ({ course, date, name, importance }) => {
       const opened = await open(course);
       if (!opened.ok) return opened.error;
       const { study } = opened;
-      const saved = await study.setExamDate(date);
+      const saved = await study.setExamDate(date, {
+        ...(name === undefined ? {} : { name }),
+        ...(importance === undefined ? {} : { importance }),
+      });
       return {
         content: [
           {
             type: "text" as const,
-            text: saved ? `Exam date saved: ${date}.` : "No course is loaded yet.",
+            text: saved
+              ? `Exam date saved: ${name ? `${name}, ` : ""}${date}.`
+              : "No course is loaded yet.",
           },
         ],
       };
@@ -233,7 +252,15 @@ export function registerStudyTool(
           {
             type: "text" as const,
             text:
-              `Exam date: ${progress.examDate ?? "not set"}. Questions answered: ${progress.answered}.\n` +
+              (progress.exams.length > 1
+                ? `Exams: ${progress.exams
+                    .map(
+                      (e) =>
+                        `${e.name ?? "exam"} ${e.date}${e.importance === null ? "" : ` (counts ${e.importance})`}`,
+                    )
+                    .join("; ")}. `
+                : `Exam date: ${progress.exams[0]?.date ?? "not set"}. `) +
+              `Questions answered: ${progress.answered}.\n` +
               lines.join("\n"),
           },
         ],
