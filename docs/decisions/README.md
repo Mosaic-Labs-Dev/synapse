@@ -99,6 +99,7 @@ Read these in order to see how the design got to where it is.
 | [0152](0152-keep-off-syllabus-paper-parts.md) | Keep exam parts that match no topic and flag them as likely off syllabus | Proposed (pending human review) |
 | [0153](0153-keep-lecture-section-gaps.md) | Keep lecture sections with no items and flag them for review | Proposed (pending human review) |
 | [0154](0154-course-copy-in-database.md) | Copy each built course into the database under its name | Proposed (pending human review) |
+| [0109](0109-skipped-lesson-richness.md) | Use Quick when the learner skips the lesson choice | Proposed (pending human review) |
 | [0034](0034-widgets-before-video.md) | Interactive widgets first, then video | Proposed |
 | [0035](0035-expensive-formats-where-worth-it.md) | Use expensive formats only where they are worth it | Proposed |
 | [0036](0036-target-platforms.md) | Target Claude and ChatGPT; Gemini only through the standalone app | Accepted |
