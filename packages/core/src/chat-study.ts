@@ -18,6 +18,7 @@ import { containsMarkingField } from "./queue/visible.js";
 import { examTerms } from "./selector/exams.js";
 import { learnerBeliefs, pickPracticeItem } from "./selector/practice-pick.js";
 import type { Candidate } from "./selector/score.js";
+import { pickStretchPart, type StretchPart } from "./selector/stretch.js";
 import { endPlacement, placementNext } from "./practice-placement.js";
 import { practiceSnapshot } from "./practice.js";
 import type { StudentData } from "./store/store.js";
@@ -34,6 +35,27 @@ function sourced(item: Item): item is Sourced {
     !containsMarkingField(item.label),
   );
 }
+
+/** An off-syllabus exam part that can be offered as a stretch question (ADR-0152, ADR-0157). */
+export interface StretchCandidate extends StretchPart {
+  /** The part's text as printed in the paper. */
+  text: string;
+}
+
+// A stretch question is stored like any other, under an id that is never a
+// course item. History under such an id is left out of every estimate and
+// count (ADR-0157): the part has no share (C36), so it moves no topic.
+const STRETCH_PREFIX = "stretch:";
+function stretchId(part: StretchPart): string {
+  return `${STRETCH_PREFIX}${encodeURIComponent(part.fileName)}/${encodeURIComponent(part.partId)}`;
+}
+function isStretchId(id: string): boolean {
+  return id.startsWith(STRETCH_PREFIX);
+}
+
+/** Tells the learner a stretch question is likely beyond the syllabus (ADR-0152). */
+export const STRETCH_NOTE =
+  "This question is likely beyond the syllabus. Say so when you ask it, and treat it as optional stretch practice.";
 
 /** The chat model's mark for the answer to the last brief. */
 export interface ChatMark {
@@ -81,6 +103,12 @@ export type ChatBrief =
       sourceQuote: string;
       fileName: string;
       pages: number[];
+      /**
+       * Set for a stretch question: an exam part outside the syllabus map
+       * (ADR-0157). Ask `sourceQuote` as written and tell the learner it is
+       * likely beyond the syllabus. It counts towards no topic.
+       */
+      stretch?: { note: string };
       /** Set when the session stop rule suggests stopping (ADR-0054). */
       stopSuggestion?: StopSuggestion;
       /**
@@ -133,6 +161,10 @@ export async function openChatStudy(
   load: () => Promise<StudentData | null>,
   /** Tagged past papers' item shares, for exam weights (ADR-0059). */
   papers: () => Promise<Record<string, number>[]> = async () => [],
+  /** Off-syllabus exam parts that may be offered as stretch questions (ADR-0157). */
+  stretchParts: () => Promise<StretchCandidate[]> = async () => [],
+  /** Draws in [0, 1) for the picks; tests pass a seeded one. Defaults to Math.random. */
+  random?: () => number,
 ) {
   async function course() {
     const data = await load();
@@ -185,6 +217,11 @@ export async function openChatStudy(
   }
 
   type Course = NonNullable<Awaited<ReturnType<typeof course>>>;
+
+  /** The history that estimates and counts read: stretch answers are left out. */
+  function syllabusHistory(c: Course) {
+    return c.store.history().filter((h) => !isStretchId(h.itemId));
+  }
 
   /**
    * Mark a multiple-choice or numerical answer in code (#744), bound to the
@@ -287,7 +324,11 @@ export async function openChatStudy(
         skippedItem = pending.spec.itemIds[0]!;
         c.stop.skipped(pending.token);
         c.store.skip(pending.token);
-        c.log.addNote(c.learner, "Skipped a question in chat.", skippedItem);
+        c.log.addNote(
+          c.learner,
+          "Skipped a question in chat.",
+          isStretchId(skippedItem) ? null : skippedItem,
+        );
         pending = undefined;
       } else if (outcome) {
         const mark = outcome.marked;
@@ -321,8 +362,18 @@ export async function openChatStudy(
         marked = true;
         pending = undefined;
       }
+      const parts = await stretchParts();
+      // A waiting stretch question whose part is gone from the course is withdrawn.
+      if (pending && isStretchId(pending.spec.itemIds[0]!)) {
+        const waiting = pending.spec.itemIds[0]!;
+        if (!parts.some((p) => stretchId(p) === waiting)) {
+          c.stop.skipped(pending.token);
+          c.store.skip(pending.token);
+          pending = undefined;
+        }
+      }
       if (!pending) {
-        const history = c.store.history();
+        const history = syllabusHistory(c);
         const placementItem = placementNextFor(c, history, skippedItem);
         if (placementItem) {
           pending = c.store.publish(
@@ -341,47 +392,103 @@ export async function openChatStudy(
               ],
             },
             0,
-            history.length,
+            c.store.history().length,
             "placement",
           );
         }
       }
       let stopSuggestion: StopSuggestion | undefined;
       if (!pending) {
-        const history = c.store.history();
-        let candidates: readonly Candidate[] = [];
-        const { examDate, exams } = examsFor(c, now);
-        const pick = pickPracticeItem({
-          items: c.items,
-          edges: c.data.map.edges,
-          history,
-          tunables: c.tunables,
-          now,
-          ...(examDate ? { examDate } : {}),
-          ...(exams ? { exams } : {}),
-          ...(skippedItem ? { exclude: skippedItem } : {}),
-          papers: await papers(),
-          log: (entry) => (candidates = entry.candidates),
-        });
-        if (!pick) return { done: true };
-        const item = c.items.find((i) => i.id === pick.itemId)!;
-        // The brief is the stored question: the chat model words it. Difficulty
-        // starts at the reference of ADR-0142.
-        pending = c.store.publish(
-          {
-            version: 1,
-            format: "free-text",
-            answerType: "text",
-            prompt: `Write one question on: ${item.label}`,
-            itemIds: [item.id],
-            rubric: [{ itemId: item.id, marks: 1, criteria: item.sourceQuote }],
-          },
-          0,
-          history.length,
-        );
-        c.stop.predict(pending.token, pick, now);
-        // After each marked answer, the session stop rule may suggest stopping.
-        if (marked) stopSuggestion = c.stop.check(candidates, now, examDate);
+        const history = syllabusHistory(c);
+        const published = c.store.history().length;
+        // Occasionally offer a stretch part. Off while C109 is unset or 0, or
+        // while a gate's value is TBD: then this returns nothing and the pick
+        // below is exactly the on-syllabus pick.
+        const stretch =
+          parts.length > 0
+            ? pickStretchPart({
+                parts: parts.filter((p) => stretchId(p) !== skippedItem),
+                items: c.items,
+                beliefs: learnerBeliefs(c.items, c.data.map.edges, history, c.tunables),
+                tunables: c.tunables,
+                ...(random ? { random } : {}),
+              })
+            : undefined;
+        if (stretch) {
+          const id = stretchId(stretch);
+          pending = c.store.publish(
+            {
+              version: 1,
+              format: "free-text",
+              answerType: "text",
+              prompt: `Ask the learner this exam question as written: ${stretch.text}`,
+              itemIds: [id],
+              rubric: [{ itemId: id, marks: 1, criteria: stretch.text }],
+            },
+            0,
+            published,
+          );
+        }
+        if (!pending) {
+          let candidates: readonly Candidate[] = [];
+          const { examDate, exams } = examsFor(c, now);
+          const pick = pickPracticeItem({
+            items: c.items,
+            edges: c.data.map.edges,
+            history,
+            tunables: c.tunables,
+            now,
+            ...(examDate ? { examDate } : {}),
+            ...(exams ? { exams } : {}),
+            ...(skippedItem ? { exclude: skippedItem } : {}),
+            papers: await papers(),
+            ...(random ? { random } : {}),
+            log: (entry) => (candidates = entry.candidates),
+          });
+          if (!pick) return { done: true };
+          const item = c.items.find((i) => i.id === pick.itemId)!;
+          // The brief is the stored question: the chat model words it. Difficulty
+          // starts at the reference of ADR-0142.
+          pending = c.store.publish(
+            {
+              version: 1,
+              format: "free-text",
+              answerType: "text",
+              prompt: `Write one question on: ${item.label}`,
+              itemIds: [item.id],
+              rubric: [{ itemId: item.id, marks: 1, criteria: item.sourceQuote }],
+            },
+            0,
+            published,
+          );
+          c.stop.predict(pending.token, pick, now);
+          // After each marked answer, the session stop rule may suggest stopping.
+          if (marked) stopSuggestion = c.stop.check(candidates, now, examDate);
+        }
+      }
+      const codeMarkField = codeMark
+        ? {
+            codeMark: {
+              score: codeMark.score,
+              feedback: codeMark.feedback,
+              ...(codeMark.misconception ? { misconception: codeMark.misconception } : {}),
+            },
+          }
+        : {};
+      const waiting = pending.spec.itemIds[0]!;
+      if (isStretchId(waiting)) {
+        const part = parts.find((p) => stretchId(p) === waiting)!;
+        return {
+          done: false,
+          lesson: false,
+          placement: false,
+          topic: "Stretch question",
+          sourceQuote: part.text,
+          fileName: part.fileName,
+          pages: [],
+          stretch: { note: STRETCH_NOTE },
+          ...codeMarkField,
+        };
       }
       const item = c.items.find((i) => i.id === pending!.spec.itemIds[0])!;
       const placement = Boolean(pending.placement);
@@ -397,15 +504,7 @@ export async function openChatStudy(
         fileName: item.source.fileName,
         pages: item.source.pages,
         ...(stopSuggestion ? { stopSuggestion } : {}),
-        ...(codeMark
-          ? {
-              codeMark: {
-                score: codeMark.score,
-                feedback: codeMark.feedback,
-                ...(codeMark.misconception ? { misconception: codeMark.misconception } : {}),
-              },
-            }
-          : {}),
+        ...codeMarkField,
       };
     },
 
@@ -504,7 +603,7 @@ export async function openChatStudy(
     async progress(now = new Date()) {
       const c = await course();
       if (!c) return undefined;
-      const history = c.store.history();
+      const history = syllabusHistory(c);
       const beliefs = learnerBeliefs(c.items, c.data.map.edges, history, c.tunables);
       const fsrs = Fsrs.fromTunables(c.tunables);
       const discrimination = c.tunables.number("C13");
