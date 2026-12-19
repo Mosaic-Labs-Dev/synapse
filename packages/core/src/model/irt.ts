@@ -5,6 +5,9 @@ import type { Ability } from "../learner/types.js";
 import type { Question } from "../queue/types.js";
 import type { Tunables } from "../tunables/tunables.js";
 
+/** Stored inputs suffice. Full queue records remain valid, including object literals. */
+export type IrtQuestion = Pick<Question, "id" | "format" | "difficulty" | "options">;
+
 /** What the IRT model needs to know about one question. */
 export interface QuestionParams {
   /** Difficulty on the ability scale, in logits (C4). */
@@ -31,7 +34,10 @@ export function guessingFloor(question: Pick<Question, "format" | "options">): n
 }
 
 /** The IRT parameters of a stored question, with discrimination from C13. */
-export function questionParams(question: Question, tunables: Tunables): QuestionParams {
+export function questionParams(
+  question: Question | IrtQuestion,
+  tunables: Tunables,
+): QuestionParams {
   if (question.difficulty === null) {
     throw new Error(`Question ${question.id} has no difficulty estimate yet (C4)`);
   }
@@ -44,13 +50,13 @@ export function questionParams(question: Question, tunables: Tunables): Question
 
 // The ability estimate is a normal distribution. We integrate over it on a
 // fixed grid of points from -6 to +6 standard deviations, weighted by the
-// normal density. 81 points is far more than the update needs to be exact to
-// several decimal places, and still cheap.
+// normal density (ADR-0071).
 const GRID_HALF_WIDTH = 6;
 const GRID_POINTS = 81;
 const GRID = Array.from({ length: GRID_POINTS }, (_, i) => {
   const z = -GRID_HALF_WIDTH + (2 * GRID_HALF_WIDTH * i) / (GRID_POINTS - 1);
-  return { z, weight: Math.exp(-0.5 * z * z) };
+  const logWeight = -0.5 * z * z;
+  return { z, weight: Math.exp(logWeight), logWeight };
 });
 
 /**
@@ -68,6 +74,17 @@ export function expectedChanceCorrect(ability: Ability, q: QuestionParams): numb
   return total / norm;
 }
 
+// C69 up to terms common to the grid (see README.md). Use only non-positive
+// exponents. Taking logs of chanceCorrect would lose either tail to rounding.
+function logLikelihood(x: number, linear: number, guessing: number, score: number): number {
+  const e = Math.exp(-Math.abs(x));
+  if (x >= 0) {
+    return score * Math.log1p(guessing * e) - (1 - score) * linear - Math.log1p(e);
+  }
+  const logNumerator = guessing === 0 ? linear : Math.log(guessing + e);
+  return score * logNumerator - Math.log1p(e);
+}
+
 /**
  * Bayesian update of one ability after one marked answer (ADR-0071).
  *
@@ -76,33 +93,58 @@ export function expectedChanceCorrect(ability: Ability, q: QuestionParams): numb
  *
  * The exact posterior isn't normal, so we keep its mean and standard
  * deviation (moment matching, as in Glicko and TrueSkill). This only updates
- * what we believe; learning from the question is a separate step (ADR-0051).
+ * what we believe. Learning from the question is a separate step (ADR-0051).
+ * Throws RangeError for invalid inputs or unrepresentable grid logits or moments.
  */
 export function updateAbilityWith(prior: Ability, q: QuestionParams, score: number): Ability {
   if (!(score >= 0 && score <= 1)) throw new RangeError(`score must be in [0, 1], got ${score}`);
+  if (!Number.isFinite(prior.mean)) throw new RangeError("ability mean must be finite");
+  if (!Number.isFinite(prior.uncertainty) || prior.uncertainty < 0) {
+    throw new RangeError("uncertainty must be finite and nonnegative");
+  }
+  if (!Number.isFinite(q.difficulty)) throw new RangeError("difficulty must be finite");
+  if (!Number.isFinite(q.discrimination) || q.discrimination < 0) {
+    throw new RangeError("discrimination must be finite and nonnegative");
+  }
+  if (!(q.guessing >= 0 && q.guessing < 1)) throw new RangeError("guessing must be in [0, 1)");
   if (prior.uncertainty === 0) return { ...prior };
 
-  // Work in log space so long runs of answers can't underflow.
-  const points = GRID.map(({ z, weight }) => {
-    const theta = prior.mean + prior.uncertainty * z;
-    const p = chanceCorrect(theta, q);
-    const logLikelihood = score * Math.log(p) + (1 - score) * Math.log1p(-p);
-    return { theta, logWeight: Math.log(weight) + logLikelihood };
-  });
-  const maxLog = Math.max(...points.map((pt) => pt.logWeight));
+  const center = q.discrimination * (prior.mean - q.difficulty);
+  const scale = q.discrimination * prior.uncertainty;
+  const halfWidth = scale * GRID_HALF_WIDTH;
+  if (!Number.isFinite(Math.abs(center) + halfWidth)) {
+    throw new RangeError("ability grid logits must be finite");
+  }
 
+  // On a one-sided grid the linear term's coefficient is constant. Omit
+  // its center before adding the log prior, even if center + offset rounds to center.
+  const oneSided = Math.abs(center) > halfWidth;
+  const logWeights = GRID.map(({ z, logWeight }) => {
+    const offset = scale * z;
+    const x = center + offset;
+    return logWeight + logLikelihood(x, oneSided ? offset : x, q.guessing, score);
+  });
+  const maxLog = Math.max(...logWeights);
+
+  // Center in grid units. Using square roots of the weights with hypot
+  // lets us compute a standard deviation even when its square underflows.
+  const roots = logWeights.map((w) => Math.exp((w - maxLog) / 2));
   let norm = 0;
   let sum = 0;
-  let sumSquares = 0;
-  for (const { theta, logWeight } of points) {
-    const w = Math.exp(logWeight - maxLog);
+  for (let i = 0; i < GRID_POINTS; i++) {
+    const w = roots[i]! ** 2;
     norm += w;
-    sum += w * theta;
-    sumSquares += w * theta * theta;
+    sum += w * GRID[i]!.z;
   }
-  const mean = sum / norm;
-  const variance = Math.max(sumSquares / norm - mean * mean, 0);
-  return { mean, uncertainty: Math.sqrt(variance) };
+  const meanZ = sum / norm;
+  const deviations = roots.map((root, i) => root * (GRID[i]!.z - meanZ));
+  const sdZ = Math.hypot(...deviations) / Math.sqrt(norm);
+  const mean = prior.mean + prior.uncertainty * meanZ;
+  const uncertainty = prior.uncertainty * sdZ;
+  if (!Number.isFinite(mean) || !Number.isFinite(uncertainty) || uncertainty === 0) {
+    throw new RangeError("ability update cannot represent the posterior moments");
+  }
+  return { mean, uncertainty };
 }
 
 /**
@@ -111,11 +153,12 @@ export function updateAbilityWith(prior: Ability, q: QuestionParams, score: numb
  * marks earned, from 0 to 1. For a question on several items, call this once
  * per rubric part with that part's score.
  *
- * The topic layer (B2) is not here yet: #59.
+ * This is the item's direct estimate. Sharing between items through the
+ * topic layer (B2) and prerequisites (C1) is `sharedAbilities` (#59).
  */
 export function updateAbility(
   prior: Ability,
-  question: Question,
+  question: Question | IrtQuestion,
   score: number,
   tunables: Tunables,
 ): Ability {

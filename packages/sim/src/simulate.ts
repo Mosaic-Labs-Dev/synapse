@@ -9,6 +9,7 @@ import {
   focusAfterWork,
   focusEffects,
   hopsFrom,
+  PRACTICE_FORMATS,
   scoreCandidates,
   stopSuggestion,
   updateAbilityWith,
@@ -18,20 +19,75 @@ import {
   type FocusSettings,
   type ItemBelief,
   type PickContext,
+  type PracticeFormat,
   type SelectorSettings,
   type StudyTimeForecast,
-} from "@synapse/core";
-import { choose, optionsFor, type Policy } from "./policies.js";
-import { mixSeed, normal, seeded } from "./random.js";
-import { trueExpectedMarks, type TrueStudent } from "./students.js";
+} from "@vanilla/core";
+import { emptyBatchStats, validateBatching, type BatchStats, type Batching } from "./batching.js";
+import { choose, chooseFrom, optionsFor, type Policy } from "./policies.js";
+import { quitChance, validateQuitModel, type QuitModel } from "./quitting.js";
+import { mixSeed, normal, pick as pickFrom, seeded } from "./random.js";
+import { DAY_MINUTES_LOG_SD, trueExpectedMarks, type TrueStudent } from "./students.js";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MINUTE = 60 * 1000;
 
 export type BreakRule = "fixed" | "focus-model" | "none";
 
+/** Chance that marking flips an answer, by direction. */
+export interface MarkingErrorRates {
+  /** Chance a wrong answer is marked right. */
+  falsePositive: number;
+  /** Chance a right answer is marked wrong. */
+  falseNegative: number;
+}
+
+/**
+ * Marking errors per practice format (#178). A format left out is marked
+ * without error. No rates are built in: research is open (#164, #243), so
+ * runs sweep them.
+ */
+export type MarkingError = Partial<Record<PracticeFormat, MarkingErrorRates>>;
+
+/** Reads the CLI's --marking-error: per-format rates, each a chance from 0 to 1. */
+export function parseMarkingError(text: string): MarkingError {
+  const parsed: unknown = JSON.parse(text);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("--marking-error must be a JSON object keyed by practice format");
+  }
+  const result: MarkingError = {};
+  for (const [format, rates] of Object.entries(parsed)) {
+    if (!(PRACTICE_FORMATS as readonly string[]).includes(format)) {
+      throw new Error(
+        `--marking-error: unknown format ${format}; use ${PRACTICE_FORMATS.join(", ")}`,
+      );
+    }
+    const { falsePositive, falseNegative, ...rest } = (rates ?? {}) as Record<string, unknown>;
+    if (Object.keys(rest).length > 0) {
+      throw new Error(
+        `--marking-error: unknown fields for ${format}: ${Object.keys(rest).join(", ")}`,
+      );
+    }
+    for (const [name, value] of [
+      ["falsePositive", falsePositive],
+      ["falseNegative", falseNegative],
+    ] as const) {
+      if (typeof value !== "number" || !(value >= 0 && value <= 1)) {
+        throw new Error(`--marking-error: ${format}.${name} must be a number from 0 to 1`);
+      }
+    }
+    result[format as keyof MarkingError] = {
+      falsePositive: falsePositive as number,
+      falseNegative: falseNegative as number,
+    };
+  }
+  return result;
+}
+
 export interface RunConfig {
   policy: Policy;
+  /** Only changes full-v1 projections. Other policies keep their own options. */
+  v1Retention?: number;
   breaks: BreakRule;
   /** Whether the student stops when the app suggests it (ADR-0054). */
   followStopRule: boolean;
@@ -54,6 +110,23 @@ export interface RunConfig {
   seed: number;
   /** Mark totals to report minutes-to-reach for. */
   targets: readonly number[];
+  /**
+   * Model marking errors. Wrong answers earn practice gain only with feedback.
+   * The app sees only the mark: the selector's update, reteaching and ending
+   * on a win all follow it.
+   */
+  markingError?: MarkingError;
+  /**
+   * Batched selection (#469). Left out, the selector picks one question at a
+   * time with no delay, which is the same as batches of 1 written at the
+   * moment they are needed with no latency.
+   */
+  batching?: Batching;
+  /**
+   * Early quitting (#572, C89). Left out, nobody ends a session early. A quit
+   * ends the session at once, with no end-on-win question.
+   */
+  quit?: QuitModel;
 }
 
 export interface RunResult {
@@ -74,6 +147,18 @@ export interface RunResult {
   stopsSuggested: number;
   /** Mean |predicted − true| chance right, a calibration check. */
   calibrationError: number;
+  /** Answers whose mark disagreed with the true answer. */
+  misMarked: number;
+  /** Calendar days from start to exam, skipped days included. */
+  calendarDays: number;
+  /** Answers to an item the student had not answered before in this run. */
+  firstAnswers: number;
+  /** Of those, the answers that were truly right (before marking error). */
+  firstAnswersCorrect: number;
+  /** Waiting, refills and staleness; only for batched runs (#469). */
+  batchStats?: BatchStats;
+  /** Sessions the student ended early; only for runs with quitting on (#572). */
+  earlyQuits?: number;
 }
 
 /** Runs one student under one rule. The student object is copied, not changed. */
@@ -81,7 +166,7 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   const student = cloneStudent(original);
   const p = student.params;
   const s = config.settings;
-  const options = optionsFor(config.policy);
+  const options = optionsFor(config.policy, config.v1Retention);
   const items = new Map(config.mapItems.map((i) => [i.id, i]));
   const beliefs = new Map<string, ItemBelief>(
     config.mapItems.map((i) => [
@@ -95,6 +180,21 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   const dayRandom = seeded(mixSeed(config.seed, 1));
   const answerRandom = seeded(mixSeed(config.seed, 2));
   const pickRandom = seeded(mixSeed(config.seed, 3));
+  // Its own stream, so runs without marking errors are unchanged.
+  const markRandom = seeded(mixSeed(config.seed, 4));
+  // Batching draws on its own streams, so it never changes the other draws.
+  const latencyRandom = seeded(mixSeed(config.seed, 5));
+  const staleRandom = seeded(mixSeed(config.seed, 6));
+  // Its own stream, so runs without quitting are unchanged.
+  const quitRandom = seeded(mixSeed(config.seed, 7));
+  if (config.quit) validateQuitModel(config.quit);
+  let earlyQuits = 0;
+  const batching = config.batching;
+  if (batching) validateBatching(batching);
+  const refillAt = batching?.refillAt ?? 0;
+  const batchSize = batching?.size ?? 1;
+  const showTime = batching?.mode === "show-time";
+  const batchStats = batching ? emptyBatchStats() : undefined;
 
   const result: RunResult = {
     examMarks: 0,
@@ -110,18 +210,24 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     breaksTaken: 0,
     stopsSuggested: 0,
     calibrationError: 0,
+    misMarked: 0,
+    calendarDays: 0,
+    firstAnswers: 0,
+    firstAnswersCorrect: 0,
   };
+  const answeredBefore = new Set<string>();
   let hopCount = 0;
   let hopTotal = 0;
   let calibrationTotal = 0;
 
   const totalDays = Math.round((config.examDate.getTime() - config.start.getTime()) / MS_PER_DAY);
+  result.calendarDays = totalDays;
   for (let day = 0; day < totalDays; day++) {
     const dayStart = new Date(config.start.getTime() + day * MS_PER_DAY);
     const daysToExam = totalDays - day;
     const skip = dayRandom() < p.skipChance;
     const ramp = 1 + config.forecast.ramp.size * Math.exp(-daysToExam / config.forecast.ramp.days);
-    const available = p.minutesPerDay * ramp * Math.exp(normal(dayRandom, 0, 0.3));
+    const available = p.minutesPerDay * ramp * Math.exp(normal(dayRandom, 0, DAY_MINUTES_LOG_SD));
     if (skip) continue;
 
     // Nightly: the worth of a minute for today (A7).
@@ -138,6 +244,11 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     let previous: string | undefined;
     let lastCorrect = false;
     let asked = 0;
+    // Prepared questions: shown in order (write time) or a pool to pick from
+    // (show time). Each session starts empty, so its first batch waits too.
+    let prepared: Candidate[] = [];
+    let pending: { readyAt: number; batch: Candidate[] } | undefined;
+    let quitEarly = false;
 
     while (used < available) {
       // Breaks (ADR-0060).
@@ -157,10 +268,50 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
         continue;
       }
 
+      // A refill starts once few enough prepared questions are left. Its
+      // clock keeps running through breaks.
+      if (!pending && prepared.length <= refillAt) {
+        const now = new Date(dayStart.getTime() + (9 * 60 + used) * MINUTE);
+        const after = showTime ? previous : (prepared.at(-1)?.itemId ?? previous);
+        const batch = writeBatch(now, after, believedFocus, prepared);
+        if (batch.length > 0) {
+          pending = { readyAt: used + latency(), batch };
+          if (batchStats) {
+            batchStats.refills++;
+            batchStats.prepared += batch.length;
+          }
+        }
+      }
+      let landed = false;
+      if (pending && prepared.length === 0 && pending.readyAt > used) {
+        // Nothing to answer: the student waits. Waiting is neither work nor
+        // rest for focus, and the student always waits (untested assumptions).
+        const wait = Math.min(pending.readyAt, available) - used;
+        used += wait;
+        if (batchStats) batchStats.waitingMinutes += wait;
+        if (used >= available) break;
+      }
+      if (pending && pending.readyAt <= used) {
+        prepared = [...prepared, ...pending.batch];
+        pending = undefined;
+        landed = true;
+      }
+      if (prepared.length === 0) break;
+
       const now = new Date(dayStart.getTime() + (9 * 60 + used) * MINUTE);
-      const ctx = context(now, previous, believedFocus);
-      const pick = choose(config.policy, ctx);
-      if (!pick) break;
+      const pick = showTime ? pickFromPool(now, previous, believedFocus, prepared) : prepared[0];
+      if (!pick) {
+        // No prepared item can be asked now: discard them and refill.
+        if (batchStats) batchStats.unshown += prepared.length;
+        prepared = [];
+        if (landed) break;
+        continue;
+      }
+      prepared = prepared.filter((c) => c.itemId !== pick.itemId);
+      if (batchStats) {
+        batchStats.shown++;
+        if (stalePick(now, previous, believedFocus, pick)) batchStats.stale++;
+      }
 
       if (stopSuggestion(pick.score, worth, 1, config.focus) === "below-worth-of-a-minute") {
         result.stopsSuggested++;
@@ -180,14 +331,31 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
       believedFocus = focusAfterWork(believedFocus, outcome.minutes, config.focus);
       learnFromAnswer(pick, outcome, now);
       previous = pick.itemId;
-      lastCorrect = outcome.correct;
+      lastCorrect = outcome.marked;
       asked++;
       result.questions++;
       if (pick.lessonFormat) result.lessons++;
       if (beliefs.get(pick.itemId)!.memory && !pick.lessonFormat) result.reviews++;
+
+      // Early quitting (#572): one draw per answer; it counts only if time is left.
+      if (config.quit) {
+        const chance = quitChance(
+          config.quit,
+          !outcome.marked,
+          student.difficulty.get(pick.itemId)!,
+        );
+        if (quitRandom() < chance && used < available) {
+          quitEarly = true;
+          earlyQuits++;
+          break;
+        }
+      }
     }
 
-    if (config.endOnWin && asked > 0 && !lastCorrect) {
+    // Prepared questions left at the end of a session are discarded.
+    if (batchStats) batchStats.unshown += prepared.length + (pending?.batch.length ?? 0);
+
+    if (config.endOnWin && asked > 0 && !lastCorrect && !quitEarly) {
       const now = new Date(dayStart.getTime() + (9 * 60 + used) * MINUTE);
       const easiest = scoreCandidates(context(now, previous, believedFocus))
         .filter((c) => !c.lessonFormat)
@@ -197,7 +365,7 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
         calibrationTotal += Math.abs(easiest.chanceRightNow - outcome.trueChance);
         used += outcome.minutes;
         learnFromAnswer(easiest, outcome, now);
-        lastCorrect = outcome.correct;
+        lastCorrect = outcome.marked;
         result.questions++;
         if (beliefs.get(easiest.itemId)!.memory) result.reviews++;
       }
@@ -237,7 +405,77 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   );
   result.meanHops = hopCount > 0 ? hopTotal / hopCount : 0;
   result.calibrationError = result.questions > 0 ? calibrationTotal / result.questions : 0;
+  if (batchStats) result.batchStats = batchStats;
+  if (config.quit) result.earlyQuits = earlyQuits;
   return result;
+
+  /**
+   * The items of the next batch, from one scoring call: each pick is the
+   * rule's choice among items not already prepared, with no answers between
+   * picks. A batch of 1 is the one-at-a-time pick.
+   */
+  function writeBatch(
+    now: Date,
+    after: string | undefined,
+    focus: number,
+    queued: readonly Candidate[],
+  ) {
+    const ctx = context(now, after, focus);
+    const scored = scoreCandidates(ctx);
+    const taken = new Set(queued.map((c) => c.itemId));
+    const batch: Candidate[] = [];
+    while (batch.length < batchSize) {
+      const next = chooseFrom(
+        config.policy,
+        ctx,
+        taken.size > 0 ? scored.filter((c) => !taken.has(c.itemId)) : scored,
+      );
+      if (!next) break;
+      batch.push(next);
+      taken.add(next.itemId);
+    }
+    return batch;
+  }
+
+  /** Show time: the rule's pick among prepared items, with fresh scores. */
+  function pickFromPool(
+    now: Date,
+    after: string | undefined,
+    focus: number,
+    pool: readonly Candidate[],
+  ) {
+    const ctx = context(now, after, focus);
+    const ids = new Set(pool.map((c) => c.itemId));
+    return chooseFrom(
+      config.policy,
+      ctx,
+      scoreCandidates(ctx).filter((c) => ids.has(c.itemId)),
+    );
+  }
+
+  /**
+   * Whether the shown item differs from the rule's pick now on posterior
+   * means. Draws only from its own stream, so the run is unchanged.
+   */
+  function stalePick(
+    now: Date,
+    after: string | undefined,
+    focus: number,
+    shown: Candidate,
+  ): boolean {
+    const ctx: PickContext = {
+      ...context(now, after, focus),
+      options: { ...options, sampling: "mean" },
+      random: staleRandom,
+    };
+    const best = choose(config.policy, ctx);
+    return best !== undefined && best.itemId !== shown.itemId;
+  }
+
+  /** Minutes until a batch is ready; no draw when batching is off. */
+  function latency(): number {
+    return batching ? pickFrom(latencyRandom, batching.latencyMinutes) : 0;
+  }
 
   function context(now: Date, previous: string | undefined, focus: number): PickContext {
     const effects = focusEffects(focus, config.focus);
@@ -290,28 +528,46 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
     const prereq = practicePrerequisiteFactor(id, now);
     const trueChance = ability(student.theta.get(id)!) * recall * prereq * effects.accuracy;
     const correct = answerRandom() < trueChance;
+    const marked = mark(pick.questionFormat, correct);
+    if (marked !== correct) result.misMarked++;
+    const firstAnswer = !answeredBefore.has(id);
+    answeredBefore.add(id);
+    if (firstAnswer) {
+      result.firstAnswers++;
+      if (correct) result.firstAnswersCorrect++;
+    }
 
     // Learning (ADR-0051): a learned item's memory changes; otherwise ability grows.
     if (memory) {
       student.memories.set(id, student.memory.review(memory, correct ? "good" : "again", now));
     } else {
-      const gain =
-        p.delta *
-        p.questionGainMultiplier[pick.questionFormat] *
-        (trueChance + (1 - trueChance) * p.wrongAnswerShare) *
-        effects.gain;
-      student.theta.set(id, student.theta.get(id)! + gain);
+      // ADR-0065: after a lesson, the lesson gain replaces the step δ (#228).
+      if (!pick.lessonFormat) {
+        const gain =
+          p.delta *
+          p.questionGainMultiplier[pick.questionFormat] *
+          expectedPracticeGain(
+            trueChance,
+            p.wrongAnswerShare,
+            config.markingError?.[pick.questionFormat]?.falsePositive ?? 0,
+          ) *
+          effects.gain;
+        student.theta.set(id, student.theta.get(id)! + gain);
+      }
       if (correct) student.memories.set(id, student.memory.start(now));
     }
 
     // Time (ADR-0058, ADR-0065), with noise.
+    // A first answer uses its own spread; the multiplier's mean exp(σ²/2) is
+    // divided out when the world holds the mean time fixed.
+    const timeSd = firstAnswer ? (p.firstTimeNoise ?? p.timeNoise) : p.timeNoise;
     const answerMinutes =
       s.questionMinutes[pick.questionFormat] *
       Math.exp(p.difficultySlope * difficulty) *
       p.speed *
-      Math.exp(normal(answerRandom, 0, p.timeNoise));
+      answerTimeMultiplier(answerRandom, timeSd, p.holdTimeMean);
     minutes += answerMinutes;
-    if (!correct) minutes += s.reteachMinutes[pick.questionFormat] * p.speed;
+    if (!marked) minutes += s.reteachMinutes[pick.questionFormat] * p.speed;
     if (previous !== undefined) {
       const hops = Math.min(
         hopsFrom(previous, student.items, s.hopCap).get(id) ?? s.hopCap,
@@ -319,7 +575,15 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
       );
       minutes += hops * p.minutesPerHop;
     }
-    return { correct, minutes, answerMinutes, trueChance };
+    return { correct, marked, minutes, answerMinutes, trueChance };
+  }
+
+  /** The mark the app records for an answer. */
+  function mark(format: PracticeFormat, correct: boolean): boolean {
+    const rates = config.markingError?.[format];
+    if (!rates) return correct;
+    const flip = markRandom() < (correct ? rates.falseNegative : rates.falsePositive);
+    return flip ? !correct : correct;
   }
 
   /** Practice needs prerequisites too, but an unlearned one counts by ability alone. */
@@ -345,37 +609,26 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   /** The selector updates its beliefs from the answer alone (ADR-0071, ADR-0051, ADR-0058). */
   function learnFromAnswer(
     pick: Candidate,
-    outcome: { correct: boolean; answerMinutes: number },
+    outcome: { marked: boolean; answerMinutes: number },
     now: Date,
   ) {
     const item = items.get(pick.itemId)!;
     const belief = beliefs.get(pick.itemId)!;
-    const guessing = pick.questionFormat === "multiple-choice" ? 0.25 : 0;
-    let ability = updateAbilityWith(
+    const ability = abilityAfterAnswer(
       belief.ability,
-      { difficulty: item.difficulty, discrimination: s.discrimination, guessing },
-      outcome.correct ? 1 : 0,
+      item.difficulty,
+      pick,
+      outcome.marked,
+      belief.memory !== undefined,
+      s,
+      options.formatGains,
     );
     let memory = belief.memory;
     if (memory) {
-      memory = s.fsrs.review(memory, outcome.correct ? "good" : "again", now, 0.9);
+      memory = s.fsrs.review(memory, outcome.marked ? "good" : "again", now, 0.9);
     } else {
-      // The selector's own model of learning: the expected gain it scored with.
-      const chance = chanceCorrect(belief.ability.mean, {
-        difficulty: item.difficulty,
-        discrimination: s.discrimination,
-        guessing: 0,
-      });
-      const gain = pick.lessonFormat
-        ? s.lessonGain *
-          (options.formatGains ? s.lessonGainMultiplier[pick.lessonFormat] : 1) *
-          Math.exp(s.assistance.intercept - s.assistance.slope * chance)
-        : s.delta *
-          (options.formatGains ? s.questionGainMultiplier[pick.questionFormat] : 1) *
-          (chance + (1 - chance) * s.wrongAnswerShare);
-      ability = { ...ability, mean: ability.mean + gain };
       // C43 (guess): an item counts as learned on its first correct answer.
-      if (outcome.correct) memory = s.fsrs.review(undefined, "good", now, 0.9);
+      if (outcome.marked) memory = s.fsrs.review(undefined, "good", now, 0.9);
     }
     beliefs.set(pick.itemId, {
       ability,
@@ -393,6 +646,48 @@ export function runStudent(original: TrueStudent, config: RunConfig): RunResult 
   }
 }
 
+/**
+ * The selector's belief about an item's ability after one answer (ADR-0071,
+ * ADR-0051, ADR-0065). A lesson comes before its question, so the lesson gain
+ * shifts the prior that the answer is scored against, and replaces the step δ
+ * (#228). Without a lesson, the answer is scored first and δ follows it. A
+ * learned item's memory changes instead, so it gains no step.
+ */
+export function abilityAfterAnswer(
+  before: ItemBelief["ability"],
+  difficulty: number,
+  pick: Pick<Candidate, "questionFormat" | "lessonFormat">,
+  correct: boolean,
+  learned: boolean,
+  s: SelectorSettings,
+  formatGains: boolean,
+): ItemBelief["ability"] {
+  const guessing = pick.questionFormat === "multiple-choice" ? 0.25 : 0;
+  const params = { difficulty, discrimination: s.discrimination, guessing };
+  // The selector's own model of learning: the expected gain it scored with.
+  const chance = chanceCorrect(before.mean, {
+    difficulty,
+    discrimination: s.discrimination,
+    guessing: 0,
+  });
+  const lessonGain = pick.lessonFormat
+    ? s.lessonGain *
+      (formatGains ? s.lessonGainMultiplier[pick.lessonFormat] : 1) *
+      Math.exp(s.assistance.intercept - s.assistance.slope * chance)
+    : 0;
+  const after = updateAbilityWith(
+    { ...before, mean: before.mean + lessonGain },
+    params,
+    correct ? 1 : 0,
+  );
+  if (learned || pick.lessonFormat) return after;
+  const step =
+    s.delta *
+    (formatGains ? s.questionGainMultiplier[pick.questionFormat] : 1) *
+    (chance + (1 - chance) * s.wrongAnswerShare);
+  return { ...after, mean: after.mean + step };
+}
+
 function cloneStudent(student: TrueStudent): TrueStudent {
   return {
     ...student,
@@ -400,4 +695,23 @@ function cloneStudent(student: TrueStudent): TrueStudent {
     memories: new Map(student.memories),
     taught: new Set(student.taught),
   };
+}
+
+/**
+ * The random factor on an answer's expected time: exp(N(0, σ²)), whose mean is
+ * exp(σ²/2). With `holdMean` it is divided by that mean, so the mean factor is
+ * 1 at every spread. One draw either way.
+ */
+export function answerTimeMultiplier(random: () => number, sd: number, holdMean: boolean): number {
+  return Math.exp(normal(random, 0, sd) - (holdMean ? sd ** 2 / 2 : 0));
+}
+
+/** Expected share of practice gain before memory onset. */
+export function expectedPracticeGain(
+  chance: number,
+  wrongAnswerShare: number,
+  falsePositive: number,
+) {
+  // False positives skip reteaching, so they lack the feedback behind C62.
+  return chance + (1 - chance) * wrongAnswerShare * (1 - falsePositive);
 }

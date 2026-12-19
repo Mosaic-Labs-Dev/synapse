@@ -19,3 +19,6 @@ Thumbs.db
 .data/
 coverage/
 *.tsbuildinfo
+
+# Model evaluation output (npm run eval:models); commit results only on purpose
+eval-results/

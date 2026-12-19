@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -57,7 +57,7 @@ const stores: Array<[string, () => Promise<Store>]> = [
   [
     "JsonFileStore",
     async () => {
-      tempDir = await mkdtemp(join(tmpdir(), "synapse-store-"));
+      tempDir = await mkdtemp(join(tmpdir(), "vanilla-store-"));
       return new JsonFileStore(tempDir);
     },
   ],
@@ -88,6 +88,14 @@ describe.each(stores)("%s", (_name, makeStore) => {
     await expect(store.save(bad)).rejects.toThrow();
   });
 
+  it("lists saved records, sorted", async () => {
+    const store = await makeStore();
+    expect(await store.list!()).toEqual([]);
+    await store.save(sampleData());
+    await store.save(emptyStudentData("a-course"));
+    expect(await store.list!()).toEqual(["a-course", "student-1"]);
+  });
+
   it("starts new students with an empty record", async () => {
     const data = await loadOrCreate(await makeStore(), "new-student");
     expect(data).toEqual(emptyStudentData("new-student"));
@@ -95,6 +103,25 @@ describe.each(stores)("%s", (_name, makeStore) => {
 });
 
 describe("JsonFileStore", () => {
+  it("loads and resaves older queues intact alongside the learner and map", async () => {
+    tempDir = await mkdtemp(join(tmpdir(), "vanilla-store-"));
+    const store = new JsonFileStore(tempDir);
+    const data = sampleData();
+    const { options: _options, correctOption: _key, ...old } = data.queue[0]!;
+    const queue = [
+      { ...old, rubric: [], source: "old-file" },
+      { ...old, id: "q2", rubric: [{ ...old.rubric[0]!, originalPage: 2 }] },
+      { ...old, id: "q3", options: ["one"], correctOption: 9 },
+      { ...data.queue[0]!, id: "q4", version: 1, answerType: "single-choice" },
+    ];
+    const original = { ...data, queue };
+    await writeFile(join(tempDir, "student-1.json"), JSON.stringify(original));
+    const loaded = await store.load("student-1");
+    expect(loaded).toStrictEqual(original);
+    await store.save(loaded!);
+    expect(await store.load("student-1")).toStrictEqual(original);
+  });
+
   it("refuses student IDs that aren't safe file names", async () => {
     const store = new JsonFileStore("unused");
     await expect(store.load("../etc/passwd")).rejects.toThrow(/may only use/);

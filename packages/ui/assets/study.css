@@ -1,0 +1,339 @@
+/* Import after the theme. Keep the corner controls outside the content scrollport. */
+[data-study] {
+  --study-edge: clamp(0.75rem, 2.2vw, 2.25rem);
+  --study-line: var(--ink-muted);
+  --study-frame: color-mix(in srgb, var(--ink) 34%, transparent);
+  --study-gap: clamp(1rem, 3svh, 2rem);
+  --study-pad: clamp(2rem, 6vw, 6.5rem);
+  --study-top: max(var(--study-edge), env(safe-area-inset-top));
+  background: var(--paper) var(--grain);
+  color: var(--ink);
+  font-family: var(--font-interface);
+  box-sizing: border-box;
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--study-pad);
+}
+[data-study]::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: var(--study-top) var(--study-edge) max(var(--study-edge), env(safe-area-inset-bottom));
+  border: 1px solid var(--study-frame);
+  z-index: -1;
+}
+[data-study] [hidden] {
+  display: none !important;
+}
+[data-study] .study-tools,
+[data-study] .study-tools * {
+  box-sizing: border-box;
+}
+[data-study] .study-tools {
+  position: fixed;
+  z-index: 10;
+  inset: var(--study-top) var(--study-edge) auto;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+}
+[data-study] .study-tools button,
+[data-study] .study-composer {
+  pointer-events: auto;
+}
+[data-study] .study-tools button {
+  cursor: pointer;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  margin: 0;
+}
+[data-study] .study-tools .study-logo {
+  position: relative;
+  width: clamp(3.25rem, 5vw, 4.5rem);
+  height: clamp(3.5rem, 5.3vw, 4.75rem);
+  padding: 0.35rem;
+  background: var(--paper) var(--grain);
+  font-family: var(--font-heading);
+  font-size: 1rem;
+}
+[data-study] .study-mark {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+[data-study] .study-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(2rem, 10vw, 11rem);
+  font-family: var(--font-heading);
+  background: transparent;
+}
+[data-study] .study-welcome .study-mark {
+  width: min(32vw, 42svh, 21rem);
+  font-size: clamp(2rem, 7vw, 6rem);
+}
+[data-study] .study-welcome h1 {
+  margin: 0;
+  font: inherit;
+  font-size: min(23vw, 35svh, 17rem);
+  line-height: 1;
+}
+/* Only draw the ink. A transparent mark and optional wordmark come from the host. */
+[data-study][data-artwork] .study-mark {
+  aspect-ratio: 0.93;
+  color: transparent;
+  font-size: 0;
+  background:
+    var(--study-symbol) center top/91% auto no-repeat,
+    var(--study-name, none) center bottom/84% auto no-repeat;
+}
+[data-study] .study-tools :focus-visible,
+[data-study] .study-next:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+}
+[data-study] .study-tools svg {
+  display: block;
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+[data-study] .study-composer {
+  position: absolute;
+  left: calc(clamp(3.25rem, 5vw, 4.5rem) + 0.5rem);
+  top: 0;
+  width: min(28rem, calc(100% - 14rem));
+  border: 1px solid var(--study-line);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0.3rem 0.42rem 0.3rem 1rem;
+  border-radius: 1.55rem;
+}
+[data-study] .study-entry {
+  display: flex;
+  align-items: flex-end;
+  position: relative;
+  gap: 0;
+  min-width: 0;
+  width: 100%;
+  border-bottom: 1px solid var(--study-line);
+}
+[data-study] .study-entry:focus-within {
+  border-color: var(--ink);
+}
+[data-study] .study-entry textarea {
+  font: inherit;
+  color: inherit;
+  line-height: 1.5;
+  min-width: 0;
+  resize: none;
+  border: 0;
+  background: transparent;
+  box-sizing: border-box;
+  flex: 1;
+  padding: 0.5rem 0;
+}
+[data-study] .study-entry textarea:focus {
+  outline: none;
+}
+[data-study] .study-composer:focus-within {
+  border-color: var(--ink);
+}
+[data-study] .study-composer .study-entry {
+  border: 0;
+}
+[data-study] .study-composer textarea {
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  min-height: 2.5rem;
+  max-height: min(32svh, 10rem);
+  padding: 0.45rem 0.25rem 0.45rem 0;
+  overflow: auto;
+}
+[data-study] .study-composer textarea::placeholder {
+  color: var(--ink-muted);
+  opacity: 1;
+}
+[data-study] .study-tools .study-send {
+  order: 2;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  align-self: flex-end;
+  margin-bottom: 0.125rem;
+  padding: 0;
+}
+[data-study] .study-tools .study-send:disabled {
+  display: none;
+}
+[data-study] .study-tools .study-sound {
+  position: absolute;
+  right: 0;
+  top: 0;
+  gap: 0.6rem;
+  background: var(--paper) var(--grain);
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  font-size: 1rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+[data-study] .study-sound[aria-checked="true"] .study-silent {
+  display: none;
+}
+[data-study] .study-sound[aria-checked="false"] {
+  color: var(--ink-muted);
+}
+[data-study] .study-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--study-gap);
+  width: min(100%, 42rem);
+  min-width: 0;
+  align-self: center;
+  margin: auto 0;
+  padding: calc(var(--study-top) + 5rem) 0 1rem;
+  font-size: clamp(1.125rem, 1.5vw, 1.375rem);
+  line-height: 1.5;
+}
+[data-study] :is(.study-prompt, .study-answer, .study-option) {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+[data-study] :is(.study-maths, .study-code) {
+  overflow-x: auto;
+  max-width: 100%;
+}
+[data-study] .study-code {
+  font-family: "Latin Modern Mono", monospace;
+}
+[data-study] .study-figure {
+  margin: 0;
+  text-align: center;
+  min-width: 0;
+}
+[data-study] .study-figure :is(svg, img, video) {
+  max-width: 100%;
+  height: auto;
+}
+[data-study] .study-file {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-muted);
+}
+[data-study] .study-option {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  cursor: pointer;
+}
+[data-study] .study-drawing {
+  position: relative;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+[data-study] .study-next {
+  align-self: flex-end;
+  border: 1px solid var(--study-line);
+  border-radius: 100rem;
+  min-height: 2.75rem;
+  font: inherit;
+  font-size: 1.08rem;
+  color: inherit;
+  background: transparent;
+  padding: 0.5rem 1.5rem;
+  cursor: pointer;
+  margin: 1rem 0 calc(var(--study-edge) + 1rem);
+}
+[data-study] .study-next:hover {
+  color: var(--paper);
+  background: var(--ink);
+}
+@media (max-width: 40rem) {
+  [data-study] .study-composer {
+    left: 0;
+    top: calc(100% + 0.5rem);
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-study] .study-welcome,
+  [data-study] .study-tools {
+    transition: none;
+    animation: none;
+  }
+}
+/* Answer area (#180). The photo button and icon match the send button (A31);
+   spacing uses the option gap (A30). */
+[data-study] .study-answer-input .study-photo,
+[data-study] .study-answer-input .study-mic {
+  min-width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  align-self: flex-end;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+}
+[data-study] .study-answer-input .study-mic[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+[data-study] .study-dictation-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.85em;
+  color: var(--ink-muted);
+}
+[data-study] .study-dictation-note[hidden] {
+  display: none;
+}
+[data-study] .study-answer-input :focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+}
+[data-study] .study-answer-input svg {
+  display: block;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+[data-study] .study-photo-preview {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0 0;
+}
+[data-study] .study-photo-preview[hidden] {
+  display: none;
+}
+[data-study] .study-photo-preview img {
+  display: block;
+  max-inline-size: 100%;
+  height: auto;
+}
+[data-study] .study-photo-preview figcaption {
+  display: flex;
+  gap: 1rem;
+}

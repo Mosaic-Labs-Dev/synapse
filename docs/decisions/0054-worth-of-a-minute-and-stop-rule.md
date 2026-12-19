@@ -29,7 +29,7 @@ The objective is per minute ([ADR-0003](0003-objective-exam-marks-per-minute.md)
 
 ## Alternatives considered
 
-- **Warn the student when their study time looks too short to cover the course:** rejected. Synapse is a tool that paces the work, not a judge of how much the student should study.
+- **Warn the student when their study time looks too short to cover the course:** rejected. Vanilla is a tool that paces the work, not a judge of how much the student should study.
 - **A daily study budget set by the student:** the time a student has changes day to day, and a budget makes them plan. The scorer already picks the best next question for however long they study, so a budget adds work and no value.
 - **Fixed session length only:** ignores whether more questions are worth anything today.
 - **Stop only on fatigue:** keeps asking low-value questions when the student is fresh, which uses up goodwill needed for coming back.

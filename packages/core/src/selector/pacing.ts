@@ -131,8 +131,8 @@ export type StopReason = "below-worth-of-a-minute" | "break" | null;
 
 /**
  * Whether to suggest stopping or a break now (ADR-0054, ADR-0060). These are
- * suggestions; the student can carry on. Fatigue read from answers (B5) is
- * later work.
+ * suggestions; the student can carry on. The full rule, with fatigue read
+ * from answers (B5) and carrying on, is `checkSessionStop` in stop-rule.ts.
  */
 export function stopSuggestion(
   bestScore: number,

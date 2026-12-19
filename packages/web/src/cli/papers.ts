@@ -13,8 +13,9 @@ import {
   type ClassifiedFile,
   type LectureItemSet,
   type PaperResult,
-} from "@synapse/core";
+} from "@vanilla/core";
 import { llmFromEnv } from "../llm-provider.js";
+import { trackUsage } from "./usage.js";
 import { readPdf } from "../pdf.js";
 
 const { positionals, values } = parseArgs({
@@ -28,11 +29,12 @@ if (!itemsPath || !classificationPath || papers.length === 0) {
   );
   process.exit(1);
 }
-const { llm, missingKey } = llmFromEnv();
-if (!llm) {
+const { llm: rawLlm, missingKey } = llmFromEnv();
+if (!rawLlm) {
   console.error(`${missingKey} is not set. See .env.example.`);
   process.exit(1);
 }
+const llm = await trackUsage(rawLlm, "papers");
 
 const lectures = JSON.parse(await readFile(resolve(itemsPath), "utf8")) as LectureItemSet[];
 const items = lectures.flatMap((l) => l.items);

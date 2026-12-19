@@ -1,5 +1,7 @@
 # Running agents unattended
 
+> **Build-only mode.** While the project is in [build-only mode](../../AGENTS.md#current-mode-build-only), every agent is a builder, there are no red-team agents, builders build issues without waiting for `red-teamed`, and each builder merges its own PR into `dev` with `merge-to-dev.mjs` once CI is green. Where this guide says otherwise, AGENTS.md wins.
+
 How several coding agents work through the open issues on their own, for example overnight, without breaking `main`, clashing with each other or inventing values. Nothing merges while they run: a maintainer reviews and merges in the morning.
 
 ## Roles
@@ -8,7 +10,7 @@ Each agent has one role. **Every agent is a builder unless it is told to be a re
 
 | Role | Picks up, in this order | Leaves behind |
 |---|---|---|
-| **red-team** | 1. Ready PRs not yet reviewed. 2. Issues not yet reviewed, of every kind (epics, decisions and questions included), by priority. An issue sent back is reviewed again once the research issues blocking it are closed | A `Red team (issue)` or `Red team (PR)` comment with the table and the depth chosen; the `red-teamed` label if nothing is unsupported, otherwise `needs-changes` plus `research-needed` issues for the gaps |
+| **red-team** | 1. Ready PRs not yet reviewed. 2. Issues not yet reviewed, of every kind (epics, decisions and questions included), by priority. An issue sent back waits for the changes described under Order and dependencies | A `Red team (issue)` or `Red team (PR)` comment with the table and the depth chosen; the `red-teamed` label if nothing is unsupported, otherwise `needs-changes` plus `research-needed` issues for the gaps |
 | **builder** | 1. PRs the red team sent back (`needs-changes`). 2. Issues labelled `red-teamed` that are ready to build (below), by priority. 3. With nothing to build, open `research-needed` issues, reviewed or not | A PR (draft while working, ready when `npm run check` passes) and the report on the issue; for a sent-back PR, the fixes or rebuttals and a `Status: ready for red team` comment; a `type:decision-review` issue with rollback steps for each judgement call |
 
 Everyone researches. How deep to go is each agent's call, scaled to what is at stake ([how deep to go](red-team.md#how-deep-to-go)): deep, with primary sources and our own data, when the work changes what students are taught or how they are marked, or when a person will decide from it.
@@ -41,6 +43,8 @@ Epics (`type:epic`), decisions (`type:decision-review`), questions (`type:questi
 
 Within each role's list: `P0`, `critical-path`, `P1`, `P2`, `P3`; then the issues that unblock the most others; then the lowest number. Dependencies come from `Blocked by #N` (or `Depends on #N`) lines and GitHub's "blocked by" relationships.
 
+For a `needs-changes` issue, the review queue waits until all blockers are resolved. After a `Red team (issue)` review by a repository owner, member or collaborator, it also requires a change since that review. Editing the issue body, resolving a blocker or resolving a research or decision issue referenced in the review qualifies. Resolution includes merging a closing PR into `dev`. Comments and label changes alone do not trigger another review.
+
 ## The dev branch
 
 Overnight work lands in `dev`, not `main`. A maintainer promotes `dev` to `main` in the morning.
@@ -53,7 +57,8 @@ dev ─▶ one PR into main ─▶ maintainer reviews and squash-merges ─▶ s
 ```
 
 - Builders branch from the latest `dev` and open their PRs against `dev`. An issue is ready to build once each of its blockers is closed or has its PR merged into `dev`, so dependent work always starts from code that already contains its blockers.
-- When the red team passes a PR (`red-teamed`), the runner merges it into `dev` with [merge-to-dev.mjs](../../scripts/overnight/merge-to-dev.mjs), once its checks are green. The script only merges PRs that target `dev`, are labelled `red-teamed` and not `needs-changes`, and have passing checks. Agents never merge anything themselves, and nothing is merged into `main` overnight.
+- In build-only mode a builder uses [merge-to-dev.mjs](../../scripts/overnight/merge-to-dev.mjs) directly. The PR must target `dev`, be ready and mergeable, and have a successful `check` job with no other failed or pending checks.
+- When review mode is active, the reviewer records the full SHA from `git rev-parse HEAD` in the checkout being reviewed. A passing `Red team (PR)` comment has `Passed commit: <full SHA>` on its second line. A new head needs a fresh review. Merge tasks pin that revision, do not post claim comments and add `pr:N` to the skip file on refusal. Clear that entry once the cause is resolved.
 - If a PR conflicts with `dev`, the script labels it `needs-changes` and a builder merges `origin/dev` into the branch (never a rebase) and resolves it.
 - Issues stay open until `dev` reaches `main`, because `Closes #N` only takes effect on the default branch. `next-task.mjs` treats an issue whose PR is merged into `dev` as done.
 

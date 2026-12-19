@@ -1,10 +1,27 @@
 {
-  "name": "@synapse/web",
+  "name": "@vanilla/web",
   "version": "0.0.0",
   "license": "MIT",
   "private": true,
-  "description": "Minimal Synapse web app for development and playtesting, wrapping @synapse/core.",
+  "description": "Minimal Vanilla web app for development and playtesting, wrapping @vanilla/core.",
   "type": "module",
+  "exports": {
+    "./local-app": {
+      "development": "./src/local-app.ts",
+      "types": "./dist/local-app.d.ts",
+      "default": "./dist/local-app.js"
+    },
+    "./settings-page": {
+      "development": "./src/settings-page.ts",
+      "types": "./dist/settings-page.d.ts",
+      "default": "./dist/settings-page.js"
+    },
+    "./llm": {
+      "development": "./src/llm-provider.ts",
+      "types": "./dist/llm-provider.d.ts",
+      "default": "./dist/llm-provider.js"
+    }
+  },
   "scripts": {
     "build": "tsc -b",
     "dev": "tsx watch --conditions=development --env-file-if-exists=../../.env src/main.ts",
@@ -17,13 +34,17 @@
     "extract:papers": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/papers.ts",
     "extract:embedder-compare": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/embedder-compare.ts",
     "extract:classify": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/classify.ts",
-    "smoke:llm": "tsx --conditions=development --env-file-if-exists=../../.env src/smoke-llm.ts"
+    "smoke:llm": "tsx --conditions=development --env-file-if-exists=../../.env src/smoke-llm.ts",
+    "eval:models": "tsx --conditions=development --env-file-if-exists=../../.env src/cli/eval-models.ts",
+    "eval:sensitivity": "tsx --conditions=development src/cli/eval-sensitivity.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
     "@hono/node-server": "^2.1.13",
     "@huggingface/transformers": "^4.3.2",
-    "@synapse/core": "^0.0.0",
+    "@napi-rs/canvas": "^1.2.1",
+    "@vanilla/core": "^0.0.0",
+    "@vanilla/ui": "^0.0.0",
     "hono": "^4.13.27",
     "openai": "^7.74.1",
     "unpdf": "^3.1.0"

@@ -1,0 +1,88 @@
+{
+  "cases": [
+    {
+      "id": "displacement",
+      "items": [
+        {
+          "id": "displacement",
+          "label": "Displacement as change in position",
+          "subtopic": "Describing position",
+          "sourceQuote": "Displacement is the change in position: final position minus initial position. Displacement has a size and a direction, so it is a vector."
+        }
+      ],
+      "sourcePassage": "Position and displacement\nTo describe where an object is, we choose a reference point and a positive direction along the line. The position of an object is its distance from the reference point, with a sign that shows which side of the point it is on. Displacement is the change in position: final position minus initial position. Displacement has a size and a direction, so it is a vector. Distance travelled is the total length of path covered, whatever the direction. Distance is a scalar and is never negative. A walker who goes 5 m east and then 5 m west has travelled a distance of 10 m but has a displacement of zero.",
+      "wrongAnswer": "Displacement is the total length of path travelled, so it is always positive and has no direction."
+    },
+    {
+      "id": "average-velocity",
+      "items": [
+        {
+          "id": "average-velocity",
+          "label": "Average velocity",
+          "subtopic": "Speed and velocity",
+          "sourceQuote": "Average velocity is the displacement divided by the time taken. Because displacement has a direction, average velocity also has a direction."
+        }
+      ],
+      "sourcePassage": "Speed and velocity\nAverage speed is the total distance travelled divided by the time taken. Average velocity is the displacement divided by the time taken. Because displacement has a direction, average velocity also has a direction. Both are measured in metres per second (m/s). For the walker above, if the walk took 10 s, the average speed is 1 m/s but the average velocity is zero.",
+      "wrongAnswer": "Average velocity is the total distance travelled divided by the time taken, and it has no direction."
+    },
+    {
+      "id": "acceleration",
+      "items": [
+        {
+          "id": "acceleration",
+          "label": "Average acceleration",
+          "subtopic": "Acceleration",
+          "sourceQuote": "Average acceleration is the change in velocity divided by the time taken for that change. Its unit is metres per second per second (m/s²)."
+        }
+      ],
+      "sourcePassage": "Acceleration\nAcceleration is the rate of change of velocity. Average acceleration is the change in velocity divided by the time taken for that change. Its unit is metres per second per second (m/s²). An object that slows down while moving in the positive direction has a negative acceleration.",
+      "wrongAnswer": "Acceleration is how fast an object is moving: its velocity divided by the time, measured in metres per second."
+    },
+    {
+      "id": "v-u-at",
+      "items": [
+        {
+          "id": "v-u-at",
+          "label": "v = u + at",
+          "subtopic": "Equations for constant acceleration",
+          "sourceQuote": "Let u be the initial velocity, v the final velocity, a the constant acceleration and t the time taken. Rearranging the definition of acceleration gives v = u + at."
+        }
+      ],
+      "sourcePassage": "Equations for constant acceleration\nLet u be the initial velocity, v the final velocity, a the constant acceleration and t the time taken. Rearranging the definition of acceleration gives v = u + at.",
+      "wrongAnswer": "The final velocity is the initial velocity multiplied by the acceleration, v = ua, so an object starting from rest never speeds up."
+    },
+    {
+      "id": "s-ut",
+      "items": [
+        {
+          "id": "s-ut",
+          "label": "s = ut + at²/2",
+          "subtopic": "Equations for constant acceleration",
+          "sourceQuote": "Substituting v = u + at into this equation gives s = ut + at²/2."
+        }
+      ],
+      "sourcePassage": "Equations for constant acceleration\nLet u be the initial velocity, v the final velocity, a the constant acceleration and t the time taken. Rearranging the definition of acceleration gives v = u + at. When the acceleration is constant, the average velocity is halfway between the initial and final velocities, so the displacement is s = (u + v)t / 2. Substituting v = u + at into this equation gives s = ut + at²/2.",
+      "wrongAnswer": "The displacement is always the final velocity multiplied by the time, s = vt, whatever the acceleration."
+    },
+    {
+      "id": "speed-and-velocity",
+      "items": [
+        {
+          "id": "average-speed",
+          "label": "Average speed",
+          "subtopic": "Speed and velocity",
+          "sourceQuote": "Average speed is the total distance travelled divided by the time taken."
+        },
+        {
+          "id": "average-velocity",
+          "label": "Average velocity",
+          "subtopic": "Speed and velocity",
+          "sourceQuote": "Average velocity is the displacement divided by the time taken. Because displacement has a direction, average velocity also has a direction."
+        }
+      ],
+      "sourcePassage": "Position and displacement\nDisplacement is the change in position: final position minus initial position. Displacement has a size and a direction, so it is a vector. Distance travelled is the total length of path covered, whatever the direction. A walker who goes 5 m east and then 5 m west has travelled a distance of 10 m but has a displacement of zero.\n\nSpeed and velocity\nAverage speed is the total distance travelled divided by the time taken. Average velocity is the displacement divided by the time taken. Because displacement has a direction, average velocity also has a direction. Both are measured in metres per second (m/s). For the walker above, if the walk took 10 s, the average speed is 1 m/s but the average velocity is zero.",
+      "wrongAnswer": "Average speed and average velocity are always equal, because both are the distance travelled divided by the time taken."
+    }
+  ]
+}

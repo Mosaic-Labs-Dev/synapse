@@ -1,13 +1,13 @@
-# Contributing to Synapse
+# Contributing to Vanilla
 
-Thanks for your interest in Synapse. This guide covers how to report problems, propose changes and get a pull request merged.
+Thanks for your interest in Vanilla. This guide covers how to report problems, propose changes and get a pull request merged.
 
 By taking part, you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem, see [SECURITY.md](SECURITY.md) instead of opening an issue.
 
 ## Ways to help
 
-- **Report a bug** or **ask a question** with the [issue forms](https://github.com/Mosaic-Labs-Dev/synapse/issues/new/choose).
-- **Pick up an issue.** Look for [`good first issue`](https://github.com/Mosaic-Labs-Dev/synapse/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22) or [`help wanted`](https://github.com/Mosaic-Labs-Dev/synapse/issues?q=is%3Aopen+is%3Aissue+label%3A%22help+wanted%22). Comment on it first so nobody else starts the same work.
+- **Report a bug** or **ask a question** with the [issue forms](https://github.com/Mosaic-Labs-Dev/vanilla/issues/new/choose).
+- **Pick up an issue.** Look for [`good first issue`](https://github.com/Mosaic-Labs-Dev/vanilla/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22) or [`help wanted`](https://github.com/Mosaic-Labs-Dev/vanilla/issues?q=is%3Aopen+is%3Aissue+label%3A%22help+wanted%22). Comment on it first so nobody else starts the same work.
 - **Challenge a design decision.** The design is recorded in [docs/decisions/](docs/decisions/README.md). If you think one is wrong, open a **Decision review** issue that links the record.
 - **Improve the docs.** Typos and unclear wording can go straight to a pull request.
 

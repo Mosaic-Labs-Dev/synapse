@@ -10,7 +10,7 @@
 
 ## Context
 
-Every later choice (what to ask, when, how to teach) needs one thing to optimise, or the design becomes a list of modes and rules. Students using Synapse are preparing for a specific exam on a specific date, and their time is limited.
+Every later choice (what to ask, when, how to teach) needs one thing to optimise, or the design becomes a list of modes and rules. Students using Vanilla are preparing for a specific exam on a specific date, and their time is limited.
 
 ## Decision
 

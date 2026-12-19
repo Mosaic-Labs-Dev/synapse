@@ -8,7 +8,7 @@
 // Problems are flagged for re-extraction and hand-checking, never silently kept.
 
 import { z } from "zod";
-import { completeJson } from "../llm/json.js";
+import { completeJson, type InvalidReply } from "../llm/json.js";
 import type { LlmClient } from "../llm/llm.js";
 import type { Item } from "../map/types.js";
 import type { UploadedDocument } from "./document.js";
@@ -85,6 +85,7 @@ export async function extractLectureItems(
   llm: LlmClient,
   lecture: UploadedDocument,
   topics: SyllabusTopic[],
+  invalidReply?: InvalidReply,
 ): Promise<LectureItems> {
   const topicList = topics.map((t) => `- ${t.id}: ${t.title}`).join("\n");
   const text = lecture.pages.map((page, i) => `--- page ${i + 1} ---\n${page}`).join("\n");
@@ -101,6 +102,7 @@ export async function extractLectureItems(
       maxTokens: 64000,
     },
     LectureExtraction,
+    { invalidReply },
   );
   return checkLectureItems(lecture, extraction, new Set(topics.map((t) => t.id)));
 }
@@ -145,30 +147,87 @@ export function checkLectureItems(
 }
 
 /**
- * Whether the quote appears on the cited pages. PDF text breaks lines and
- * hyphenates oddly, so compare letters and digits only, ignoring case.
+ * Check for a fragment on a cited page, allowing for PDF layout and ligatures.
+ * A match alone cannot establish that the page supports a claim (ADR-0081).
+ *
+ * Case, spacing, line breaks, word hyphenation and most punctuation are
+ * ignored. Comparison signs, a sign or decimal point next to a digit, and the
+ * gap between two separate numbers are kept, and a number at either end of the
+ * quote must be whole on the page. Commas are ignored because "1,5" may be a
+ * decimal comma or a list, and "1,000" a thousands separator; a quote that
+ * differs from the page only there still matches.
  */
 export function quoteAppears(quote: string, pages: number[], lecture: UploadedDocument): boolean {
-  const needle = normalise(quote);
-  if (needle.length === 0) return false;
-  return pages.some((p) => normalise(lecture.pages[p - 1] ?? "").includes(needle));
+  const needle = normaliseQuoteText(quote);
+  // Preserve the requirement for text or a digit, even when symbols survive.
+  if (!/[\p{L}\p{N}]/u.test(needle) && !needle.includes(LIGATURE)) return false;
+  // A number at either end of the quote must be whole on the page: "x < 1"
+  // is not supported by "x < 1.5" or "x < 10", nor "1 > x" by "-1 > x".
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const start = /^[\ue000]?[\ue001]?\p{N}/u.test(needle) ? `(?<![\\p{N}${MINUS}${POINT}])` : "";
+  const end = /\p{N}$/u.test(needle) ? `(?![\\p{N}${POINT}])` : "";
+  const pattern = new RegExp(start + escaped + end, "u");
+  return pages.some((p) => pattern.test(normaliseQuoteText(lecture.pages[p - 1] ?? "")));
 }
 
 // Stands in for a ligature (fi, fl, ff, ffi, ffl), however the PDF encoded it.
 const LIGATURE = "\u0001";
+// Private-use stand-ins for a sign and a decimal point next to a digit.
+const MINUS = "\ue000";
+const POINT = "\ue001";
+const GAP = "\ue002";
 
-function normalise(text: string): string {
+/**
+ * The form quotes and pages are compared in: case, white space, most symbols
+ * and PDF artefacts removed. Used by the grounding check and by model
+ * evaluation to locate a quote (#831).
+ */
+export function normaliseQuoteText(text: string): string {
   return (
     text
-      // NFKC turns ligature characters such as "ﬁ" back into plain letters.
-      .normalize("NFKC")
+      // Compose after joining split comparisons so <= with a combining slash
+      // becomes ≰. Together NFKD and NFC also expand ligatures such as "ﬁ".
+      .normalize("NFKD")
+      // Keep the arrowhead in -> distinct from a greater-than comparison.
+      .replace(/[-−]>/g, "→")
+      // Keep each comparison in one character so a fragment ending in "<"
+      // cannot match the start of "<=", even when a PDF wraps between signs.
+      .replace(/<\s*=/g, "≤")
+      .replace(/>\s*=/g, "≥")
+      // A detached ! can start !=. Keep the attached factorial in "n! ="
+      // separate so a quote can still start at the equals sign.
+      .replace(/(?<!\S)!\s*=/g, "≠")
+      .replace(/!(?!\s*=)/g, "")
+      // A PDF may put the combining slash before the comparison it negates.
+      .replace(/\u0338\s*([<=>≤≥])/g, "$1\u0338")
+      .replace(/([<=>≤≥])\s+\u0338/g, "$1\u0338")
+      .normalize("NFC")
       .toLowerCase()
       // Some PDFs encode a ligature as a control character instead.
       // eslint-disable-next-line no-control-regex -- matching control characters is the point
       .replace(/[\u0000-\u0008\u000e-\u001f]/g, LIGATURE)
       .replace(/ffi|ffl|ff|fi|fl/g, LIGATURE)
-      // eslint-disable-next-line no-control-regex -- keeps the ligature marker
-      .replace(/[^\p{L}\p{N}\u0001]+/gu, "")
+      // Numbers keep their sign and decimal point, so "-1" and "1.5" cannot
+      // match "1" and "15". Any dash (hyphen, minus, en dash) directly before
+      // a digit counts as a sign, so hyphenated words still match across a
+      // line wrap. A point counts only before a digit, so a full stop ending a
+      // quote is still ignored. Commas are dropped: "1,000" and "1,5" are
+      // ambiguous between a thousands separator and a decimal comma.
+      // Two numbers separated by white space stay two numbers: "2019 15" is
+      // not "201915".
+      .replace(/(?<=\p{N})[,.]?\s+(?=\p{N})/gu, GAP)
+      // A spaced dash can introduce a list. Treat it as a sign after a
+      // comparison, or when the source uses an explicit mathematical minus.
+      .replace(/(?<=[<=>≤≥]\s*)[-–]\s+(?=[.·]?\p{N})/gu, MINUS)
+      .replace(/(?:\u2212\s*|[-\u2010-\u2013\ufe63\uff0d])(?=[.·]?\p{N})/gu, MINUS)
+      .replace(/[.·](?=\p{N})/gu, POINT)
+      // Keep equality and ordering signs, including ≮, ≯ and ⩽, and the
+      // number markers above. Continue ignoring other symbols and PDF separators.
+      .replace(
+        // eslint-disable-next-line no-control-regex -- keeps the ligature marker
+        /[^\p{L}\p{N}\u0001\ue000-\ue002!<=>→\u2243-\u2281\u22d6-\u22e9\u2a66-\u2abc]+/gu,
+        "",
+      )
   );
 }
 

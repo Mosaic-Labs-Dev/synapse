@@ -9,7 +9,7 @@
 
 ## Context
 
-The objective ([ADR-0003](0003-objective-exam-marks-per-minute.md)) needs, for each item, the probability that this student answers it correctly on the exam date. Synapse generates its questions, so they vary a lot in difficulty, and no question has been answered by other students ([ADR-0006](0006-per-student-data-only.md)).
+The objective ([ADR-0003](0003-objective-exam-marks-per-minute.md)) needs, for each item, the probability that this student answers it correctly on the exam date. Vanilla generates its questions, so they vary a lot in difficulty, and no question has been answered by other students ([ADR-0006](0006-per-student-data-only.md)).
 
 ## Decision
 

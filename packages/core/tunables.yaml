@@ -1,4 +1,4 @@
-# Synapse tunables: the global defaults (ADR-0047).
+# Vanilla tunables: the global defaults (ADR-0047).
 #
 # Every entry's ID matches a row in docs/parameters.md, which says where the
 # value comes from and links the decision. This file changes only through PRs;
@@ -14,11 +14,14 @@
 # Not yet listed, because their shape is decided with the code that uses them:
 # B4, B5, C3, C4, C5, C12, C18, C20, C21, C23 to C26, C29 to C33.
 #
+# Not listed because the register drops them or sets no value to configure:
+# C9 (no cap on items per question part) and C10 (dropped, ADR-0059).
+#
 # Types: number (optionally integer), number-list, range ({ low, high }), number-map ({ name: number }, with fixed keys).
 
 B1:
   name: Starting uncertainty for an untested item
-  description: Standard deviation of ability for an item with no answers yet, in logits. 1.5 is a guess, tuned by the simulator (ADR-0055). Re-fit per student by empirical Bayes once there are enough answers (C17).
+  description: Standard deviation of ability for an item with no answers yet, in logits. The 1.5 starting value at C13 = 1 remains unverified. Tune the starting width in simulation. Once the student has enough answers, re-fit it by empirical Bayes from the spread of that student's own estimates (ADR-0057). The threshold (C17) is undecided.
   group: B
   type: number
   min: 0
@@ -26,7 +29,7 @@ B1:
 
 B2:
   name: Topic layer pull
-  description: How strongly the topic layer pulls item abilities in the same topic together.
+  description: How strongly the topic layer pulls item abilities in the same topic together. The starting uncertainty of a topic's level, in logits at C13 = 1; each item's ability is that level plus an item effect with SD B1. Unset or 0 means no topic layer (packages/core/src/model/topic-layer.ts).
   group: B
   type: number
   min: 0
@@ -66,7 +69,7 @@ B6:
 
 B7:
   name: Target retention for scheduling
-  description: FSRS desired_retention. A placeholder; under the objective it should come from each item's mark weight and the exam date.
+  description: FSRS desired_retention, used only to set the FSRS due date after a review. The register sets no fixed target (ADR-0046); retention should come from each item's mark weight and the exam date. Until that is built, this interim value is the py-fsrs v6.3.4 default and is TBD (research in #284).
   group: B
   type: number
   min: 0
@@ -102,7 +105,7 @@ C2:
 
 C6:
   name: Placement test length
-  description: Number of questions in the placement test.
+  description: Number of questions in the placement test. The placement test stops at the lower end (decision review #714).
   group: C
   type: range
   integer: true
@@ -118,32 +121,14 @@ C8:
   min: 1
   value: 10
 
-C9:
-  name: Items tagged per question
-  description: How many map items one question is tagged with.
-  group: C
-  type: range
-  integer: true
-  min: 1
-  value: { low: 1, high: 3 }
-
-C10:
-  name: Syllabus item exam floor
-  description: Floor on the chance that a syllabus item appears in the exam. "Small, not zero".
-  group: C
-  type: number
-  min: 0
-  max: 1
-  value: null
-
 C11:
   name: Past paper recency decay
-  description: How much less each year-older past paper counts, as a multiplier per year.
+  description: How much less each year-older past paper counts, as a multiplier per year. 1 means no decay, which is the register's value; a decay is added only if a backtest on the student's own papers prefers it (ADR-0059).
   group: C
   type: number
   min: 0
   max: 1
-  value: null
+  value: 1
 
 C13:
   name: Question discrimination
@@ -163,12 +148,12 @@ C14:
   value: null
 
 C15:
-  name: Default short session length
-  description: Length of a "short" session in minutes, until the fatigue signal (B5) is learned.
+  name: Default work stretch before the first suggested break
+  description: Minutes of work before the first suggested break, until the fitted focus model replaces it (ADR-0060). A guess; see the register for its sources.
   group: C
   type: number
   min: 0
-  value: null
+  value: 25
 
 C16:
   name: Placement known and not-known cutoffs
@@ -232,6 +217,104 @@ C48:
   max: 1
   value: 0.5
 
+C88:
+  name: New items per merge judge request
+  description: How many new items, each with its candidates, go to the LLM merge judge in one request (ADR-0050 step 3). Larger batches cost fewer requests; published batching studies on other tasks lose accuracy as batches grow. Team judgement, unverified (#476).
+  group: C
+  type: number
+  integer: true
+  min: 1
+  value: 20
+
+C109:
+  name: Chance a practice pick is an off-syllabus stretch part
+  description: Chance, from 0 to 1, that a practice pick offers a past-paper part that matches no topic (ADR-0152) instead of an on-syllabus item. Null or 0 means never offered. No source sets it; TBD (#789).
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C112:
+  name: Stretch prerequisite confidence bar
+  description: The confidence every prerequisite topic of a Tier A stretch question must reach before it is offered (ADR-0157). Set above the normal prerequisite bar and below mastery. No source sets it; TBD (#821). While unset, no stretch question is offered.
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C113:
+  name: Mastery confidence
+  description: The confidence at or above which a topic counts as mastered (ADR-0157). A gating and reporting label only, it never changes selection scoring. No source sets it; TBD (#821). While unset nothing counts as mastered.
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C114:
+  name: Mastery stability
+  description: The memory stability, in days, at or above which a topic counts as mastered and stable (ADR-0157). A gating and reporting label only. No source sets it; TBD (#821). While unset nothing counts as mastered.
+  group: C
+  type: number
+  min: 0
+  value: null
+
+C116:
+  name: Minimum extraction pass rate
+  description: Share of extraction fixture cases a model must pass before the app offers it with an API key (ADR-0158). Failed and cut-off calls count as failures. No source sets it; TBD (#831).
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C117:
+  name: Minimum question-writing pass rate
+  description: Share of question-writing fixture cases a model must pass before the app offers it (ADR-0158). No source sets it; TBD (#831).
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C118:
+  name: Minimum marking agreement
+  description: Share of rubric parts where a model must match an independent reference mark before the app offers it (ADR-0158). No source sets it; TBD (#831).
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C107:
+  name: Past-paper style examples per generated question
+  description: How many past-paper parts the generator gets as style examples (#158, ADR-0044). Only parts of papers the student allowed for direct practice, with reuse permitted and links resolved, are eligible. No source sets the count; TBD.
+  group: C
+  type: number
+  integer: true
+  min: 0
+  value: null
+
+C115:
+  name: Wording-overlap bound between a style example and a generated question
+  description: Strict upper bound, from 0 to 1, on the share of a style example's tokens found in a question generated with it (source-token coverage, as in the C31 note). Full coverage is always rejected. While unset, practice uses no style examples. No source sets it; TBD (#825).
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
+C31:
+  name: Isomorph wording-overlap bound
+  description: Strict upper bound, from 0 to 1, on the share of a past-paper part's tokens found in an isomorph of it (source-token coverage, docs/research/400-isomorph-wording-overlap.md). Full coverage is always rejected. No validated cut-off; while unset every isomorph is withheld (#400, #415).
+  group: C
+  type: number
+  min: 0
+  max: 1
+  value: null
+
 C67:
   name: Topic clustering resolution
   description: Louvain resolution when building a syllabus from the items (ADR-0050 step 1, no syllabus uploaded). Higher gives more, smaller topics; lower gives fewer, larger ones. 1 is the standard modularity setting.
@@ -294,6 +377,30 @@ B20:
   type: number
   min: 0
   value: 0.3
+
+B11:
+  name: Strength of the syllabus prior on exam weights, in papers' worth
+  description: κ in the Dirichlet-multinomial update of item marks from tagged past papers (ADR-0059). The default of one paper is team judgement; fitted by a rolling-origin backtest once there are 3 or more papers.
+  group: B
+  type: number
+  min: 0
+  value: 1
+
+C44:
+  name: Window for no exam date, in days
+  description: Recall is averaged over the next H days when the student gives no exam date (ADR-0046). Team judgement, unverified. Marked practice uses the end of the window as a stand-in exam date until the rolling-window objective is built (ADR-0142).
+  group: C
+  type: number
+  min: 1
+  value: 90
+
+C45:
+  name: Default importance of each exam
+  description: v_e, how much an exam counts when the student has several (ADR-0056). Every exam starts at this value and the student can change it, for example to each exam's share of the final grade. A value choice for the student, not something data can learn.
+  group: C
+  type: number
+  min: 0
+  value: 1
 
 B22:
   name: Learning-gain multiplier on delta per question format
@@ -411,6 +518,24 @@ C52:
   min: 0
   value: [25, 5]
 
+C50:
+  name: When an answer counts as disengaged
+  description: Absolute z of log response time against the student's own baseline, then local accuracy below which the answer counts as disengaged (Chen et al. 2021). Used by the session stop rule (ADR-0054, ADR-0060).
+  group: C
+  type: number-list
+  length: 2
+  min: 0
+  value: [3, 0.5]
+
+C51:
+  name: Window for accuracy and speed drift within a session
+  description: Number of latest answers the stop rule reads fatigue from (ADR-0060). Guess; tune in the simulator with a tiring student.
+  group: C
+  type: number
+  integer: true
+  min: 1
+  value: 5
+
 C60:
   name: Default study-time ramp before an exam
   description: Size a and time scale tau in days for 1 + a x exp(-days to exam / tau). Guess (ADR-0054).
@@ -419,3 +544,48 @@ C60:
   length: 2
   min: 0
   value: [1, 7]
+
+C70:
+  name: SQLite busy wait in milliseconds
+  description: Installation default for a file connection before a learner is known (ADR-0083). Based on better-sqlite3, unverified here.
+  group: C
+  type: number
+  integer: true
+  min: 0
+  max: 2147483647
+  value: 5000
+C74:
+  name: Target option count for generated multiple choice
+  description: Includes the correct option. The minimum follows from A12. The target is TBD (ADR-0042). A1 uses the actual number shown.
+  group: C
+  type: number
+  integer: true
+  min: 2
+  value: null
+
+C110:
+  name: Desktop update check time limit in milliseconds
+  description: How long the standalone app waits for GitHub Releases when it checks for a newer version on launch (ADR-0075). TBD (#814). While unset the check has no time limit of its own; it runs in the background and never delays opening.
+  group: C
+  type: number
+  integer: true
+  min: 1
+  value: null
+
+C111:
+  name: Decimal places shown for earned marks
+  description: Display rounding of score times the part's marks on the feedback screen. Null shows the exact product. No source sets it; TBD (#819).
+  group: C
+  type: number
+  integer: true
+  min: 0
+  value: null
+
+C119:
+  name: Questions the desktop app writes ahead
+  description: How many unanswered questions the standalone app keeps written ahead with the student's own model, so the student isn't waiting on a model call between questions (#127). TBD (#464). While unset, each question is written when the student asks for it.
+  group: C
+  type: number
+  integer: true
+  min: 0
+  value: null

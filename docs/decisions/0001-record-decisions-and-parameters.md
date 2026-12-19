@@ -9,7 +9,7 @@
 
 ## Context
 
-Synapse is open source. Its design makes many choices, and many of its numbers are not yet learned from data. A newcomer should be able to see why each choice was made, where the evidence came from, and how the design got from one choice to the next, without reading chat logs or asking an AI to summarise them. One long log file does not do that.
+Vanilla is open source. Its design makes many choices, and many of its numbers are not yet learned from data. A newcomer should be able to see why each choice was made, where the evidence came from, and how the design got from one choice to the next, without reading chat logs or asking an AI to summarise them. One long log file does not do that.
 
 ## Decision
 

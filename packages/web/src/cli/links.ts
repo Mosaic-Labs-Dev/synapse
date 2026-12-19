@@ -6,8 +6,9 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { checkLinks, proposeLinks, type Edge, type Item, type LectureItems } from "@synapse/core";
+import { checkLinks, proposeLinks, type Edge, type Item, type LectureItems } from "@vanilla/core";
 import { llmFromEnv } from "../llm-provider.js";
+import { trackUsage } from "./usage.js";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -18,11 +19,12 @@ if (!itemsPath) {
   console.error("Usage: npm run extract:links -- <items.json> [--sample 50] [--out <folder>]");
   process.exit(1);
 }
-const { llm, missingKey } = llmFromEnv();
-if (!llm) {
+const { llm: rawLlm, missingKey } = llmFromEnv();
+if (!rawLlm) {
   console.error(`${missingKey} is not set. Add it to .env (see .env.example).`);
   process.exit(1);
 }
+const llm = await trackUsage(rawLlm, "links");
 
 // Lectures in course order, by file name.
 const lectures = (JSON.parse(await readFile(resolve(itemsPath), "utf8")) as LectureItems[]).sort(
@@ -32,7 +34,7 @@ const items = lectures.flatMap((l) => l.items);
 const outDir = resolve(values.out ?? dirname(resolve(itemsPath)));
 
 const proposed = await proposeLinks(llm, lectures);
-const result = checkLinks(items, proposed);
+const result = checkLinks(lectures, proposed);
 console.log(
   `${proposed.length} links proposed: ${result.edges.length} kept (${result.edges.filter((e) => e.ambiguous).length} ambiguous), ${result.indirect.length} indirect, ` +
     `${result.rejected.length} rejected, ${result.learnTogether.length} learn-together groups.`,
@@ -43,9 +45,15 @@ await writeFile(join(outDir, "links.json"), JSON.stringify({ proposed, ...result
 
 const byId = new Map<string, Item>(items.map((i) => [i.id, i]));
 const lectureOf = new Map(lectures.flatMap((l) => l.items.map((i) => [i.id, short(l.fileName)])));
-const reasonOf = new Map(proposed.map((p) => [`${p.from}>${p.to}`, p.reason]));
+// Show the reason for the winning proposal even when duplicates disagree.
+const key = (e: Edge) => JSON.stringify([e.from, e.to, e.confidence, e.source]);
+const reasonOf = new Map<string, string>();
+for (const proposal of proposed) {
+  if (proposal.scope?.rejection) continue;
+  if (!reasonOf.has(key(proposal))) reasonOf.set(key(proposal), proposal.reason);
+}
 const row = (e: Edge, n?: number) =>
-  `| ${n ?? ""} | ${label(e.from)} | ${label(e.to)} | ${e.confidence}${e.ambiguous ? " (ambiguous)" : ""} | ${e.source} | ${reasonOf.get(`${e.from}>${e.to}`) ?? ""} | | |`;
+  `| ${n ?? ""} | ${label(e.from)} | ${label(e.to)} | ${e.confidence}${e.ambiguous ? " (ambiguous)" : ""} | ${e.source} | ${reasonOf.get(key(e)) ?? ""} | | |`;
 const header = [
   "| # | Prerequisite (you need this...) | Item (...to do this) | Confidence | Source | Model's reason | Correct? | Direct? |",
   "| --- | --- | --- | --- | --- | --- | --- | --- |",
