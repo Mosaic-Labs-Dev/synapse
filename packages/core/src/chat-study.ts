@@ -5,6 +5,7 @@
 import { answerTimeOrNull } from "./answer-time.js";
 import type { DatabaseSync } from "node:sqlite";
 import { ChatStopRule, type StopSuggestion } from "./chat-stop.js";
+import { wordCount } from "./model/explanation-reading.js";
 import { helpSignals, PracticeConflict, PracticeStore } from "./db/practice-store.js";
 import { utcNow, uuidv7 } from "./db/ids.js";
 import { TutorLog } from "./db/tutor-log.js";
@@ -84,7 +85,12 @@ export interface ChatMark {
 }
 
 /** What happened to the last brief, if anything. */
-export type ChatOutcome = { marked: ChatMark } | { skipped: true } | { endPlacement: true };
+export type ChatOutcome =
+  | { marked: ChatMark }
+  | { skipped: true }
+  | { endPlacement: true }
+  /** The learner asked for the waiting topic to be explained (ADR-0160). */
+  | { explain: true };
 
 /** What the chat model needs to write the next question. */
 export type ChatBrief =
@@ -116,6 +122,12 @@ export type ChatBrief =
        * chat model's, and the feedback should agree with it.
        */
       codeMark?: { score: number; feedback: string; misconception?: string };
+      /**
+       * Set when the learner asked for an explanation (ADR-0160): teach the
+       * topic from the passage, never reveal an answer, then let them answer
+       * the same question or move on (skipped). Chat cannot time the reading.
+       */
+      explanation?: { topic: string };
     };
 
 /** An answer the learner gave before, outside the app, with its mark. */
@@ -310,6 +322,7 @@ export async function openChatStudy(
       else if (!outcome) c.stop.start(now);
       let pending = c.store.pending();
       let skippedItem: string | undefined;
+      let explained = false;
       let marked = false;
       let codeMark: MarkingResult["parts"][number] | undefined;
       if (outcome && "endPlacement" in outcome) {
@@ -319,6 +332,14 @@ export async function openChatStudy(
           pending = undefined;
         }
         endPlacement({ db, learner: c.learner, digest: c.digest });
+      } else if (outcome && "explain" in outcome) {
+        const waiting = pending?.spec.itemIds[0];
+        const item = c.items.find((i) => i.id === waiting);
+        if (!pending || pending.placement || !item)
+          throw new PracticeConflict("No taught question is waiting to be explained");
+        // The time spent is not known in chat: the gap includes model latency.
+        c.store.explain(pending.token, now, wordCount(item.sourceQuote));
+        explained = true;
       } else if (outcome && "skipped" in outcome) {
         if (!pending) throw new PracticeConflict("No question is waiting to be skipped");
         skippedItem = pending.spec.itemIds[0]!;
@@ -509,6 +530,7 @@ export async function openChatStudy(
         fileName: item.source.fileName,
         pages: item.source.pages,
         ...(stopSuggestion ? { stopSuggestion } : {}),
+        ...(explained ? { explanation: { topic: item.label } } : {}),
         ...codeMarkField,
       };
     },

@@ -29,15 +29,13 @@ function setup(view: QuestionScreenView = choice, clockValues?: { now: number })
   const root = window.document.querySelector("main")! as any;
   const clock = clockValues ?? { now: 1000 };
   const sent: Submission[] = [];
-  const onSkip = vi.fn();
   const onExplain = vi.fn();
   const screen = mountQuestionScreen(root, view, {
     onSubmit: (s) => sent.push(s),
-    onSkip,
     onExplain,
     clock: () => clock.now,
   });
-  return { window, root, screen, sent, clock, onSkip, onExplain };
+  return { window, root, screen, sent, clock, onExplain };
 }
 
 async function violations(window: any) {
@@ -105,10 +103,18 @@ describe("question screen markup", () => {
     expect(html).not.toContain("checked");
   });
 
-  it("can hide either quiet control", () => {
-    const html = questionScreenHtml({ ...choice, controls: { skip: false, explain: false } });
+  it("shows exactly one extra button, Explain, and no Skip (ADR-0160)", () => {
+    const html = questionScreenHtml({ ...choice });
+    expect(html.match(/<button[^>]*data-action="(?!submit)[^"]*"/g)).toHaveLength(1);
+    expect(html).toContain('data-action="explain"');
     expect(html).not.toContain('data-action="skip"');
+    expect(html).not.toContain(">Skip<");
+  });
+
+  it("can hide the Explain control", () => {
+    const html = questionScreenHtml({ ...choice, controls: { explain: false } });
     expect(html).not.toContain('data-action="explain"');
+    expect(html).not.toContain("vanilla-qs-controls");
   });
 });
 
@@ -182,13 +188,11 @@ describe("question screen behaviour", () => {
     expect(sent.map((s) => s.responseTimeMs)).toEqual([1000, 1000]);
   });
 
-  it("Skip and Explain only tell the host and leave the page unchanged", () => {
-    const { root, onSkip, onExplain, sent } = setup();
+  it("Explain only tells the host and leaves the page unchanged", () => {
+    const { root, onExplain, sent } = setup();
     const before = root.innerHTML;
     root.querySelector('[data-action="explain"]')!.click();
-    root.querySelector('[data-action="skip"]')!.click();
     expect(onExplain).toHaveBeenCalledOnce();
-    expect(onSkip).toHaveBeenCalledOnce();
     expect(root.innerHTML).toBe(before);
     expect(sent).toEqual([]);
   });
@@ -202,11 +206,11 @@ describe("question screen behaviour", () => {
   });
 
   it("removes its listeners and markup on destroy", () => {
-    const { screen, root, onSkip } = setup();
-    const skip = root.querySelector('[data-action="skip"]')!;
+    const { screen, root, onExplain } = setup();
+    const explain = root.querySelector('[data-action="explain"]')!;
     screen.destroy();
-    skip.click();
-    expect(onSkip).not.toHaveBeenCalled();
+    explain.click();
+    expect(onExplain).not.toHaveBeenCalled();
     expect(root.innerHTML).toBe("");
   });
 });

@@ -103,6 +103,8 @@ export function coursePage(
                       carryOn ? { consent: true, carryOn: true } : { consent: true },
                     ),
                   endPlacement: () => post("end-placement", { consent: true }),
+                  explain: (token) => post("explain", { consent: true, token }),
+                  moveOn: (token) => post("move-on", { consent: true, token }),
                   feedbackTime: (token, feedbackTimeMs) =>
                     post("feedback-time", { consent: true, token, feedbackTimeMs }),
                   mark: (token, answer, responseTimeMs) =>

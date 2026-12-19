@@ -64,6 +64,47 @@ export function mountPractice(
       return c.text("Could not save. Try again.", 503);
     }
   });
+  // Explain, and moving on from it (ADR-0160). Moving on is the only skip.
+  for (const action of ["explain", "move-on"] as const) {
+    app.post("/api/course/" + action, async (c) => {
+      const input: unknown = await c.req.json().catch(() => null);
+      const invalid = () => c.text("Invalid practice request.", 400);
+      if (!input || typeof input !== "object" || Array.isArray(input)) return invalid();
+      const { consent, token } = input as Record<string, unknown>;
+      if (
+        consent !== true ||
+        Object.keys(input).length !== 2 ||
+        typeof token !== "string" ||
+        !token.trim()
+      )
+        return invalid();
+      const snapshot = c.req.header("X-Vanilla-Course");
+      if (!snapshot) return invalid();
+      if (busy) return c.text("Practice in progress. Try again.", 503);
+      busy = true;
+      try {
+        const practice = await openPractice(database(), llm, tunables, load, snapshot, shares);
+        if (action === "move-on") {
+          await practice.moveOn(token);
+          return c.json({ moved: true });
+        }
+        const lesson = await practice.explain(token);
+        return c.json({
+          lesson: lessonHtml({
+            kind: "text",
+            topic: lesson.topic,
+            text: lesson.quote,
+            source: { fileName: lesson.fileName, pages: lesson.pages },
+          }),
+        });
+      } catch (error) {
+        if (error instanceof PracticeConflict) return c.text("Course or answer changed.", 409);
+        return c.text("Could not complete practice. Try again.", 503);
+      } finally {
+        busy = false;
+      }
+    });
+  }
   for (const action of ["practice", "mark", "end-placement"] as const) {
     app.post("/api/course/" + action, async (c) => {
       const input: unknown = await c.req.json().catch(() => null);

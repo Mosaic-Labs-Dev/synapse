@@ -184,6 +184,7 @@ export * from "./selector/score.js";
 export { storedCourseItems } from "./selector/stored-items.js";
 export * from "./model/review-grade.js";
 export * from "./model/step-evidence.js";
+export * from "./model/explanation-reading.js";
 export * from "./selector/practice-pick.js";
 export * from "./selector/stretch.js";
 export * from "./selector/pacing.js";

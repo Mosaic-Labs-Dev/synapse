@@ -13,6 +13,7 @@ export function mountCourse(root, host) {
   const message = get("message");
   const notice = get("notice");
   const skipPlacement = get("skip-placement");
+  const explainButton = get("explain");
   const { audio } = host;
   const events = new win.AbortController();
   const listen = (element, type, fn) =>
@@ -378,6 +379,21 @@ export function mountCourse(root, host) {
         current.placement &&
         host.endPlacement
       );
+    // The one extra action (ADR-0160): Explain, then Move on from the
+    // explanation. Not during the placement check, which teaches nothing yet.
+    if (explainButton) {
+      explainButton.hidden = !(
+        current === marked &&
+        writing &&
+        !current.placement &&
+        !changed &&
+        current.token &&
+        host.explain &&
+        host.moveOn
+      );
+      explainButton.textContent = current.explained ? "Move on" : "Explain";
+      explainButton.disabled = !!busy;
+    }
     next.hidden = !!changed || mode === "end";
     next.disabled = !!busy;
     next.textContent = mode === "review" ? "Review again" : "Next";
@@ -519,6 +535,7 @@ export function mountCourse(root, host) {
         session.result = undefined;
         session.submitted = undefined;
         session.elapsed = 0;
+        session.explained = false;
         session.placement = grading && result.placement === true;
         session.status = session.placement
           ? "Quick check: answer what you already know. Nothing is taught yet."
@@ -578,6 +595,49 @@ export function mountCourse(root, host) {
       }
       session.busy = false;
       advance();
+    });
+
+  // Explain shows the topic's lesson, and the same button then moves on to the
+  // next question without an answer. Both are recorded on the server.
+  if (explainButton)
+    listen(explainButton, "click", async () => {
+      const session = marked;
+      if (session.busy || session.changed || !session.token) return;
+      stopListening();
+      saveDraft();
+      session.busy = true;
+      render();
+      const explaining = !session.explained;
+      try {
+        const result = await (explaining
+          ? host.explain(session.token)
+          : host.moveOn(session.token));
+        if (events.signal.aborted) return;
+        if (result?.changed) {
+          session.changed = true;
+          session.status = "Course changed. Copy your answer before reopening.";
+        } else if (explaining) {
+          session.lesson = typeof result.lesson === "string" ? result.lesson : undefined;
+          session.explained = true;
+          session.status = "Answer the question, or move on.";
+        } else {
+          session.mode = "load";
+          session.token = undefined;
+          session.lesson = undefined;
+          session.explained = false;
+          session.draft = "";
+          session.status = "";
+          session.busy = false;
+          advance();
+          return;
+        }
+      } catch {
+        session.status = explaining
+          ? "Couldn’t explain this question. Try again."
+          : "Couldn’t move on. Try again.";
+      }
+      session.busy = false;
+      render();
     });
 
   function study() {

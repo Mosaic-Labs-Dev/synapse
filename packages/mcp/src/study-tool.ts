@@ -126,6 +126,14 @@ export function registerStudyTool(
           .boolean()
           .optional()
           .describe("True if the learner skipped the last question without answering"),
+        explain: z
+          .boolean()
+          .optional()
+          .describe(
+            "True if the learner asked for an explanation of the last question's topic instead of answering. " +
+              "Teach it from the passage without giving the answer, then ask the same question again. " +
+              "If they then move on without answering, call study_next with skipped: true",
+          ),
         endPlacement: z
           .boolean()
           .optional()
@@ -140,7 +148,7 @@ export function registerStudyTool(
           ),
       }),
     },
-    async ({ course, previous, skipped, endPlacement, carryOn }) => {
+    async ({ course, previous, skipped, explain, endPlacement, carryOn }) => {
       const opened = await open(course);
       if (!opened.ok) return opened.error;
       const { study } = opened;
@@ -149,11 +157,13 @@ export function registerStudyTool(
         brief = await study.next(
           previous
             ? { marked: previous }
-            : skipped
-              ? { skipped: true }
-              : endPlacement
-                ? { endPlacement: true }
-                : undefined,
+            : explain
+              ? { explain: true }
+              : skipped
+                ? { skipped: true }
+                : endPlacement
+                  ? { endPlacement: true }
+                  : undefined,
           new Date(),
           carryOn ?? false,
         );
@@ -196,13 +206,17 @@ export function registerStudyTool(
                 : "") +
               `Topic: ${brief.topic}${brief.subtopic ? ` (${brief.subtopic})` : ""}\n` +
               `From ${brief.fileName}, p. ${brief.pages.join(", ")}:\n"${brief.sourceQuote}"\n\n` +
-              (brief.placement
-                ? "Placement check: the learner hasn't studied this topic in Vanilla yet. Do not teach it. " +
-                  "Ask one short question to see whether they already know it, and say it's a quick check."
-                : brief.lesson
-                  ? "This topic is new to the learner. First teach it in a few sentences from the passage, " +
-                    "then ask one question on it."
-                  : "Write one question on this topic and show only the question.") +
+              (brief.explanation
+                ? "The learner asked for an explanation: teach this topic from the passage in a few sentences, " +
+                  "without giving the answer to any question on it. Then ask the same question again. If they move on " +
+                  "without answering, call study_next with skipped: true."
+                : brief.placement
+                  ? "Placement check: the learner hasn't studied this topic in Vanilla yet. Do not teach it. " +
+                    "Ask one short question to see whether they already know it, and say it's a quick check."
+                  : brief.lesson
+                    ? "This topic is new to the learner. First teach it in a few sentences from the passage, " +
+                      "then ask one question on it."
+                    : "Write one question on this topic and show only the question.") +
               (brief.stopSuggestion
                 ? `\n\nSuggest stopping: ${brief.stopSuggestion.message} ` +
                   "Tell the learner this after your feedback; it's their choice. If they want to keep going, " +
