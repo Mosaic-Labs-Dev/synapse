@@ -105,6 +105,7 @@ Read these in order to see how the design got to where it is.
 | [0157](0157-stretch-question-source-tiers.md) | Offer stretch questions by source tier, behind a mastery label | Proposed (pending human review) |
 | [0158](0158-default-model-and-quality-gated-list.md) | With an API key, preselect one model and list only models that passed a quality bar | Proposed |
 | [0159](0159-diagnose-the-faulty-step-only.md) | Diagnose precisely and target only the faulty step, never the whole question | Proposed (pending human review) |
+| [0160](0160-explain-is-the-only-extra-action.md) | Explain is the one extra action, and moving on from it is the skip | Proposed (pending human review) |
 | [0136](0136-simulated-item-skips.md) | Separate a simulated pass from a wrong answer | Proposed (pending human review) |
 | [0137](0137-selector-controls.md) | Flag changes in matched simulator outcomes for review | Proposed (pending human review) |
 | [0109](0109-skipped-lesson-richness.md) | Use Quick when the learner skips the lesson choice | Proposed (pending human review) |

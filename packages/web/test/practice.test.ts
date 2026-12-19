@@ -472,3 +472,75 @@ it("suggests a break after a long answer and not again once the learner carries 
     vi.useRealTimers();
   }
 });
+it("explains the topic without the answer, and moving on is a recorded skip, not a wrong answer", async () => {
+  const llm = new FakeLlm([draft("First"), draft("Second")]);
+  const s = await setup(llm);
+  try {
+    expect((await s.post({}, "example")).status).toBe(200);
+    const first = (await (await s.post()).json()) as { token: string };
+    const body = { consent: true, token: first.token };
+    // Skipping happens through Explain: there is no move-on before it.
+    expect((await s.post(body, "move-on")).status).toBe(409);
+    expect((await s.post({ ...body, extra: 1 }, "explain")).status).toBe(400);
+    const shown = await s.post(body, "explain");
+    expect(shown.status).toBe(200);
+    const { lesson } = (await shown.json()) as { lesson: string };
+    expect(lesson).toMatch(/^<article class="vanilla-lesson vanilla-lesson-text">/u);
+    expect(lesson).not.toContain("Private solution");
+    expect((await s.post(body, "explain")).status).toBe(200);
+    expect(await (await s.post(body, "move-on")).json()).toEqual({ moved: true });
+    const rows = s.db
+      .prepare("SELECT outcome, shown_at, moved_on_at FROM question_explanations")
+      .all() as { outcome: string; shown_at: string; moved_on_at: string }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.outcome).toBe("skipped");
+    expect(rows[0]!.shown_at).toMatch(/Z$/u);
+    expect(Date.parse(rows[0]!.moved_on_at)).toBeGreaterThanOrEqual(Date.parse(rows[0]!.shown_at));
+    for (const table of ["answers", "answer_part_marks"])
+      expect(s.db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()).toEqual({ n: 0 });
+    // Only the question that waits can be explained or moved on from.
+    expect((await s.post(body, "explain")).status).toBe(409);
+    const second = (await (await s.post()).json()) as { token: string; prompt: string };
+    expect(second.token).not.toBe(first.token);
+    expect(second.prompt).toBe("Second");
+  } finally {
+    s.db.close();
+  }
+});
+it("does not explain the placement check", async () => {
+  const llm = new FakeLlm([draft("Check")]);
+  const s = await setup(llm, ":memory:", true);
+  try {
+    expect((await s.post({}, "example")).status).toBe(200);
+    const check = (await (await s.post()).json()) as { token: string; placement?: boolean };
+    expect(check.placement).toBe(true);
+    expect((await s.post({ consent: true, token: check.token }, "explain")).status).toBe(409);
+  } finally {
+    s.db.close();
+  }
+});
+it("stores an answer after Explain as helped", async () => {
+  const llm = new FakeLlm([draft("First"), mark(1), draft("Second"), mark(1), draft("Third")]);
+  const s = await setup(llm);
+  try {
+    expect((await s.post({}, "example")).status).toBe(200);
+    const first = (await (await s.post()).json()) as { token: string };
+    expect((await s.post(reply(first.token), "mark")).status).toBe(200);
+    const second = (await (await s.post()).json()) as { token: string };
+    // Helped either way on this course; the core tests cover a topic seen before.
+    expect((await s.post({ consent: true, token: second.token }, "explain")).status).toBe(200);
+    expect((await s.post(reply(second.token), "mark")).status).toBe(200);
+    const rows = s.db
+      .prepare("SELECT helped, help_origin FROM answer_step_evidence ORDER BY rowid")
+      .all();
+    expect(rows).toEqual([
+      { helped: 1, help_origin: "lesson" },
+      { helped: 1, help_origin: "lesson" },
+    ]);
+    expect(s.db.prepare("SELECT outcome FROM question_explanations").all()).toEqual([
+      { outcome: "answered" },
+    ]);
+  } finally {
+    s.db.close();
+  }
+});

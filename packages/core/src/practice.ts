@@ -14,6 +14,7 @@ import { markPhoto } from "./marking/photo.js";
  * itself is only sent to the student's model and never stored (#705, #730).
  */
 export const PHOTO_RESPONSE = "(photo of working)";
+import { wordCount } from "./model/explanation-reading.js";
 import { updateAbility } from "./model/irt.js";
 import { MapStore } from "./db/map-store.js";
 import { generateIsomorph, type IsomorphDraft } from "./questions/isomorph.js";
@@ -263,6 +264,39 @@ export async function openPractice(
             }
           : undefined;
       return { token: current.token, prompt: current.spec.prompt, lesson, placement };
+    },
+    /**
+     * The Explain action (ADR-0160): the lesson on the waiting question's
+     * topic, from the course passage. It never shows the answer or the rubric
+     * (ADR-0014). Records when it was shown; asking again keeps the first time.
+     * Not for a placement question, which teaches nothing yet.
+     */
+    async explain(token: string, now = new Date()) {
+      await verify();
+      const current = store.pending();
+      if (!current || current.token !== token || current.placement) throw new PracticeConflict();
+      const item = items.find((i) => i.id === current.spec.itemIds[0]);
+      if (!item) throw new PracticeConflict();
+      store.explain(token, now, wordCount(item.sourceQuote));
+      return {
+        topic: item.label,
+        quote: item.sourceQuote,
+        fileName: item.source.fileName,
+        pages: item.source.pages,
+      };
+    },
+    /**
+     * Moving on from an explanation without answering is a skip (ADR-0160).
+     * It is stored with the time spent on the explanation and changes no
+     * ability or memory update. The next question comes from `next`.
+     */
+    async moveOn(token: string, now = new Date()) {
+      await verify();
+      const current = store.pending();
+      if (!current || current.token !== token || !store.explained(token))
+        throw new PracticeConflict();
+      stop.skipped(token);
+      store.skip(token, now);
     },
     /** Ends the placement check, dropping a waiting placement question. */
     async endPlacement() {

@@ -357,6 +357,22 @@ describe("study_next", () => {
     expect(await attempts()).toBe(2);
   });
 
+  it("explains the waiting topic on request and lets the learner answer or move on", async () => {
+    const study = await studySetup();
+    await study({ endPlacement: true });
+    const explained = await study({ explain: true });
+    expect(explained.structuredContent).toMatchObject({
+      done: false,
+      explanation: { topic: "Area of a rectangle" },
+    });
+    expect(explained.content[0].text).toContain("asked for an explanation");
+    expect(explained.content[0].text).toContain("skipped: true");
+    // Moving on is the existing skipped flag, and no new tool is needed.
+    const moved = await study({ skipped: true });
+    expect(moved.isError).toBeUndefined();
+    expect(moved.structuredContent).not.toHaveProperty("explanation");
+  });
+
   it("explains a mark sent with no question waiting", async () => {
     const study = await studySetup();
     const result = await study({ skipped: true });

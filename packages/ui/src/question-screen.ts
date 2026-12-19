@@ -1,9 +1,10 @@
 // Shared question screen (#119, ADR-0064): one question on the paper, one way
-// to respond, and two quiet controls. Both apps render the same fragment.
+// to respond, and one quiet control. Both apps render the same fragment.
 //
 // The screen receives only what a student may see. It has no answer key, so
-// Skip and Explain cannot reveal one (ADR-0014): they only tell the host what
-// was asked for. The answer box, dictation and photo (#180) are a separate
+// Explain cannot reveal one (ADR-0014): it only tells the host what was asked
+// for. There is no separate Skip: a student moves on from the explanation
+// (ADR-0160). The answer box, dictation and photo (#180) are a separate
 // component that app screens mount into the response slot; the chat widget
 // leaves the slot out because the student answers in the chat box. Marking
 // is not done here (ADR-0074).
@@ -28,8 +29,8 @@ export interface QuestionScreenView {
   choices?: string[];
   /** Leave the slot out in chat, where the student answers in the chat box. */
   responseSlot?: boolean;
-  /** Which quiet controls to show. Both default to shown. */
-  controls?: { skip?: boolean; explain?: boolean };
+  /** Whether to show the one extra control, Explain. Defaults to shown. */
+  controls?: { explain?: boolean };
 }
 
 export const questionScreenCss = `
@@ -79,12 +80,10 @@ export function questionScreenHtml(view: QuestionScreenView): string {
         )
         .join("")}</fieldset><button type="button" data-action="submit" disabled>Answer</button>`
     : "";
-  const controls = [
-    view.controls?.skip === false ? "" : `<button type="button" data-action="skip">Skip</button>`,
+  const controls =
     view.controls?.explain === false
       ? ""
-      : `<button type="button" data-action="explain">Explain</button>`,
-  ].join("");
+      : `<button type="button" data-action="explain">Explain</button>`;
   return `<section class="vanilla-qs" aria-labelledby="${promptId}">
     <div class="vanilla-qs-prompt" id="${promptId}" tabindex="-1">${prose(view.prompt)}</div>
     ${view.image ? figure(view.image) : ""}
@@ -136,8 +135,6 @@ export interface AnswerInputSubmission {
 
 export interface QuestionScreenOptions {
   onSubmit(submission: Submission): void;
-  /** Asks for the question to be skipped. Nothing is revealed by the screen. */
-  onSkip?(): void;
   /** Asks for an explanation of the question. The host must not reveal the answer before an attempt. */
   onExplain?(): void;
   /**
@@ -204,8 +201,7 @@ export function mountQuestionScreen(
     const action = (event.target as El | null)
       ?.closest("[data-action]")
       ?.getAttribute("data-action");
-    if (action === "skip") options.onSkip?.();
-    else if (action === "explain") options.onExplain?.();
+    if (action === "explain") options.onExplain?.();
     else if (action === "submit" && chosen !== undefined) send(chosen);
   };
   const onChange = (event: { target: unknown }) => {

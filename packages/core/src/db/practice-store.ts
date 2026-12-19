@@ -28,6 +28,19 @@ export type StepSignals = Pick<
 export function helpSignals(lessonShown: boolean): StepSignals {
   return lessonShown ? { helped: true, helpOrigin: "lesson" } : { helped: false };
 }
+/**
+ * One Explain on a question (ADR-0160). `outcome` is absent while the question
+ * still waits. `timeSpentMs` is null when it is not known, which is never the
+ * same as a short time or as "not read".
+ */
+export interface ExplanationRecord {
+  itemId: string;
+  words: number;
+  shownAt: Date;
+  outcome?: "skipped" | "answered";
+  movedOnAt: Date | null;
+  timeSpentMs: number | null;
+}
 type Result = { answer: string; score: number; feedback: string; itemId: string };
 
 export class PracticeConflict extends Error {}
@@ -327,16 +340,116 @@ export class PracticeStore {
   }
 
   /**
-   * Withdraws the pending turn without an answer. Its question and session
-   * rows stay as the record that it was shown; nothing is marked.
+   * Records that the learner asked to have the waiting question's topic
+   * explained (ADR-0160). The first call counts: asking again keeps the first
+   * shown-at time. Not for a placement question, which teaches nothing yet.
    */
-  skip(token: string): void {
-    this.db
+  explain(token: string, now: Date, words: number): { itemId: string; shownAt: Date } {
+    return this.write(() => {
+      const current = this.current();
+      if (!current || current.pending.token !== token) throw new PracticeConflict();
+      if (current.pending.placement)
+        throw new PracticeConflict("A placement check teaches nothing");
+      if (!Number.isInteger(words) || words < 0) throw new PracticeConflict();
+      const itemId = current.pending.spec.itemIds[0]!;
+      const stamp = now.toISOString();
+      this.db
+        .prepare(
+          `INSERT INTO question_explanations
+             (id, learner_id, course_digest, question_id, item_id, word_count, shown_at,
+              created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (learner_id, question_id) DO NOTHING`,
+        )
+        .run(
+          uuidv7(),
+          this.learnerId,
+          this.course,
+          current.questionId,
+          itemId,
+          words,
+          stamp,
+          utcNow(),
+          utcNow(),
+        );
+      const row = this.db
+        .prepare(
+          "SELECT shown_at FROM question_explanations WHERE learner_id = ? AND question_id = ?",
+        )
+        .get(this.learnerId, current.questionId)!;
+      return { itemId, shownAt: new Date(row.shown_at as string) };
+    });
+  }
+
+  /** Whether the waiting question has been explained. */
+  explained(token: string): boolean {
+    const current = this.current();
+    if (!current || current.pending.token !== token) return false;
+    return Boolean(
+      this.db
+        .prepare("SELECT 1 FROM question_explanations WHERE learner_id = ? AND question_id = ?")
+        .get(this.learnerId, current.questionId),
+    );
+  }
+
+  /** Every Explain of this learner's questions in this course, oldest first. */
+  explanations(): ExplanationRecord[] {
+    const rows = this.db
       .prepare(
-        `DELETE FROM practice_questions
-         WHERE learner_id = ? AND course_digest = ? AND id = ? AND answer_id IS NULL`,
+        `SELECT e.item_id, e.word_count, e.shown_at, e.moved_on_at, e.outcome
+         FROM question_explanations e
+         WHERE e.learner_id = ? AND e.course_digest = ?
+         ORDER BY e.shown_at, e.id`,
       )
-      .run(this.learnerId, this.course, token);
+      .all(this.learnerId, this.course);
+    return rows.map((row) => {
+      const shownAt = new Date(row.shown_at as string);
+      const movedOnAt = row.moved_on_at === null ? null : new Date(row.moved_on_at as string);
+      return {
+        itemId: row.item_id as string,
+        words: row.word_count as number,
+        shownAt,
+        ...(row.outcome ? { outcome: row.outcome as "skipped" | "answered" } : {}),
+        movedOnAt,
+        timeSpentMs: movedOnAt ? movedOnAt.getTime() - shownAt.getTime() : null,
+      };
+    });
+  }
+
+  /**
+   * Withdraws the pending turn without an answer. Its question and session
+   * rows stay as the record that it was shown; nothing is marked. If the
+   * question had been explained, the explanation is closed as a skip, with
+   * the time the learner moved on, or none where that time is not known.
+   */
+  skip(token: string, movedOnAt?: Date): void {
+    this.write(() => {
+      const row = this.db
+        .prepare(
+          `SELECT question_id FROM practice_questions
+           WHERE learner_id = ? AND course_digest = ? AND id = ? AND answer_id IS NULL`,
+        )
+        .get(this.learnerId, this.course, token);
+      if (row) {
+        this.db
+          .prepare(
+            `UPDATE question_explanations SET outcome = 'skipped', moved_on_at = MAX(?, shown_at), updated_at = ?
+             WHERE learner_id = ? AND question_id = ? AND outcome IS NULL`,
+          )
+          .run(
+            movedOnAt?.toISOString() ?? null,
+            utcNow(),
+            this.learnerId,
+            row.question_id as string,
+          );
+      }
+      this.db
+        .prepare(
+          `DELETE FROM practice_questions
+           WHERE learner_id = ? AND course_digest = ? AND id = ? AND answer_id IS NULL`,
+        )
+        .run(this.learnerId, this.course, token);
+    });
   }
 
   /** When a pending or answered turn was published, as UTC. */
@@ -401,6 +514,13 @@ export class PracticeStore {
       } = current;
       const parsed = markingResultSchema(spec).safeParse(mark);
       if (!parsed.success) throw new Error("Invalid practice mark");
+      // An explanation first is a lesson first: the answer is helped (ADR-0160).
+      const explained = Boolean(
+        this.db
+          .prepare("SELECT 1 FROM question_explanations WHERE learner_id = ? AND question_id = ?")
+          .get(this.learnerId, questionId),
+      );
+      const known = explained ? helpSignals(true) : signals;
       if (
         typeof answer !== "string" ||
         !answer.trim() ||
@@ -419,7 +539,7 @@ export class PracticeStore {
         marks: part.score * spec.rubric[0]!.marks,
         markingConfidence: part.markingConfidence,
         partMarks: [{ rubricPartId, ...markFields(part) }],
-        stepEvidence: [stepEvidenceOf(rubricPartId, part, signals)],
+        stepEvidence: [stepEvidenceOf(rubricPartId, part, known)],
       });
       const linked = this.db
         .prepare(
@@ -428,6 +548,14 @@ export class PracticeStore {
         )
         .run(answerId, utcNow(), this.learnerId, this.course, token);
       if (!linked.changes) throw new PracticeConflict("Practice question already answered");
+      // The time on the explanation is not known here: the learner answered
+      // from it, so the time includes writing the answer.
+      this.db
+        .prepare(
+          `UPDATE question_explanations SET outcome = 'answered', answer_id = ?, updated_at = ?
+           WHERE learner_id = ? AND question_id = ? AND outcome IS NULL`,
+        )
+        .run(answerId, utcNow(), this.learnerId, questionId);
       this.attempts.endSession(this.learnerId, sessionId);
       const result = this.result(token);
       if (
